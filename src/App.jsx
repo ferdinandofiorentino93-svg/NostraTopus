@@ -47,6 +47,10 @@ function App() {
   });
   const [betWinnerDrafts, setBetWinnerDrafts] = useState({});
   const [betResultDrafts, setBetResultDrafts] = useState({});
+  const [abilityCatalog, setAbilityCatalog] = useState([]);
+  const [userAbilities, setUserAbilities] = useState([]);
+  const [abilityTargets, setAbilityTargets] = useState({});
+  const [stalkingResults, setStalkingResults] = useState(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -76,6 +80,9 @@ function App() {
       setBetWalletBalance(0);
       setBetTransactions([]);
       setAdminBetEntries([]);
+      setAbilityCatalog([]);
+      setUserAbilities([]);
+      setStalkingResults(null);
       setLoading(false);
       return;
     }
@@ -92,14 +99,16 @@ function App() {
       if (profileError) throw profileError;
       setProfile(userProfile);
 
-      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes] = await Promise.all([
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
         supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
         supabase.from("betting_questions").select("*").order("created_at", { ascending: false }),
         supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }),
         supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
-        supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30)
+        supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
+        supabase.from("ability_catalog").select("*").order("sort_order"),
+        supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false })
       ]);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
@@ -108,6 +117,8 @@ function App() {
       if (myBetEntriesRes.error) throw myBetEntriesRes.error;
       if (walletRes.error) throw walletRes.error;
       if (transactionsRes.error) throw transactionsRes.error;
+      if (catalogRes.error) throw catalogRes.error;
+      if (abilitiesRes.error) throw abilitiesRes.error;
       setQuestions(qRes.data || []);
       setAnswers(aRes.data || []);
       setLeaderboard(boardRes.data || []);
@@ -115,6 +126,8 @@ function App() {
       setBetEntries(myBetEntriesRes.data || []);
       setBetWalletBalance(walletRes.data?.balance ?? 0);
       setBetTransactions(transactionsRes.data || []);
+      setAbilityCatalog(catalogRes.data || []);
+      setUserAbilities(abilitiesRes.data || []);
 
       if (userProfile?.role === "admin") {
         const [reviewRes, peopleRes, questionRes, solutionRes, allBetEntriesRes] = await Promise.all([
@@ -490,6 +503,50 @@ function App() {
     }
   }
 
+  async function buyAbility(item) {
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("buy_ability", {
+        p_ability_code: item.code
+      });
+      if (error) throw error;
+      setNotice(`Hai acquistato ${item.name}. Ora lo trovi nel Laboratorio dei Topoloni.`);
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile acquistare lo strumento.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function activateAbility(item, targetUserId = null) {
+    if (item.ability_code === "sbugbata_finale" &&
+        !window.confirm("Attivare Sbugbata finale? Tutti gli altri utenti perderanno metà dei loro punti. L'operazione non è reversibile.")) {
+      return;
+    }
+    if (["macumba", "stalking"].includes(item.ability_code) && !targetUserId) {
+      setNotice("Seleziona prima il Topolone da bersagliare.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("activate_ability", {
+        p_inventory_id: item.id,
+        p_target_user_id: targetUserId
+      });
+      if (error) throw error;
+      if (data?.ability === "stalking") setStalkingResults(data);
+      setNotice(data?.message || "Strumento attivato.");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile attivare lo strumento.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const sortedQuestions = useMemo(() => questions.filter((q) =>
     profile?.role === "admin" || q.published
   ), [questions, profile]);
@@ -637,6 +694,8 @@ function App() {
         <nav className="tabs dashboard-tabs">
           <button className={tab === "home" ? "selected" : ""} onClick={() => setTab("home")}>La mia area</button>
           <button className={tab === "bets" ? "selected" : ""} onClick={() => setTab("bets")}>Scommesse</button>
+          <button className={tab === "store" ? "selected" : ""} onClick={() => setTab("store")}>Strumentopoli da comprare</button>
+          <button className={tab === "lab" ? "selected" : ""} onClick={() => setTab("lab")}>Laboratorio dei Topoloni</button>
           <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
           {profile?.role === "admin" && <button className={tab === "admin" ? "selected" : ""} onClick={() => setTab("admin")}>Gestione admin</button>}
         </nav>
@@ -961,6 +1020,140 @@ function App() {
                 {betTransactions.length === 0 && <p className="muted">Nessun movimento registrato.</p>}
               </div>
             </section>
+          </section>
+        )}
+
+
+        {!loading && tab === "store" && (
+          <section className="dashboard-section ability-page">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">IL MERCATO DEGLI ARCANI</p>
+                <h2>Strumentopoli da comprare</h2>
+                <p className="section-hint">Acquista abilità con i tuoi punti scommessa. Gli strumenti comprati ti aspettano nel Laboratorio dei Topoloni.</p>
+              </div>
+              <span className="section-symbol betting-symbol">⚒</span>
+            </div>
+            <div className="ability-wallet">
+              <span>PORTAFOGLIO DISPONIBILE</span>
+              <strong>{betWalletBalance} pt</strong>
+            </div>
+            <div className="ability-grid">
+              {abilityCatalog.map((item) => {
+                const owned = userAbilities.filter((ability) => ability.ability_code === item.code && ability.status === "purchased").length;
+                return (
+                  <article className="ability-card" key={item.code}>
+                    <div className="ability-card-top">
+                      <span className="prediction-type">ABILITÀ SPECIALE</span>
+                      <strong className="ability-price">{item.price} pt</strong>
+                    </div>
+                    <h3>{item.name}</h3>
+                    <p>{item.description}</p>
+                    {owned > 0 && <span className="ability-owned">Nel tuo inventario: {owned}</span>}
+                    <button className="primary prediction-submit" disabled={busy || betWalletBalance < item.price} onClick={() => buyAbility(item)}>
+                      {betWalletBalance < item.price ? "Punti insufficienti" : `Compra per ${item.price} pt`} <span>✦</span>
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {!loading && tab === "lab" && (
+          <section className="dashboard-section ability-page">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">OFFICINA DEL DESTINO</p>
+                <h2>Laboratorio dei Topoloni</h2>
+                <p className="section-hint">Qui puoi attivare gli strumenti acquistati e controllare quelli già in funzione.</p>
+              </div>
+              <span className="section-symbol answered-symbol">⚗</span>
+            </div>
+
+            <div className="ability-lab-list">
+              {userAbilities.map((ability) => {
+                const item = abilityCatalog.find((catalogItem) => catalogItem.code === ability.ability_code);
+                const targetId = abilityTargets[ability.id] || "";
+                const targetPlayer = leaderboard.find((player) => player.user_id === ability.target_user_id);
+                const expired = ability.status === "active" && ability.expires_at && new Date(ability.expires_at) <= new Date();
+                return (
+                  <article className="ability-card lab-ability-card" key={ability.id}>
+                    <div className="ability-card-top">
+                      <span className={ability.status === "active" && !expired ? "status-chip open-chip" : ability.status === "used" ? "status-chip closed-chip" : expired ? "status-chip closed-chip" : "status-chip waiting-chip"}>
+                        {ability.status === "purchased" ? "DISPONIBILE" : ability.status === "used" ? "UTILIZZATA" : expired ? "SCADUTA" : "ATTIVA"}
+                      </span>
+                      {item && <strong className="ability-price">{item.price} pt</strong>}
+                    </div>
+                    <h3>{item?.name || ability.ability_code}</h3>
+                    <p>{item?.description || "Strumento speciale."}</p>
+
+                    {ability.status === "active" && !expired && ability.ability_code === "macumba" && (
+                      <div className="ability-active-note">
+                        Bersaglio: <strong>{targetPlayer?.username || "Topolone selezionato"}</strong>
+                        <small>Termina il {formatDate(ability.expires_at)}.</small>
+                      </div>
+                    )}
+                    {ability.status === "active" && !expired && ability.ability_code === "dignita" && (
+                      <div className="ability-active-note">Dignità è attiva: la prossima puntata persa verrà rimborsata automaticamente.</div>
+                    )}
+
+                    {ability.status === "purchased" && ["macumba", "stalking"].includes(ability.ability_code) && (
+                      <label className="ability-target-select">Scegli il Topolone
+                        <select value={targetId} disabled={busy || leaderboard.filter((player) => player.user_id !== session.user.id).length === 0} onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}>
+                          <option value="">Seleziona un giocatore</option>
+                          {leaderboard.filter((player) => player.user_id !== session.user.id).map((player) => (
+                            <option key={player.user_id} value={player.user_id}>{player.username}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+
+                    {ability.status === "purchased" && (
+                      <button
+                        className="primary prediction-submit"
+                        disabled={busy || (["macumba", "stalking"].includes(ability.ability_code) && !targetId)}
+                        onClick={() => activateAbility(ability, targetId || null)}
+                      >
+                        {ability.ability_code === "stalking" ? "Attiva e visualizza le risposte" : ability.ability_code === "macumba" ? "Attiva Macumba" : ability.ability_code === "dignita" ? "Attiva Dignità" : "Attiva Sbugbata finale"} <span>✦</span>
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+              {userAbilities.length === 0 && (
+                <div className="empty-state">
+                  <span className="empty-icon">⚗</span>
+                  <strong>Il laboratorio è vuoto</strong>
+                  <p>Acquista uno strumento in Strumentopoli per poterlo attivare qui.</p>
+                </div>
+              )}
+            </div>
+
+            {stalkingResults && (
+              <section className="dashboard-section stalking-results">
+                <div className="section-title-row">
+                  <div>
+                    <p className="section-kicker">FASCICOLO RISERVATO</p>
+                    <h2>Risposte di {stalkingResults.target_username}</h2>
+                    <p className="section-hint">Questo fascicolo è il risultato dell'unico utilizzo di Stalking.</p>
+                  </div>
+                </div>
+                <div className="stalking-answer-list">
+                  {(stalkingResults.answers || []).map((answer, index) => (
+                    <article className="stalking-answer-card" key={`${answer.question_title}-${index}`}>
+                      <strong>{answer.question_title}</strong>
+                      <p>{answer.answer || "Risposta non disponibile"}</p>
+                      <small>
+                        {answer.is_correct === true ? "Corretta" : answer.is_correct === false ? "Sbagliata" : answer.points !== null ? `Valutata: ${answer.points} pt` : "In attesa di valutazione"}
+                        {" · "}{formatDate(answer.submitted_at)}
+                      </small>
+                    </article>
+                  ))}
+                  {(stalkingResults.answers || []).length === 0 && <p className="muted">Questo Topolone non ha ancora inviato risposte.</p>}
+                </div>
+              </section>
+            )}
           </section>
         )}
 
