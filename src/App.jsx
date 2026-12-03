@@ -49,6 +49,7 @@ function App() {
   const [betResultDrafts, setBetResultDrafts] = useState({});
   const [abilityCatalog, setAbilityCatalog] = useState([]);
   const [userAbilities, setUserAbilities] = useState([]);
+  const [smarmellataTargets, setSmarmellataTargets] = useState([]);
   const [abilityTargets, setAbilityTargets] = useState({});
   const [stalkingResults, setStalkingResults] = useState(null);
   const [notice, setNotice] = useState("");
@@ -82,6 +83,7 @@ function App() {
       setAdminBetEntries([]);
       setAbilityCatalog([]);
       setUserAbilities([]);
+      setSmarmellataTargets([]);
       setStalkingResults(null);
       setLoading(false);
       return;
@@ -99,7 +101,7 @@ function App() {
       if (profileError) throw profileError;
       setProfile(userProfile);
 
-      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes] = await Promise.all([
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
         supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
@@ -108,7 +110,8 @@ function App() {
         supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
         supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
         supabase.from("ability_catalog").select("*").order("sort_order"),
-        supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false })
+        supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false }),
+        supabase.rpc("get_smarmellata_targets")
       ]);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
@@ -119,6 +122,7 @@ function App() {
       if (transactionsRes.error) throw transactionsRes.error;
       if (catalogRes.error) throw catalogRes.error;
       if (abilitiesRes.error) throw abilitiesRes.error;
+      if (smarmellataTargetsRes.error) throw smarmellataTargetsRes.error;
       setQuestions(qRes.data || []);
       setAnswers(aRes.data || []);
       setLeaderboard(boardRes.data || []);
@@ -128,6 +132,7 @@ function App() {
       setBetTransactions(transactionsRes.data || []);
       setAbilityCatalog(catalogRes.data || []);
       setUserAbilities(abilitiesRes.data || []);
+      setSmarmellataTargets(smarmellataTargetsRes.data || []);
 
       if (userProfile?.role === "admin") {
         const [reviewRes, peopleRes, questionRes, solutionRes, allBetEntriesRes] = await Promise.all([
@@ -520,13 +525,17 @@ function App() {
     }
   }
 
-  async function activateAbility(item, targetUserId = null) {
+  async function activateAbility(item, targetUserId = null, targetEntryId = null) {
     if (item.ability_code === "sbugbata_finale" &&
-        !window.confirm("Attivare Sbugbata finale? Tutti gli altri utenti perderanno metà dei loro punti. L'operazione non è reversibile.")) {
+        !window.confirm("Attivare Sbugbata finale? Tutti gli altri utenti non protetti perderanno metà dei loro punti.")) {
       return;
     }
     if (["macumba", "stalking"].includes(item.ability_code) && !targetUserId) {
       setNotice("Seleziona prima il Topolone da bersagliare.");
+      return;
+    }
+    if (item.ability_code === "smarmellata" && !targetEntryId) {
+      setNotice("Seleziona prima la puntata da annullare.");
       return;
     }
     setBusy(true);
@@ -534,10 +543,11 @@ function App() {
     try {
       const { data, error } = await supabase.rpc("activate_ability", {
         p_inventory_id: item.id,
-        p_target_user_id: targetUserId
+        p_target_user_id: targetUserId,
+        p_target_entry_id: targetEntryId
       });
       if (error) throw error;
-      if (data?.ability === "stalking") setStalkingResults(data);
+      if (data?.ability === "stalking" && !data?.blocked) setStalkingResults(data);
       setNotice(data?.message || "Strumento attivato.");
       await loadData();
     } catch (error) {
@@ -878,10 +888,12 @@ function App() {
                       {bet.description && <p className="prediction-description">{bet.description}</p>}
                       {existing ? (
                         <div className="bet-already-placed">
-                          <span className="status-chip waiting-chip">PUNTATA BLOCCATA</span>
+                          <span className={existing.voided ? "status-chip closed-chip" : "status-chip waiting-chip"}>
+                            {existing.voided ? "ANNULLATA DA SMARMELLATA" : "PUNTATA BLOCCATA"}
+                          </span>
                           <p>Hai puntato <strong>{existing.stake} pt</strong> su:</p>
                           <strong>{existing.answer_choice || existing.answer_text}</strong>
-                          <small>Attendi la chiusura e la decisione dell'Admin.</small>
+                          <small>{existing.voided ? "La puntata è stata restituita al tuo portafoglio." : "Attendi la chiusura e la decisione dell'Admin."}</small>
                         </div>
                       ) : (
                         <>
@@ -970,8 +982,8 @@ function App() {
                   return (
                     <article className="bet-history-card" key={entry.id}>
                       <div className="bet-history-main">
-                        <span className={`status-chip ${cancelled ? "waiting-chip" : resolved ? (entry.is_winner ? "graded-chip" : "closed-chip") : "waiting-chip"}`}>
-                          {cancelled ? "RIMBORSATA" : resolved ? (entry.is_winner ? "VINCENTE" : "NON VINCENTE") : (bet && new Date(bet.closes_at) <= new Date() ? "IN ATTESA DI ESITO" : "PUNTATA ATTIVA")}
+                        <span className={`status-chip ${cancelled || entry.voided ? "closed-chip" : resolved ? (entry.is_winner ? "graded-chip" : "closed-chip") : "waiting-chip"}`}>
+                          {entry.voided ? "ANNULLATA DA SMARMELLATA" : cancelled ? "RIMBORSATA" : resolved ? (entry.is_winner ? "VINCENTE" : "NON VINCENTE") : (bet && new Date(bet.closes_at) <= new Date() ? "IN ATTESA DI ESITO" : "PUNTATA ATTIVA")}
                         </span>
                         <h3>{bet?.title || "Scommessa"}</h3>
                         <p>La tua previsione: <strong>{entry.answer_choice || entry.answer_text}</strong></p>
@@ -979,8 +991,8 @@ function App() {
                       </div>
                       <div className="bet-history-payout">
                         <span>{cancelled ? "RIMBORSO" : resolved ? (entry.is_winner ? "VINCITA" : "PUNTATA PERSA") : "POTENZIALE"}</span>
-                        <strong className={resolved && !entry.is_winner && !cancelled ? "transaction-negative" : "transaction-positive"}>
-                          {cancelled ? `+${entry.payout} pt` : resolved ? (entry.is_winner ? `+${entry.payout} pt` : `-${entry.stake} pt`) : "—"}
+                        <strong className={resolved && !entry.is_winner && !cancelled && !entry.voided ? "transaction-negative" : "transaction-positive"}>
+                          {entry.voided ? `+${entry.payout} pt` : cancelled ? `+${entry.payout} pt` : resolved ? (entry.is_winner ? `+${entry.payout} pt` : `-${entry.stake} pt`) : "—"}
                         </strong>
                       </div>
                     </article>
@@ -1097,6 +1109,9 @@ function App() {
                     {ability.status === "active" && !expired && ability.ability_code === "dignita" && (
                       <div className="ability-active-note">Dignità è attiva: la prossima puntata persa verrà rimborsata automaticamente.</div>
                     )}
+                    {ability.status === "active" && !expired && ability.ability_code === "non_e_dignitoso" && (
+                      <div className="ability-active-note">Protezione pronta: il prossimo effetto di un'abilità diretto contro di te verrà annullato.</div>
+                    )}
 
                     {ability.status === "purchased" && ["macumba", "stalking"].includes(ability.ability_code) && (
                       <label className="ability-target-select">Scegli il Topolone
@@ -1109,13 +1124,46 @@ function App() {
                       </label>
                     )}
 
+                    {ability.status === "purchased" && ability.ability_code === "smarmellata" && (
+                      <label className="ability-target-select">Scegli la puntata da annullare
+                        <select
+                          value={abilityTargets[ability.id] || ""}
+                          disabled={busy || smarmellataTargets.length === 0}
+                          onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}
+                        >
+                          <option value="">Seleziona una puntata</option>
+                          {smarmellataTargets.map((target) => (
+                            <option key={target.entry_id} value={target.entry_id}>
+                              {target.username} · {target.bet_title} · {target.stake} pt
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {ability.status === "purchased" && ability.ability_code === "smarmellata" && smarmellataTargets.length === 0 && (
+                      <small className="muted">Non ci sono puntate attive di altri utenti da annullare.</small>
+                    )}
+
                     {ability.status === "purchased" && (
                       <button
                         className="primary prediction-submit"
-                        disabled={busy || (["macumba", "stalking"].includes(ability.ability_code) && !targetId)}
-                        onClick={() => activateAbility(ability, targetId || null)}
+                        disabled={busy ||
+                          (["macumba", "stalking"].includes(ability.ability_code) && !targetId) ||
+                          (ability.ability_code === "smarmellata" && !(abilityTargets[ability.id] || ""))}
+                        onClick={() => activateAbility(
+                          ability,
+                          ["macumba", "stalking"].includes(ability.ability_code) ? targetId || null : null,
+                          ability.ability_code === "smarmellata" ? abilityTargets[ability.id] || null : null
+                        )}
                       >
-                        {ability.ability_code === "stalking" ? "Attiva e visualizza le risposte" : ability.ability_code === "macumba" ? "Attiva Macumba" : ability.ability_code === "dignita" ? "Attiva Dignità" : "Attiva Sbugbata finale"} <span>✦</span>
+                        {ability.ability_code === "stalking" ? "Attiva e visualizza le risposte"
+                          : ability.ability_code === "macumba" ? "Attiva Macumba"
+                          : ability.ability_code === "dignita" ? "Attiva Dignità"
+                          : ability.ability_code === "non_e_dignitoso" ? "Attiva protezione"
+                          : ability.ability_code === "dentro_il_prepuzio" ? "Recupera i punti persi"
+                          : ability.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
+                          : ability.ability_code === "smarmellata" ? "Annulla la puntata selezionata"
+                          : "Attiva strumento"} <span>✦</span>
                       </button>
                     )}
                   </article>
@@ -1274,7 +1322,7 @@ function App() {
               <div className="bet-admin-list">
                 {bettingQuestions.map((bet) => {
                   const entries = adminBetEntries.filter((entry) => entry.bet_id === bet.id);
-                  const totalPool = entries.reduce((sum, entry) => sum + Number(entry.stake || 0), 0);
+                  const totalPool = entries.filter((entry) => !entry.voided).reduce((sum, entry) => sum + Number(entry.stake || 0), 0);
                   const chosenWinners = betWinnerDrafts[bet.id] || [];
                   const closeReached = new Date(bet.closes_at) <= new Date();
                   return (
@@ -1305,7 +1353,7 @@ function App() {
                             <div className="bet-admin-resolution">
                               <p className="muted">Seleziona tutte le risposte che ritieni vincenti. Il montepremi sarà ripartito in proporzione alle puntate.</p>
                               <div className="bet-entry-review-list">
-                                {entries.map((entry) => (
+                                {entries.filter((entry) => !entry.voided).map((entry) => (
                                   <label className="bet-entry-review" key={entry.id}>
                                     <input
                                       type="checkbox"
@@ -1342,7 +1390,7 @@ function App() {
                             <div className="bet-admin-entry" key={entry.id}>
                               <span>{entry.username} · {entry.answer_choice || entry.answer_text}</span>
                               <strong>{entry.stake} pt</strong>
-                              <small>{entry.is_winner === true ? `Vincita ${entry.payout} pt` : entry.is_winner === false ? "Non vincente" : "In attesa"}</small>
+                              <small>{entry.voided ? "Annullata da Smarmellata · rimborso effettuato" : entry.is_winner === true ? `Vincita ${entry.payout} pt` : entry.is_winner === false ? "Non vincente" : "In attesa"}</small>
                             </div>
                           ))}
                         </details>
