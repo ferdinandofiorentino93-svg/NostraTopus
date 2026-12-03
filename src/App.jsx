@@ -189,18 +189,28 @@ function App() {
       return;
     }
     try {
-      const { error } = await supabase.from("questions").insert({
+      const { data: createdQuestion, error } = await supabase.from("questions").insert({
         title: questionForm.title.trim(),
         description: questionForm.description.trim() || null,
         question_type: questionForm.question_type,
         options,
-        correct_option: questionForm.question_type === "choice" ? questionForm.correct_option : null,
         points_correct: Number(questionForm.points_correct),
         closes_at: questionForm.closes_at ? new Date(questionForm.closes_at).toISOString() : null,
-        published: questionForm.published,
+        published: false,
         created_by: session.user.id
-      });
+      }).select("id").single();
       if (error) throw error;
+      if (questionForm.question_type === "choice") {
+        const { error: solutionError } = await supabase.from("question_solutions").insert({
+          question_id: createdQuestion.id,
+          correct_answer: questionForm.correct_option
+        });
+        if (solutionError) throw solutionError;
+      }
+      const { error: publishError } = await supabase.from("questions")
+        .update({ published: questionForm.published })
+        .eq("id", createdQuestion.id);
+      if (publishError) throw publishError;
       setQuestionForm(emptyQuestion);
       setNotice("Domanda creata.");
       await loadData();
