@@ -248,9 +248,10 @@ function App() {
       setNotice("Inserisci un punteggio intero.");
       return;
     }
-    const { error } = await supabase.from("answers")
-      .update({ awarded_points: value, graded_at: new Date().toISOString() })
-      .eq("id", answerId);
+    const { error } = await supabase.rpc("grade_open_answer", {
+      p_answer_id: answerId,
+      p_points: value
+    });
     if (error) setNotice(error.message);
     else {
       setNotice("Punteggio assegnato.");
