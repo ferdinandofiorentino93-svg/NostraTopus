@@ -321,10 +321,10 @@ function App() {
     return (
       <main className="auth-page">
         <div className="auth-card">
-          <div className="brand-mark">N</div>
-          <p className="eyebrow">IL GIOCO DELLE PREVISIONI</p>
-          <h1>Nostra Top</h1>
-          <p className="muted">Le tue idee sul mondo diventano punti. Sfida i tuoi amici.</p>
+          <div className="brand-mark auth-sigil">☾</div>
+          <p className="eyebrow">IL LIBRO DELLE PREVISIONI</p>
+          <h1>NostraTopus</h1>
+          <p className="muted">Misura la tua aura, sfida i topoloni. Le stelle sono il campo da gioco.</p>
           <div className="auth-tabs">
             <button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>Accedi</button>
             <button className={authMode === "signup" ? "active" : ""} onClick={() => setAuthMode("signup")}>Registrati</button>
@@ -400,8 +400,8 @@ function App() {
     <div className="app-shell">
       <header className="topbar dashboard-topbar">
         <a className="brand dashboard-brand" href="#home" onClick={() => setTab("home")}>
-          <span className="brand-mark dashboard-mark">NT</span>
-          <span><strong>Nostra Top</strong><small>La lega delle previsioni</small></span>
+          <span className="brand-mark dashboard-mark">☾</span>
+          <span><strong>NostraTopus</strong><small>La lega dei pronostici</small></span>
         </a>
         <div className="user-area">
           <span className="user-pill">{profile?.username || session.user.email} {profile?.role === "admin" && <b>ADMIN</b>}</span>
@@ -414,19 +414,19 @@ function App() {
           <div className="hero-glow hero-glow-one" />
           <div className="hero-glow hero-glow-two" />
           <div className="hero-copy">
-            <p className="hero-kicker"><span className="live-dot" /> IL CAMPIONATO È APERTO</p>
-            <h1>Nostra <span>Top</span></h1>
+            <p className="hero-kicker"><span className="live-dot" /> IL PORTALE È APERTO</p>
+            <h1>Nostra<span>Topus</span></h1>
             <p className="hero-subtitle">Misura la tua aura, sfida i topoloni.</p>
-            <p className="hero-description">Le tue previsioni. Il tuo intuito. La scalata al podio.</p>
+            <p className="hero-description">Interpreta i segni. Lancia il tuo pronostico. Conquista il tuo destino.</p>
           </div>
           <div className="hero-stamp" aria-hidden="true">
-            <span className="stamp-orbit">✦</span>
-            <strong>TOP</strong>
-            <small>AURA LEAGUE</small>
+            <span className="stamp-orbit">✧</span>
+            <strong>☾</strong>
+            <small>IL SIGILLO</small>
           </div>
           <div className="hero-bottom-line">
-            <span>STAGIONE 01</span>
-            <span>NESSUNA PREVISIONE È TROPPO GRANDE</span>
+            <span>ARCANI • PRONOSTICI • AURA</span>
+            <span>LE STELLE OSSERVANO</span>
           </div>
         </section>
 
@@ -679,7 +679,7 @@ function App() {
           </section>
         )}
       </main>
-      <footer className="dashboard-footer">NOSTRA TOP <span>✦</span> MISURA LA TUA AURA</footer>
+      <footer className="dashboard-footer">NOSTRATOPUS <span>☽</span> MISURA LA TUA AURA</footer>
     </div>
   );
 }
