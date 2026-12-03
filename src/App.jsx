@@ -88,15 +88,25 @@ function App() {
       setLeaderboard(boardRes.data || []);
 
       if (userProfile?.role === "admin") {
-        const [reviewRes, peopleRes] = await Promise.all([
+        const [reviewRes, peopleRes, questionRes] = await Promise.all([
           supabase.from("answers")
-            .select("id,user_id,question_id,answer_choice,answer_text,awarded_points,graded_at,profiles(username),questions(title,question_type)")
+            .select("*")
             .order("submitted_at", { ascending: false }),
-          supabase.from("profiles").select("id,username").order("username")
+          supabase.from("profiles").select("id,username").order("username"),
+          supabase.from("questions").select("id,title,question_type")
         ]);
         if (reviewRes.error) throw reviewRes.error;
         if (peopleRes.error) throw peopleRes.error;
-        setAdminAnswers(reviewRes.data || []);
+        if (questionRes.error) throw questionRes.error;
+
+        // answers.user_id references auth.users, not profiles, so resolve labels separately.
+        const peopleById = new Map((peopleRes.data || []).map((person) => [person.id, person]));
+        const questionsById = new Map((questionRes.data || []).map((question) => [question.id, question]));
+        setAdminAnswers((reviewRes.data || []).map((answer) => ({
+          ...answer,
+          profiles: { username: peopleById.get(answer.user_id)?.username || "Giocatore" },
+          questions: questionsById.get(answer.question_id) || null
+        })));
         setProfiles(peopleRes.data || []);
       }
     } catch (error) {
