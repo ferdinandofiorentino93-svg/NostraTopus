@@ -544,7 +544,7 @@ function App() {
       <div className="leaderboard-table-wrap">
         <table className="leaderboard-table">
           <thead>
-            <tr><th>#</th><th>Topolone</th><th>Aura</th><th>Valutazioni</th></tr>
+            <tr><th>#</th><th>Topolone</th><th>Punti totali</th><th>Valutazioni</th></tr>
           </thead>
           <tbody>
             {leaderboard.map((row, index) => (
@@ -618,7 +618,7 @@ function App() {
           </div>
           <div className="stat-tile">
             <span className="stat-icon">✧</span>
-            <div><small>La tua aura</small><strong>{myStanding?.total_points ?? 0} <em>pt</em></strong></div>
+            <div><small>Il tuo totale</small><strong>{myStanding?.total_points ?? 0} <em>pt</em></strong></div>
           </div>
           <div className="stat-tile">
             <span className="stat-icon">◎</span>
@@ -767,7 +767,7 @@ function App() {
                 <div>
                   <p className="section-kicker">CHI COMANDA NELLA LEGA?</p>
                   <h2>Classifica generale</h2>
-                  <p className="section-hint">L'aura si conquista previsione dopo previsione.</p>
+                  <p className="section-hint">Totale = punti delle risposte + punti scommessa. Le puntate ancora aperte restano conteggiate.</p>
                 </div>
                 <span className="section-symbol ranking-symbol">♛</span>
               </div>
@@ -970,7 +970,7 @@ function App() {
               <div>
                 <p className="section-kicker">IL PODIO DEI TOPOLONI</p>
                 <h2>Classifica generale</h2>
-                <p className="section-hint">Chi ha più aura? La classifica non mente.</p>
+                <p className="section-hint">La classifica somma punti delle risposte e punti scommessa.</p>
               </div>
               <button className="ghost refresh-button" onClick={loadData}>↻ Aggiorna</button>
             </div>
