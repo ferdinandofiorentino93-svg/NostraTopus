@@ -22,7 +22,7 @@ function formatDate(value) {
 function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [tab, setTab] = useState("questions");
+  const [tab, setTab] = useState("home");
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
   const [adminAnswers, setAdminAnswers] = useState([]);
@@ -158,7 +158,7 @@ function App() {
 
   async function signOut() {
     await supabase.auth.signOut();
-    setTab("questions");
+    setTab("home");
   }
 
   async function submitAnswer(question) {
@@ -323,7 +323,7 @@ function App() {
         <div className="auth-card">
           <div className="brand-mark">N</div>
           <p className="eyebrow">IL GIOCO DELLE PREVISIONI</p>
-          <h1>NostraTopus</h1>
+          <h1>Nostra Top</h1>
           <p className="muted">Le tue idee sul mondo diventano punti. Sfida i tuoi amici.</p>
           <div className="auth-tabs">
             <button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>Accedi</button>
@@ -350,13 +350,58 @@ function App() {
   }
 
   const myAnswers = Object.fromEntries(answers.map((answer) => [answer.question_id, answer]));
+  const dashboardQuestions = sortedQuestions.filter((question) =>
+    profile?.role === "admin" ? question.published : true
+  );
+  const unansweredQuestions = dashboardQuestions.filter((question) => !myAnswers[question.id]);
+  const answeredQuestions = dashboardQuestions.filter((question) => Boolean(myAnswers[question.id]));
+  const myRank = leaderboard.findIndex((row) => row.user_id === session.user.id);
+  const myStanding = myRank >= 0 ? leaderboard[myRank] : null;
+
+  function renderLeaderboard() {
+    return (
+      <div className="leaderboard-table-wrap">
+        <table className="leaderboard-table">
+          <thead>
+            <tr><th>#</th><th>Topolone</th><th>Aura</th><th>Valutazioni</th></tr>
+          </thead>
+          <tbody>
+            {leaderboard.map((row, index) => (
+              <tr key={row.user_id} className={row.user_id === session.user.id ? "is-me" : ""}>
+                <td>
+                  <span className={index < 3 ? `rank-medal rank-${index + 1}` : "rank-number"}>
+                    {index === 0 ? "👑" : index === 1 ? "🥈" : index === 2 ? "🥉" : index + 1}
+                  </span>
+                </td>
+                <td>
+                  <div className="leader-name">
+                    <span className="leader-avatar">{(row.username || "?").trim().charAt(0).toUpperCase()}</span>
+                    <span>{row.username}{row.user_id === session.user.id ? <small>Sei tu</small> : null}</span>
+                  </div>
+                </td>
+                <td className="aura-points">{row.total_points ?? 0} <small>pt</small></td>
+                <td>{row.graded_answers ?? 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {leaderboard.length === 0 && (
+          <div className="empty-state compact-empty">
+            <span className="empty-icon">✦</span>
+            <strong>Il podio è ancora vuoto</strong>
+            <p>La prima aura arriverà con le prime risposte valutate.</p>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#home" onClick={() => setTab("questions")}>
-          <span className="brand-mark small">N</span>
-          <span><strong>NostraTopus</strong><small>Il mondo, secondo te.</small></span>
+      <header className="topbar dashboard-topbar">
+        <a className="brand dashboard-brand" href="#home" onClick={() => setTab("home")}>
+          <span className="brand-mark dashboard-mark">NT</span>
+          <span><strong>Nostra Top</strong><small>La lega delle previsioni</small></span>
         </a>
         <div className="user-area">
           <span className="user-pill">{profile?.username || session.user.email} {profile?.role === "admin" && <b>ADMIN</b>}</span>
@@ -364,78 +409,198 @@ function App() {
         </div>
       </header>
 
-      <main className="content">
-        <section className="welcome">
-          <div>
-            <p className="eyebrow">BENVENUTO NELLA SFIDA</p>
-            <h1>Quanto conosci il mondo?</h1>
-            <p className="muted">Rispondi, fai previsioni e scala la classifica.</p>
+      <main className="content dashboard-content">
+        <section className="dashboard-hero">
+          <div className="hero-glow hero-glow-one" />
+          <div className="hero-glow hero-glow-two" />
+          <div className="hero-copy">
+            <p className="hero-kicker"><span className="live-dot" /> IL CAMPIONATO È APERTO</p>
+            <h1>Nostra <span>Top</span></h1>
+            <p className="hero-subtitle">Misura la tua aura, sfida i topoloni.</p>
+            <p className="hero-description">Le tue previsioni. Il tuo intuito. La scalata al podio.</p>
           </div>
-          <div className="score-chip"><span>La tua posizione</span><strong>{leaderboard.findIndex((r) => r.user_id === session.user.id) + 1 || "—"}°</strong></div>
+          <div className="hero-stamp" aria-hidden="true">
+            <span className="stamp-orbit">✦</span>
+            <strong>TOP</strong>
+            <small>AURA LEAGUE</small>
+          </div>
+          <div className="hero-bottom-line">
+            <span>STAGIONE 01</span>
+            <span>NESSUNA PREVISIONE È TROPPO GRANDE</span>
+          </div>
         </section>
 
-        <nav className="tabs">
-          <button className={tab === "questions" ? "selected" : ""} onClick={() => setTab("questions")}>Domande</button>
+        <section className="dashboard-stats">
+          <div className="stat-tile">
+            <span className="stat-icon">♛</span>
+            <div><small>La tua posizione</small><strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong></div>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-icon">✧</span>
+            <div><small>La tua aura</small><strong>{myStanding?.total_points ?? 0} <em>pt</em></strong></div>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-icon">◎</span>
+            <div><small>Da pronosticare</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-icon">✓</span>
+            <div><small>Previsioni inviate</small><strong>{answeredQuestions.length}</strong></div>
+          </div>
+        </section>
+
+        <nav className="tabs dashboard-tabs">
+          <button className={tab === "home" ? "selected" : ""} onClick={() => setTab("home")}>La mia area</button>
           <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
           {profile?.role === "admin" && <button className={tab === "admin" ? "selected" : ""} onClick={() => setTab("admin")}>Gestione admin</button>}
         </nav>
 
         {notice && <div className="notice banner"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
-        {loading && <p className="muted">Caricamento…</p>}
+        {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
 
-        {!loading && tab === "questions" && (
-          <section className="question-list">
-            {sortedQuestions.filter((q) => q.published || profile?.role === "admin").length === 0
-              ? <div className="empty"><h2>Ancora nessuna domanda</h2><p>Le nuove sfide appariranno qui quando l'amministratore le pubblicherà.</p></div>
-              : sortedQuestions.filter((q) => q.published || profile?.role === "admin").map((q) => {
-                const previous = myAnswers[q.id];
-                const closed = q.closes_at && new Date(q.closes_at) <= new Date();
-                const currentDraft = drafts[q.id] || {};
-                return (
-                  <article className="question-card" key={q.id}>
-                    <div className="card-meta"><span className="tag">{q.question_type === "choice" ? "RISPOSTA CHIUSA" : "RISPOSTA APERTA"}</span><span>{closed ? "Chiusa" : "Scadenza: " + formatDate(q.closes_at)}</span></div>
-                    <h2>{q.title}</h2>
-                    {q.description && <p className="muted question-description">{q.description}</p>}
-                    {q.question_type === "choice" ? (
-                      <div className="options">
-                        {(q.options || []).map((option) => (
-                          <label className="option" key={option}>
-                            <input type="radio" name={q.id} value={option}
-                              checked={(currentDraft.choice ?? previous?.answer_choice ?? "") === option}
-                              disabled={Boolean(previous) || Boolean(closed)}
-                              onChange={() => setDrafts({ ...drafts, [q.id]: { ...currentDraft, choice: option } })} />
-                            <span>{option}</span>
-                          </label>
-                        ))}
-                      </div>
-                    ) : (
-                      <textarea rows="3" placeholder="Scrivi la tua previsione…" disabled={Boolean(previous) || Boolean(closed)}
-                        value={currentDraft.text ?? previous?.answer_text ?? ""}
-                        onChange={(e) => setDrafts({ ...drafts, [q.id]: { ...currentDraft, text: e.target.value } })} />
-                    )}
-                    <div className="card-footer">
-                      <span className="muted">{q.points_correct > 0 ? "+" : ""}{q.points_correct} punti se corretta</span>
-                      {previous
-                        ? <span className="submitted">{previous.awarded_points === null ? "Risposta inviata · in attesa di valutazione" : `Valutata: ${previous.awarded_points} pt`}</span>
-                        : <button className="primary" disabled={busy || Boolean(closed)} onClick={() => submitAnswer(q)}>Invia risposta</button>}
-                    </div>
-                  </article>
-                );
-              })}
-          </section>
+        {!loading && tab === "home" && (
+          <>
+            <section className="dashboard-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">LA PROSSIMA MOSSA</p>
+                  <h2>Da pronosticare <span className="section-count">{unansweredQuestions.length}</span></h2>
+                  <p className="section-hint">Le sfide ancora aperte aspettano il tuo intuito.</p>
+                </div>
+                <span className="section-symbol pending-symbol">◎</span>
+              </div>
+
+              {unansweredQuestions.length > 0 ? (
+                <div className="prediction-grid">
+                  {unansweredQuestions.map((question) => {
+                    const closed = Boolean(question.closes_at && new Date(question.closes_at) <= new Date());
+                    const currentDraft = drafts[question.id] || {};
+                    return (
+                      <article className="prediction-card pending-card" key={question.id}>
+                        <div className="prediction-meta">
+                          <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
+                          <span className={closed ? "status-chip closed-chip" : "status-chip open-chip"}>{closed ? "SCADUTA" : "DA GIOCARE"}</span>
+                        </div>
+                        <h3>{question.title}</h3>
+                        {question.description && <p className="prediction-description">{question.description}</p>}
+                        {question.question_type === "choice" ? (
+                          <div className="prediction-options">
+                            {(question.options || []).map((option, index) => (
+                              <label className={`prediction-option ${currentDraft.choice === option ? "chosen" : ""}`} key={option}>
+                                <input
+                                  type="radio"
+                                  name={question.id}
+                                  value={option}
+                                  checked={(currentDraft.choice || "") === option}
+                                  disabled={closed || busy}
+                                  onChange={() => setDrafts({ ...drafts, [question.id]: { ...currentDraft, choice: option } })}
+                                />
+                                <span className="option-letter">{String.fromCharCode(65 + index)}</span>
+                                <span>{option}</span>
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <textarea
+                            className="prediction-textarea"
+                            rows="3"
+                            placeholder="Scrivi la tua previsione…"
+                            disabled={closed || busy}
+                            value={currentDraft.text || ""}
+                            onChange={(event) => setDrafts({ ...drafts, [question.id]: { ...currentDraft, text: event.target.value } })}
+                          />
+                        )}
+                        <div className="prediction-footer">
+                          <span className="reward-label">✦ {question.points_correct > 0 ? "+" : ""}{question.points_correct} aura</span>
+                          <span className="deadline-label">{closed ? "Tempo scaduto" : formatDate(question.closes_at)}</span>
+                        </div>
+                        <button className="primary prediction-submit" disabled={busy || closed} onClick={() => submitAnswer(question)}>
+                          {closed ? "Sfida terminata" : "Blocca il pronostico"} <span>↗</span>
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <span className="empty-icon">✦</span>
+                  <strong>Sei in pari con le previsioni!</strong>
+                  <p>Quando arriveranno nuove sfide, le troverai qui.</p>
+                </div>
+              )}
+            </section>
+
+            <section className="dashboard-section answered-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">IL TUO STORICO</p>
+                  <h2>Le tue previsioni <span className="section-count">{answeredQuestions.length}</span></h2>
+                  <p className="section-hint">Ecco cosa hai pronosticato finora.</p>
+                </div>
+                <span className="section-symbol answered-symbol">✓</span>
+              </div>
+
+              {answeredQuestions.length > 0 ? (
+                <div className="answered-list">
+                  {answeredQuestions.map((question) => {
+                    const answer = myAnswers[question.id];
+                    const graded = answer.awarded_points !== null && answer.awarded_points !== undefined;
+                    const answerValue = question.question_type === "choice" ? answer.answer_choice : answer.answer_text;
+                    return (
+                      <article className="answered-card" key={question.id}>
+                        <div className="answered-main">
+                          <div className="answered-labels">
+                            <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
+                            <span className={graded ? "status-chip graded-chip" : "status-chip waiting-chip"}>{graded ? "VALUTATA" : "IN ATTESA"}</span>
+                          </div>
+                          <h3>{question.title}</h3>
+                          <div className="my-answer">
+                            <span>LA TUA RISPOSTA</span>
+                            <strong>{answerValue || "Risposta non disponibile"}</strong>
+                          </div>
+                        </div>
+                        <div className={`answer-score ${graded ? "score-ready" : "score-waiting"}`}>
+                          <small>{graded ? "PUNTEGGIO" : "ESITO NON ANCORA NOTO"}</small>
+                          <strong>{graded ? `${answer.awarded_points > 0 ? "+" : ""}${answer.awarded_points} pt` : "—"}</strong>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <span className="empty-icon">◌</span>
+                  <strong>Ancora nessun pronostico inviato</strong>
+                  <p>Scegli una sfida qui sopra e lascia il tuo segno.</p>
+                </div>
+              )}
+            </section>
+
+            <section className="dashboard-section leaderboard-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">CHI COMANDA NELLA LEGA?</p>
+                  <h2>Classifica generale</h2>
+                  <p className="section-hint">L'aura si conquista previsione dopo previsione.</p>
+                </div>
+                <span className="section-symbol ranking-symbol">♛</span>
+              </div>
+              {renderLeaderboard()}
+            </section>
+          </>
         )}
 
         {!loading && tab === "ranking" && (
-          <section className="panel">
-            <div className="section-heading"><div><p className="eyebrow">IL PODIO</p><h2>Classifica generale</h2></div><button className="ghost" onClick={loadData}>Aggiorna</button></div>
-            <div className="table-wrap">
-              <table><thead><tr><th>Pos.</th><th>Giocatore</th><th>Punti</th><th>Risposte valutate</th></tr></thead>
-                <tbody>{leaderboard.map((row, index) => <tr key={row.user_id} className={row.user_id === session.user.id ? "me" : ""}>
-                  <td>{index + 1}</td><td>{row.username}{row.user_id === session.user.id ? " (tu)" : ""}</td><td className="points">{row.total_points}</td><td>{row.graded_answers}</td>
-                </tr>)}</tbody>
-              </table>
-              {leaderboard.length === 0 && <p className="muted">La classifica comparirà quando saranno assegnati i primi punti.</p>}
+          <section className="dashboard-section leaderboard-section ranking-page">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">IL PODIO DEI TOPOLONI</p>
+                <h2>Classifica generale</h2>
+                <p className="section-hint">Chi ha più aura? La classifica non mente.</p>
+              </div>
+              <button className="ghost refresh-button" onClick={loadData}>↻ Aggiorna</button>
             </div>
+            {renderLeaderboard()}
           </section>
         )}
 
@@ -514,7 +679,7 @@ function App() {
           </section>
         )}
       </main>
-      <footer> NostraTopus <span>·</span> Una sfida tra amici </footer>
+      <footer className="dashboard-footer">NOSTRA TOP <span>✦</span> MISURA LA TUA AURA</footer>
     </div>
   );
 }
