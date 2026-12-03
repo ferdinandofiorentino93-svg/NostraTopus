@@ -401,7 +401,7 @@ function App() {
       <header className="topbar dashboard-topbar">
         <a className="brand dashboard-brand" href="#home" onClick={() => setTab("home")}>
           <span className="brand-mark dashboard-mark">☾</span>
-          <span><strong>NostraTopus</strong><small>La lega dei pronostici</small></span>
+          <span><strong>NostraTopus</strong><small>Il Circolo delle previsioni</small></span>
         </a>
         <div className="user-area">
           <span className="user-pill">{profile?.username || session.user.email} {profile?.role === "admin" && <b>ADMIN</b>}</span>
@@ -417,7 +417,7 @@ function App() {
             <p className="hero-kicker"><span className="live-dot" /> IL PORTALE È APERTO</p>
             <h1>Nostra<span>Topus</span></h1>
             <p className="hero-subtitle">Misura la tua aura, sfida i topoloni.</p>
-            <p className="hero-description">Interpreta i segni. Lancia il tuo pronostico. Conquista il tuo destino.</p>
+            <p className="hero-description">Decifra gli astri. Lancia il tuo pronostico. Conquista il tuo destino.</p>
           </div>
           <div className="hero-stamp" aria-hidden="true">
             <span className="stamp-orbit">✧</span>
