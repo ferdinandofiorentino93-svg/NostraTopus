@@ -1783,3 +1783,76 @@ input:focus, textarea:focus, select:focus {
   .bet-admin-title { flex-direction: column; }
   .bet-stake-row { grid-template-columns: 1fr auto; }
 }
+
+
+/* ─── Strumentopoli e Laboratorio dei Topoloni ─── */
+.ability-page { min-height: 45vh; }
+.ability-wallet {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+  padding: 15px 18px;
+  border: 1px solid rgba(214,184,117,.28);
+  border-radius: 15px;
+  background: linear-gradient(120deg, rgba(91,65,123,.22), rgba(32,25,48,.66));
+}
+.ability-wallet span { color: #b6a8ce; font-size: .64rem; font-weight: 900; letter-spacing: .14em; }
+.ability-wallet strong { color: var(--nt-gold-bright); font-size: 1.3rem; }
+.ability-grid, .ability-lab-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+.ability-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid rgba(214,184,117,.23);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(166,132,223,.12), transparent 12rem),
+    linear-gradient(145deg, rgba(30,22,47,.96), rgba(14,12,25,.97));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 13px 35px rgba(0,0,0,.14);
+}
+.ability-card h3 { margin: 13px 0 8px; color: #f3eaff; font-family: Georgia, "Times New Roman", serif; font-size: 1.35rem; }
+.ability-card p { color: #b4a9c8; font-size: .84rem; line-height: 1.6; margin-bottom: 15px; }
+.ability-card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ability-price { color: var(--nt-gold-bright); font-size: .9rem; white-space: nowrap; }
+.ability-owned {
+  display: inline-block;
+  margin: 0 0 12px;
+  color: #a9e3cb;
+  font-size: .73rem;
+  font-weight: 750;
+}
+.ability-target-select { margin-top: 15px; }
+.ability-active-note {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  padding: 12px;
+  border-left: 2px solid var(--nt-gold);
+  border-radius: 0 10px 10px 0;
+  background: rgba(214,184,117,.08);
+  color: #e7d8b8;
+  font-size: .82rem;
+}
+.ability-active-note small { color: #a99dbf; }
+.lab-ability-card .prediction-submit { margin-top: 14px; }
+.stalking-results { margin-top: 26px; }
+.stalking-answer-list { display: grid; gap: 10px; }
+.stalking-answer-card {
+  padding: 14px 16px;
+  border: 1px solid rgba(170,145,245,.22);
+  border-radius: 13px;
+  background: rgba(24,17,43,.72);
+}
+.stalking-answer-card strong { display: block; color: #eee7ff; font-size: .91rem; }
+.stalking-answer-card p { margin: 8px 0; color: #c9c0da; line-height: 1.5; overflow-wrap: anywhere; }
+.stalking-answer-card small { color: #a99dbf; font-size: .68rem; }
+@media (max-width: 680px) {
+  .ability-grid, .ability-lab-list { grid-template-columns: 1fr; }
+  .ability-card { padding: 16px; }
+  .ability-wallet { padding: 13px 14px; }
+}
