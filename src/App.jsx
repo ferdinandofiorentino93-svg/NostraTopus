@@ -36,6 +36,17 @@ function App() {
   const [questionForm, setQuestionForm] = useState(emptyQuestion);
   const [bonusForm, setBonusForm] = useState({ user_id: "", points: 1, note: "" });
   const [gradeDrafts, setGradeDrafts] = useState({});
+  const [bettingQuestions, setBettingQuestions] = useState([]);
+  const [betEntries, setBetEntries] = useState([]);
+  const [betWalletBalance, setBetWalletBalance] = useState(0);
+  const [betTransactions, setBetTransactions] = useState([]);
+  const [adminBetEntries, setAdminBetEntries] = useState([]);
+  const [betDrafts, setBetDrafts] = useState({});
+  const [bettingForm, setBettingForm] = useState({
+    title: "", description: "", question_type: "choice", options: "", closes_at: ""
+  });
+  const [betWinnerDrafts, setBetWinnerDrafts] = useState({});
+  const [betResultDrafts, setBetResultDrafts] = useState({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -60,6 +71,11 @@ function App() {
       setAdminAnswers([]);
       setLeaderboard([]);
       setProfiles([]);
+      setBettingQuestions([]);
+      setBetEntries([]);
+      setBetWalletBalance(0);
+      setBetTransactions([]);
+      setAdminBetEntries([]);
       setLoading(false);
       return;
     }
@@ -76,31 +92,45 @@ function App() {
       if (profileError) throw profileError;
       setProfile(userProfile);
 
-      const [qRes, aRes, boardRes] = await Promise.all([
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
-        supabase.from("leaderboard").select("*").order("total_points", { ascending: false })
+        supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
+        supabase.from("betting_questions").select("*").order("created_at", { ascending: false }),
+        supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }),
+        supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
+        supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30)
       ]);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
       if (boardRes.error) throw boardRes.error;
+      if (betsRes.error) throw betsRes.error;
+      if (myBetEntriesRes.error) throw myBetEntriesRes.error;
+      if (walletRes.error) throw walletRes.error;
+      if (transactionsRes.error) throw transactionsRes.error;
       setQuestions(qRes.data || []);
       setAnswers(aRes.data || []);
       setLeaderboard(boardRes.data || []);
+      setBettingQuestions(betsRes.data || []);
+      setBetEntries(myBetEntriesRes.data || []);
+      setBetWalletBalance(walletRes.data?.balance ?? 0);
+      setBetTransactions(transactionsRes.data || []);
 
       if (userProfile?.role === "admin") {
-        const [reviewRes, peopleRes, questionRes, solutionRes] = await Promise.all([
+        const [reviewRes, peopleRes, questionRes, solutionRes, allBetEntriesRes] = await Promise.all([
           supabase.from("answers")
             .select("*")
             .order("submitted_at", { ascending: false }),
           supabase.from("profiles").select("id,username").order("username"),
           supabase.from("questions").select("id,title,question_type,options"),
-          supabase.from("question_solutions").select("question_id,correct_answer")
+          supabase.from("question_solutions").select("question_id,correct_answer"),
+          supabase.from("betting_entries").select("*").order("submitted_at", { ascending: false })
         ]);
         if (reviewRes.error) throw reviewRes.error;
         if (peopleRes.error) throw peopleRes.error;
         if (questionRes.error) throw questionRes.error;
         if (solutionRes.error) throw solutionRes.error;
+        if (allBetEntriesRes.error) throw allBetEntriesRes.error;
 
         // answers.user_id references auth.users, not profiles, so resolve labels separately.
         const peopleById = new Map((peopleRes.data || []).map((person) => [person.id, person]));
@@ -117,6 +147,14 @@ function App() {
         setSolutions(solutionMap);
         setSolutionDrafts((current) => ({ ...solutionMap, ...current }));
         setProfiles(peopleRes.data || []);
+        const betQuestionsById = new Map((betsRes.data || []).map((bet) => [bet.id, bet]));
+        setAdminBetEntries((allBetEntriesRes.data || []).map((entry) => ({
+          ...entry,
+          username: peopleById.get(entry.user_id)?.username || "Giocatore",
+          bet_title: betQuestionsById.get(entry.bet_id)?.title || "Scommessa"
+        })));
+      } else {
+        setAdminBetEntries([]);
       }
     } catch (error) {
       setNotice(error.message || "Errore durante il caricamento dei dati.");
@@ -309,6 +347,149 @@ function App() {
     }
   }
 
+  async function placeWager(bet) {
+    const draft = betDrafts[bet.id] || {};
+    const stake = Number(draft.stake);
+    const answerChoice = bet.question_type === "choice" ? (draft.choice || null) : null;
+    const answerText = bet.question_type === "open" ? (draft.text || "").trim() : null;
+    if (!Number.isInteger(stake) || stake < 1) {
+      setNotice("Inserisci una puntata di almeno 1 punto.");
+      return;
+    }
+    if (stake > betWalletBalance) {
+      setNotice("Non hai abbastanza punti nel portafoglio.");
+      return;
+    }
+    if (bet.question_type === "choice" && !answerChoice) {
+      setNotice("Seleziona l'esito su cui vuoi puntare.");
+      return;
+    }
+    if (bet.question_type === "open" && !answerText) {
+      setNotice("Scrivi la tua previsione prima di puntare.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("place_bet", {
+        p_bet_id: bet.id,
+        p_stake: stake,
+        p_answer_choice: answerChoice,
+        p_answer_text: answerText
+      });
+      if (error) throw error;
+      setNotice("Puntata registrata. I punti sono stati scalati dal tuo portafoglio.");
+      setBetDrafts({ ...betDrafts, [bet.id]: { stake: "", choice: "", text: "" } });
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile registrare la puntata.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createBet(event) {
+    event.preventDefault();
+    const options = bettingForm.question_type === "choice"
+      ? bettingForm.options.split("\n").map((item) => item.trim()).filter(Boolean)
+      : [];
+    if (!bettingForm.title.trim()) {
+      setNotice("Inserisci il testo della scommessa.");
+      return;
+    }
+    if (bettingForm.question_type === "choice" && options.length < 2) {
+      setNotice("Inserisci almeno due opzioni.");
+      return;
+    }
+    if (!bettingForm.closes_at || new Date(bettingForm.closes_at) <= new Date()) {
+      setNotice("Imposta una data di chiusura futura.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.from("betting_questions").insert({
+        created_by: session.user.id,
+        title: bettingForm.title.trim(),
+        description: bettingForm.description.trim() || null,
+        question_type: bettingForm.question_type,
+        options,
+        closes_at: new Date(bettingForm.closes_at).toISOString(),
+        status: "open"
+      });
+      if (error) throw error;
+      setBettingForm({ title: "", description: "", question_type: "choice", options: "", closes_at: "" });
+      setNotice("Nuova scommessa pubblicata!");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile creare la scommessa.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resolveChoiceBet(bet) {
+    const winningOption = betResultDrafts[bet.id];
+    if (!winningOption) {
+      setNotice("Seleziona l'esito vincente.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("resolve_closed_bet", {
+        p_bet_id: bet.id,
+        p_winning_option: winningOption
+      });
+      if (error) throw error;
+      setNotice("Scommessa risolta: il montepremi è stato distribuito ai vincitori.");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resolveOpenBet(bet) {
+    const winnerIds = betWinnerDrafts[bet.id] || [];
+    if (winnerIds.length === 0) {
+      setNotice("Seleziona almeno una risposta vincente.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("resolve_open_bet", {
+        p_bet_id: bet.id,
+        p_winning_entry_ids: winnerIds
+      });
+      if (error) throw error;
+      setNotice("Scommessa aperta risolta: montepremi distribuito ai vincitori selezionati.");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelBet(bet) {
+    if (!window.confirm("Annullare questa scommessa e restituire tutte le puntate ai partecipanti?")) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("cancel_bet", { p_bet_id: bet.id });
+      if (error) throw error;
+      setNotice("Scommessa annullata: tutte le puntate sono state rimborsate.");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile annullare la scommessa.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const sortedQuestions = useMemo(() => questions.filter((q) =>
     profile?.role === "admin" || q.published
   ), [questions, profile]);
@@ -447,10 +628,15 @@ function App() {
             <span className="stat-icon">✓</span>
             <div><small>Previsioni inviate</small><strong>{answeredQuestions.length}</strong></div>
           </div>
+          <div className="stat-tile betting-wallet-stat">
+            <span className="stat-icon">♙</span>
+            <div><small>Punti scommessa</small><strong>{betWalletBalance} <em>pt</em></strong></div>
+          </div>
         </section>
 
         <nav className="tabs dashboard-tabs">
           <button className={tab === "home" ? "selected" : ""} onClick={() => setTab("home")}>La mia area</button>
+          <button className={tab === "bets" ? "selected" : ""} onClick={() => setTab("bets")}>Scommesse</button>
           <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
           {profile?.role === "admin" && <button className={tab === "admin" ? "selected" : ""} onClick={() => setTab("admin")}>Gestione admin</button>}
         </nav>
@@ -590,6 +776,192 @@ function App() {
           </>
         )}
 
+        {!loading && tab === "bets" && (
+          <section className="dashboard-section betting-page">
+            <div className="betting-heading">
+              <div>
+                <p className="section-kicker">IL TAVOLO DEL DESTINO</p>
+                <h2>Scommesse</h2>
+                <p className="section-hint">Metti in gioco i tuoi punti. La sorte premia chi ci vede lungo.</p>
+              </div>
+              <div className="bet-wallet-card">
+                <span>IL TUO PORTAFOGLIO</span>
+                <strong>{betWalletBalance} <small>pt</small></strong>
+                <em>punti disponibili</em>
+              </div>
+            </div>
+
+            <div className="betting-rules">
+              <strong>Come funziona</strong>
+              <span>Ogni iscritto parte con 20 punti scommessa. Scegli la previsione e la puntata: i punti vengono scalati subito. Quando l'Admin dichiara il risultato, il montepremi viene diviso tra chi ha vinto, in proporzione alla puntata.</span>
+            </div>
+
+            <section className="dashboard-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">IL BANCO È APERTO</p>
+                  <h2>Scommesse disponibili <span className="section-count">{bettingQuestions.filter((bet) => bet.status === "open" && new Date(bet.closes_at) > new Date()).length}</span></h2>
+                  <p className="section-hint">Una sola puntata per persona su ogni proposta.</p>
+                </div>
+                <span className="section-symbol betting-symbol">♙</span>
+              </div>
+              <div className="betting-grid">
+                {bettingQuestions.filter((bet) => bet.status === "open" && new Date(bet.closes_at) > new Date()).map((bet) => {
+                  const existing = betEntries.find((entry) => entry.bet_id === bet.id);
+                  const draft = betDrafts[bet.id] || { stake: "1", choice: "", text: "" };
+                  return (
+                    <article className="bet-card" key={bet.id}>
+                      <div className="bet-card-top">
+                        <span className="prediction-type">{bet.question_type === "choice" ? "SCOMMESSA A SCELTA" : "SCOMMESSA APERTA"}</span>
+                        <span className="status-chip open-chip">APERTA</span>
+                      </div>
+                      <h3>{bet.title}</h3>
+                      {bet.description && <p className="prediction-description">{bet.description}</p>}
+                      {existing ? (
+                        <div className="bet-already-placed">
+                          <span className="status-chip waiting-chip">PUNTATA BLOCCATA</span>
+                          <p>Hai puntato <strong>{existing.stake} pt</strong> su:</p>
+                          <strong>{existing.answer_choice || existing.answer_text}</strong>
+                          <small>Attendi la chiusura e la decisione dell'Admin.</small>
+                        </div>
+                      ) : (
+                        <>
+                          {bet.question_type === "choice" ? (
+                            <div className="prediction-options">
+                              {(bet.options || []).map((option, index) => (
+                                <label className={`prediction-option ${draft.choice === option ? "chosen" : ""}`} key={option}>
+                                  <input
+                                    type="radio"
+                                    name={`bet-${bet.id}`}
+                                    checked={draft.choice === option}
+                                    disabled={busy}
+                                    onChange={() => setBetDrafts({ ...betDrafts, [bet.id]: { ...draft, choice: option } })}
+                                  />
+                                  <span className="option-letter">{String.fromCharCode(65 + index)}</span>
+                                  <span>{option}</span>
+                                </label>
+                              ))}
+                            </div>
+                          ) : (
+                            <label className="bet-answer-label">La tua previsione
+                              <textarea
+                                className="prediction-textarea"
+                                rows="3"
+                                value={draft.text}
+                                disabled={busy}
+                                placeholder="Scrivi la tua risposta…"
+                                onChange={(event) => setBetDrafts({ ...betDrafts, [bet.id]: { ...draft, text: event.target.value } })}
+                              />
+                            </label>
+                          )}
+                          <div className="bet-stake-row">
+                            <label>Punti da puntare
+                              <input
+                                type="number"
+                                min="1"
+                                max={betWalletBalance}
+                                step="1"
+                                value={draft.stake}
+                                disabled={busy || betWalletBalance < 1}
+                                onChange={(event) => setBetDrafts({ ...betDrafts, [bet.id]: { ...draft, stake: event.target.value } })}
+                              />
+                            </label>
+                            <div className="stake-available"><small>Disponibili</small><strong>{betWalletBalance} pt</strong></div>
+                          </div>
+                          <button
+                            className="primary prediction-submit"
+                            disabled={busy || betWalletBalance < 1}
+                            onClick={() => placeWager(bet)}
+                          >
+                            Conferma la puntata <span>✦</span>
+                          </button>
+                        </>
+                      )}
+                      <div className="prediction-footer">
+                        <span className="reward-label">MONTEPREMI COMUNE</span>
+                        <span className="deadline-label">Chiude: {formatDate(bet.closes_at)}</span>
+                      </div>
+                    </article>
+                  );
+                })}
+                {bettingQuestions.filter((bet) => bet.status === "open" && new Date(bet.closes_at) > new Date()).length === 0 && (
+                  <div className="empty-state betting-empty">
+                    <span className="empty-icon">☾</span>
+                    <strong>Nessuna scommessa aperta</strong>
+                    <p>Quando l'Admin proporrà una nuova sfida, la troverai qui.</p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="dashboard-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">IL TUO REGISTRO</p>
+                  <h2>Le tue scommesse <span className="section-count">{betEntries.length}</span></h2>
+                  <p className="section-hint">Puntate, esiti e ricompense ottenute.</p>
+                </div>
+                <span className="section-symbol answered-symbol">✧</span>
+              </div>
+              <div className="bet-history-list">
+                {betEntries.map((entry) => {
+                  const bet = bettingQuestions.find((item) => item.id === entry.bet_id);
+                  const resolved = bet?.status === "resolved";
+                  const cancelled = bet?.status === "cancelled";
+                  return (
+                    <article className="bet-history-card" key={entry.id}>
+                      <div className="bet-history-main">
+                        <span className={`status-chip ${cancelled ? "waiting-chip" : resolved ? (entry.is_winner ? "graded-chip" : "closed-chip") : "waiting-chip"}`}>
+                          {cancelled ? "RIMBORSATA" : resolved ? (entry.is_winner ? "VINCENTE" : "NON VINCENTE") : (bet && new Date(bet.closes_at) <= new Date() ? "IN ATTESA DI ESITO" : "PUNTATA ATTIVA")}
+                        </span>
+                        <h3>{bet?.title || "Scommessa"}</h3>
+                        <p>La tua previsione: <strong>{entry.answer_choice || entry.answer_text}</strong></p>
+                        <small>Hai puntato {entry.stake} punti</small>
+                      </div>
+                      <div className="bet-history-payout">
+                        <span>{cancelled ? "RIMBORSO" : resolved ? "PAGAMENTO" : "POTENZIALE"}</span>
+                        <strong>{cancelled ? `+${entry.payout} pt` : resolved ? `+${entry.payout} pt` : "—"}</strong>
+                      </div>
+                    </article>
+                  );
+                })}
+                {betEntries.length === 0 && (
+                  <div className="empty-state">
+                    <span className="empty-icon">◇</span>
+                    <strong>Non hai ancora scommesso</strong>
+                    <p>Le tue prime puntate appariranno qui.</p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="dashboard-section bet-ledger-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">TRACCE DEL PORTAFOGLIO</p>
+                  <h2>Movimenti dei punti</h2>
+                  <p className="section-hint">Ogni credito e ogni puntata restano registrati.</p>
+                </div>
+              </div>
+              <div className="bet-transactions">
+                {betTransactions.map((transaction) => (
+                  <div className="bet-transaction" key={transaction.id}>
+                    <span className="transaction-icon">{transaction.amount > 0 ? "✦" : "↘"}</span>
+                    <div className="transaction-copy">
+                      <strong>{transaction.note}</strong>
+                      <small>{formatDate(transaction.created_at)}</small>
+                    </div>
+                    <b className={transaction.amount > 0 ? "transaction-positive" : "transaction-negative"}>
+                      {transaction.amount > 0 ? "+" : ""}{transaction.amount} pt
+                    </b>
+                  </div>
+                ))}
+                {betTransactions.length === 0 && <p className="muted">Nessun movimento registrato.</p>}
+              </div>
+            </section>
+          </section>
+        )}
+
         {!loading && tab === "ranking" && (
           <section className="dashboard-section leaderboard-section ranking-page">
             <div className="section-title-row">
@@ -675,6 +1047,116 @@ function App() {
                 <label>Motivazione<input required value={bonusForm.note} onChange={(e) => setBonusForm({ ...bonusForm, note: e.target.value })} placeholder="Es. Bonus previsione speciale" /></label>
                 <button className="primary">Registra</button>
               </form>
+            </div>
+            <div className="panel admin-betting-panel">
+              <p className="eyebrow">IL BANCO DEI TOPOLONI</p>
+              <h2>Crea una scommessa</h2>
+              <p className="muted">Ogni iscritto riceve 20 punti iniziali. Scegli se proporre una domanda a opzioni o una previsione libera.</p>
+              <form className="stack" onSubmit={createBet}>
+                <label>Domanda<input required value={bettingForm.title} onChange={(event) => setBettingForm({ ...bettingForm, title: event.target.value })} placeholder="Es. Chi vincerà il prossimo derby?" /></label>
+                <label>Descrizione (facoltativa)<textarea rows="2" value={bettingForm.description} onChange={(event) => setBettingForm({ ...bettingForm, description: event.target.value })} /></label>
+                <label>Tipo di scommessa
+                  <select value={bettingForm.question_type} onChange={(event) => setBettingForm({ ...bettingForm, question_type: event.target.value, options: "" })}>
+                    <option value="choice">Chiusa – scegli tra opzioni</option>
+                    <option value="open">Aperta – risposta libera</option>
+                  </select>
+                </label>
+                {bettingForm.question_type === "choice" && (
+                  <label>Opzioni possibili (una per riga)
+                    <textarea required rows="4" value={bettingForm.options} onChange={(event) => setBettingForm({ ...bettingForm, options: event.target.value })} placeholder={"Squadra A\nPareggio\nSquadra B"} />
+                  </label>
+                )}
+                <label>Termine ultimo per puntare
+                  <input required type="datetime-local" value={bettingForm.closes_at} onChange={(event) => setBettingForm({ ...bettingForm, closes_at: event.target.value })} />
+                </label>
+                <button className="primary" disabled={busy}>Pubblica scommessa</button>
+              </form>
+            </div>
+
+            <div className="panel admin-betting-panel">
+              <p className="eyebrow">CHIUSURA E PAGAMENTI</p>
+              <h2>Gestisci le scommesse</h2>
+              <div className="bet-admin-list">
+                {bettingQuestions.map((bet) => {
+                  const entries = adminBetEntries.filter((entry) => entry.bet_id === bet.id);
+                  const totalPool = entries.reduce((sum, entry) => sum + Number(entry.stake || 0), 0);
+                  const chosenWinners = betWinnerDrafts[bet.id] || [];
+                  const closeReached = new Date(bet.closes_at) <= new Date();
+                  return (
+                    <article className="bet-admin-card" key={bet.id}>
+                      <div className="bet-admin-title">
+                        <div>
+                          <span className="prediction-type">{bet.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
+                          <h3>{bet.title}</h3>
+                          <small>{bet.status === "resolved" ? "Risolta" : bet.status === "cancelled" ? "Annullata e rimborsata" : closeReached ? "Chiusa · pronta per l'esito" : "In corso"} · {entries.length} puntate · montepremi {totalPool} pt</small>
+                        </div>
+                        <span className={`status-chip ${bet.status === "resolved" ? "graded-chip" : bet.status === "cancelled" ? "closed-chip" : closeReached ? "waiting-chip" : "open-chip"}`}>
+                          {bet.status === "resolved" ? "RISOLTA" : bet.status === "cancelled" ? "ANNULLATA" : closeReached ? "CHIUSA" : "APERTA"}
+                        </span>
+                      </div>
+                      {bet.status === "open" && (
+                        <>
+                          {bet.question_type === "choice" ? (
+                            <div className="bet-admin-resolution">
+                              <label>Esito corretto
+                                <select value={betResultDrafts[bet.id] || ""} onChange={(event) => setBetResultDrafts({ ...betResultDrafts, [bet.id]: event.target.value })}>
+                                  <option value="">Seleziona il risultato</option>
+                                  {(bet.options || []).map((option) => <option key={option} value={option}>{option}</option>)}
+                                </select>
+                              </label>
+                              <button className="primary" disabled={busy || !closeReached || !betResultDrafts[bet.id]} onClick={() => resolveChoiceBet(bet)}>Conferma esito e paga i vincitori</button>
+                            </div>
+                          ) : (
+                            <div className="bet-admin-resolution">
+                              <p className="muted">Seleziona tutte le risposte che ritieni vincenti. Il montepremi sarà ripartito in proporzione alle puntate.</p>
+                              <div className="bet-entry-review-list">
+                                {entries.map((entry) => (
+                                  <label className="bet-entry-review" key={entry.id}>
+                                    <input
+                                      type="checkbox"
+                                      checked={chosenWinners.includes(entry.id)}
+                                      disabled={!closeReached || busy}
+                                      onChange={(event) => setBetWinnerDrafts({
+                                        ...betWinnerDrafts,
+                                        [bet.id]: event.target.checked
+                                          ? [...chosenWinners, entry.id]
+                                          : chosenWinners.filter((id) => id !== entry.id)
+                                      })}
+                                    />
+                                    <span><strong>{entry.username}</strong><small>{entry.answer_text}</small></span>
+                                    <b>{entry.stake} pt</b>
+                                  </label>
+                                ))}
+                                {entries.length === 0 && <p className="muted">Nessuna puntata ricevuta.</p>}
+                              </div>
+                              <button className="primary" disabled={busy || !closeReached || chosenWinners.length === 0} onClick={() => resolveOpenBet(bet)}>Conferma vincitori e paga il montepremi</button>
+                            </div>
+                          )}
+                          <button className="danger ghost bet-cancel-button" disabled={busy} onClick={() => cancelBet(bet)}>Annulla e rimborsa tutti</button>
+                        </>
+                      )}
+                      {bet.status === "resolved" && (
+                        <div className="bet-settled-note">
+                          Esito: <strong>{bet.winning_option || "Valutazione manuale delle risposte"}</strong>
+                        </div>
+                      )}
+                      {entries.length > 0 && (
+                        <details className="bet-admin-entries">
+                          <summary>Mostra tutte le puntate</summary>
+                          {entries.map((entry) => (
+                            <div className="bet-admin-entry" key={entry.id}>
+                              <span>{entry.username} · {entry.answer_choice || entry.answer_text}</span>
+                              <strong>{entry.stake} pt</strong>
+                              <small>{entry.is_winner === true ? `Vincita ${entry.payout} pt` : entry.is_winner === false ? "Non vincente" : "In attesa"}</small>
+                            </div>
+                          ))}
+                        </details>
+                      )}
+                    </article>
+                  );
+                })}
+                {bettingQuestions.length === 0 && <p className="muted">Non hai ancora creato scommesse.</p>}
+              </div>
             </div>
           </section>
         )}
