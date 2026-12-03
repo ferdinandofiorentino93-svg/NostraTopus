@@ -6,7 +6,6 @@ const emptyQuestion = {
   description: "",
   question_type: "choice",
   options: "",
-  correct_option: "",
   points_correct: 1,
   closes_at: "",
   published: true
@@ -29,6 +28,8 @@ function App() {
   const [adminAnswers, setAdminAnswers] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [profiles, setProfiles] = useState([]);
+  const [solutions, setSolutions] = useState({});
+  const [solutionDrafts, setSolutionDrafts] = useState({});
   const [drafts, setDrafts] = useState({});
   const [authMode, setAuthMode] = useState("login");
   const [auth, setAuth] = useState({ username: "", email: "", password: "" });
@@ -88,16 +89,18 @@ function App() {
       setLeaderboard(boardRes.data || []);
 
       if (userProfile?.role === "admin") {
-        const [reviewRes, peopleRes, questionRes] = await Promise.all([
+        const [reviewRes, peopleRes, questionRes, solutionRes] = await Promise.all([
           supabase.from("answers")
             .select("*")
             .order("submitted_at", { ascending: false }),
           supabase.from("profiles").select("id,username").order("username"),
-          supabase.from("questions").select("id,title,question_type")
+          supabase.from("questions").select("id,title,question_type,options"),
+          supabase.from("question_solutions").select("question_id,correct_answer")
         ]);
         if (reviewRes.error) throw reviewRes.error;
         if (peopleRes.error) throw peopleRes.error;
         if (questionRes.error) throw questionRes.error;
+        if (solutionRes.error) throw solutionRes.error;
 
         // answers.user_id references auth.users, not profiles, so resolve labels separately.
         const peopleById = new Map((peopleRes.data || []).map((person) => [person.id, person]));
@@ -107,6 +110,12 @@ function App() {
           profiles: { username: peopleById.get(answer.user_id)?.username || "Giocatore" },
           questions: questionsById.get(answer.question_id) || null
         })));
+        const solutionMap = Object.fromEntries((solutionRes.data || []).map((item) => [
+          item.question_id,
+          typeof item.correct_answer === "string" ? item.correct_answer : JSON.stringify(item.correct_answer)
+        ]));
+        setSolutions(solutionMap);
+        setSolutionDrafts((current) => ({ ...solutionMap, ...current }));
         setProfiles(peopleRes.data || []);
       }
     } catch (error) {
@@ -195,9 +204,8 @@ function App() {
       setBusy(false);
       return;
     }
-    if (questionForm.question_type === "choice" &&
-      (options.length < 2 || !options.includes(questionForm.correct_option))) {
-      setNotice("Inserisci almeno due opzioni e scegli una soluzione presente nell'elenco.");
+    if (questionForm.question_type === "choice" && options.length < 2) {
+      setNotice("Inserisci almeno due opzioni.");
       setBusy(false);
       return;
     }
@@ -213,13 +221,6 @@ function App() {
         created_by: session.user.id
       }).select("id").single();
       if (error) throw error;
-      if (questionForm.question_type === "choice") {
-        const { error: solutionError } = await supabase.from("question_solutions").insert({
-          question_id: createdQuestion.id,
-          correct_answer: questionForm.correct_option
-        });
-        if (solutionError) throw solutionError;
-      }
       const { error: publishError } = await supabase.from("questions")
         .update({ published: questionForm.published })
         .eq("id", createdQuestion.id);
@@ -244,15 +245,31 @@ function App() {
     }
   }
 
-  async function gradeQuestion(questionId) {
-    setBusy(true);
-    const { error } = await supabase.rpc("grade_question", { p_question_id: questionId });
-    if (error) setNotice(error.message);
-    else {
-      setNotice("Punteggi delle risposte chiuse aggiornati.");
-      await loadData();
+  async function saveSolutionAndGrade(question) {
+    const correctAnswer = solutionDrafts[question.id];
+    if (!correctAnswer || !(question.options || []).includes(correctAnswer)) {
+      setNotice("Seleziona prima l'esito corretto tra le opzioni.");
+      return;
     }
-    setBusy(false);
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error: solutionError } = await supabase.from("question_solutions").upsert({
+        question_id: question.id,
+        correct_answer: correctAnswer
+      }, { onConflict: "question_id" });
+      if (solutionError) throw solutionError;
+      const { error: gradeError } = await supabase.rpc("grade_question", {
+        p_question_id: question.id
+      });
+      if (gradeError) throw gradeError;
+      setNotice("Esito salvato: punteggi aggiornati.");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile salvare l'esito.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function gradeOpenAnswer(answerId) {
@@ -431,8 +448,8 @@ function App() {
                 <label>Dettagli (facoltativi)<textarea rows="2" value={questionForm.description} onChange={(e) => setQuestionForm({ ...questionForm, description: e.target.value })} /></label>
                 <label>Tipo di risposta<select value={questionForm.question_type} onChange={(e) => setQuestionForm({ ...questionForm, question_type: e.target.value })}><option value="choice">Chiusa – scelta multipla</option><option value="open">Aperta – testo libero</option></select></label>
                 {questionForm.question_type === "choice" && <>
-                  <label>Opzioni (una per riga)<textarea required rows="4" value={questionForm.options} onChange={(e) => setQuestionForm({ ...questionForm, options: e.target.value, correct_option: "" })} placeholder={"Opzione A\nOpzione B\nOpzione C"} /></label>
-                  <label>Risposta corretta<select required value={questionForm.correct_option} onChange={(e) => setQuestionForm({ ...questionForm, correct_option: e.target.value })}><option value="">Seleziona soluzione</option>{questionForm.options.split("\n").map((v) => v.trim()).filter(Boolean).map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+                  <label>Opzioni (una per riga)<textarea required rows="4" value={questionForm.options} onChange={(e) => setQuestionForm({ ...questionForm, options: e.target.value })} placeholder={"Opzione A\nOpzione B\nOpzione C"} /></label>
+                  <p className="muted">Non devi indicare subito la risposta corretta: potrai registrare l'esito quando sarà noto.</p>
                 </>}
                 <div className="two-cols">
                   <label>Punti risposta corretta<input type="number" step="1" value={questionForm.points_correct} onChange={(e) => setQuestionForm({ ...questionForm, points_correct: e.target.value })} /></label>
@@ -449,7 +466,20 @@ function App() {
                 {questions.map((q) => <div className="admin-row" key={q.id}>
                   <div><strong>{q.title}</strong><small>{q.published ? "Pubblicata" : "Bozza"} · {q.question_type === "choice" ? "Chiusa" : "Aperta"}</small></div>
                   <div className="row-actions">
-                    {q.question_type === "choice" && <button className="ghost" onClick={() => gradeQuestion(q.id)}>Calcola punti</button>}
+                    {q.question_type === "choice" && (
+                      <div className="solution-editor">
+                        <label>Esito corretto
+                          <select value={solutionDrafts[q.id] || ""} onChange={(e) => setSolutionDrafts({ ...solutionDrafts, [q.id]: e.target.value })}>
+                            <option value="">Da definire</option>
+                            {(q.options || []).map((option) => <option key={option} value={option}>{option}</option>)}
+                          </select>
+                        </label>
+                        <button className="primary" disabled={busy || !solutionDrafts[q.id]} onClick={() => saveSolutionAndGrade(q)}>
+                          {solutions[q.id] ? "Aggiorna esito e punti" : "Conferma esito e assegna punti"}
+                        </button>
+                        <small>{solutions[q.id] ? "Esito già registrato" : "In attesa dell'esito"}</small>
+                      </div>
+                    )}
                     <button className="danger ghost" onClick={() => removeQuestion(q.id)}>Elimina</button>
                   </div>
                 </div>)}
