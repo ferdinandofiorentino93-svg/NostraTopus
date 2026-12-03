@@ -919,8 +919,10 @@ function App() {
                         <small>Hai puntato {entry.stake} punti</small>
                       </div>
                       <div className="bet-history-payout">
-                        <span>{cancelled ? "RIMBORSO" : resolved ? "PAGAMENTO" : "POTENZIALE"}</span>
-                        <strong>{cancelled ? `+${entry.payout} pt` : resolved ? `+${entry.payout} pt` : "—"}</strong>
+                        <span>{cancelled ? "RIMBORSO" : resolved ? (entry.is_winner ? "VINCITA" : "PUNTATA PERSA") : "POTENZIALE"}</span>
+                        <strong className={resolved && !entry.is_winner && !cancelled ? "transaction-negative" : "transaction-positive"}>
+                          {cancelled ? `+${entry.payout} pt` : resolved ? (entry.is_winner ? `+${entry.payout} pt` : `-${entry.stake} pt`) : "—"}
+                        </strong>
                       </div>
                     </article>
                   );
