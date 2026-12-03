@@ -115,7 +115,10 @@ function App() {
         const { error } = await supabase.auth.signUp({
           email: auth.email,
           password: auth.password,
-          options: { data: { username: auth.username.trim() } }
+          options: {
+            data: { username: auth.username.trim() },
+            emailRedirectTo: window.location.origin + window.location.pathname
+          }
         });
         if (error) throw error;
         setNotice("Registrazione completata. Controlla la tua email per confermare l'account, se richiesto, poi accedi.");
