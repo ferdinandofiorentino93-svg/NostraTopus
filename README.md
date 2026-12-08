@@ -14,6 +14,17 @@ Piattaforma di previsioni e domande sul mondo, pensata per un gruppo privato di 
 - Bonus e penalità manuali.
 - Classifica generale calcolata dal database.
 
+## Notifiche
+
+- Il centro notifiche interno avvisa automaticamente tutti gli iscritti quando viene pubblicata una nuova scommessa o una nuova previsione.
+- Le notifiche non lette sono accessibili dalla campanella nella barra superiore.
+- Le notifiche push web sono facoltative: ogni utente può abilitarle o disabilitarle dal pannello della campanella.
+- La prima volta, l'amministratore deve aprire la campanella e selezionare **Configura notifiche push**. Le chiavi private vengono conservate in Supabase Vault; non vanno inserite nel frontend o nei Secrets di GitHub.
+- Dopo la configurazione, ogni utente può scegliere **Attiva notifiche push** sul proprio dispositivo e concedere il permesso al browser. Per riceverle su iPhone/iPad, aggiungere prima NostraTopus alla schermata Home; su Android usare un browser che supporti Web Push.
+- Le notifiche push sono inviate dalla Edge Function `nostratopus-push`; il dispatch asincrono usa `pg_net`.
+
+La notifica interna resta disponibile anche se l'utente non ha attivato le push.
+
 ## Tecnologie
 
 - React + Vite.
