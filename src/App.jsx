@@ -381,19 +381,9 @@ function App() {
     setPushBusy(true);
     setNotice("");
     try {
-      let publicKey = vapidPublicKey;
+      const publicKey = vapidPublicKey;
       if (!publicKey) {
-        const { data: config, error: configError } = await supabase
-          .from("notification_settings")
-          .select("vapid_public_key")
-          .eq("id", 1)
-          .maybeSingle();
-        if (configError) throw configError;
-        publicKey = config?.vapid_public_key || "";
-        if (publicKey) setVapidPublicKey(publicKey);
-      }
-      if (!publicKey) {
-        throw new Error("Le notifiche push non sono ancora state configurate dall’amministratore.");
+        throw new Error("L’amministratore ha configurato le push? Ricarica NostraTopus per aggiornare la chiave e riprova.");
       }
 
       const permission = await window.Notification.requestPermission();
@@ -401,11 +391,7 @@ function App() {
         throw new Error("Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni del browser.");
       }
 
-      const registration = await navigator.serviceWorker.register(
-        import.meta.env.BASE_URL + "sw.js",
-        { scope: import.meta.env.BASE_URL }
-      );
-      await navigator.serviceWorker.ready;
+      const registration = await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
