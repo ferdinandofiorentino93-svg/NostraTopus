@@ -460,7 +460,7 @@ function App() {
         p_winning_option: winningOption
       });
       if (error) throw error;
-      setNotice("Scommessa risolta: il montepremi è stato distribuito ai vincitori.");
+      setNotice("Scommessa risolta: ai vincitori sono stati accreditati il doppio della puntata più la quota del montepremi.");
       await loadData();
     } catch (error) {
       setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
@@ -483,7 +483,7 @@ function App() {
         p_winning_entry_ids: winnerIds
       });
       if (error) throw error;
-      setNotice("Scommessa aperta risolta: montepremi distribuito ai vincitori selezionati.");
+      setNotice("Scommessa aperta risolta: ai vincitori sono stati accreditati il doppio della puntata più la quota del montepremi.");
       await loadData();
     } catch (error) {
       setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
@@ -862,7 +862,7 @@ function App() {
 
             <div className="betting-rules">
               <strong>Come funziona</strong>
-              <span>Ogni iscritto parte con 20 punti scommessa. Scegli la previsione e la puntata: i punti vengono scalati subito. Quando l'Admin dichiara il risultato, il montepremi viene diviso tra chi ha vinto, in proporzione alla puntata.</span>
+              <span>Ogni iscritto parte con 20 punti scommessa. Scegli la previsione e la puntata: i punti vengono scalati subito. Se vinci, ricevi il doppio della tua puntata (la puntata restituita più un premio uguale) e, in aggiunta, una quota del montepremi complessivo. Il montepremi viene diviso tra i vincitori in proporzione alla puntata.</span>
             </div>
 
             <section className="dashboard-section">
