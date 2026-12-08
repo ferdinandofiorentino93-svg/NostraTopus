@@ -62,8 +62,28 @@ function App() {
   const [abilityTargets, setAbilityTargets] = useState({});
   const [stalkingResults, setStalkingResults] = useState(null);
   const [notice, setNotice] = useState("");
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [vapidPublicKey, setVapidPublicKey] = useState("");
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    if (["home", "bets", "store", "lab", "ranking", "admin"].includes(requestedTab)) {
+      setTab(requestedTab);
+    }
+  }, []);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js", {
+        scope: import.meta.env.BASE_URL
+      }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
+    }
+  }, []);
 
   useEffect(() => {
     if (!supabase) {
@@ -94,6 +114,10 @@ function App() {
       setUserAbilities([]);
       setSmarmellataTargets([]);
       setStalkingResults(null);
+      setNotifications([]);
+      setNotificationsOpen(false);
+      setVapidPublicKey("");
+      setPushSubscribed(false);
       setLoading(false);
       return;
     }
@@ -110,7 +134,7 @@ function App() {
       if (profileError) throw profileError;
       setProfile(userProfile);
 
-      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes] = await Promise.all([
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes, notificationsRes, pushConfigRes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
         supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
@@ -120,7 +144,9 @@ function App() {
         supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
         supabase.from("ability_catalog").select("*").order("sort_order"),
         supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false }),
-        supabase.rpc("get_smarmellata_targets")
+        supabase.rpc("get_smarmellata_targets"),
+        supabase.from("user_notifications").select("*").order("created_at", { ascending: false }).limit(40),
+        supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
       ]);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
@@ -132,6 +158,10 @@ function App() {
       if (catalogRes.error) throw catalogRes.error;
       if (abilitiesRes.error) throw abilitiesRes.error;
       if (smarmellataTargetsRes.error) throw smarmellataTargetsRes.error;
+      if (notificationsRes.error) throw notificationsRes.error;
+      if (pushConfigRes.error) throw pushConfigRes.error;
+      setNotifications(notificationsRes.data || []);
+      setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
       setQuestions(qRes.data || []);
       setAnswers(aRes.data || []);
       setLeaderboard(boardRes.data || []);
