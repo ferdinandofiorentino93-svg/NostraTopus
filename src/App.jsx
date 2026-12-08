@@ -125,6 +125,68 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
 
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase) return undefined;
+
+    const channel = supabase
+      .channel("user-notifications-" + userId)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "user_notifications",
+        filter: "user_id=eq." + userId
+      }, (payload) => {
+        const item = payload.new;
+        setNotifications((current) =>
+          current.some((notification) => notification.id === item.id)
+            ? current
+            : [item, ...current].slice(0, 40)
+        );
+        setNotice(item.title + ": " + item.body);
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setPushSubscribed(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const registration = await navigator.serviceWorker.register(
+          import.meta.env.BASE_URL + "sw.js",
+          { scope: import.meta.env.BASE_URL }
+        );
+        const subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          if (!cancelled) setPushSubscribed(false);
+          return;
+        }
+        const { data, error } = await supabase.functions.invoke("nostratopus-push", {
+          body: { action: "status", endpoint: subscription.endpoint }
+        });
+        if (error) throw error;
+        if (!cancelled) setPushSubscribed(Boolean(data?.subscribed));
+      } catch (error) {
+        console.warn("Stato delle notifiche push non disponibile:", error);
+        if (!cancelled) setPushSubscribed(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
+
   async function loadData() {
     setLoading(true);
     const userId = session?.user?.id;
@@ -254,6 +316,138 @@ function App() {
   async function signOut() {
     await supabase.auth.signOut();
     setTab("home");
+  }
+
+  async function markNotificationRead(notification) {
+    try {
+      if (!notification.read_at) {
+        const readAt = new Date().toISOString();
+        const { error } = await supabase
+          .from("user_notifications")
+          .update({ read_at: readAt })
+          .eq("id", notification.id);
+        if (error) throw error;
+        setNotifications((current) => current.map((item) =>
+          item.id === notification.id ? { ...item, read_at: readAt } : item
+        ));
+      }
+      setTab(notification.reference_type === "bet" ? "bets" : "home");
+      setNotificationsOpen(false);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile aggiornare la notifica.");
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    try {
+      const readAt = new Date().toISOString();
+      const { error } = await supabase
+        .from("user_notifications")
+        .update({ read_at: readAt })
+        .eq("user_id", session.user.id)
+        .is("read_at", null);
+      if (error) throw error;
+      setNotifications((current) => current.map((item) =>
+        item.read_at ? item : { ...item, read_at: readAt }
+      ));
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile segnare le notifiche come lette.");
+    }
+  }
+
+  async function setupPushNotifications() {
+    setPushBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("nostratopus-push", {
+        body: { action: "setup" }
+      });
+      if (error) throw error;
+      if (!data?.publicKey) throw new Error(data?.error || "Il server non ha restituito la chiave pubblica.");
+      setVapidPublicKey(data.publicKey);
+      setNotice("Notifiche push configurate. Ora ogni utente può attivarle sul proprio dispositivo.");
+    } catch (error) {
+      setNotice(error.message || "Configurazione delle notifiche push non riuscita.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function enablePushNotifications() {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setNotice("Questo browser non supporta le notifiche push web.");
+      return;
+    }
+    setPushBusy(true);
+    setNotice("");
+    try {
+      let publicKey = vapidPublicKey;
+      if (!publicKey) {
+        const { data: config, error: configError } = await supabase
+          .from("notification_settings")
+          .select("vapid_public_key")
+          .eq("id", 1)
+          .maybeSingle();
+        if (configError) throw configError;
+        publicKey = config?.vapid_public_key || "";
+        if (publicKey) setVapidPublicKey(publicKey);
+      }
+      if (!publicKey) {
+        throw new Error("Le notifiche push non sono ancora state configurate dall’amministratore.");
+      }
+
+      const permission = await window.Notification.requestPermission();
+      if (permission !== "granted") {
+        throw new Error("Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni del browser.");
+      }
+
+      const registration = await navigator.serviceWorker.register(
+        import.meta.env.BASE_URL + "sw.js",
+        { scope: import.meta.env.BASE_URL }
+      );
+      await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlToUint8Array(publicKey)
+        });
+      }
+
+      const { data, error } = await supabase.functions.invoke("nostratopus-push", {
+        body: { action: "subscribe", subscription: subscription.toJSON() }
+      });
+      if (error) throw error;
+      if (!data?.subscribed) throw new Error(data?.error || "Il dispositivo non è stato registrato.");
+      setPushSubscribed(true);
+      setNotice("Notifiche push attivate su questo dispositivo.");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile attivare le notifiche push.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function disablePushNotifications() {
+    setPushBusy(true);
+    setNotice("");
+    try {
+      const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        const { error } = await supabase.functions.invoke("nostratopus-push", {
+          body: { action: "unsubscribe", endpoint: subscription.endpoint }
+        });
+        if (error) throw error;
+        await subscription.unsubscribe();
+      }
+      setPushSubscribed(false);
+      setNotice("Notifiche push disattivate su questo dispositivo.");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile disattivare le notifiche push.");
+    } finally {
+      setPushBusy(false);
+    }
   }
 
   async function submitAnswer(question) {
