@@ -879,7 +879,7 @@ function App() {
               aria-expanded={notificationsOpen}
               onClick={() => setNotificationsOpen((open) => !open)}
             >
-              <span aria-hidden="true">♢</span>
+              <span aria-hidden="true">🔔</span>
               {notifications.filter((item) => !item.read_at).length > 0 && (
                 <span className="notification-count">
                   {notifications.filter((item) => !item.read_at).length > 99 ? "99+" : notifications.filter((item) => !item.read_at).length}
@@ -941,7 +941,7 @@ function App() {
                       {pushBusy ? "Attivazione..." : "Attiva notifiche push"}
                     </button>
                   )}
-                  <small>Le notifiche interne funzionano sempre. Le push richiedono il permesso del browser.</small>
+                  <small>Le notifiche interne funzionano sempre. Dopo la configurazione iniziale dell’admin, ricarica la pagina e attiva le push su questo dispositivo.</small>
                 </div>
               </div>
             )}
