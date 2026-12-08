@@ -885,6 +885,81 @@ function App() {
           <span><strong>NostraTopus</strong><small>Il Circolo delle previsioni</small></span>
         </a>
         <div className="user-area">
+          <div className="notification-tools">
+            <button
+              type="button"
+              className={notificationsOpen ? "notification-bell active" : "notification-bell"}
+              aria-label="Apri notifiche"
+              aria-expanded={notificationsOpen}
+              onClick={() => setNotificationsOpen((open) => !open)}
+            >
+              <span aria-hidden="true">♢</span>
+              {notifications.filter((item) => !item.read_at).length > 0 && (
+                <span className="notification-count">
+                  {notifications.filter((item) => !item.read_at).length > 99 ? "99+" : notifications.filter((item) => !item.read_at).length}
+                </span>
+              )}
+            </button>
+            {notificationsOpen && (
+              <div className="notification-panel">
+                <div className="notification-panel-heading">
+                  <div>
+                    <strong>Le tue notifiche</strong>
+                    <small>{notifications.filter((item) => !item.read_at).length} da leggere</small>
+                  </div>
+                  <button type="button" className="notification-close" onClick={() => setNotificationsOpen(false)} aria-label="Chiudi">×</button>
+                </div>
+                {notifications.some((item) => !item.read_at) && (
+                  <button type="button" className="notification-mark-all" onClick={markAllNotificationsRead}>
+                    Segna tutte come lette
+                  </button>
+                )}
+                <div className="notification-list">
+                  {notifications.map((item) => (
+                    <button
+                      type="button"
+                      className={item.read_at ? "notification-item" : "notification-item unread"}
+                      key={item.id}
+                      onClick={() => markNotificationRead(item)}
+                    >
+                      <span className="notification-item-icon">{item.reference_type === "bet" ? "♙" : "✧"}</span>
+                      <span className="notification-item-copy">
+                        <strong>{item.title}</strong>
+                        <span>{item.body}</span>
+                        <small>{formatDate(item.created_at)}</small>
+                      </span>
+                      {!item.read_at && <span className="notification-unread-dot" />}
+                    </button>
+                  ))}
+                  {notifications.length === 0 && (
+                    <div className="notification-empty">
+                      <span>✧</span>
+                      <strong>Nessuna notifica</strong>
+                      <small>Qui appariranno le nuove scommesse e previsioni.</small>
+                    </div>
+                  )}
+                </div>
+                <div className="notification-push-settings">
+                  <strong>Notifiche sul dispositivo</strong>
+                  {profile?.role === "admin" && !vapidPublicKey && (
+                    <button type="button" className="primary full" disabled={pushBusy} onClick={setupPushNotifications}>
+                      {pushBusy ? "Configurazione..." : "Configura notifiche push"}
+                    </button>
+                  )}
+                  {pushSubscribed ? (
+                    <button type="button" className="ghost full" disabled={pushBusy} onClick={disablePushNotifications}>
+                      {pushBusy ? "Aggiornamento..." : "Disattiva push su questo dispositivo"}
+                    </button>
+                  ) : (
+                    <button type="button" className="primary full" disabled={pushBusy} onClick={enablePushNotifications}>
+                      {pushBusy ? "Attivazione..." : "Attiva notifiche push"}
+                    </button>
+                  )}
+                  <small>Le notifiche interne funzionano sempre. Le push richiedono il permesso del browser.</small>
+                </div>
+              </div>
+            )}
+          </div>
           <span className="user-pill">{profile?.username || session.user.email} {profile?.role === "admin" && <b>ADMIN</b>}</span>
           <button className="ghost small-btn" onClick={signOut}>Esci</button>
         </div>
