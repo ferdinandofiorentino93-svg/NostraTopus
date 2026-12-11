@@ -72,14 +72,26 @@ export default function CardCatalogAdmin() {
       return;
     }
     setLoading(true);
-    const { data, error: loadError } = await supabase
-      .from("collectible_cards")
-      .select("*")
-      .order("public_number", { ascending: true });
+    const [cardsResult, identifiersResult] = await Promise.all([
+      supabase
+        .from("collectible_cards")
+        .select("id,name,public_number,rarity_key,storage_path,created_at,updated_at")
+        .order("public_number", { ascending: true }),
+      supabase
+        .from("collectible_card_private_ids")
+        .select("card_id,internal_id")
+    ]);
+    const loadError = cardsResult.error || identifiersResult.error;
     if (loadError) {
       setError(loadError.message || "Non è stato possibile leggere il catalogo.");
     } else {
-      setCards(data || []);
+      const identifierByCardId = new Map(
+        (identifiersResult.data || []).map((item) => [item.card_id, item.internal_id])
+      );
+      setCards((cardsResult.data || []).map((card) => ({
+        ...card,
+        internal_id: identifierByCardId.get(card.id) || ""
+      })));
     }
     setLoading(false);
   }
@@ -183,32 +195,16 @@ export default function CardCatalogAdmin() {
         nextPath = uploaded.path;
       }
 
-      const values = {
-        name,
-        internal_id: internalId,
-        public_number: publicNumber,
-        rarity_key: draft.rarity_key,
-        storage_path: nextPath,
-        updated_at: new Date().toISOString()
-      };
-
-      let saveResult;
-      if (draft.id) {
-        saveResult = await supabase
-          .from("collectible_cards")
-          .update(values)
-          .eq("id", draft.id)
-          .select()
-          .single();
-      } else {
-        saveResult = await supabase
-          .from("collectible_cards")
-          .insert(values)
-          .select()
-          .single();
-      }
-
-      if (saveResult.error) throw saveResult.error;
+      const { data: savedCardId, error: saveError } = await supabase.rpc("save_collectible_card", {
+        p_card_id: draft.id || null,
+        p_internal_id: internalId,
+        p_name: name,
+        p_public_number: publicNumber,
+        p_rarity_key: draft.rarity_key,
+        p_storage_path: nextPath
+      });
+      if (saveError) throw saveError;
+      if (!savedCardId) throw new Error("Il catalogo non ha restituito l'identificativo della carta.");
 
       if (uploadedPath && draft.storage_path && draft.storage_path !== uploadedPath) {
         await supabase.storage.from(BUCKET).remove([draft.storage_path]);
