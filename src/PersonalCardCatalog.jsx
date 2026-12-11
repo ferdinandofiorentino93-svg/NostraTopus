@@ -12,6 +12,16 @@ const RARITY_LABELS = {
   profetica: "Profetica"
 };
 
+function hasCompleteCardSet(cards) {
+  if (!Array.isArray(cards) || cards.length !== TOTAL_CARDS) return false;
+  const numbers = new Set(cards.map((card) => Number(card.public_number)));
+  if (numbers.size !== TOTAL_CARDS) return false;
+  for (let number = 1; number <= TOTAL_CARDS; number += 1) {
+    if (!numbers.has(number)) return false;
+  }
+  return cards.every((card) => typeof card.storage_path === "string" && card.storage_path.trim());
+}
+
 function getCardImageUrl(path) {
   if (!path || !supabase) return "";
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
@@ -59,13 +69,14 @@ export default function PersonalCardCatalog() {
     loadCollection();
   }, []);
 
+  const collectionUnlocked = hasCompleteCardSet(catalogCards);
   const cardsByNumber = useMemo(
     () => new Map(catalogCards.map((card) => [Number(card.public_number), card])),
     [catalogCards]
   );
   const ownedByCardId = useMemo(
-    () => new Map(ownedCards.map((card) => [card.card_id, Number(card.quantity) || 0])),
-    [ownedCards]
+    () => new Map((collectionUnlocked ? ownedCards : []).map((card) => [card.card_id, Number(card.quantity) || 0])),
+    [ownedCards, collectionUnlocked]
   );
 
   const slots = Array.from({ length: TOTAL_CARDS }, (_, index) => {
@@ -85,7 +96,7 @@ export default function PersonalCardCatalog() {
   const missingCount = Math.max(0, registeredCount - ownedCount);
   const notReleasedCount = Math.max(0, TOTAL_CARDS - registeredCount);
   const progress = registeredCount > 0 ? (ownedCount / registeredCount) * 100 : 0;
-  const totalCopies = ownedCards.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+  const totalCopies = (collectionUnlocked ? ownedCards : []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 
   return (
     <section className="dashboard-section personal-card-catalog">
@@ -99,6 +110,13 @@ export default function PersonalCardCatalog() {
           {loading ? "Aggiornamento…" : "Aggiorna catalogo"}
         </button>
       </div>
+
+      {!collectionUnlocked && (
+        <p className="personal-catalog-lock-note" role="status">
+          ALBUM IN MODALITÀ DI PROVA · {catalogCards.filter((card) => card.storage_path).length}/90 carte complete.
+          Le copie resteranno nascoste e non verranno assegnate finché tutti i 90 numeri non avranno la propria immagine.
+        </p>
+      )}
 
       <div className="personal-catalog-stats">
         <article className="personal-catalog-stat">
