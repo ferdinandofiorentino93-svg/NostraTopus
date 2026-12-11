@@ -35,7 +35,7 @@ export default function CollectiblesPage() {
   useEffect(() => {
     if (!opening) return undefined;
     if (revealed >= demoCards.length) {
-      const finishTimer = window.setTimeout(() => setOpening(false), 520);
+      const finishTimer = window.setTimeout(() => { setOpening(false); setOpened(true); }, 520);
       return () => window.clearTimeout(finishTimer);
     }
     const timer = window.setTimeout(() => setRevealed((value) => value + 1), 720);
