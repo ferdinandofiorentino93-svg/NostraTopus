@@ -29,14 +29,92 @@ function createDemoCards() {
 export default function CollectiblesPage() {
   const [demoCards, setDemoCards] = useState([]);
   const [revealed, setRevealed] = useState(0);
-  const [opening, setOpening] = useState(false);
-  const [opened, setOpened] = useState(false);
+  const [showOpening, setShowOpening] = useState(false);
+  const [openingStage, setOpeningStage] = useState("sealed");
 
   useEffect(() => {
-    if (!opening) return undefined;
-    if (revealed >= demoCards.length) {
-      const finishTimer = window.setTimeout(() => { setOpening(false); setOpened(true); }, 520);
-      return () => window.clearTimeout(finishTimer);
+    if (openingStage === "tearing") {
+      const timer = window.setTimeout(() => setOpeningStage("revealing"), 1120);
+      return () => window.clearTimeout(timer);
+    }
+    if (openingStage === "revealing" && revealed < demoCards.length) {
+      const timer = window.setTimeout(() => setRevealed((value) => value + 1), 680);
+      return () => window.clearTimeout(timer);
+    }
+    if (openingStage === "revealing" && revealed >= demoCards.length) {
+      const timer = window.setTimeout(() => setOpeningStage("complete"), 420);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [openingStage, revealed, demoCards.length]);
+
+  useEffect(() => {
+    if (!showOpening) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") closeOpening();
+    };
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) setShowOpening(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, [showOpening]);
+
+  function startDemoOpening() {
+    setDemoCards(createDemoCards());
+    setRevealed(0);
+    setOpeningStage("sealed");
+    setShowOpening(true);
+    try {
+      const root = document.documentElement;
+      if (!document.fullscreenElement && root.requestFullscreen) {
+        const request = root.requestFullscreen({ navigationUI: "hide" });
+        if (request && typeof request.catch === "function") request.catch(() => {});
+      }
+    } catch {
+      // The fixed overlay below remains the fallback when native fullscreen is unavailable.
+    }
+  }
+
+  function beginPackOpening() {
+    setRevealed(0);
+    setOpeningStage("tearing");
+  }
+
+  function skipOpening() {
+    setRevealed(5);
+    setOpeningStage("complete");
+  }
+
+  function restartOpening() {
+    setDemoCards(createDemoCards());
+    setRevealed(0);
+    setOpeningStage("sealed");
+  }
+
+  function closeOpening() {
+    setShowOpening(false);
+    setOpeningStage("sealed");
+    if (document.fullscreenElement && document.exitFullscreen) {
+      const exit = document.exitFullscreen();
+      if (exit && typeof exit.catch === "function") exit.catch(() => {});
+    }
+  }
+
+  const isComplete = openingStage === "complete";
+  const rarityCounts = RARITIES.map((rarity) => ({
+    ...rarity,
+    count: demoCards.filter((card) => card.rarity.id === rarity.id).length
+  }));
+
+  return () => window.clearTimeout(finishTimer);
     }
     const timer = window.setTimeout(() => setRevealed((value) => value + 1), 720);
     return () => window.clearTimeout(timer);
@@ -63,7 +141,7 @@ export default function CollectiblesPage() {
       <div className="collectible-hero">
         <div className="collectible-pack-frame">
           <div className="collectible-pack-glow" />
-          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack.jpg"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
+          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
           <span className="collectible-pack-edition">ESPANSIONE I</span>
         </div>
         <div className="collectible-hero-copy">
@@ -92,54 +170,112 @@ export default function CollectiblesPage() {
         </div>
       </div>
 
-      {(opening || opened) && (
-        <section className={"collectible-opening-panel " + (opening ? "is-opening" : "is-opened")} aria-live="polite">
-          <div className="collectible-opening-heading">
-            <div>
-              <p className="section-kicker">IL MOMENTO DELLO SBUSTO</p>
-              <h3>{opening ? "Le carte stanno emergendo…" : "Pacchetto aperto"}</h3>
+      {showOpening && (
+        <div className="collectible-fullscreen" role="dialog" aria-modal="true" aria-label="Anteprima dello sbusto Before The K.O.">
+          <div className="collectible-fullscreen-atmosphere" aria-hidden="true" />
+          <header className="collectible-fullscreen-topbar">
+            <div className="collectible-fullscreen-brand">
+              <strong>NOSTRATOPUS</strong>
+              <span>BEFORE THE K.O. · SBUSTO DIMOSTRATIVO</span>
             </div>
-            <span className="collectible-opening-counter">{Math.min(revealed, 5)} / 5</span>
-          </div>
-          <div className="collectible-opening-stage">
-            <div className={"collectible-opening-pack " + (opening ? "collectible-pack-shake" : "collectible-pack-faded")}>
-              <img src={import.meta.env.BASE_URL + "before-the-ko-pack.jpg"} alt="" />
-              <span>BEFORE THE K.O.</span>
+            <div className="collectible-fullscreen-controls">
+              {!isComplete && openingStage !== "sealed" && (
+                <button type="button" className="collectible-skip-button" onClick={skipOpening}>Salta rivelazione <span>»</span></button>
+              )}
+              <button type="button" className="collectible-close-button" onClick={closeOpening} aria-label="Chiudi sbusto">×</button>
             </div>
-            <div className="collectible-demo-cards">
-              {Array.from({ length: 5 }, (_, index) => {
-                const card = demoCards[index];
-                const isRevealed = index < revealed;
-                return (
-                  <article
-                    className={"collectible-demo-card " + (isRevealed ? "revealed" : "waiting") + (card ? " rarity-" + card.rarity.id : "")}
-                    key={"demo-card-" + index}
-                    style={card ? { "--rarity-color": card.rarity.color } : undefined}
-                  >
-                    {isRevealed && card ? (
-                      <div className="collectible-card-face">
-                        <span className="collectible-card-number">NUMERO DA ASSEGNARE</span>
-                        <strong className="collectible-card-question">?</strong>
-                        <span className="collectible-card-demo-label">CARTA DEMO</span>
-                        <span className="collectible-card-rarity">{card.rarity.name}</span>
-                        <small>Illustrazione e numero in arrivo</small>
-                      </div>
-                    ) : (
-                      <div className="collectible-card-back">
-                        <span className="collectible-card-back-mark">N</span>
-                        <small>SIGILLO DEL CIRCOLO</small>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
+          </header>
+
+          <main className="collectible-fullscreen-main" aria-live="polite">
+            <div className="collectible-fullscreen-heading">
+              <p>LA PRIMA ESPANSIONE</p>
+              <h2>Before <em>The</em> K.O.</h2>
             </div>
-          </div>
-          <p className="collectible-opening-footnote">
-            Questa è una simulazione visiva: le rarità vengono mostrate secondo i pull rate previsti,
-            ma non esistono ancora carte reali da assegnare alla collezione.
-          </p>
-        </section>
+
+            {openingStage === "sealed" && (
+              <div className="collectible-fullscreen-sealed">
+                <div className="collectible-fullscreen-pack">
+                  <div className="collectible-pack-aura" />
+                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="Pacchetto Base Before The K.O." />
+                </div>
+                <p className="collectible-fullscreen-prompt">La bustina è sigillata. Il contenuto aspetta solo te.</p>
+                <button type="button" className="collectible-tear-button" onClick={beginPackOpening}>
+                  <span aria-hidden="true">✦</span> Apri la bustina
+                </button>
+                <small className="collectible-fullscreen-disclaimer">ANTEPRIMA GRATUITA · NESSUN PUNTO AURA VERRÀ UTILIZZATO</small>
+              </div>
+            )}
+
+            {openingStage === "tearing" && (
+              <div className="collectible-fullscreen-tearing">
+                <div className="collectible-tear-light" />
+                <div className="collectible-torn-pack">
+                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="" />
+                </div>
+                <div className="collectible-tear-particles" aria-hidden="true">✦　✧　✦</div>
+                <h3>La bustina si apre…</h3>
+                <p>Qualcosa sta per uscire allo scoperto.</p>
+              </div>
+            )}
+
+            {(openingStage === "revealing" || isComplete) && (
+              <div className="collectible-fullscreen-reveal">
+                <div className="collectible-fullscreen-reveal-heading">
+                  <div>
+                    <p>{isComplete ? "SBUSTO COMPLETATO" : "IL MOMENTO DELLA VERITÀ"}</p>
+                    <h3>{isComplete ? "Ecco le tue cinque carte!" : "Una carta alla volta…"}</h3>
+                  </div>
+                  <span className="collectible-fullscreen-counter">{Math.min(revealed, 5)} / 5</span>
+                </div>
+                <div className="collectible-fullscreen-card-grid">
+                  {demoCards.map((card, index) => {
+                    const isRevealed = index < revealed || isComplete;
+                    return (
+                      <article
+                        className={"collectible-fullscreen-card " + (isRevealed ? "is-revealed " : "is-hidden ") + (isRevealed ? "rarity-" + card.rarity.id : "")}
+                        key={"fullscreen-demo-" + index}
+                        style={{ "--rarity-color": card.rarity.color, "--card-index": index }}
+                      >
+                        {isRevealed ? (
+                          <div className="collectible-fullscreen-card-face">
+                            <span className="collectible-fullscreen-card-label">NUMERO DA ASSEGNARE</span>
+                            <strong className="collectible-fullscreen-card-question">?</strong>
+                            <span className="collectible-fullscreen-card-demo">CARTA DEMO</span>
+                            <span className="collectible-fullscreen-card-rarity">{card.rarity.name}</span>
+                            <small>Illustrazione in arrivo</small>
+                          </div>
+                        ) : (
+                          <div className="collectible-fullscreen-card-back">
+                            <span className="collectible-fullscreen-card-sigil">N</span>
+                            <small>NOSTRATOPUS</small>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {isComplete && (
+                  <div className="collectible-fullscreen-summary">
+                    <div className="collectible-fullscreen-summary-title"><span>✦</span><strong>Riepilogo dello sbusto</strong><span>✦</span></div>
+                    <div className="collectible-fullscreen-rarity-counts">
+                      {rarityCounts.map((rarity) => (
+                        <div key={rarity.id} style={{ "--rarity-color": rarity.color }}>
+                          <span>{rarity.name}</span><strong>{rarity.count}</strong>
+                        </div>
+                      ))}
+                    </div>
+                    <p>Simulazione dimostrativa: nessuna carta viene assegnata, salvata nell'album o collegata al saldo Aura.</p>
+                    <div className="collectible-fullscreen-summary-actions">
+                      <button type="button" className="collectible-replay-button" onClick={restartOpening}>Rivedi lo sbusto</button>
+                      <button type="button" className="collectible-finish-button" onClick={closeOpening}>Torna alla collezione</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+        </div>
       )}
 
       <section className="collectible-rarity-section">
