@@ -23,8 +23,8 @@ function getBetRewardMultiplier(submittedAt, referenceTime = Date.now()) {
   const submittedTime = new Date(submittedAt).getTime();
   if (!Number.isFinite(submittedTime)) return 2;
   const elapsedDays = Math.max(0, Math.floor((referenceTime - submittedTime) / 86400000));
-  const completePeriods = Math.min(10, Math.floor(elapsedDays / 30));
-  return 2 + completePeriods / 10;
+  const completePeriods = Math.min(12, Math.floor(elapsedDays / 30));
+  return 2 + completePeriods * 0.5;
 }
 
 function base64UrlToUint8Array(value) {
@@ -692,7 +692,7 @@ function App() {
         p_winning_option: winningOption
       });
       if (error) throw error;
-      setNotice("Scommessa risolta: il premio personale è stato calcolato con il coefficiente di attesa maturato da ciascun vincitore (da x2,0 a x3,0), più la quota del montepremi.");
+      setNotice("Scommessa risolta: il premio personale è stato calcolato con il coefficiente di attesa maturato da ciascun vincitore (da x2,0 a x8,0), più la quota del montepremi.");
       await loadData();
     } catch (error) {
       setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
@@ -715,7 +715,7 @@ function App() {
         p_winning_entry_ids: winnerIds
       });
       if (error) throw error;
-      setNotice("Scommessa aperta risolta: il premio personale è stato calcolato con il coefficiente di attesa maturato da ciascun vincitore (da x2,0 a x3,0), più la quota del montepremi.");
+      setNotice("Scommessa aperta risolta: il premio personale è stato calcolato con il coefficiente di attesa maturato da ciascun vincitore (da x2,0 a x8,0), più la quota del montepremi.");
       await loadData();
     } catch (error) {
       setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
@@ -1261,7 +1261,7 @@ function App() {
 
             <div className="betting-rules">
               <strong>Come funziona</strong>
-              <span>Ogni iscritto parte con 20 punti scommessa. I punti puntati restano investiti fino all'esito. Il premio personale parte da x2,0 e cresce di x0,1 ogni 30 giorni completi dalla tua puntata, fino a un massimo di x3,0 dopo 300 giorni. In aggiunta ricevi la tua quota del montepremi, diviso tra i vincitori in proporzione alla puntata.</span>
+              <span>Ogni iscritto parte con 20 punti scommessa. I punti puntati restano investiti fino all'esito. Il premio personale parte da x2,0 e cresce di x0,5 ogni 30 giorni completi dalla tua puntata, fino a un massimo di x8,0 dopo 360 giorni. In aggiunta ricevi la tua quota del montepremi, diviso tra i vincitori in proporzione alla puntata.</span>
             </div>
 
             <section className="dashboard-section">
@@ -1294,7 +1294,7 @@ function App() {
                           <strong>{existing.answer_choice || existing.answer_text}</strong>
                           <small>{existing.voided ? "La puntata è stata restituita al tuo portafoglio." : "Attendi la chiusura e la decisione dell'Admin."}</small>
                           {!existing.voided && (
-                            <small>Coefficiente maturato: x{getBetRewardMultiplier(existing.submitted_at).toFixed(1)} · aumenta ogni 30 giorni, fino a x3,0.</small>
+                            <small>Coefficiente maturato: x{getBetRewardMultiplier(existing.submitted_at).toFixed(1)} · aumenta di x0,5 ogni 30 giorni, fino a x8,0.</small>
                           )}
                         </div>
                       ) : (
@@ -1398,7 +1398,7 @@ function App() {
                             ).toFixed(1)}
                             {resolved
                               ? ` · attesa effettiva: ${entry.reward_wait_days ?? 0} giorni`
-                              : " · in crescita ogni 30 giorni completi, fino a x3,0"}
+                              : " · in crescita di x0,5 ogni 30 giorni completi, fino a x8,0"}
                           </small>
                         )}
                       </div>
