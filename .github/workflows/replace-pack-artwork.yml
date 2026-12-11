@@ -40,7 +40,7 @@ jobs:
           rm -rf .upload-pack
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A .upload-pack public/before-the-ko-pack.jpg
+          git add -A
           git commit -m "Replace Before The K.O. booster artwork"
           git push origin HEAD:main
 
