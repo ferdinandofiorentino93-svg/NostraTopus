@@ -12,8 +12,7 @@
         "name": "Fallen Mary",
         "rarity": "Non Dignitosa",
         "imagePath": "/cards/non-dignitose/fallen-mary.webp",
-        "imageStatus": "pending-binary-upload",
-        "sourceUpload": "1000199961.png"
+        "imageStatus": "uploaded"
       }
     ],
     "dignitosa": [
@@ -24,8 +23,7 @@
         "name": "Mary Rabbits",
         "rarity": "Dignitosa",
         "imagePath": "/cards/dignitose/mary-rabbits.webp",
-        "imageStatus": "pending-binary-upload",
-        "sourceUpload": "1000199960.png"
+        "imageStatus": "uploaded"
       }
     ],
     "cmp": [],
