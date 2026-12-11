@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import CollectiblesPage from "./CollectiblesPage.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -145,7 +146,7 @@ function App() {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab");
-    if (["home", "bets", "store", "lab", "ranking", "archive", "wheel", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "store", "lab", "ranking", "archive", "wheel", "cards", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
   }, []);
@@ -1223,6 +1224,7 @@ function App() {
           <button className={tab === "home" ? "selected" : ""} onClick={() => setTab("home")}>La mia area</button>
           <button className={tab === "bets" ? "selected" : ""} onClick={() => setTab("bets")}>Scommesse</button>
           <button className={tab === "wheel" ? "selected" : ""} onClick={() => setTab("wheel")}>Ruota della fortuna</button>
+          <button className={tab === "cards" ? "selected" : ""} onClick={() => setTab("cards")}>Carte collezionabili</button>
           <button className={tab === "store" ? "selected" : ""} onClick={() => setTab("store")}>Strumentopoli da comprare</button>
           <button className={tab === "lab" ? "selected" : ""} onClick={() => setTab("lab")}>Laboratorio dei Topoloni</button>
           <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
@@ -1232,6 +1234,8 @@ function App() {
 
         {notice && <div className="notice banner"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
         {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
+
+        {!loading && tab === "cards" && <CollectiblesPage />}
 
         {!loading && tab === "home" && (
           <>

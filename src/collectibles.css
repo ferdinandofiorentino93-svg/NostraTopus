@@ -1,0 +1,123 @@
+/* Collezione di NostraTopus — Before The K.O. */
+.collectible-page { display: grid; gap: 30px; }
+.collectible-title-row { margin-bottom: -2px; }
+.collectible-title-row h2 { margin: 0 0 8px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.045em; }
+.collectible-title-symbol { color: #e8b6ff; }
+.collectible-hero {
+  display: grid; grid-template-columns: minmax(250px, .82fr) minmax(0, 1.18fr);
+  gap: clamp(22px, 4vw, 46px); align-items: center; overflow: hidden;
+  padding: clamp(18px, 3vw, 30px); border: 1px solid rgba(192,147,255,.25); border-radius: 26px;
+  background: radial-gradient(ellipse at 18% 0%,rgba(181,90,215,.22),transparent 55%),radial-gradient(ellipse at 100% 100%,rgba(58,112,175,.2),transparent 50%),linear-gradient(135deg,#17162d,#10182b 58%,#171a35);
+  box-shadow: 0 24px 60px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.collectible-pack-frame { position: relative; isolation: isolate; width: min(100%,360px); justify-self: center; padding: 8px; border-radius: 20px; background: linear-gradient(145deg,rgba(247,209,139,.55),rgba(169,94,236,.18) 42%,rgba(80,48,120,.35)); box-shadow: 0 25px 55px rgba(0,0,0,.42),0 0 45px rgba(157,93,222,.18); transform: rotate(-2deg); transition: transform .35s ease,box-shadow .35s ease; }
+.collectible-pack-frame:hover { transform: rotate(0) translateY(-4px); box-shadow: 0 30px 65px rgba(0,0,0,.48),0 0 55px rgba(157,93,222,.3); }
+.collectible-pack-glow { position: absolute; z-index: -1; inset: -18%; border-radius: 50%; background: radial-gradient(circle,rgba(201,119,255,.25),transparent 68%); filter: blur(15px); }
+.collectible-pack-image { display: block; width: 100%; height: auto; border-radius: 14px; }
+.collectible-pack-edition { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 7px 13px; border: 1px solid rgba(255,219,153,.65); border-radius: 999px; background: rgba(15,13,31,.82); color: #ffe2aa; font-size: .64rem; font-weight: 900; letter-spacing: .18em; white-space: nowrap; box-shadow: 0 5px 20px rgba(0,0,0,.35); }
+.collectible-hero-copy { min-width: 0; }
+.collectible-overline,.collectible-pack-facts span,.collectible-demo-note,.collectible-coming-soon,.collectible-bingo-number span,.collectible-bingo-number small,.collectible-rarity-card small { letter-spacing: .13em; font-size: .65rem; font-weight: 850; }
+.collectible-overline { color: #d3a9ff; margin: 0 0 12px; }
+.collectible-hero-copy h3 { margin: 0 0 14px; color: #f5e6d0; font-family: Georgia,"Times New Roman",serif; font-size: clamp(2.2rem,5.5vw,4.3rem); line-height: .96; letter-spacing: -.055em; text-shadow: 0 4px 28px rgba(226,138,255,.22); }
+.collectible-hero-copy h3 em { color: #d6a5ff; font-weight: 500; }
+.collectible-lead { max-width: 540px; color: #c3c4d7; line-height: 1.65; }
+.collectible-pack-facts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 23px 0; }
+.collectible-pack-facts div { min-width: 0; padding: 12px; border: 1px solid rgba(190,172,255,.18); border-radius: 13px; background: rgba(7,11,26,.38); }
+.collectible-pack-facts strong { display: block; color: #f0c77e; font-size: 1.3rem; line-height: 1.15; }
+.collectible-pack-facts span { display: block; margin-top: 6px; color: #a7aec8; font-size: .55rem; line-height: 1.35; }
+.collectible-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 18px 0 23px; }
+.collectible-open-button { display: inline-flex; align-items: center; gap: 10px; padding: 14px 19px; background: linear-gradient(120deg,#e6b66e,#f3d9a0 58%,#c48be8); color: #24172e; box-shadow: 0 8px 26px rgba(207,151,226,.18); }
+.collectible-open-button:hover { background: linear-gradient(120deg,#f1c981,#f8e5b8 58%,#d7a1f2); }
+.collectible-demo-note { color: #9da2bd; font-size: .62rem; letter-spacing: .02em; font-weight: 600; }
+.collectible-buy-status { display: flex; gap: 12px; align-items: center; padding: 13px 14px; border: 1px solid rgba(221,185,119,.25); border-radius: 14px; background: rgba(18,16,30,.56); }
+.collectible-lock { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px; background: rgba(218,175,101,.15); color: #edca8d; font-size: 1.2rem; }
+.collectible-buy-status strong { color: #f0d7aa; font-size: .8rem; }
+.collectible-buy-status p { margin: 4px 0 0; color: #9fa5bd; font-size: .73rem; line-height: 1.45; }
+.collectible-coming-soon { margin-left: auto; color: #dbba82; font-size: .55rem; white-space: nowrap; text-align: center; }
+
+.collectible-opening-panel { padding: clamp(16px,3vw,26px); border: 1px solid rgba(207,164,255,.32); border-radius: 23px; background: radial-gradient(ellipse at 50% 0%,rgba(154,88,212,.23),transparent 58%),linear-gradient(145deg,rgba(20,19,43,.98),rgba(12,18,34,.98)); box-shadow: 0 18px 50px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.06); animation: collectiblePanelIn .42s ease both; }
+.collectible-opening-heading,.collectible-section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 15px; }
+.collectible-opening-heading { margin-bottom: 18px; }
+.collectible-opening-heading .section-kicker,.collectible-section-heading .section-kicker { margin: 0 0 7px; color: #c7a0f4; }
+.collectible-opening-heading h3,.collectible-section-heading h3 { margin: 0; color: #f0e9fb; font-size: clamp(1.15rem,3vw,1.55rem); letter-spacing: -.035em; }
+.collectible-opening-counter { padding: 7px 11px; border: 1px solid rgba(219,192,255,.25); border-radius: 999px; color: #e9d8ff; background: rgba(106,73,153,.2); font-weight: 850; font-variant-numeric: tabular-nums; }
+.collectible-opening-stage { display: grid; grid-template-columns: minmax(100px,.28fr) minmax(0,1fr); align-items: center; gap: clamp(14px,3vw,26px); }
+.collectible-opening-pack { position: relative; transition: opacity .55s ease,transform .65s ease; }
+.collectible-opening-pack img { display: block; width: 100%; border: 1px solid rgba(232,194,132,.3); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.4); }
+.collectible-opening-pack>span { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); color: #ffe1aa; font: 800 .48rem/1 Georgia,serif; white-space: nowrap; text-shadow: 0 2px 6px #000; }
+.collectible-pack-shake { animation: collectiblePackShake .9s ease-in-out infinite; }
+.collectible-pack-faded { opacity: .48; transform: scale(.88) rotate(-5deg); }
+.collectible-demo-cards { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(6px,1.3vw,12px); perspective: 1100px; }
+.collectible-demo-card { min-width: 0; aspect-ratio: 2.5/3.55; border-radius: 12px; overflow: hidden; border: 1px solid rgba(198,180,255,.2); background: linear-gradient(145deg,#161d38,#111629); box-shadow: 0 10px 24px rgba(0,0,0,.28); }
+.collectible-card-back { height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; border: 5px solid rgba(181,151,237,.18); border-radius: 10px; background: radial-gradient(circle at 50% 36%,rgba(158,91,201,.26),transparent 45%),repeating-linear-gradient(45deg,rgba(220,206,255,.04) 0 2px,transparent 2px 8px),#17182f; }
+.collectible-card-back-mark { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #d5b6ff; border-radius: 50%; color: #f1d8ff; font: 900 1.4rem Georgia,serif; box-shadow: 0 0 24px rgba(194,130,255,.3); }
+.collectible-card-back small { padding: 0 4px; color: #b6a8ce; font-size: .42rem; letter-spacing: .12em; text-align: center; }
+.collectible-card-face { height: 100%; display: flex; align-items: center; justify-content: space-between; flex-direction: column; padding: 9px 7px; border: 4px solid color-mix(in srgb,var(--rarity-color),transparent 20%); border-radius: 10px; background: radial-gradient(circle at 50% 32%,color-mix(in srgb,var(--rarity-color),transparent 76%),transparent 58%),linear-gradient(160deg,#25233c,#111528 75%); color: #fff; text-align: center; animation: collectibleCardReveal .65s cubic-bezier(.15,.85,.25,1.15) both; }
+.collectible-card-number,.collectible-card-demo-label,.collectible-card-rarity { font-size: clamp(.38rem,.8vw,.57rem); letter-spacing: .1em; font-weight: 850; }
+.collectible-card-number { color: #b6b8ce; }
+.collectible-card-question { color: var(--rarity-color); font: 700 clamp(2rem,5vw,4rem)/1 Georgia,serif; text-shadow: 0 0 22px color-mix(in srgb,var(--rarity-color),transparent 52%); }
+.collectible-card-demo-label { color: #bdc0d3; }
+.collectible-card-rarity { color: var(--rarity-color); font-size: clamp(.46rem,1vw,.68rem); line-height: 1.2; text-transform: uppercase; }
+.collectible-card-face small { color: #929ab5; font-size: clamp(.38rem,.7vw,.55rem); line-height: 1.2; }
+.collectible-demo-card.revealed { border-color: var(--rarity-color); box-shadow: 0 0 22px color-mix(in srgb,var(--rarity-color),transparent 80%),0 10px 24px rgba(0,0,0,.28); }
+.collectible-demo-card.revealed.rarity-cmp,.collectible-demo-card.revealed.rarity-profetica { animation: collectibleRareGlow 1.5s ease-in-out infinite alternate; }
+.collectible-opening-footnote { margin: 16px 0 0; color: #9da5c2; font-size: .76rem; line-height: 1.55; }
+.collectible-rarity-section,.collectible-bingo-section,.collectible-roadmap-section { padding: clamp(18px,3vw,27px); border: 1px solid rgba(162,177,226,.15); border-radius: 22px; background: rgba(16,23,41,.76); }
+.collectible-section-index { color: #818ca9; font-size: .68rem; font-weight: 850; letter-spacing: .12em; }
+.collectible-section-intro { max-width: 780px; margin: 13px 0 18px; color: #b2bbd1; font-size: .88rem; line-height: 1.65; }
+.collectible-section-intro strong { color: #e7d4ff; }
+.collectible-rarity-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+.collectible-rarity-card { position: relative; overflow: hidden; min-width: 0; padding: 16px 14px 13px; border: 1px solid color-mix(in srgb,var(--rarity-color),transparent 70%); border-radius: 16px; background: radial-gradient(ellipse at 50% -5%,color-mix(in srgb,var(--rarity-color),transparent 84%),transparent 66%),rgba(9,15,29,.72); }
+.collectible-rarity-index { position: absolute; top: 12px; right: 13px; color: #77819c; font-size: .64rem; font-weight: 800; }
+.collectible-rarity-glyph { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 13px; border: 1px solid color-mix(in srgb,var(--rarity-color),transparent 55%); border-radius: 12px; color: var(--rarity-color); font-size: 1.55rem; background: color-mix(in srgb,var(--rarity-color),transparent 91%); }
+.collectible-rarity-card h4 { min-height: 2.3em; margin: 0 0 7px; color: #eef0ff; font-size: .96rem; line-height: 1.2; }
+.collectible-rarity-rate { display: block; color: var(--rarity-color); font: 800 1.65rem/1 Georgia,serif; }
+.collectible-rarity-card p { min-height: 3.9em; margin: 9px 0 13px; color: #9ba7c0; font-size: .73rem; line-height: 1.5; }
+.collectible-rarity-meter { display: block; height: 5px; margin: 0 0 9px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.08); }
+.collectible-rarity-meter i { display: block; min-width: 3px; height: 100%; border-radius: inherit; background: var(--rarity-color); box-shadow: 0 0 12px var(--rarity-color); }
+.collectible-rarity-card small { color: #77829f; font-size: .48rem; letter-spacing: .07em; }
+.collectible-rules-strip { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; margin-top: 17px; }
+.collectible-rules-strip div { padding: 12px; border: 1px solid rgba(172,159,223,.15); border-radius: 12px; background: rgba(30,33,57,.48); }
+.collectible-rules-strip strong,.collectible-rules-strip span { display: block; }
+.collectible-rules-strip strong { color: #e9c78e; font-size: .87rem; }
+.collectible-rules-strip span { margin-top: 4px; color: #9da8c0; font-size: .7rem; line-height: 1.4; }
+.collectible-rarity-clarifier { margin: 14px 0 0; color: #9ca8c1; font-size: .76rem; line-height: 1.55; }
+.collectible-bingo-layout { display: grid; grid-template-columns: minmax(190px,.55fr) minmax(0,1.45fr); gap: 23px; align-items: stretch; margin-top: 18px; }
+.collectible-bingo-number { display: flex; align-items: center; justify-content: center; flex-direction: column; min-height: 190px; padding: 20px; border: 1px solid rgba(227,195,131,.32); border-radius: 16px; background: radial-gradient(circle at 50% 42%,rgba(217,170,99,.17),transparent 62%),linear-gradient(145deg,#25223c,#121a2d); text-align: center; }
+.collectible-bingo-number span { color: #e4c28e; }
+.collectible-bingo-number strong { margin: 14px 0 8px; color: #f2d69f; font: 700 clamp(2.6rem,6vw,4rem)/1 Georgia,serif; letter-spacing: -.06em; text-shadow: 0 0 32px rgba(243,204,125,.22); }
+.collectible-bingo-number small { color: #9fa7bc; font-size: .58rem; letter-spacing: .05em; }
+.collectible-bingo-copy { color: #b5bfd2; font-size: .86rem; line-height: 1.65; }
+.collectible-bingo-copy p { margin: 0 0 12px; }
+.collectible-bingo-copy ul { display: grid; gap: 8px; margin: 10px 0 15px; padding-left: 20px; color: #aeb8ce; }
+.collectible-bingo-copy li::marker { color: #d7ad72; }
+.collectible-bingo-note { padding: 11px 13px; border-left: 3px solid #d0a76e; border-radius: 0 9px 9px 0; background: rgba(210,168,104,.09); color: #d9c4a0; font-size: .78rem; }
+.collectible-roadmap { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px; margin-top: 18px; }
+.collectible-roadmap-step { display: flex; align-items: flex-start; gap: 9px; min-width: 0; padding: 12px 10px; border: 1px solid rgba(159,174,217,.15); border-radius: 13px; background: rgba(8,14,28,.48); }
+.collectible-roadmap-step>span { display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 auto; border-radius: 50%; font-size: .72rem; font-weight: 900; }
+.collectible-roadmap-step.complete>span { background: rgba(105,201,170,.15); color: #8fe0bc; }
+.collectible-roadmap-step.pending>span { background: rgba(161,170,196,.12); color: #9da9c0; }
+.collectible-roadmap-step strong,.collectible-roadmap-step small { display: block; }
+.collectible-roadmap-step strong { color: #e5e9f8; font-size: .72rem; line-height: 1.4; }
+.collectible-roadmap-step small { margin-top: 6px; color: #8f9ab5; font-size: .62rem; line-height: 1.4; }
+@keyframes collectiblePanelIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes collectiblePackShake { 0%,100% { transform: rotate(-2deg) translateY(0); } 25% { transform: rotate(2deg) translateY(-4px); } 50% { transform: rotate(-3deg) translateY(1px); } 75% { transform: rotate(3deg) translateY(-2px); } }
+@keyframes collectibleCardReveal { from { opacity: 0; transform: rotateY(90deg) scale(.8); filter: brightness(1.8); } to { opacity: 1; transform: rotateY(0) scale(1); filter: brightness(1); } }
+@keyframes collectibleRareGlow { from { box-shadow: 0 0 13px color-mix(in srgb,var(--rarity-color),transparent 86%),0 10px 24px rgba(0,0,0,.28); } to { box-shadow: 0 0 27px color-mix(in srgb,var(--rarity-color),transparent 62%),0 10px 24px rgba(0,0,0,.28); } }
+@media (max-width: 850px) { .collectible-hero { grid-template-columns: minmax(210px,.75fr) minmax(0,1.25fr); gap: 18px; } .collectible-rarity-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .collectible-roadmap { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 620px) {
+  .collectible-hero { grid-template-columns: 1fr; gap: 22px; } .collectible-pack-frame { width: min(76%,300px); }
+  .collectible-hero-copy h3 { font-size: clamp(2.4rem,12vw,3.6rem); }
+  .collectible-opening-stage { grid-template-columns: 1fr; } .collectible-opening-pack { display: none; }
+  .collectible-demo-cards { gap: 6px; } .collectible-demo-card { border-radius: 8px; }
+  .collectible-card-face { padding: 6px 3px; border-width: 3px; } .collectible-card-back { border-width: 3px; gap: 6px; }
+  .collectible-card-back-mark { width: 30px; height: 30px; font-size: 1rem; } .collectible-card-back small { font-size: .35rem; } .collectible-card-question { font-size: 2rem; }
+  .collectible-rules-strip,.collectible-bingo-layout,.collectible-roadmap { grid-template-columns: 1fr; }
+  .collectible-bingo-number { min-height: 150px; } .collectible-roadmap-step { align-items: center; }
+}
+@media (max-width: 400px) {
+  .collectible-pack-facts { gap: 6px; } .collectible-pack-facts div { padding: 9px 7px; } .collectible-pack-facts strong { font-size: 1.05rem; }
+  .collectible-coming-soon { display: none; } .collectible-rarity-card { padding: 12px 10px; }
+  .collectible-rarity-card h4 { font-size: .84rem; } .collectible-rarity-rate { font-size: 1.4rem; }
+}
+@media (prefers-reduced-motion: reduce) { .collectible-pack-frame,.collectible-open-button,.collectible-demo-card,.collectible-opening-panel { transition: none; animation: none !important; } .collectible-pack-shake { animation: none !important; } }
