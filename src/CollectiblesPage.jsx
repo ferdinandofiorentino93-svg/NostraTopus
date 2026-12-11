@@ -22,6 +22,46 @@ const RARITIES = [
   { id: "profetica", name: "Profetica", rate: 0.75, color: "#f1c873", description: "La rarità più difficile da trovare, con probabilità aumentata." }
 ];
 
+function drawPreviewPack(cards) {
+  const cardsByRarity = new Map(
+    RARITIES.map((rarity) => [rarity.id, cards.filter((card) => card.rarity_key === rarity.id)])
+  );
+  const nonDignitose = cardsByRarity.get("non-dignitosa") || [];
+  const availablePremium = RARITIES.filter(
+    (rarity) => rarity.id !== "non-dignitosa" && (cardsByRarity.get(rarity.id) || []).length
+  );
+  const availableForFreeDraws = RARITIES.filter((rarity) => (cardsByRarity.get(rarity.id) || []).length);
+
+  if (!nonDignitose.length) {
+    throw new Error("Per provare lo sbusto serve almeno una carta Non Dignitosa con immagine.");
+  }
+  if (!availablePremium.length) {
+    throw new Error("Per provare lo sbusto serve almeno una carta Dignitosa, CMP o Profetica con immagine.");
+  }
+
+  const pickCard = (rarityId) => {
+    const pool = cardsByRarity.get(rarityId) || [];
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+  const pickWeightedRarity = (available) => {
+    const totalWeight = available.reduce((sum, rarity) => sum + rarity.rate, 0);
+    let roll = Math.random() * totalWeight;
+    for (const rarity of available) {
+      roll -= rarity.rate;
+      if (roll < 0) return rarity.id;
+    }
+    return available[available.length - 1].id;
+  };
+
+  return [
+    pickCard("non-dignitosa"),
+    pickCard("non-dignitosa"),
+    pickCard(pickWeightedRarity(availablePremium)),
+    pickCard(pickWeightedRarity(availableForFreeDraws)),
+    pickCard(pickWeightedRarity(availableForFreeDraws))
+  ];
+}
+
 export default function CollectiblesPage() {
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
   const [packImageUrl, setPackImageUrl] = useState(fallbackPackImage);
@@ -119,8 +159,17 @@ export default function CollectiblesPage() {
       setCatalogCards(latestCards);
       setPackCollectionUnlocked(hasCompleteCardSet(latestCards));
 
-      const { data: drawnCards, error: drawError } = await supabase.rpc("open_collectible_pack");
-      if (drawError) throw drawError;
+      let drawnCards;
+      if (hasCompleteCardSet(latestCards)) {
+        const { data, error: drawError } = await supabase.rpc("open_collectible_pack");
+        if (drawError) throw drawError;
+        drawnCards = data;
+      } else {
+        // Until all 90 numbered cards with artwork exist, draw only in memory.
+        // No RPC is called, so nothing can be assigned to a player's album.
+        drawnCards = drawPreviewPack(latestCards);
+      }
+
       if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
         throw new Error("Il database non ha restituito le cinque carte della bustina.");
       }
