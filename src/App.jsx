@@ -1421,6 +1421,165 @@ function App() {
           </section>
         )}
 
+        {!loading && tab === "wheel" && (
+          <section className="dashboard-section christmas-wheel-page">
+            <div className="wheel-hero">
+              <div>
+                <p className="section-kicker">EDIZIONE SPECIALE · NATALE 2026</p>
+                <h2>La Ruota dei Topolini</h2>
+                <p className="section-hint">Tre giri per scoprire cosa ti ha lasciato Babbo Topo. La fortuna sorride… ma il Grinch è in agguato.</p>
+              </div>
+              <div className="wheel-hero-stamp" aria-hidden="true">🎄<strong>3</strong><small>GIRI</small></div>
+            </div>
+
+            {wheelEvent ? (
+              <>
+                <div className="wheel-status-strip">
+                  <div><small>EDIZIONE ATTIVA</small><strong>{wheelEvent.title}</strong></div>
+                  <div><small>I TUOI GIRI</small><strong>{wheelSpinsUsed} / {wheelEvent.spins_per_user}</strong></div>
+                  <div><small>ANCORA DISPONIBILI</small><strong>{wheelSpinsRemaining}</strong></div>
+                </div>
+
+                <div className="christmas-wheel-layout">
+                  <div className="christmas-wheel-machine">
+                    <div className="wheel-machine-lights" aria-hidden="true">✦　✧　✦　✧　✦</div>
+                    <div className="christmas-wheel-pointer" aria-hidden="true">▼</div>
+                    <div className="christmas-wheel" style={{ transform: `rotate(${wheelRotation}deg)` }}
+                      onTransitionEnd={() => {
+                        if (wheelSpinning) {
+                          setWheelSpinning(false);
+                          loadData(true);
+                        }
+                      }}>
+                      <svg viewBox="0 0 400 400" role="img" aria-label="Ruota della fortuna natalizia con spicchi positivi e negativi">
+                        <circle cx="200" cy="200" r="196" fill="#192b2a" stroke="#d3b47e" strokeWidth="7" />
+                        {wheelSegments.map((segment) => (
+                          <g key={segment.key}>
+                            <path d={segment.path}
+                              fill={segment.tone === "negative" ? "#8f4646" : segment.tone === "rare" ? "#f0d48b" : "#28635b"}
+                              stroke="#e9d8b5" strokeWidth="2.5" />
+                            <text x={segment.middle.x} y={segment.middle.y + 4}
+                              textAnchor="middle" dominantBaseline="middle"
+                              fill={segment.tone === "rare" ? "#3a291d" : "#fff3d8"}
+                              fontSize="18" fontWeight="800">
+                              {segment.index + 1}
+                            </text>
+                          </g>
+                        ))}
+                        <circle cx="200" cy="200" r="55" fill="#172323" stroke="#e0bf7d" strokeWidth="7" />
+                        <circle cx="200" cy="200" r="44" fill="#253b36" stroke="#9e7a49" strokeWidth="2" />
+                        <text x="200" y="194" textAnchor="middle" fill="#f3dfb2" fontSize="18" fontFamily="Georgia,serif" fontWeight="700">TOPO</text>
+                        <text x="200" y="216" textAnchor="middle" fill="#e1c18a" fontSize="10" letterSpacing="2">NATALE</text>
+                      </svg>
+                    </div>
+                    <div className="wheel-machine-base"><span>✦ IL DESTINO DEI TOPOLONI ✦</span></div>
+                  </div>
+
+                  <div className="wheel-play-panel">
+                    <p className="section-kicker">IL TUO TURNO</p>
+                    <h3>{wheelSpinsRemaining > 0 ? "La ruota ti aspetta" : "I tuoi tre giri sono terminati"}</h3>
+                    <p>{wheelSpinsRemaining > 0
+                      ? "Premi il pulsante e lascia che sia la ruota a scegliere il tuo destino. Ogni giro viene registrato: non si può ripetere."
+                      : "Hai esaurito i tre lanci di questa edizione. La ruota resterà bloccata per te fino alla prossima attivazione dell’Admin."}</p>
+                    <div className="wheel-attempts" aria-label={`${wheelSpinsUsed} giri utilizzati su ${wheelEvent.spins_per_user}`}>
+                      {Array.from({ length: wheelEvent.spins_per_user }).map((_, index) => (
+                        <span className={index < wheelSpinsUsed ? "wheel-attempt used" : "wheel-attempt"} key={index}>
+                          {index < wheelSpinsUsed ? "★" : "☆"}
+                        </span>
+                      ))}
+                    </div>
+                    <button className="primary christmas-spin-button"
+                      disabled={wheelBusy || wheelSpinning || wheelSpinsRemaining <= 0 || Boolean(pendingWheelGift)}
+                      onClick={spinWheel}>
+                      {wheelSpinning ? "La ruota sta girando…" : wheelBusy ? "Un momento…" : wheelSpinsRemaining <= 0 ? "GIRI TERMINATI" : "GIRA LA RUOTA ✦"}
+                    </button>
+                    {pendingWheelGift && (
+                      <div className="wheel-gift-choice">
+                        <p className="section-kicker">IL PACCO È TUO DA CONSEGNARE</p>
+                        <h4>Scegli chi riceverà uno strumentopolo</h4>
+                        <p>La ruota ha scelto il regalo: ora seleziona un altro Topolone. Il tipo di strumento sarà estratto casualmente.</p>
+                        <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelBusy}>
+                          <option value="">Scegli il destinatario…</option>
+                          {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
+                            <option value={player.id} key={player.id}>{player.username}</option>
+                          ))}
+                        </select>
+                        <button className="primary full" disabled={wheelBusy || !wheelGiftRecipient}
+                          onClick={() => completeWheelGift(pendingWheelGift)}>
+                          Consegna il regalo
+                        </button>
+                      </div>
+                    )}
+                    {displayedWheelSpin && (
+                      <div className="wheel-result-card">
+                        <small>ULTIMO RISULTATO · GIRO {displayedWheelSpin.spin_number}</small>
+                        <strong>{displayedWheelSpin.prize_label}</strong>
+                        {displayedWheelSpin.prize_type === "points" && (
+                          <p>{Number(displayedWheelSpin.points_delta || 0) > 0
+                            ? `Hai guadagnato ${displayedWheelSpin.points_delta} punti nel portafoglio.`
+                            : Number(displayedWheelSpin.points_delta || 0) < 0
+                              ? `Hai perso ${Math.abs(displayedWheelSpin.points_delta)} punti dal portafoglio.`
+                              : "Il tuo portafoglio era già a zero: nessun punto è stato sottratto."}</p>
+                        )}
+                        {displayedWheelSpin.prize_type === "tool" && (
+                          <p>Strumentopolo estratto: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code || "Premio assegnato"}</b>. Lo trovi nel Laboratorio dei Topoloni.</p>
+                        )}
+                        {displayedWheelSpin.prize_key === "gift_tool_to_player" && displayedWheelSpin.gift_completed_at && (
+                          <p>Regalo consegnato a {wheelPlayers.find((player) => player.id === displayedWheelSpin.gifted_to)?.username || "un Topolone"}: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code}</b>.</p>
+                        )}
+                        {displayedWheelSpin.prize_key === "gift_tool_to_player" && !displayedWheelSpin.gift_completed_at && (
+                          <p>Prima di girare ancora, scegli a chi regalare lo strumentopolo casuale.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <section className="wheel-prize-guide">
+                  <div className="section-title-row">
+                    <div><p className="section-kicker">GLI SPICCHI DEL DESTINO</p><h3>Premi e scherzi del Grinch</h3></div>
+                    <span className="section-symbol">🎁</span>
+                  </div>
+                  <div className="wheel-prize-grid">
+                    {wheelSegments.map((segment) => (
+                      <div className={`wheel-prize-item ${segment.tone}`} key={segment.key}>
+                        <span className="wheel-prize-number">{segment.index + 1}</span>
+                        <span className="wheel-prize-emoji">{segment.emoji}</span>
+                        <div><strong>{segment.label}</strong><small>{segment.weight}% di probabilità</small></div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="wheel-rare-note">Il premio “Vinci uno strumentopolo” ha una probabilità dell’1% per giro. Il catalogo dello strumento viene estratto casualmente.</p>
+                </section>
+
+                <section className="wheel-history-section">
+                  <div className="section-title-row">
+                    <div><p className="section-kicker">IL TUO ALBUM NATALIZIO</p><h3>I tuoi giri</h3></div>
+                  </div>
+                  <div className="wheel-spin-history">
+                    {ownWheelSpins.map((spin) => (
+                      <article className="wheel-spin-history-item" key={spin.id}>
+                        <span>#{spin.spin_number}</span>
+                        <div><strong>{spin.prize_label}</strong><small>{formatDate(spin.created_at)}</small></div>
+                        <b>{spin.prize_type === "points"
+                          ? `${Number(spin.points_delta) > 0 ? "+" : ""}${spin.points_delta} pt`
+                          : spin.gift_completed_at ? "REGALO CONSEGNATO" : spin.prize_type === "tool" ? "STRUMENTO VINTO" : "DA CONSEGNARE"}</b>
+                      </article>
+                    ))}
+                    {ownWheelSpins.length === 0 && <p className="muted">Non hai ancora girato la ruota. Il primo giro ti aspetta!</p>}
+                  </div>
+                </section>
+              </>
+            ) : (
+              <div className="wheel-closed-state">
+                <div className="wheel-closed-icon">🎡</div>
+                <h3>La ruota è a riposo</h3>
+                <p>Le ruote vengono attivate periodicamente dall’Admin. Quando una nuova edizione sarà aperta, qui troverai i tuoi tre giri.</p>
+              </div>
+            )}
+          </section>
+        )}
+
         {!loading && tab === "bets" && (
           <section className="dashboard-section betting-page">
             <div className="betting-heading">
