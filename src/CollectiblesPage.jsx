@@ -114,19 +114,6 @@ export default function CollectiblesPage() {
     count: demoCards.filter((card) => card.rarity.id === rarity.id).length
   }));
 
-  return () => window.clearTimeout(finishTimer);
-    }
-    const timer = window.setTimeout(() => setRevealed((value) => value + 1), 720);
-    return () => window.clearTimeout(timer);
-  }, [opening, revealed, demoCards.length]);
-
-  function startDemoOpening() {
-    setDemoCards(createDemoCards());
-    setRevealed(0);
-    setOpened(false);
-    setOpening(true);
-  }
-
   return (
     <section className="dashboard-section collectible-page">
       <div className="section-title-row collectible-title-row">
