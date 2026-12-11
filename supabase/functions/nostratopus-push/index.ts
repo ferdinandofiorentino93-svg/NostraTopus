@@ -123,6 +123,9 @@ async function handlePushWebhook(req: Request) {
     title: notification.title,
     body: notification.body,
     url: `${APP_URL}?tab=${targetTab}`,
+    image: notification.reference_type === "ability_attack"
+      ? `${APP_URL}ability-rat-mascot.svg`
+      : undefined,
     tag: `nostratopus-${notification.id}`,
   });
 
