@@ -55,6 +55,8 @@ function createPackCards(catalogCards) {
 }
 
 export default function CollectiblesPage() {
+  const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
+  const [packImageUrl, setPackImageUrl] = useState(fallbackPackImage);
   const [catalogCards, setCatalogCards] = useState([]);
   const [cardsLoading, setCardsLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
@@ -76,6 +78,24 @@ export default function CollectiblesPage() {
     return (data || []).filter((card) => card.storage_path);
   }
 
+  async function loadPackImage() {
+    if (!supabase) return;
+    const { data, error } = await supabase
+      .from("collectible_pack_settings")
+      .select("storage_path")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) {
+      console.warn("Immagine bustina non disponibile, uso la copertina predefinita.", error.message);
+      return;
+    }
+    if (data?.storage_path) {
+      setPackImageUrl(supabase.storage.from(BUCKET).getPublicUrl(data.storage_path).data.publicUrl);
+    } else {
+      setPackImageUrl(fallbackPackImage);
+    }
+  }
+
   async function loadCatalog() {
     setCardsLoading(true);
     setCatalogError("");
@@ -91,6 +111,7 @@ export default function CollectiblesPage() {
 
   useEffect(() => {
     loadCatalog();
+    loadPackImage();
   }, []);
 
   useEffect(() => {
@@ -222,7 +243,7 @@ export default function CollectiblesPage() {
           
           
           <div className="collectible-pack-glow" />
-          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack.jpg"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
+          <img className="collectible-pack-image" src={packImageUrl} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
         </div>
         <div className="collectible-hero-copy">
           <p className="collectible-overline">NOSTRATOPUS PRESENTA</p>
@@ -283,7 +304,7 @@ export default function CollectiblesPage() {
               <div className="collectible-fullscreen-sealed">
                 <div className="collectible-fullscreen-pack">
                   <div className="collectible-pack-aura" />
-                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack.jpg"} alt="Pacchetto Base Before The K.O." />
+                  <img src={packImageUrl} alt="Pacchetto Base Before The K.O." />
                 </div>
                 <p className="collectible-fullscreen-prompt">La bustina è sigillata. Il contenuto aspetta solo te.</p>
                 <button type="button" className="collectible-tear-button" onClick={beginPackOpening}>
@@ -297,7 +318,7 @@ export default function CollectiblesPage() {
               <div className="collectible-fullscreen-tearing">
                 <div className="collectible-tear-light" />
                 <div className="collectible-torn-pack">
-                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack.jpg"} alt="" />
+                  <img src={packImageUrl} alt="" />
                 </div>
                 <div className="collectible-tear-particles" aria-hidden="true">✦　✧　✦</div>
                 <h3>La bustina si apre…</h3>
