@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 640" role="img" aria-labelledby="title desc">
+<title id="title">Il Topo delle Ombre</title>
+<desc id="desc">Un topo incappucciato sogghigna mostrando i denti, con occhi gialli luminosi e dettagli dorati.</desc>
+<defs>
+  <radialGradient id="halo"><stop offset="0" stop-color="#6c3a42" stop-opacity=".72"/><stop offset="1" stop-color="#121719" stop-opacity="0"/></radialGradient>
+  <linearGradient id="hood" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#51405f"/><stop offset=".48" stop-color="#211c30"/><stop offset="1" stop-color="#111820"/></linearGradient>
+  <linearGradient id="trim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0d69a"/><stop offset=".45" stop-color="#a77c43"/><stop offset="1" stop-color="#61472b"/></linearGradient>
+  <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#77706d"/><stop offset=".55" stop-color="#454349"/><stop offset="1" stop-color="#25282e"/></linearGradient>
+  <linearGradient id="muzzle" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d0a49a"/><stop offset="1" stop-color="#956b6b"/></linearGradient>
+  <linearGradient id="eye"><stop stop-color="#fff1a1"/><stop offset=".55" stop-color="#f9b743"/><stop offset="1" stop-color="#c75b25"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="11" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="shadow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<ellipse cx="380" cy="560" rx="270" ry="48" fill="#000" opacity=".38" filter="url(#shadow)"/>
+<ellipse cx="380" cy="330" rx="340" ry="285" fill="url(#halo)"/>
+<!-- cloak and hood -->
+<path d="M92 606 Q117 427 181 291 Q220 122 380 73 Q544 114 579 291 Q649 436 670 606 Q536 648 380 620 Q218 649 92 606Z" fill="url(#hood)" stroke="#0a1116" stroke-width="14"/>
+<path d="M116 602 Q151 426 221 289 Q247 152 380 104 Q518 147 539 289 Q613 440 645 602 Q511 620 380 595 Q250 621 116 602Z" fill="none" stroke="url(#trim)" stroke-width="12" opacity=".9"/>
+<path d="M171 598 Q234 477 247 354 Q269 235 380 190 Q494 235 514 354 Q526 479 590 598 Q474 577 380 595 Q282 575 171 598Z" fill="#171c26" stroke="#382d47" stroke-width="8"/>
+<!-- ears -->
+<path d="M195 274 Q88 284 82 164 Q79 48 195 104 Q270 142 267 246Z" fill="#75605e" stroke="#17151d" stroke-width="17"/>
+<path d="M177 235 Q119 239 117 163 Q115 102 175 133 Q222 160 219 218Z" fill="#c7837f" stroke="#8c5558" stroke-width="7"/>
+<path d="M565 274 Q672 284 678 164 Q681 48 565 104 Q490 142 493 246Z" fill="#75605e" stroke="#17151d" stroke-width="17"/>
+<path d="M583 235 Q641 239 643 163 Q645 102 585 133 Q538 160 541 218Z" fill="#c7837f" stroke="#8c5558" stroke-width="7"/>
+<!-- hood rim -->
+<path d="M126 332 Q178 90 380 79 Q581 91 634 332 Q545 251 380 246 Q213 251 126 332Z" fill="url(#hood)" stroke="#0c1218" stroke-width="13"/>
+<path d="M132 318 Q195 116 380 99 Q565 116 628 318 Q528 260 380 259 Q231 260 132 318Z" fill="none" stroke="url(#trim)" stroke-width="11"/>
+<!-- face -->
+<path d="M212 289 Q218 195 380 178 Q542 195 548 289 Q556 411 494 480 Q448 529 380 533 Q312 529 266 480 Q204 411 212 289Z" fill="url(#fur)" stroke="#17171d" stroke-width="13"/>
+<path d="M245 331 Q274 281 340 299 Q366 306 380 334 Q394 306 420 299 Q486 281 515 331 Q480 372 424 370 L336 370 Q280 372 245 331Z" fill="#29252d" opacity=".9"/>
+<!-- eyes -->
+<path d="M253 339 Q299 281 358 331 Q334 362 267 365Z" fill="url(#eye)" stroke="#15151b" stroke-width="9"/>
+<path d="M507 339 Q461 281 402 331 Q426 362 493 365Z" fill="url(#eye)" stroke="#15151b" stroke-width="9"/>
+<ellipse cx="313" cy="338" rx="11" ry="24" fill="#161217" transform="rotate(12 313 338)"/>
+<ellipse cx="447" cy="338" rx="11" ry="24" fill="#161217" transform="rotate(-12 447 338)"/>
+<path d="M229 309 Q288 267 361 302 Q318 273 270 279Z M531 309 Q472 267 399 302 Q442 273 490 279Z" fill="#201a24"/>
+<path d="M239 304 Q300 267 363 310 M521 304 Q460 267 397 310" fill="none" stroke="#16141b" stroke-width="17" stroke-linecap="round"/>
+<!-- cheeks and muzzle -->
+<path d="M231 394 Q285 360 346 390 Q365 402 380 421 Q395 402 414 390 Q475 360 529 394 Q502 469 435 474 Q401 482 380 469 Q359 482 325 474 Q258 469 231 394Z" fill="url(#muzzle)" stroke="#29232b" stroke-width="10"/>
+<path d="M352 418 Q380 391 408 418 Q403 449 380 452 Q357 449 352 418Z" fill="#7e4f59" stroke="#392832" stroke-width="7"/>
+<path d="M380 451 Q375 482 352 482 M380 451 Q385 482 408 482" fill="none" stroke="#49323b" stroke-width="7" stroke-linecap="round"/>
+<!-- wicked grin -->
+<path d="M276 448 Q331 475 380 466 Q429 475 484 448 Q469 520 380 530 Q291 520 276 448Z" fill="#171218" stroke="#252027" stroke-width="9"/>
+<path d="M295 461 Q337 478 380 470 Q423 478 465 461 L447 492 Q414 507 380 503 Q346 507 313 492Z" fill="#a83c3b" opacity=".86"/>
+<path d="M314 463 L330 492 L347 468Z M446 463 L430 492 L413 468Z" fill="#f3e7d2" stroke="#8f7771" stroke-width="4"/>
+<path d="M355 472 L366 501 L380 475 L394 501 L405 472" fill="#f4ead5" stroke="#9d857b" stroke-width="4"/>
+<!-- whiskers -->
+<g fill="none" stroke="#e0c4ae" stroke-width="5" stroke-linecap="round" opacity=".85">
+<path d="M269 418 Q177 389 112 411 M267 438 Q179 433 115 466 M491 418 Q583 389 648 411 M493 438 Q581 433 645 466"/>
+</g>
+<!-- hands / claws -->
+<path d="M206 590 Q191 548 230 522 Q267 499 301 536 Q316 558 292 575 Q264 597 239 581 Q226 572 221 589Z" fill="#666066" stroke="#191820" stroke-width="10"/>
+<path d="M554 590 Q569 548 530 522 Q493 499 459 536 Q444 558 468 575 Q496 597 521 581 Q534 572 539 589Z" fill="#666066" stroke="#191820" stroke-width="10"/>
+<path d="M239 568 Q257 575 269 560 M521 568 Q503 575 491 560" fill="none" stroke="#d3a89a" stroke-width="7" stroke-linecap="round"/>
+<!-- medallion -->
+<circle cx="380" cy="567" r="44" fill="#231c25" stroke="url(#trim)" stroke-width="9"/>
+<circle cx="380" cy="567" r="30" fill="#9b7541" stroke="#e6c98a" stroke-width="4"/>
+<path d="M359 573 Q350 552 367 547 Q380 544 380 559 Q380 544 393 547 Q410 552 401 573 Q391 586 380 591 Q369 586 359 573Z" fill="#221d28" stroke="#e4c88a" stroke-width="3"/>
+<path d="M351 594 Q380 606 409 594" fill="none" stroke="#e1c28a" stroke-width="3"/>
+<!-- sinister eye glint -->
+<g filter="url(#glow)" opacity=".55"><path d="M278 340 L298 330 M462 340 L482 330" stroke="#ffc65b" stroke-width="4" stroke-linecap="round"/></g>
+</svg>
