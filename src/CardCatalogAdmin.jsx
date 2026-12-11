@@ -1,0 +1,357 @@
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "./lib/supabase";
+import "./card-catalog-admin.css";
+
+const BUCKET = "collectible-cards";
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+const RARITIES = [
+  { value: "non-dignitosa", label: "Non Dignitosa" },
+  { value: "dignitosa", label: "Dignitosa" },
+  { value: "cmp", label: "CMP" },
+  { value: "profetica", label: "Profetica" }
+];
+
+const EMPTY_DRAFT = {
+  id: null,
+  name: "",
+  public_number: "",
+  rarity_key: "non-dignitosa",
+  storage_path: ""
+};
+
+function publicImageUrl(path) {
+  if (!path || !supabase) return "";
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+function slugify(value) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "carta";
+}
+
+function imageContentType(file) {
+  if (file.type) return file.type;
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (extension === "webp") return "image/webp";
+  if (extension === "png") return "image/png";
+  if (extension === "jpg" || extension === "jpeg") return "image/jpeg";
+  return "";
+}
+
+export default function CardCatalogAdmin() {
+  const [cards, setCards] = useState([]);
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    loadCards();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  async function loadCards() {
+    if (!supabase) {
+      setError("Connessione a Supabase non disponibile.");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const { data, error: loadError } = await supabase
+      .from("collectible_cards")
+      .select("*")
+      .order("public_number", { ascending: true });
+    if (loadError) {
+      setError(loadError.message || "Non è stato possibile leggere il catalogo.");
+    } else {
+      setCards(data || []);
+    }
+    setLoading(false);
+  }
+
+  function startNewCard() {
+    setDraft(EMPTY_DRAFT);
+    setSelectedFile(null);
+    setPreviewUrl("");
+    setError("");
+    setSuccess("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function editCard(card) {
+    setDraft({
+      id: card.id,
+      name: card.name,
+      public_number: String(card.public_number),
+      rarity_key: card.rarity_key,
+      storage_path: card.storage_path || ""
+    });
+    setSelectedFile(null);
+    setPreviewUrl(publicImageUrl(card.storage_path));
+    setError("");
+    setSuccess("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function handleFileChange(event) {
+    const file = event.target.files?.[0] || null;
+    setSelectedFile(file);
+    setError("");
+    if (file) setPreviewUrl(URL.createObjectURL(file));
+    else setPreviewUrl(publicImageUrl(draft.storage_path));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (!supabase || saving) return;
+
+    const name = draft.name.trim();
+    const publicNumber = Number(draft.public_number);
+    if (!name) {
+      setError("Inserisci il nome della carta.");
+      return;
+    }
+    if (!Number.isInteger(publicNumber) || publicNumber < 1 || publicNumber > 90) {
+      setError("Il numero pubblico deve essere compreso tra 1 e 90.");
+      return;
+    }
+    if (!RARITIES.some((rarity) => rarity.value === draft.rarity_key)) {
+      setError("Seleziona una rarità valida.");
+      return;
+    }
+    if (!draft.id && !selectedFile) {
+      setError("Per registrare una nuova carta devi selezionare la sua immagine.");
+      return;
+    }
+    if (selectedFile) {
+      const contentType = imageContentType(selectedFile);
+      if (!["image/png", "image/jpeg", "image/webp"].includes(contentType)) {
+        setError("Formato non supportato. Usa PNG, JPG o WEBP.");
+        return;
+      }
+      if (selectedFile.size > MAX_FILE_SIZE) {
+        setError("L'immagine supera il limite di 20 MB.");
+        return;
+      }
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    let uploadedPath = "";
+    try {
+      let nextPath = draft.storage_path || null;
+      if (selectedFile) {
+        const contentType = imageContentType(selectedFile);
+        const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
+        const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
+        const path = `${draft.rarity_key}/${String(publicNumber).padStart(2, "0")}-${slugify(name)}-${stamp}.${extension}`;
+        const { data: uploaded, error: uploadError } = await supabase.storage
+          .from(BUCKET)
+          .upload(path, selectedFile, {
+            cacheControl: "31536000",
+            contentType,
+            upsert: false
+          });
+        if (uploadError) throw uploadError;
+        uploadedPath = uploaded.path;
+        nextPath = uploaded.path;
+      }
+
+      const values = {
+        name,
+        public_number: publicNumber,
+        rarity_key: draft.rarity_key,
+        storage_path: nextPath,
+        updated_at: new Date().toISOString()
+      };
+
+      let saveResult;
+      if (draft.id) {
+        saveResult = await supabase
+          .from("collectible_cards")
+          .update(values)
+          .eq("id", draft.id)
+          .select()
+          .single();
+      } else {
+        saveResult = await supabase
+          .from("collectible_cards")
+          .insert(values)
+          .select()
+          .single();
+      }
+
+      if (saveResult.error) throw saveResult.error;
+
+      if (uploadedPath && draft.storage_path && draft.storage_path !== uploadedPath) {
+        await supabase.storage.from(BUCKET).remove([draft.storage_path]);
+      }
+
+      await loadCards();
+      setSuccess(draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo.");
+      setDraft(EMPTY_DRAFT);
+      setSelectedFile(null);
+      setPreviewUrl("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (saveError) {
+      if (uploadedPath) {
+        await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+      }
+      setError(saveError.code === "23505"
+        ? "Questo numero è già assegnato a un'altra carta. Scegline uno libero."
+        : saveError.message || "Non è stato possibile salvare la carta.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="card-catalog-admin panel">
+      <div className="card-catalog-heading">
+        <div>
+          <p className="eyebrow">ARCHIVIO RISERVATO AGLI AMMINISTRATORI</p>
+          <h2>Laboratorio delle carte</h2>
+          <p>Carica le illustrazioni dal telefono e associa numero, rarità e codice interno.</p>
+        </div>
+        <div className="card-catalog-count">
+          <strong>{cards.length}<span>/90</span></strong>
+          <small>CARTE REGISTRATE</small>
+        </div>
+      </div>
+
+      <div className="card-catalog-workspace">
+        <form className="card-catalog-form" onSubmit={handleSubmit}>
+          <div className="card-catalog-form-heading">
+            <div>
+              <span className="card-catalog-step">{draft.id ? "MODIFICA CARTA" : "NUOVA CARTA"}</span>
+              <h3>{draft.id ? draft.name : "Aggiungi alla collezione"}</h3>
+            </div>
+            {draft.id && <button className="ghost small-btn" type="button" onClick={startNewCard}>Nuova carta</button>}
+          </div>
+
+          <label className="card-catalog-field">
+            <span>Nome della carta</span>
+            <input
+              value={draft.name}
+              onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+              placeholder="Es. Fallen Mary"
+              maxLength={100}
+              required
+            />
+          </label>
+
+          <div className="card-catalog-fields-row">
+            <label className="card-catalog-field">
+              <span>Numero pubblico (1–90)</span>
+              <input
+                type="number"
+                min="1"
+                max="90"
+                step="1"
+                value={draft.public_number}
+                onChange={(event) => setDraft((current) => ({ ...current, public_number: event.target.value }))}
+                placeholder="Es. 37"
+                required
+              />
+            </label>
+            <label className="card-catalog-field">
+              <span>Rarità</span>
+              <select
+                value={draft.rarity_key}
+                onChange={(event) => setDraft((current) => ({ ...current, rarity_key: event.target.value }))}
+              >
+                {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value}>{rarity.label}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <label className="card-catalog-field">
+            <span>Illustrazione della carta</span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleFileChange}
+            />
+            <small>PNG, JPG o WEBP · massimo 20 MB. La cornice dell'immagine resta parte dell'illustrazione caricata.</small>
+          </label>
+
+          {previewUrl && (
+            <div className="card-catalog-preview-wrap">
+              <img src={previewUrl} alt="Anteprima della carta selezionata" className="card-catalog-preview" />
+              <span>{selectedFile ? selectedFile.name : "Immagine attualmente archiviata"}</span>
+            </div>
+          )}
+
+          {draft.id && (
+            <p className="card-catalog-internal-note">
+              Codice interno amministrativo: <strong>{cards.find((card) => card.id === draft.id)?.internal_id || "—"}</strong>.
+              Non viene stampato né mostrato nella collezione pubblica.
+            </p>
+          )}
+
+          {error && <div className="card-catalog-message error" role="alert">{error}</div>}
+          {success && <div className="card-catalog-message success" role="status">{success}</div>}
+
+          <div className="card-catalog-form-actions">
+            <button type="submit" className="primary" disabled={saving}>
+              {saving ? "Salvataggio in corso…" : draft.id ? "Salva modifiche" : "Carica e registra la carta"}
+            </button>
+            {draft.id && <button type="button" className="ghost" onClick={startNewCard} disabled={saving}>Annulla</button>}
+          </div>
+        </form>
+
+        <div className="card-catalog-list">
+          <div className="card-catalog-list-heading">
+            <div>
+              <span className="card-catalog-step">CATALOGO</span>
+              <h3>Carte registrate</h3>
+            </div>
+            <button type="button" className="ghost small-btn" onClick={loadCards} disabled={loading}>↻ Aggiorna</button>
+          </div>
+
+          {loading ? (
+            <p className="card-catalog-empty">Caricamento catalogo…</p>
+          ) : cards.length ? (
+            <div className="card-catalog-items">
+              {cards.map((card) => (
+                <article className={draft.id === card.id ? "card-catalog-item selected" : "card-catalog-item"} key={card.id}>
+                  <div className="card-catalog-thumb-wrap">
+                    {card.storage_path ? (
+                      <img src={publicImageUrl(card.storage_path)} alt="" className="card-catalog-thumb" />
+                    ) : (
+                      <span className="card-catalog-thumb-placeholder">?</span>
+                    )}
+                  </div>
+                  <div className="card-catalog-item-copy">
+                    <strong>{card.name}</strong>
+                    <span>#{String(card.public_number).padStart(2, "0")}/90 · {RARITIES.find((rarity) => rarity.value === card.rarity_key)?.label || card.rarity_key}</span>
+                    <small>{card.internal_id} · {card.storage_path ? "Immagine caricata" : "Immagine da caricare"}</small>
+                  </div>
+                  <button type="button" className="ghost small-btn" onClick={() => editCard(card)}>Apri</button>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="card-catalog-empty">Il catalogo è vuoto. Aggiungi la prima carta dal modulo.</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
