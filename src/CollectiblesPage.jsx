@@ -196,6 +196,15 @@ export default function CollectiblesPage() {
     ...rarity,
     count: packCards.filter((card) => card.rarity.id === rarity.id).length
   }));
+  const availableRarityWeight = RARITIES
+    .filter((rarity) => catalogCards.some((card) => card.rarity_key === rarity.id))
+    .reduce((total, rarity) => total + rarity.rate, 0);
+  const rarityDisplay = RARITIES.map((rarity) => ({
+    ...rarity,
+    displayedRate: catalogCards.some((card) => card.rarity_key === rarity.id) && availableRarityWeight > 0
+      ? (rarity.rate / availableRarityWeight) * 100
+      : 0
+  }));
 
   return (
     <section className="dashboard-section collectible-page">
@@ -378,15 +387,15 @@ export default function CollectiblesPage() {
           <strong> Non dignitose</strong>; le altre tre vengono determinate casualmente con i pull rate qui sotto.
         </p>
         <div className="collectible-rarity-grid">
-          {RARITIES.map((rarity, index) => (
+          {rarityDisplay.map((rarity, index) => (
             <article className={"collectible-rarity-card rarity-" + rarity.id} key={rarity.id} style={{ "--rarity-color": rarity.color }}>
               <span className="collectible-rarity-index">0{index + 1}</span>
               <span className="collectible-rarity-glyph" aria-hidden="true">{["◇", "✧", "✷", "♛"][index]}</span>
               <h4>{rarity.name}</h4>
-              <strong className="collectible-rarity-rate">{String(rarity.rate).replace(".", ",")}%</strong>
+              <strong className="collectible-rarity-rate">{rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%</strong>
               <p>{rarity.description}</p>
-              <span className="collectible-rarity-meter"><i style={{ width: rarity.rate + "%" }} /></span>
-              <small>PULL RATE DELLO SLOT LIBERO</small>
+              <span className="collectible-rarity-meter"><i style={{ width: Math.min(100, rarity.displayedRate) + "%" }} /></span>
+              <small>{rarity.displayedRate > 0 ? "PULL RATE EFFETTIVO" : "NESSUNA CARTA CARICATA"}</small>
             </article>
           ))}
         </div>
@@ -397,7 +406,7 @@ export default function CollectiblesPage() {
         </div>
         <p className="collectible-rarity-clarifier">
           Le percentuali si applicano a ciascuna delle tre estrazioni libere, non a tutte e cinque le carte.
-          CMP e Profetica sono quindi molto rare.
+          Quando una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Quando tutte e quattro sono popolate, tornano esattamente i pull rate concordati: 70%, 27%, 2,5% e 0,5%.
         </p>
       </section>
 
