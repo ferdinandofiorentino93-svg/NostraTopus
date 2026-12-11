@@ -306,7 +306,7 @@ export default function CollectiblesPage() {
                   <span className="collectible-single-counter">{revealed + 1}/5</span>
                 </div>
 
-                <article className={"collectible-single-card rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
+                <article className={"collectible-single-card has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
                   <img
                     className="collectible-single-card-image"
                     src={currentCard.imageUrl}
@@ -333,7 +333,7 @@ export default function CollectiblesPage() {
                   <span>BEFORE THE K.O. · CARTA {revealed + 1}/5</span>
                   <button type="button" onClick={() => setShowCardFullscreen(false)} aria-label="Torna allo sbusto">×</button>
                 </div>
-                <article className={"collectible-single-card collectible-single-card-expanded rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
+                <article className={"collectible-single-card collectible-single-card-expanded has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
                   <img
                     className="collectible-single-card-image"
                     src={currentCard.imageUrl}
