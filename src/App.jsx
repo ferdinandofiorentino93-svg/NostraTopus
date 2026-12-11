@@ -1970,6 +1970,44 @@ function App() {
 
         {!loading && tab === "admin" && profile?.role === "admin" && (
           <section className="admin-layout">
+            <div className="panel wheel-admin-panel">
+              <p className="eyebrow">EVENTI SPECIALI</p>
+              <h2>Gestione Ruota della fortuna</h2>
+              {wheelEvent ? (
+                <>
+                  <div className="wheel-admin-active">
+                    <span className="wheel-admin-icon">🎄</span>
+                    <div>
+                      <strong>{wheelEvent.title}</strong>
+                      <small>{wheelEvent.theme} · {wheelEvent.spins_per_user} giri per giocatore · attiva dal {formatDate(wheelEvent.activated_at)}</small>
+                    </div>
+                    <span className="status-chip open-chip">ATTIVA</span>
+                  </div>
+                  <div className="wheel-admin-stats">
+                    <div><small>Giri effettuati</small><strong>{wheelSpins.length}</strong></div>
+                    <div><small>Giocatori coinvolti</small><strong>{new Set(wheelSpins.map((spin) => spin.user_id)).size} / {wheelPlayers.length}</strong></div>
+                    <div><small>Premi rari vinti</small><strong>{wheelSpins.filter((spin) => spin.prize_key === "rare_tool").length}</strong></div>
+                  </div>
+                  <p className="muted">Ogni giocatore può effettuare al massimo tre giri. La chiusura blocca i giri ancora non utilizzati; i risultati già registrati restano validi.</p>
+                  <button className="danger ghost" disabled={wheelBusy} onClick={closeWheelEvent}>Chiudi questa edizione</button>
+                </>
+              ) : (
+                <>
+                  <p className="muted">Attiva una nuova edizione a tema. Ogni giocatore riceverà tre giri; gli esiti e i premi vengono gestiti dal database e non sono modificabili dal browser.</p>
+                  <form className="stack" onSubmit={startWheelEvent}>
+                    <label>Nome dell’edizione
+                      <input required value={wheelTitleDraft} onChange={(event) => setWheelTitleDraft(event.target.value)} placeholder="Es. Ruota di Carnevale" />
+                    </label>
+                    <label>Tema
+                      <input required value={wheelThemeDraft} onChange={(event) => setWheelThemeDraft(event.target.value)} placeholder="Es. Carnevale" />
+                    </label>
+                    <div className="wheel-admin-rules"><strong>Regole fisse dell’edizione</strong><span>3 giri per utente · premi positivi e negativi · strumentopolo casuale rarissimo (1%) · regalo di uno strumento a un altro utente.</span></div>
+                    <button className="primary" disabled={wheelBusy}>Attiva una nuova edizione</button>
+                  </form>
+                </>
+              )}
+            </div>
+
             <div className="panel">
               <p className="eyebrow">NUOVA SFIDA</p><h2>Crea una domanda</h2>
               <form className="stack" onSubmit={createQuestion}>
