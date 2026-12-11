@@ -64,7 +64,7 @@ function getWheelSegments(slices = []) {
       path,
       middle,
       sweep,
-      startOffset: index * sweep,
+      startOffset: index * sweep + sweep / 2,
       displayLines: wheelLabels[slice.key] || [slice.label]
     };
   });
