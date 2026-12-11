@@ -1155,7 +1155,7 @@ function App() {
                 <div>
                   <p className="section-kicker">CHI COMANDA NELLA LEGA?</p>
                   <h2>Classifica generale</h2>
-                  <p className="section-hint">Totale = punti delle risposte + punti scommessa. Le puntate ancora aperte restano conteggiate.</p>
+                  <p className="section-hint">Totale = punti delle previsioni + portafoglio + bonus. I premi già conteggiati nelle previsioni non vengono sommati una seconda volta; le puntate ancora aperte restano conteggiate.</p>
                 </div>
                 <span className="section-symbol ranking-symbol">♛</span>
               </div>
@@ -1602,7 +1602,7 @@ function App() {
               <div>
                 <p className="section-kicker">IL PODIO DEI TOPOLONI</p>
                 <h2>Classifica generale</h2>
-                <p className="section-hint">La classifica somma punti delle risposte e punti scommessa.</p>
+                <p className="section-hint">La classifica considera punti delle previsioni, portafoglio e bonus; i premi già conteggiati nelle previsioni vengono esclusi dal secondo conteggio.</p>
               </div>
               <button className="ghost refresh-button" onClick={loadData}>↻ Aggiorna</button>
             </div>
