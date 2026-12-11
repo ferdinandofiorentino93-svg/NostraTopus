@@ -19,6 +19,14 @@ function formatDate(value) {
   });
 }
 
+function getBetRewardMultiplier(submittedAt, referenceTime = Date.now()) {
+  const submittedTime = new Date(submittedAt).getTime();
+  if (!Number.isFinite(submittedTime)) return 2;
+  const elapsedDays = Math.max(0, Math.floor((referenceTime - submittedTime) / 86400000));
+  const completePeriods = Math.min(10, Math.floor(elapsedDays / 30));
+  return 2 + completePeriods / 10;
+}
+
 function base64UrlToUint8Array(value) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -684,7 +692,7 @@ function App() {
         p_winning_option: winningOption
       });
       if (error) throw error;
-      setNotice("Scommessa risolta: ai vincitori sono stati accreditati il doppio della puntata più la quota del montepremi.");
+      setNotice("Scommessa risolta: il premio personale è stato calcolato con il coefficiente di attesa maturato da ciascun vincitore (da x2,0 a x3,0), più la quota del montepremi.");
       await loadData();
     } catch (error) {
       setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
@@ -707,7 +715,7 @@ function App() {
         p_winning_entry_ids: winnerIds
       });
       if (error) throw error;
-      setNotice("Scommessa aperta risolta: ai vincitori sono stati accreditati il doppio della puntata più la quota del montepremi.");
+      setNotice("Scommessa aperta risolta: il premio personale è stato calcolato con il coefficiente di attesa maturato da ciascun vincitore (da x2,0 a x3,0), più la quota del montepremi.");
       await loadData();
     } catch (error) {
       setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
@@ -1253,7 +1261,7 @@ function App() {
 
             <div className="betting-rules">
               <strong>Come funziona</strong>
-              <span>Ogni iscritto parte con 20 punti scommessa. Scegli la previsione e la puntata: i punti vengono scalati subito. Se vinci, ricevi il doppio della tua puntata (la puntata restituita più un premio uguale) e, in aggiunta, una quota del montepremi complessivo. Il montepremi viene diviso tra i vincitori in proporzione alla puntata.</span>
+              <span>Ogni iscritto parte con 20 punti scommessa. I punti puntati restano investiti fino all'esito. Il premio personale parte da x2,0 e cresce di x0,1 ogni 30 giorni completi dalla tua puntata, fino a un massimo di x3,0 dopo 300 giorni. In aggiunta ricevi la tua quota del montepremi, diviso tra i vincitori in proporzione alla puntata.</span>
             </div>
 
             <section className="dashboard-section">
@@ -1285,6 +1293,9 @@ function App() {
                           <p>Hai puntato <strong>{existing.stake} pt</strong> su:</p>
                           <strong>{existing.answer_choice || existing.answer_text}</strong>
                           <small>{existing.voided ? "La puntata è stata restituita al tuo portafoglio." : "Attendi la chiusura e la decisione dell'Admin."}</small>
+                          {!existing.voided && (
+                            <small>Coefficiente maturato: x{getBetRewardMultiplier(existing.submitted_at).toFixed(1)} · aumenta ogni 30 giorni, fino a x3,0.</small>
+                          )}
                         </div>
                       ) : (
                         <>
@@ -1781,7 +1792,13 @@ function App() {
                             <div className="bet-admin-entry" key={entry.id}>
                               <span>{entry.username} · {entry.answer_choice || entry.answer_text}</span>
                               <strong>{entry.stake} pt</strong>
-                              <small>{entry.voided ? "Annullata da Smarmellata · rimborso effettuato" : entry.is_winner === true ? `Vincita ${entry.payout} pt` : entry.is_winner === false ? "Non vincente" : "In attesa"}</small>
+                              <small>{entry.voided
+                                ? "Annullata da Smarmellata · rimborso effettuato"
+                                : entry.is_winner === true
+                                  ? `Vincita ${entry.payout} pt · coefficiente x${Number(entry.reward_multiplier ?? 2).toFixed(1)}`
+                                  : entry.is_winner === false
+                                    ? `Non vincente · coefficiente maturato x${Number(entry.reward_multiplier ?? getBetRewardMultiplier(entry.submitted_at)).toFixed(1)}`
+                                    : `In attesa · coefficiente attuale x${getBetRewardMultiplier(entry.submitted_at).toFixed(1)}`}</small>
                             </div>
                           ))}
                         </details>
