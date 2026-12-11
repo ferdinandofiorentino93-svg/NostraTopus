@@ -448,7 +448,8 @@ export default function CollectiblesPage() {
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Regole del Pacchetto Base</strong><small>5 carte · pull rate · doppioni ammessi</small></div></div>
           <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 90 carte</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
           <div className="collectible-roadmap-step pending"><span>04</span><div><strong>Attivazione degli acquisti</strong><small>Negozio e pagamento con Punti Aura</small></div></div>
-          <div className="collectible-roadmap-step pending"><span>05</span><div><strong>Collezione personale e Bingo</strong><small>Copie possedute, numeri raccolti e futura estrazione</small></div></div>
+          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>90 posizioni numerate · copie possedute e carte mancanti</small></div></div>
+          <div className="collectible-roadmap-step pending"><span>06</span><div><strong>Attivazione del Bingo</strong><small>Estrazione futura basata sui numeri raccolti</small></div></div>
         </div>
       </section>
     </section>
