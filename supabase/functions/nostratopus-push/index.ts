@@ -118,7 +118,11 @@ async function handlePushWebhook(req: Request) {
     return response({ error: "Configurazione push non disponibile." }, 500);
   }
 
-  const targetTab = notification.reference_type === "bet" ? "bets" : "home";
+  const targetTab = notification.reference_type === "bet"
+    ? "bets"
+    : notification.reference_type === "wheel"
+      ? "wheel"
+      : "home";
   const pushPayload = JSON.stringify({
     title: notification.title,
     body: notification.body,
