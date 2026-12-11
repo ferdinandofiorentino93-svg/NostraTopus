@@ -255,6 +255,6 @@
   pointer-events: none;
 }
 .collectible-pack-image {
-  filter: url(#pack-sharpen-filter) contrast(1.035) saturate(1.015);
+  filter: url(#pack-sharpen-filter);
   backface-visibility: hidden;
 }

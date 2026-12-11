@@ -134,7 +134,7 @@ export default function CollectiblesPage() {
         <div className="collectible-pack-frame">
           <svg className="collectible-pack-filters" aria-hidden="true" focusable="false">
             <filter id="pack-sharpen-filter" x="-3%" y="-3%" width="106%" height="106%">
-              <feConvolveMatrix order="3" kernelMatrix="0 -0.3 0 -0.3 2.2 -0.3 0 -0.3 0" divisor="1" preserveAlpha="true" edgeMode="duplicate" />
+              <feConvolveMatrix order="3" kernelMatrix="0 -0.5 0 -0.5 3 -0.5 0 -0.5 0" divisor="1" preserveAlpha="true" edgeMode="duplicate" />
             </filter>
           </svg>
           
