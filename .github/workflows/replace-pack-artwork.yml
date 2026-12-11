@@ -18,6 +18,9 @@ concurrency:
 jobs:
   replace-and-deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,7 +37,6 @@ jobs:
           base64 --decode /tmp/before-the-ko-pack.jpg.b64 > public/before-the-ko-pack.jpg
           test "$(file --brief --mime-type public/before-the-ko-pack.jpg)" = "image/jpeg"
           test -s public/before-the-ko-pack.jpg
-          identify public/before-the-ko-pack.jpg
           rm -rf .upload-pack
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
