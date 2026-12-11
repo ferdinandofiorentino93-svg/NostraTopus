@@ -865,6 +865,94 @@ function App() {
     }
   }
 
+  async function startWheelEvent(event) {
+    event.preventDefault();
+    setWheelBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("start_wheel_event", {
+        p_title: wheelTitleDraft.trim(),
+        p_theme: wheelThemeDraft.trim() || "Speciale"
+      });
+      if (error) throw error;
+      setNotice("Nuova edizione attivata: tre giri sono disponibili per ogni Topolone.");
+      setTab("wheel");
+      await loadData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile attivare la ruota.");
+    } finally {
+      setWheelBusy(false);
+    }
+  }
+
+  async function closeWheelEvent() {
+    if (!wheelEvent || !window.confirm("Chiudere questa edizione della Ruota? I giri non ancora effettuati non saranno più disponibili.")) return;
+    setWheelBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("close_wheel_event", { p_event_id: wheelEvent.id });
+      if (error) throw error;
+      setNotice("Edizione della Ruota chiusa.");
+      await loadData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile chiudere la ruota.");
+    } finally {
+      setWheelBusy(false);
+    }
+  }
+
+  async function spinWheel() {
+    if (!wheelEvent || wheelSpinning || wheelBusy) return;
+    const pending = wheelSpins.find((spin) =>
+      spin.user_id === session.user.id &&
+      spin.prize_key === "gift_tool_to_player" &&
+      !spin.gift_completed_at
+    );
+    if (pending) {
+      setNotice("Prima scegli a chi consegnare lo strumentopolo uscito dalla ruota.");
+      return;
+    }
+    setWheelBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("spin_wheel", { p_event_id: wheelEvent.id });
+      if (error) throw error;
+      setWheelLastSpin(data);
+      setWheelGiftRecipient("");
+      const segments = getWheelSegments(wheelEvent.prize_slices || []);
+      setWheelRotation((current) => getWheelRotationTarget(current, segments, data.slice_index));
+      setWheelSpinning(true);
+      await loadData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile girare la ruota.");
+    } finally {
+      setWheelBusy(false);
+    }
+  }
+
+  async function completeWheelGift(spin) {
+    if (!wheelGiftRecipient) {
+      setNotice("Scegli il Topolone a cui regalare lo strumentopolo.");
+      return;
+    }
+    setWheelBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("complete_wheel_tool_gift", {
+        p_spin_id: spin.id,
+        p_recipient_user_id: wheelGiftRecipient
+      });
+      if (error) throw error;
+      setNotice(data?.message || "Il regalo è stato consegnato.");
+      setWheelGiftRecipient("");
+      await loadData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile consegnare il regalo.");
+    } finally {
+      setWheelBusy(false);
+    }
+  }
+
   const sortedQuestions = useMemo(() => questions.filter((q) =>
     profile?.role === "admin" || q.published
   ), [questions, profile]);
