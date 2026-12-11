@@ -465,7 +465,7 @@
   opacity: .48;
   animation: collectibleRaritySpin 5.2s linear infinite;
 }
-.collectible-burst-ring {
+.collectible-rarity-burst .burst-ring {
   position: absolute;
   top: 50%;
   left: 50%;
