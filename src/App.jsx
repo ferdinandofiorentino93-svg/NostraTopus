@@ -420,6 +420,7 @@ function App() {
         ));
       }
       if (notification.reference_type === "bet") setTab("bets");
+      else if (notification.reference_type === "wheel") setTab("wheel");
       else if (notification.notification_type !== "ability_attack") setTab("home");
       setNotificationsOpen(false);
     } catch (error) {
@@ -1020,6 +1021,14 @@ function App() {
   }, []);
   const myRank = leaderboard.findIndex((row) => row.user_id === session.user.id);
   const myStanding = myRank >= 0 ? leaderboard[myRank] : null;
+  const wheelSegments = getWheelSegments(wheelEvent?.prize_slices || []);
+  const ownWheelSpins = wheelSpins.filter((spin) => spin.user_id === session.user.id);
+  const wheelSpinsUsed = ownWheelSpins.length;
+  const wheelSpinsRemaining = wheelEvent ? Math.max(0, wheelEvent.spins_per_user - wheelSpinsUsed) : 0;
+  const pendingWheelGift = ownWheelSpins.find((spin) =>
+    spin.prize_key === "gift_tool_to_player" && !spin.gift_completed_at
+  );
+  const displayedWheelSpin = wheelLastSpin || ownWheelSpins[ownWheelSpins.length - 1] || null;
   const activeAbilityAlert = notifications.find((item) =>
     item.notification_type === "ability_attack" && !item.read_at
   );
@@ -1107,7 +1116,7 @@ function App() {
                       key={item.id}
                       onClick={() => markNotificationRead(item)}
                     >
-                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.reference_type === "bet" ? "♙" : "✧"}</span>
+                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.reference_type === "wheel" ? "🎡" : item.reference_type === "bet" ? "♙" : "✧"}</span>
                       <span className="notification-item-copy">
                         <strong>{item.title}</strong>
                         <span>{item.body}</span>
@@ -1197,6 +1206,7 @@ function App() {
         <nav className="tabs dashboard-tabs">
           <button className={tab === "home" ? "selected" : ""} onClick={() => setTab("home")}>La mia area</button>
           <button className={tab === "bets" ? "selected" : ""} onClick={() => setTab("bets")}>Scommesse</button>
+          <button className={tab === "wheel" ? "selected" : ""} onClick={() => setTab("wheel")}>Ruota della fortuna</button>
           <button className={tab === "store" ? "selected" : ""} onClick={() => setTab("store")}>Strumentopoli da comprare</button>
           <button className={tab === "lab" ? "selected" : ""} onClick={() => setTab("lab")}>Laboratorio dei Topoloni</button>
           <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
