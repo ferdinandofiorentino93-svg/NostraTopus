@@ -105,3 +105,68 @@
   .card-catalog-item-copy span, .card-catalog-item-copy small { font-size: .67rem; }
   .card-catalog-item > button { padding: 8px 9px; font-size: .72rem; }
 }
+
+
+/* Admin-managed Before The K.O. pack cover */
+.card-pack-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 250px);
+  align-items: center;
+  gap: 22px;
+  margin-top: 20px;
+  padding: clamp(15px, 2.5vw, 22px);
+  border: 1px solid #625488;
+  border-radius: 15px;
+  background: linear-gradient(130deg, rgba(71, 48, 102, .23), rgba(11, 18, 34, .58));
+}
+.card-pack-admin-copy { min-width: 0; }
+.card-pack-admin-copy h3 { margin: 6px 0 8px; color: #f3e8ff; font-size: 1.12rem; }
+.card-pack-admin-copy > p { max-width: 680px; margin: 0; color: #aebbd3; font-size: .82rem; line-height: 1.55; }
+.card-pack-admin-form { margin-top: 12px; }
+.card-pack-admin-form .card-catalog-field { margin-top: 8px; }
+.card-pack-admin-form > button { margin-top: 5px; }
+.card-pack-selected-file { color: #cbd6ef; font-size: .76rem; overflow-wrap: anywhere; }
+.card-pack-admin-preview {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #b7b2ff;
+  font-size: .63rem;
+  font-weight: 850;
+  letter-spacing: .12em;
+  text-align: center;
+}
+.card-pack-admin-image-frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 170px;
+  max-height: 260px;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid #524873;
+  border-radius: 12px;
+  background: rgba(5, 9, 18, .75);
+}
+.card-pack-admin-image-frame img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 7px;
+}
+.card-pack-admin-preview small {
+  color: #93a2c0;
+  font-size: .68rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+@media (max-width: 620px) {
+  .card-pack-admin { grid-template-columns: 1fr; gap: 14px; }
+  .card-pack-admin-preview { grid-row: 1; }
+  .card-pack-admin-image-frame { width: min(100%, 210px); }
+  .card-pack-admin-image-frame img { max-height: 250px; }
+}
