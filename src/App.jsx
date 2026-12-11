@@ -33,25 +33,40 @@ function getAbilityNameFromNotification(body = "") {
 }
 
 function getWheelSegments(slices = []) {
-  const total = slices.reduce((sum, slice) => sum + Number(slice.weight || 0), 0);
-  if (!total) return [];
-  let offset = 0;
+  if (!slices.length) return [];
+  const sweep = 360 / slices.length;
+  const point = (radius, angle) => ({
+    x: 200 + radius * Math.cos(angle * Math.PI / 180),
+    y: 200 + radius * Math.sin(angle * Math.PI / 180)
+  });
+  const wheelLabels = {
+    plus_5: ["+5 PT"],
+    minus_3: ["-3 PT"],
+    plus_2: ["+2 PT"],
+    gift_tool_to_player: ["REGALA", "STRUMENTO"],
+    plus_10: ["+10 PT"],
+    minus_5: ["-5 PT"],
+    plus_3: ["+3 PT"],
+    minus_2: ["-2 PT"],
+    rare_tool: ["STRUMENTO", "RARO"],
+    minus_1: ["-1 PT"]
+  };
   return slices.map((slice, index) => {
-    const startOffset = offset;
-    const sweep = Number(slice.weight || 0) / total * 360;
-    const startAngle = -90 + startOffset / total * 360;
+    const startAngle = -90 + index * sweep;
     const endAngle = startAngle + sweep;
-    const point = (radius, angle) => ({
-      x: 200 + radius * Math.cos(angle * Math.PI / 180),
-      y: 200 + radius * Math.sin(angle * Math.PI / 180)
-    });
     const start = point(185, startAngle);
     const end = point(185, endAngle);
-    const middle = point(118, (startAngle + endAngle) / 2);
-    const largeArc = sweep > 180 ? 1 : 0;
-    const path = `M 200 200 L ${start.x} ${start.y} A 185 185 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
-    offset += Number(slice.weight || 0);
-    return { ...slice, index, path, middle, sweep };
+    const middle = point(128, startAngle + sweep / 2);
+    const path = `M 200 200 L ${start.x} ${start.y} A 185 185 0 0 1 ${end.x} ${end.y} Z`;
+    return {
+      ...slice,
+      index,
+      path,
+      middle,
+      sweep,
+      startOffset: index * sweep,
+      displayLines: wheelLabels[slice.key] || [slice.label]
+    };
   });
 }
 
@@ -1427,7 +1442,7 @@ function App() {
             <div className="wheel-hero">
               <div>
                 <p className="section-kicker">EDIZIONE SPECIALE · NATALE 2026</p>
-                <h2>La Ruota dei Topolini</h2>
+                <h2>La Ruota dei Topoloni</h2>
                 <p className="section-hint">Tre giri per scoprire cosa ti ha lasciato Babbo Topo. La fortuna sorride… ma il Grinch è in agguato.</p>
               </div>
               <div className="wheel-hero-stamp" aria-hidden="true">🎄<strong>3</strong><small>GIRI</small></div>
@@ -1456,14 +1471,19 @@ function App() {
                         <circle cx="200" cy="200" r="196" fill="#192b2a" stroke="#d3b47e" strokeWidth="7" />
                         {wheelSegments.map((segment) => (
                           <g key={segment.key}>
+                            <title>{segment.label} · probabilità {segment.weight}%</title>
                             <path d={segment.path}
                               fill={segment.tone === "negative" ? "#8f4646" : segment.tone === "rare" ? "#f0d48b" : "#28635b"}
                               stroke="#e9d8b5" strokeWidth="2.5" />
-                            <text x={segment.middle.x} y={segment.middle.y + 4}
+                            <text x={segment.middle.x}
+                              y={segment.middle.y - ((segment.displayLines.length - 1) * 6)}
                               textAnchor="middle" dominantBaseline="middle"
                               fill={segment.tone === "rare" ? "#3a291d" : "#fff3d8"}
-                              fontSize="18" fontWeight="800">
-                              {segment.index + 1}
+                              fontSize={segment.key === "gift_tool_to_player" || segment.key === "rare_tool" ? "10" : "13"}
+                              fontWeight="900" letterSpacing=".3">
+                              {segment.displayLines.map((line, lineIndex) => (
+                                <tspan key={lineIndex} x={segment.middle.x} dy={lineIndex === 0 ? 0 : 13}>{line}</tspan>
+                              ))}
                             </text>
                           </g>
                         ))}
@@ -1550,7 +1570,7 @@ function App() {
                       </div>
                     ))}
                   </div>
-                  <p className="wheel-rare-note">Il premio “Vinci uno strumentopolo” ha una probabilità dell’1% per giro. Il catalogo dello strumento viene estratto casualmente.</p>
+                  <p className="wheel-rare-note">Gli spicchi hanno dimensioni uniformi per rendere leggibili tutti i premi e i malus; le probabilità reali sono indicate qui sopra. “Vinci uno strumentopolo” resta il premio più raro: 1% per giro. Lo strumento viene estratto casualmente dal catalogo.</p>
                 </section>
 
                 <section className="wheel-history-section">
