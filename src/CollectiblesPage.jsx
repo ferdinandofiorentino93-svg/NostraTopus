@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
+import { supabase } from "./lib/supabase";
 import "./collectibles.css";
+
+const BUCKET = "collectible-cards";
+const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
 const RARITIES = [
   { id: "non-dignitosa", name: "Non dignitosa", rate: 70, color: "#a7adb9", description: "La rarità più frequente del Pacchetto Base." },
@@ -8,30 +12,86 @@ const RARITIES = [
   { id: "profetica", name: "Profetica", rate: 0.5, color: "#f1c873", description: "La rarità più difficile da trovare." }
 ];
 
-function rollRarity() {
-  const roll = Math.random() * 100;
-  if (roll < 70) return RARITIES[0];
-  if (roll < 97) return RARITIES[1];
-  if (roll < 99.5) return RARITIES[2];
-  return RARITIES[3];
+function pickRandom(items) {
+  return items[Math.floor(Math.random() * items.length)];
 }
 
-function createDemoCards() {
+function createPackCards(catalogCards) {
+  const pools = Object.fromEntries(
+    RARITIES.map((rarity) => [rarity.id, catalogCards.filter((card) => card.rarity_key === rarity.id)])
+  );
+  const guaranteedPool = pools["non-dignitosa"];
+
+  if (!guaranteedPool.length) {
+    throw new Error("Per aprire una bustina devi caricare almeno una carta Non Dignitosa con la sua immagine.");
+  }
+
+  const availableRarities = RARITIES.filter((rarity) => pools[rarity.id].length > 0);
+  const availableWeight = availableRarities.reduce((total, rarity) => total + rarity.rate, 0);
+
+  function pickWeightedRarity() {
+    let roll = Math.random() * availableWeight;
+    for (const rarity of availableRarities) {
+      roll -= rarity.rate;
+      if (roll < 0) return rarity;
+    }
+    return availableRarities[availableRarities.length - 1];
+  }
+
+  function drawFromPool(rarity) {
+    const card = pickRandom(pools[rarity.id]);
+    return {
+      ...card,
+      rarity,
+      imageUrl: supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl
+    };
+  }
+
   return [
-    { rarity: RARITIES[0] },
-    { rarity: RARITIES[0] },
-    { rarity: rollRarity() },
-    { rarity: rollRarity() },
-    { rarity: rollRarity() }
+    drawFromPool(RARITIES[0]),
+    drawFromPool(RARITIES[0]),
+    ...Array.from({ length: 3 }, () => drawFromPool(pickWeightedRarity()))
   ];
 }
 
 export default function CollectiblesPage() {
-  const [demoCards, setDemoCards] = useState([]);
+  const [catalogCards, setCatalogCards] = useState([]);
+  const [cardsLoading, setCardsLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState("");
+  const [openingError, setOpeningError] = useState("");
+  const [packCards, setPackCards] = useState([]);
   const [revealed, setRevealed] = useState(0);
   const [showOpening, setShowOpening] = useState(false);
   const [openingStage, setOpeningStage] = useState("sealed");
   const [showCardFullscreen, setShowCardFullscreen] = useState(false);
+
+  async function fetchCatalogCards() {
+    if (!supabase) throw new Error("Connessione al catalogo non disponibile.");
+    const { data, error } = await supabase
+      .from("collectible_cards")
+      .select(PUBLIC_CARD_FIELDS)
+      .not("storage_path", "is", null)
+      .order("public_number", { ascending: true });
+    if (error) throw error;
+    return (data || []).filter((card) => card.storage_path);
+  }
+
+  async function loadCatalog() {
+    setCardsLoading(true);
+    setCatalogError("");
+    try {
+      const loadedCards = await fetchCatalogCards();
+      setCatalogCards(loadedCards);
+    } catch (error) {
+      setCatalogError(error.message || "Non è stato possibile leggere il catalogo delle carte.");
+    } finally {
+      setCardsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadCatalog();
+  }, []);
 
   useEffect(() => {
     if (openingStage === "tearing") {
@@ -60,19 +120,31 @@ export default function CollectiblesPage() {
     };
   }, [showOpening]);
 
-  function startDemoOpening() {
-    setDemoCards(createDemoCards());
-    setRevealed(0);
-    setOpeningStage("sealed");
-    setShowOpening(true);
+  async function startPackOpening() {
+    if (cardsLoading) return;
+    setOpeningError("");
+    setCardsLoading(true);
     try {
-      const root = document.documentElement;
-      if (!document.fullscreenElement && root.requestFullscreen) {
-        const request = root.requestFullscreen({ navigationUI: "hide" });
-        if (request && typeof request.catch === "function") request.catch(() => {});
+      const latestCards = await fetchCatalogCards();
+      setCatalogCards(latestCards);
+      const nextPack = createPackCards(latestCards);
+      setPackCards(nextPack);
+      setRevealed(0);
+      setOpeningStage("sealed");
+      setShowOpening(true);
+      try {
+        const root = document.documentElement;
+        if (!document.fullscreenElement && root.requestFullscreen) {
+          const request = root.requestFullscreen({ navigationUI: "hide" });
+          if (request && typeof request.catch === "function") request.catch(() => {});
+        }
+      } catch {
+        // The fixed overlay remains available when native fullscreen is unavailable.
       }
-    } catch {
-      // The fixed overlay below remains the fallback when native fullscreen is unavailable.
+    } catch (error) {
+      setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
+    } finally {
+      setCardsLoading(false);
     }
   }
 
@@ -97,9 +169,15 @@ export default function CollectiblesPage() {
 
   function restartOpening() {
     setShowCardFullscreen(false);
-    setDemoCards(createDemoCards());
-    setRevealed(0);
-    setOpeningStage("sealed");
+    try {
+      setPackCards(createPackCards(catalogCards));
+      setRevealed(0);
+      setOpeningStage("sealed");
+      setOpeningError("");
+    } catch (error) {
+      setOpeningError(error.message || "Non è stato possibile preparare una nuova bustina.");
+      setShowOpening(false);
+    }
   }
 
   function closeOpening() {
@@ -113,10 +191,10 @@ export default function CollectiblesPage() {
   }
 
   const isComplete = openingStage === "complete";
-  const currentCard = demoCards[revealed];
+  const currentCard = packCards[revealed];
   const rarityCounts = RARITIES.map((rarity) => ({
     ...rarity,
-    count: demoCards.filter((card) => card.rarity.id === rarity.id).length
+    count: packCards.filter((card) => card.rarity.id === rarity.id).length
   }));
 
   return (
@@ -143,14 +221,21 @@ export default function CollectiblesPage() {
           <p className="collectible-lead">Personaggi originali, atmosfere investigative e un tocco di follia. Una collezione da scoprire carta dopo carta.</p>
           <div className="collectible-pack-facts">
             <div><strong>5</strong><span>CARTE PER BUSTA</span></div>
-            <div><strong>4</strong><span>LIVELLI DI RARITÀ</span></div>
+            <div><strong>{catalogCards.length}</strong><span>CARTE CON IMMAGINE NEL CATALOGO</span></div>
             <div><strong>1–90</strong><span>NUMERI PER IL BINGO</span></div>
           </div>
           <div className="collectible-actions">
-            <button type="button" className="primary collectible-open-button" onClick={startDemoOpening} disabled={showOpening}>
-              {showOpening ? "Sbusto in corso…" : "Prova lo sbusto"} <span aria-hidden="true">✦</span>
+            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading}>
+              {cardsLoading ? "Aggiornamento catalogo…" : showOpening ? "Sbusto in corso…" : "Apri una bustina"} <span aria-hidden="true">✦</span>
             </button>
-            <span className="collectible-demo-note">Anteprima animata · nessuna carta viene salvata</span>
+            <span className="collectible-demo-note">
+              {catalogCards.length} carte reali disponibili · le immagini vengono lette dal catalogo
+            </span>
+            {catalogError && <p className="collectible-catalog-message" role="alert">{catalogError}</p>}
+            {openingError && <p className="collectible-catalog-message" role="alert">{openingError}</p>}
+            {!catalogCards.some((card) => card.rarity_key === "non-dignitosa") && !cardsLoading && (
+              <p className="collectible-catalog-message">Per iniziare lo sbusto serve almeno una carta Non Dignitosa con immagine caricata.</p>
+            )}
           </div>
           <div className="collectible-buy-status">
             <span className="collectible-lock">◇</span>
@@ -169,7 +254,7 @@ export default function CollectiblesPage() {
           <header className="collectible-fullscreen-topbar">
             <div className="collectible-fullscreen-brand">
               <strong>NOSTRATOPUS</strong>
-              <span>BEFORE THE K.O. · SBUSTO DIMOSTRATIVO</span>
+              <span>BEFORE THE K.O. · SBUSTO DAL CATALOGO</span>
             </div>
             <div className="collectible-fullscreen-controls">
               {!isComplete && openingStage !== "sealed" && (
@@ -195,7 +280,7 @@ export default function CollectiblesPage() {
                 <button type="button" className="collectible-tear-button" onClick={beginPackOpening}>
                   <span aria-hidden="true">✦</span> Apri la bustina
                 </button>
-                <small className="collectible-fullscreen-disclaimer">ANTEPRIMA GRATUITA · NESSUN PUNTO AURA VERRÀ UTILIZZATO</small>
+                <small className="collectible-fullscreen-disclaimer">SBUSTO DAL CATALOGO · NESSUN PUNTO AURA VERRÀ UTILIZZATO</small>
               </div>
             )}
 
@@ -222,30 +307,11 @@ export default function CollectiblesPage() {
                 </div>
 
                 <article className={"collectible-single-card rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
-                  <div className="collectible-single-card-top">
-                    <span>NOSTRATOPUS</span>
-                    <span>BEFORE THE K.O.</span>
-                  </div>
-                  <div className="collectible-single-card-art">
-                    <div className="collectible-single-card-aura" />
-                    <strong>?</strong>
-                    <span>ILLUSTRAZIONE IN ARRIVO</span>
-                    <small>CARTA DIMOSTRATIVA</small>
-                  </div>
-                  <div className="collectible-single-card-info">
-                    <div>
-                      <small>NUMERO COLLEZIONE</small>
-                      <strong>—</strong>
-                    </div>
-                    <div>
-                      <small>RARITÀ</small>
-                      <strong>{currentCard.rarity.name}</strong>
-                    </div>
-                  </div>
-                  <div className="collectible-single-card-footer">
-                    <span>BEFORE THE K.O.</span>
-                    <span>NUMERO DA ASSEGNARE</span>
-                  </div>
+                  <img
+                    className="collectible-single-card-image"
+                    src={currentCard.imageUrl}
+                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + String(currentCard.public_number).padStart(2, "0") + "/90"}
+                  />
                 </article>
 
                 <div className="collectible-single-actions">
@@ -256,7 +322,7 @@ export default function CollectiblesPage() {
                     {revealed === 4 ? "Concludi lo sbusto" : "Prossima carta"} <span aria-hidden="true">➜</span>
                   </button>
                 </div>
-                <small className="collectible-single-disclaimer">ANTEPRIMA GRATUITA · LA CARTA NON VIENE SALVATA</small>
+                <small className="collectible-single-disclaimer">CARTA ESTRATTA DAL CATALOGO · NON ANCORA ASSEGNATA ALL'ALBUM PERSONALE</small>
               </div>
             )}
 
@@ -268,24 +334,11 @@ export default function CollectiblesPage() {
                   <button type="button" onClick={() => setShowCardFullscreen(false)} aria-label="Torna allo sbusto">×</button>
                 </div>
                 <article className={"collectible-single-card collectible-single-card-expanded rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
-                  <div className="collectible-single-card-top">
-                    <span>NOSTRATOPUS</span>
-                    <span>BEFORE THE K.O.</span>
-                  </div>
-                  <div className="collectible-single-card-art">
-                    <div className="collectible-single-card-aura" />
-                    <strong>?</strong>
-                    <span>ILLUSTRAZIONE IN ARRIVO</span>
-                    <small>CARTA DIMOSTRATIVA</small>
-                  </div>
-                  <div className="collectible-single-card-info">
-                    <div><small>NUMERO COLLEZIONE</small><strong>—</strong></div>
-                    <div><small>RARITÀ</small><strong>{currentCard.rarity.name}</strong></div>
-                  </div>
-                  <div className="collectible-single-card-footer">
-                    <span>BEFORE THE K.O.</span>
-                    <span>NUMERO DA ASSEGNARE</span>
-                  </div>
+                  <img
+                    className="collectible-single-card-image"
+                    src={currentCard.imageUrl}
+                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + String(currentCard.public_number).padStart(2, "0") + "/90"}
+                  />
                 </article>
                 <button type="button" className="collectible-card-detail-return" onClick={() => setShowCardFullscreen(false)}>
                   Torna allo sbusto
@@ -303,7 +356,7 @@ export default function CollectiblesPage() {
                     </div>
                   ))}
                 </div>
-                <p>Simulazione dimostrativa: nessuna carta viene assegnata, salvata nell'album o collegata al saldo Aura.</p>
+                <p>Hai visualizzato cinque carte reali del catalogo. L'assegnazione delle copie all'album e l'uso dei Punti Aura saranno collegati in una fase successiva.</p>
                 <div className="collectible-fullscreen-summary-actions">
                   <button type="button" className="collectible-replay-button" onClick={restartOpening}>Rivedi lo sbusto</button>
                   <button type="button" className="collectible-finish-button" onClick={closeOpening}>Torna alla collezione</button>
