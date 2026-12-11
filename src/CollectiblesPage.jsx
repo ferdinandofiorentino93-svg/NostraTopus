@@ -7,52 +7,10 @@ const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
 const RARITIES = [
   { id: "non-dignitosa", name: "Non dignitosa", rate: 70, color: "#a7adb9", description: "La rarità più frequente del Pacchetto Base." },
-  { id: "dignitosa", name: "Dignitosa", rate: 27, color: "#60b6e8", description: "Una carta meno comune, con una cornice più luminosa." },
-  { id: "cmp", name: "CMP", rate: 2.5, color: "#b28aff", description: "Una presenza molto rara nel pacchetto." },
-  { id: "profetica", name: "Profetica", rate: 0.5, color: "#f1c873", description: "La rarità più difficile da trovare." }
+  { id: "dignitosa", name: "Dignitosa", rate: 26.25, color: "#60b6e8", description: "Una carta meno comune, con una cornice più luminosa." },
+  { id: "cmp", name: "CMP", rate: 3, color: "#b28aff", description: "Una presenza rara, leggermente più facile da trovare." },
+  { id: "profetica", name: "Profetica", rate: 0.75, color: "#f1c873", description: "La rarità più difficile da trovare, con probabilità aumentata." }
 ];
-
-function pickRandom(items) {
-  return items[Math.floor(Math.random() * items.length)];
-}
-
-function createPackCards(catalogCards) {
-  const pools = Object.fromEntries(
-    RARITIES.map((rarity) => [rarity.id, catalogCards.filter((card) => card.rarity_key === rarity.id)])
-  );
-  const guaranteedPool = pools["non-dignitosa"];
-
-  if (!guaranteedPool.length) {
-    throw new Error("Per aprire una bustina devi caricare almeno una carta Non Dignitosa con la sua immagine.");
-  }
-
-  const availableRarities = RARITIES.filter((rarity) => pools[rarity.id].length > 0);
-  const availableWeight = availableRarities.reduce((total, rarity) => total + rarity.rate, 0);
-
-  function pickWeightedRarity() {
-    let roll = Math.random() * availableWeight;
-    for (const rarity of availableRarities) {
-      roll -= rarity.rate;
-      if (roll < 0) return rarity;
-    }
-    return availableRarities[availableRarities.length - 1];
-  }
-
-  function drawFromPool(rarity) {
-    const card = pickRandom(pools[rarity.id]);
-    return {
-      ...card,
-      rarity,
-      imageUrl: supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl
-    };
-  }
-
-  return [
-    drawFromPool(RARITIES[0]),
-    drawFromPool(RARITIES[0]),
-    ...Array.from({ length: 3 }, () => drawFromPool(pickWeightedRarity()))
-  ];
-}
 
 export default function CollectiblesPage() {
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
@@ -148,7 +106,24 @@ export default function CollectiblesPage() {
     try {
       const latestCards = await fetchCatalogCards();
       setCatalogCards(latestCards);
-      const nextPack = createPackCards(latestCards);
+
+      const { data: drawnCards, error: drawError } = await supabase.rpc("open_collectible_pack");
+      if (drawError) throw drawError;
+      if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
+        throw new Error("Il database non ha restituito le cinque carte della bustina.");
+      }
+
+      const nextPack = drawnCards.map((card) => {
+        const rarity = RARITIES.find((item) => item.id === card.rarity_key);
+        if (!rarity || !card.storage_path) {
+          throw new Error("Una delle carte estratte non è completa nel catalogo.");
+        }
+        return {
+          ...card,
+          rarity,
+          imageUrl: supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl
+        };
+      });
       setPackCards(nextPack);
       setRevealed(0);
       setOpeningStage("sealed");
@@ -189,16 +164,11 @@ export default function CollectiblesPage() {
   }
 
   function restartOpening() {
+    // Replay the same pack: reopening the reveal must not grant a second set of cards.
     setShowCardFullscreen(false);
-    try {
-      setPackCards(createPackCards(catalogCards));
-      setRevealed(0);
-      setOpeningStage("sealed");
-      setOpeningError("");
-    } catch (error) {
-      setOpeningError(error.message || "Non è stato possibile preparare una nuova bustina.");
-      setShowOpening(false);
-    }
+    setRevealed(0);
+    setOpeningStage("sealed");
+    setOpeningError("");
   }
 
   function closeOpening() {
@@ -226,6 +196,15 @@ export default function CollectiblesPage() {
       ? (rarity.rate / availableRarityWeight) * 100
       : 0
   }));
+  const availablePremiumWeight = RARITIES
+    .filter((rarity) => rarity.id !== "non-dignitosa" && catalogCards.some((card) => card.rarity_key === rarity.id))
+    .reduce((total, rarity) => total + rarity.rate, 0);
+  const guaranteedPremiumDisplay = RARITIES
+    .filter((rarity) => rarity.id !== "non-dignitosa" && catalogCards.some((card) => card.rarity_key === rarity.id))
+    .map((rarity) => ({
+      ...rarity,
+      displayedRate: availablePremiumWeight > 0 ? (rarity.rate / availablePremiumWeight) * 100 : 0
+    }));
 
   return (
     <section className="dashboard-section collectible-page">
@@ -404,8 +383,8 @@ export default function CollectiblesPage() {
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
-          Il Pacchetto Base contiene sempre cinque carte. Le prime due sono garantite
-          <strong> Non dignitose</strong>; le altre tre vengono determinate casualmente con i pull rate qui sotto.
+          Il Pacchetto Base contiene sempre cinque carte: <strong>due Non dignitose garantite</strong>,
+          <strong> una Dignitosa o superiore garantita</strong> e <strong>due pescate libere</strong> con i pull rate qui sotto.
         </p>
         <div className="collectible-rarity-grid">
           {rarityDisplay.map((rarity, index) => (
@@ -422,12 +401,19 @@ export default function CollectiblesPage() {
         </div>
         <div className="collectible-rules-strip">
           <div><strong>2 carte</strong><span>Non dignitose garantite</span></div>
-          <div><strong>3 carte</strong><span>Estratte con i pull rate</span></div>
+          <div><strong>1 carta</strong><span>Dignitosa o superiore garantita</span></div>
+          <div><strong>2 carte</strong><span>Estratte con i pull rate</span></div>
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
+        <div className="collectible-guaranteed-premium-note">
+          <strong>Distribuzione dello slot garantito — Dignitosa o superiore</strong>
+          <span>
+            {guaranteedPremiumDisplay.map((rarity) => `${rarity.name} ${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`).join(" · ")}
+          </span>
+        </div>
         <p className="collectible-rarity-clarifier">
-          Le percentuali si applicano a ciascuna delle tre estrazioni libere, non a tutte e cinque le carte.
-          Quando una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Quando tutte e quattro sono popolate, tornano esattamente i pull rate concordati: 70%, 27%, 2,5% e 0,5%.
+          I pull rate mostrati qui sopra si applicano a ciascuna delle due pescate libere. La terza pescata è sempre una carta Dignitosa, CMP o Profetica: lo slot premium usa i pesi relativi delle rarità premium disponibili.
+          Se una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Con tutte e quattro le rarità disponibili, le due pescate libere seguono esattamente questi valori: 70%, 26,25%, 3% e 0,75%.
         </p>
       </section>
 
