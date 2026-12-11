@@ -17,50 +17,10 @@ function hasCompleteCardSet(cards) {
 
 const RARITIES = [
   { id: "non-dignitosa", name: "Non dignitosa", rate: 70, color: "#a7adb9", description: "La rarità più frequente del Pacchetto Base." },
-  { id: "dignitosa", name: "Dignitosa", rate: 26.25, color: "#60b6e8", description: "Una carta meno comune, con una cornice più luminosa." },
-  { id: "cmp", name: "CMP", rate: 3, color: "#b28aff", description: "Una presenza rara, leggermente più facile da trovare." },
-  { id: "profetica", name: "Profetica", rate: 0.75, color: "#f1c873", description: "La rarità più difficile da trovare, con probabilità aumentata." }
+  { id: "dignitosa", name: "Dignitosa", rate: 27.25, color: "#60b6e8", description: "Una carta meno comune, con una cornice più luminosa." },
+  { id: "cmp", name: "CMP", rate: 2, color: "#b28aff", description: "Una rarità speciale, più difficile da trovare." },
+  { id: "profetica", name: "Profetica", rate: 0.75, color: "#f1c873", description: "La rarità più difficile da trovare." }
 ];
-
-function drawPreviewPack(cards) {
-  const cardsByRarity = new Map(
-    RARITIES.map((rarity) => [rarity.id, cards.filter((card) => card.rarity_key === rarity.id)])
-  );
-  const nonDignitose = cardsByRarity.get("non-dignitosa") || [];
-  const availablePremium = RARITIES.filter(
-    (rarity) => rarity.id !== "non-dignitosa" && (cardsByRarity.get(rarity.id) || []).length
-  );
-  const availableForFreeDraws = RARITIES.filter((rarity) => (cardsByRarity.get(rarity.id) || []).length);
-
-  if (!nonDignitose.length) {
-    throw new Error("Per provare lo sbusto serve almeno una carta Non Dignitosa con immagine.");
-  }
-  if (!availablePremium.length) {
-    throw new Error("Per provare lo sbusto serve almeno una carta Dignitosa, CMP o Profetica con immagine.");
-  }
-
-  const pickCard = (rarityId) => {
-    const pool = cardsByRarity.get(rarityId) || [];
-    return pool[Math.floor(Math.random() * pool.length)];
-  };
-  const pickWeightedRarity = (available) => {
-    const totalWeight = available.reduce((sum, rarity) => sum + rarity.rate, 0);
-    let roll = Math.random() * totalWeight;
-    for (const rarity of available) {
-      roll -= rarity.rate;
-      if (roll < 0) return rarity.id;
-    }
-    return available[available.length - 1].id;
-  };
-
-  return [
-    pickCard("non-dignitosa"),
-    pickCard("non-dignitosa"),
-    pickCard(pickWeightedRarity(availablePremium)),
-    pickCard(pickWeightedRarity(availableForFreeDraws)),
-    pickCard(pickWeightedRarity(availableForFreeDraws))
-  ];
-}
 
 function getAudioContext(contextRef) {
   if (typeof window === "undefined") return null;
@@ -179,6 +139,7 @@ export default function CollectiblesPage() {
   const [openingStage, setOpeningStage] = useState("sealed");
   const [showCardFullscreen, setShowCardFullscreen] = useState(false);
   const [packCollectionUnlocked, setPackCollectionUnlocked] = useState(false);
+  const [trialStatus, setTrialStatus] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const audioContextRef = useRef(null);
 
@@ -211,6 +172,18 @@ export default function CollectiblesPage() {
     }
   }
 
+  async function loadTrialStatus() {
+    if (!supabase) return;
+    try {
+      const { data, error } = await supabase.rpc("get_collectible_pack_test_status");
+      if (error) throw error;
+      setTrialStatus(data);
+    } catch (error) {
+      console.warn("Non è stato possibile leggere il limite delle sbustate di prova.", error.message);
+      setTrialStatus(null);
+    }
+  }
+
   async function loadCatalog() {
     setCardsLoading(true);
     setCatalogError("");
@@ -227,6 +200,7 @@ export default function CollectiblesPage() {
   useEffect(() => {
     loadCatalog();
     loadPackImage();
+    loadTrialStatus();
   }, []);
 
   useEffect(() => {
@@ -271,9 +245,17 @@ export default function CollectiblesPage() {
         if (drawError) throw drawError;
         drawnCards = data;
       } else {
-        // Until all 90 numbered cards with artwork exist, draw only in memory.
-        // No RPC is called, so nothing can be assigned to a player's album.
-        drawnCards = drawPreviewPack(latestCards);
+        // The server counts trial openings, enforces the three-pack limit,
+        // and returns preview cards without ever assigning them to the album.
+        const { data: previewResult, error: previewError } = await supabase.rpc("open_collectible_pack_preview");
+        if (previewError) throw previewError;
+        drawnCards = previewResult?.cards;
+        setTrialStatus({
+          is_admin: Boolean(previewResult?.is_admin),
+          limit: previewResult?.limit ?? 3,
+          used: previewResult?.used ?? 0,
+          remaining: previewResult?.is_admin ? null : (previewResult?.remaining ?? 0)
+        });
       }
 
       if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
@@ -397,6 +379,10 @@ export default function CollectiblesPage() {
       ...rarity,
       displayedRate: availablePremiumWeight > 0 ? (rarity.rate / availablePremiumWeight) * 100 : 0
     }));
+  const trialLimitReached = !hasCompleteCardSet(catalogCards)
+    && trialStatus
+    && !trialStatus.is_admin
+    && Number(trialStatus.remaining) <= 0;
 
   return (
     <section className="dashboard-section collectible-page">
@@ -426,12 +412,24 @@ export default function CollectiblesPage() {
             <div><strong>1–90</strong><span>NUMERI PER IL BINGO</span></div>
           </div>
           <div className="collectible-actions">
-            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading}>
-              {cardsLoading ? "Aggiornamento catalogo…" : showOpening ? "Sbusto in corso…" : "Apri una bustina"} <span aria-hidden="true">✦</span>
+            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading || Boolean(trialLimitReached)}>
+              {cardsLoading ? "Aggiornamento catalogo…" : showOpening ? "Sbusto in corso…" : trialLimitReached ? "Hai terminato le prove" : "Apri una bustina"} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
               {catalogCards.length} carte con immagine · catalogo numerato da 1 a 90
             </span>
+            {!hasCompleteCardSet(catalogCards) && trialStatus && (
+              <span className="collectible-demo-note">
+                {trialStatus.is_admin
+                  ? "SBUSTATE DI PROVA ILLIMITATE · ACCESSO AMMINISTRATORE"
+                  : `SBUSTATE DI PROVA RIMASTE: ${trialStatus.remaining} / 3`}
+              </span>
+            )}
+            {trialLimitReached && (
+              <p className="collectible-catalog-message" role="status">
+                Hai utilizzato tutte e tre le sbustate di prova. Il limite si applica a ogni giocatore; l’amministratore non ha limiti.
+              </p>
+            )}
             {!cardsLoading && (
               <p className="collectible-catalog-message" role="status">
                 {hasCompleteCardSet(catalogCards)
@@ -679,8 +677,8 @@ export default function CollectiblesPage() {
           </span>
         </div>
         <p className="collectible-rarity-clarifier">
-          I pull rate mostrati qui sopra si applicano a ciascuna delle due pescate libere. La terza pescata è sempre una carta Dignitosa, CMP o Profetica: lo slot premium usa i pesi relativi delle rarità premium disponibili.
-          Se una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Con tutte e quattro le rarità disponibili, le due pescate libere seguono esattamente questi valori: 70%, 26,25%, 3% e 0,75%.
+          I pull rate mostrati qui sopra si applicano a ciascuna delle due pescate libere. Il pull rate CMP è stato ridotto dal 3% al 2%. La terza pescata è sempre una carta Dignitosa, CMP o Profetica: lo slot premium usa i pesi relativi delle rarità premium disponibili.
+          Se una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Con tutte e quattro le rarità disponibili, le due pescate libere seguono esattamente questi valori: 70%, 27,25%, 2% e 0,75%.
         </p>
       </section>
 
