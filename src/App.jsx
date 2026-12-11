@@ -922,7 +922,8 @@ function App() {
       setWheelGiftRecipient("");
       const segments = getWheelSegments(wheelEvent.prize_slices || []);
       setWheelRotation((current) => getWheelRotationTarget(current, segments, data.slice_index));
-      setWheelSpinning(true);
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      setWheelSpinning(!reducedMotion);
       await loadData(true);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile girare la ruota.");
