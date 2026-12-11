@@ -15,6 +15,7 @@ const RARITIES = [
 const EMPTY_DRAFT = {
   id: null,
   name: "",
+  internal_id: "",
   public_number: "",
   rarity_key: "non-dignitosa",
   storage_path: ""
@@ -96,6 +97,7 @@ export default function CardCatalogAdmin() {
     setDraft({
       id: card.id,
       name: card.name,
+      internal_id: card.internal_id || "",
       public_number: String(card.public_number),
       rarity_key: card.rarity_key,
       storage_path: card.storage_path || ""
@@ -120,9 +122,18 @@ export default function CardCatalogAdmin() {
     if (!supabase || saving) return;
 
     const name = draft.name.trim();
+    const internalId = draft.internal_id.trim();
     const publicNumber = Number(draft.public_number);
     if (!name) {
       setError("Inserisci il nome della carta.");
+      return;
+    }
+    if (!internalId) {
+      setError("Inserisci il codice identificativo interno.");
+      return;
+    }
+    if (internalId.length > 32) {
+      setError("Il codice identificativo non può superare 32 caratteri.");
       return;
     }
     if (!Number.isInteger(publicNumber) || publicNumber < 1 || publicNumber > 90) {
@@ -174,6 +185,7 @@ export default function CardCatalogAdmin() {
 
       const values = {
         name,
+        internal_id: internalId,
         public_number: publicNumber,
         rarity_key: draft.rarity_key,
         storage_path: nextPath,
@@ -212,9 +224,16 @@ export default function CardCatalogAdmin() {
       if (uploadedPath) {
         await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
       }
-      setError(saveError.code === "23505"
-        ? "Questo numero è già assegnato a un'altra carta. Scegline uno libero."
-        : saveError.message || "Non è stato possibile salvare la carta.");
+      if (saveError.code === "23505") {
+        const detail = (saveError.message || "") + " " + (saveError.details || "");
+        setError(detail.includes("internal_id")
+          ? "Questo codice identificativo è già utilizzato. Scegline uno diverso."
+          : detail.includes("public_number")
+            ? "Questo numero è già assegnato a un'altra carta. Scegline uno libero."
+            : "Esiste già una carta con uno di questi identificativi.");
+      } else {
+        setError(saveError.message || "Non è stato possibile salvare la carta.");
+      }
     } finally {
       setSaving(false);
     }
@@ -253,6 +272,20 @@ export default function CardCatalogAdmin() {
               maxLength={100}
               required
             />
+          </label>
+
+          <label className="card-catalog-field">
+            <span>Codice identificativo (interno)</span>
+            <input
+              type="text"
+              value={draft.internal_id}
+              onChange={(event) => setDraft((current) => ({ ...current, internal_id: event.target.value }))}
+              placeholder="Es. M1"
+              maxLength={32}
+              autoCapitalize="characters"
+              required
+            />
+            <small>Codice univoco per riconoscere la carta. È riservato agli amministratori e non compare sulla carta visibile ai giocatori.</small>
           </label>
 
           <div className="card-catalog-fields-row">
@@ -300,8 +333,7 @@ export default function CardCatalogAdmin() {
 
           {draft.id && (
             <p className="card-catalog-internal-note">
-              Codice interno amministrativo: <strong>{cards.find((card) => card.id === draft.id)?.internal_id || "—"}</strong>.
-              Non viene stampato né mostrato nella collezione pubblica.
+              Il codice identificativo è un dato amministrativo: non viene stampato né mostrato nella collezione pubblica.
             </p>
           )}
 
