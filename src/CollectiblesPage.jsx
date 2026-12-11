@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import "./collectibles.css";
 
@@ -62,6 +62,110 @@ function drawPreviewPack(cards) {
   ];
 }
 
+function getAudioContext(contextRef) {
+  if (typeof window === "undefined") return null;
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) return null;
+  if (!contextRef.current) contextRef.current = new AudioContextConstructor();
+  if (contextRef.current.state === "suspended") {
+    contextRef.current.resume().catch(() => {});
+  }
+  return contextRef.current;
+}
+
+function playTone(context, frequency, startOffset, duration, waveform = "sine", volume = 0.1) {
+  if (!context) return;
+  const start = context.currentTime + startOffset;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), start + 0.018);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.025);
+}
+
+function playNoise(context, startOffset, duration, volume, filterType, startFrequency, endFrequency) {
+  if (!context) return;
+  const sampleRate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.ceil(sampleRate * duration), sampleRate);
+  const channel = buffer.getChannelData(0);
+  for (let index = 0; index < channel.length; index += 1) {
+    channel[index] = (Math.random() * 2 - 1) * (1 - index / channel.length);
+  }
+  const source = context.createBufferSource();
+  const filter = context.createBiquadFilter();
+  const gain = context.createGain();
+  const start = context.currentTime + startOffset;
+  source.buffer = buffer;
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(startFrequency, start);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFrequency), start + duration);
+  gain.gain.setValueAtTime(Math.max(0.0001, volume), start);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(context.destination);
+  source.start(start);
+  source.stop(start + duration + 0.02);
+}
+
+function playTearSound(context) {
+  playNoise(context, 0, 0.48, 0.13, "bandpass", 2400, 420);
+  playNoise(context, 0.08, 0.2, 0.055, "highpass", 4200, 1200);
+  playTone(context, 92, 0, 0.22, "sine", 0.13);
+  playTone(context, 58, 0.13, 0.24, "triangle", 0.08);
+}
+
+function playRaritySound(context, rarityId) {
+  if (!context) return;
+
+  if (rarityId === "non-dignitosa") {
+    playTone(context, 196, 0, 0.16, "triangle", 0.075);
+    playTone(context, 146.83, 0.075, 0.2, "triangle", 0.055);
+    playNoise(context, 0, 0.12, 0.025, "lowpass", 900, 260);
+    return;
+  }
+
+  if (rarityId === "dignitosa") {
+    [523.25, 659.25, 783.99].forEach((note, index) => {
+      playTone(context, note, index * 0.095, 0.42, "sine", 0.085);
+      playTone(context, note * 2, index * 0.095 + 0.025, 0.28, "triangle", 0.025);
+    });
+    playNoise(context, 0.05, 0.42, 0.035, "highpass", 6500, 2400);
+    return;
+  }
+
+  if (rarityId === "cmp") {
+    [392, 493.88, 587.33, 783.99, 987.77].forEach((note, index) => {
+      playTone(context, note, index * 0.075, 0.52, "triangle", 0.09);
+      if (index > 1) playTone(context, note * 1.5, index * 0.075 + 0.03, 0.28, "sine", 0.035);
+    });
+    playTone(context, 98, 0, 0.48, "sawtooth", 0.075);
+    playNoise(context, 0.08, 0.5, 0.055, "highpass", 7800, 1800);
+    return;
+  }
+
+  // Profetica: a deep impact followed by a bright, ascending celestial chord.
+  playTone(context, 65.41, 0, 0.82, "sine", 0.17);
+  [261.63, 329.63, 392, 523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((note, index) => {
+    playTone(context, note, index * 0.085, 0.95 - index * 0.035, "sine", 0.095);
+    if (index > 2) playTone(context, note * 2, index * 0.085 + 0.025, 0.58, "triangle", 0.028);
+  });
+  playNoise(context, 0.02, 0.78, 0.075, "highpass", 9200, 2600);
+}
+
+const RARITY_REVEAL_LABELS = {
+  "non-dignitosa": "NON DIGNITOSA",
+  dignitosa: "UNA CARTA DIGNITOSA!",
+  cmp: "CMP · RARITÀ SPECIALE",
+  profetica: "PROFETICA · VISIONE RARA"
+};
+
 export default function CollectiblesPage() {
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
   const [packImageUrl, setPackImageUrl] = useState(fallbackPackImage);
@@ -75,6 +179,8 @@ export default function CollectiblesPage() {
   const [openingStage, setOpeningStage] = useState("sealed");
   const [showCardFullscreen, setShowCardFullscreen] = useState(false);
   const [packCollectionUnlocked, setPackCollectionUnlocked] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const audioContextRef = useRef(null);
 
   async function fetchCatalogCards() {
     if (!supabase) throw new Error("Connessione al catalogo non disponibile.");
@@ -125,7 +231,7 @@ export default function CollectiblesPage() {
 
   useEffect(() => {
     if (openingStage === "tearing") {
-      const timer = window.setTimeout(() => setOpeningStage("card"), 1120);
+      const timer = window.setTimeout(() => setOpeningStage("card"), 1420);
       return () => window.clearTimeout(timer);
     }
     return undefined;
@@ -207,7 +313,17 @@ export default function CollectiblesPage() {
 
   function beginPackOpening() {
     setRevealed(0);
+    if (soundEnabled) {
+      const context = getAudioContext(audioContextRef);
+      if (context) playTearSound(context);
+    }
     setOpeningStage("tearing");
+  }
+
+  function toggleOpeningSound() {
+    const nextEnabled = !soundEnabled;
+    setSoundEnabled(nextEnabled);
+    if (nextEnabled) getAudioContext(audioContextRef);
   }
 
   function skipOpening() {
@@ -244,6 +360,21 @@ export default function CollectiblesPage() {
 
   const isComplete = openingStage === "complete";
   const currentCard = packCards[revealed];
+
+  useEffect(() => {
+    if (openingStage !== "card" || !currentCard || !soundEnabled) return;
+    const context = audioContextRef.current;
+    if (context) playRaritySound(context, currentCard.rarity.id);
+  }, [openingStage, revealed, soundEnabled]);
+
+  useEffect(() => {
+    return () => {
+      if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+        audioContextRef.current.close().catch(() => {});
+      }
+    };
+  }, []);
+
   const rarityCounts = RARITIES.map((rarity) => ({
     ...rarity,
     count: packCards.filter((card) => card.rarity.id === rarity.id).length
@@ -334,6 +465,16 @@ export default function CollectiblesPage() {
               <span>BEFORE THE K.O. · SBUSTO DAL CATALOGO</span>
             </div>
             <div className="collectible-fullscreen-controls">
+              <button
+                type="button"
+                className={soundEnabled ? "collectible-sound-toggle is-on" : "collectible-sound-toggle"}
+                onClick={toggleOpeningSound}
+                aria-pressed={soundEnabled}
+                aria-label={soundEnabled ? "Disattiva effetti audio" : "Attiva effetti audio"}
+              >
+                <span aria-hidden="true">{soundEnabled ? "♫" : "♪̸"}</span>
+                {soundEnabled ? "AUDIO ON" : "AUDIO OFF"}
+              </button>
               {!isComplete && openingStage !== "sealed" && (
                 <button type="button" className="collectible-skip-button" onClick={skipOpening}>Salta rivelazione <span>»</span></button>
               )}
@@ -364,17 +505,23 @@ export default function CollectiblesPage() {
             {openingStage === "tearing" && (
               <div className="collectible-fullscreen-tearing">
                 <div className="collectible-tear-light" />
-                <div className="collectible-torn-pack">
-                  <img src={packImageUrl} alt="" />
+                <div className="collectible-torn-pack" aria-hidden="true">
+                  <div className="collectible-torn-pack-half left"><img src={packImageUrl} alt="" /></div>
+                  <div className="collectible-torn-pack-half right"><img src={packImageUrl} alt="" /></div>
+                  <div className="collectible-torn-pack-seam" />
                 </div>
+                <div className="collectible-tear-shockwave" aria-hidden="true" />
                 <div className="collectible-tear-particles" aria-hidden="true">✦　✧　✦</div>
+                <div className="collectible-tear-shards" aria-hidden="true">
+                  <i /><i /><i /><i /><i /><i /><i /><i />
+                </div>
                 <h3>La bustina si apre…</h3>
                 <p>Qualcosa sta per uscire allo scoperto.</p>
               </div>
             )}
 
             {openingStage === "card" && currentCard && (
-              <div className="collectible-single-reveal">
+              <div className={"collectible-single-reveal rarity-" + currentCard.rarity.id}>
                 <div className="collectible-single-progress">
                   <div>
                     <p>LA TUA PESCATA</p>
@@ -383,13 +530,30 @@ export default function CollectiblesPage() {
                   <span className="collectible-single-counter">{revealed + 1}/5</span>
                 </div>
 
-                <article className={"collectible-single-card has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
-                  <img
-                    className="collectible-single-card-image"
-                    src={currentCard.imageUrl}
-                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + String(currentCard.public_number).padStart(2, "0") + "/90"}
-                  />
-                </article>
+                <div className={"collectible-card-reveal-wrap rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
+                  <div className="collectible-rarity-burst" aria-hidden="true">
+                    <i className="burst-ring ring-one" />
+                    <i className="burst-ring ring-two" />
+                    <i className="burst-ray ray-one" />
+                    <i className="burst-ray ray-two" />
+                    <i className="burst-ray ray-three" />
+                    <i className="burst-ray ray-four" />
+                    <i className="burst-spark spark-one" />
+                    <i className="burst-spark spark-two" />
+                    <i className="burst-spark spark-three" />
+                    <i className="burst-spark spark-four" />
+                  </div>
+                  <div className="collectible-rarity-announcement">
+                    <span>{RARITY_REVEAL_LABELS[currentCard.rarity.id] || currentCard.rarity.name}</span>
+                  </div>
+                  <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
+                    <img
+                      className="collectible-single-card-image"
+                      src={currentCard.imageUrl}
+                      alt={currentCard.name + " · " + currentCard.rarity.name + " · " + String(currentCard.public_number).padStart(2, "0") + "/90"}
+                    />
+                  </article>
+                </div>
 
                 <div className="collectible-single-actions">
                   <button type="button" className="collectible-card-view-button" onClick={() => setShowCardFullscreen(true)}>
