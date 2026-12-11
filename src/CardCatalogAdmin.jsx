@@ -55,8 +55,20 @@ export default function CardCatalogAdmin() {
   const [success, setSuccess] = useState("");
   const fileInputRef = useRef(null);
 
+  const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
+  const packFileInputRef = useRef(null);
+  const [packImagePath, setPackImagePath] = useState("");
+  const [packImageUrl, setPackImageUrl] = useState(fallbackPackImage);
+  const [selectedPackFile, setSelectedPackFile] = useState(null);
+  const [packPreviewUrl, setPackPreviewUrl] = useState("");
+  const [packLoading, setPackLoading] = useState(true);
+  const [packSaving, setPackSaving] = useState(false);
+  const [packError, setPackError] = useState("");
+  const [packSuccess, setPackSuccess] = useState("");
+
   useEffect(() => {
     loadCards();
+    loadPackSettings();
   }, []);
 
   useEffect(() => {
@@ -64,6 +76,109 @@ export default function CardCatalogAdmin() {
       if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (packPreviewUrl.startsWith("blob:")) URL.revokeObjectURL(packPreviewUrl);
+    };
+  }, [packPreviewUrl]);
+
+  async function loadPackSettings() {
+    if (!supabase) {
+      setPackError("Connessione a Supabase non disponibile.");
+      setPackLoading(false);
+      return;
+    }
+    setPackLoading(true);
+    const { data, error: settingsError } = await supabase
+      .from("collectible_pack_settings")
+      .select("storage_path")
+      .eq("id", 1)
+      .maybeSingle();
+    if (settingsError) {
+      setPackError(settingsError.message || "Non è stato possibile leggere l'immagine della bustina.");
+    } else {
+      const path = data?.storage_path || "";
+      setPackImagePath(path);
+      setPackImageUrl(path ? publicImageUrl(path) : fallbackPackImage);
+      setPackError("");
+    }
+    setPackLoading(false);
+  }
+
+  function handlePackFileChange(event) {
+    const file = event.target.files?.[0] || null;
+    setSelectedPackFile(file);
+    setPackError("");
+    setPackSuccess("");
+    if (file) setPackPreviewUrl(URL.createObjectURL(file));
+    else setPackPreviewUrl("");
+  }
+
+  async function handlePackImageSave(event) {
+    event.preventDefault();
+    if (!supabase || packSaving || !selectedPackFile) {
+      if (!selectedPackFile) setPackError("Seleziona prima la nuova immagine della bustina.");
+      return;
+    }
+
+    const contentType = imageContentType(selectedPackFile);
+    if (!["image/png", "image/jpeg", "image/webp"].includes(contentType)) {
+      setPackError("Formato non supportato. Usa PNG, JPG o WEBP.");
+      return;
+    }
+    if (selectedPackFile.size > MAX_FILE_SIZE) {
+      setPackError("L'immagine supera il limite di 20 MB.");
+      return;
+    }
+
+    setPackSaving(true);
+    setPackError("");
+    setPackSuccess("");
+    let uploadedPath = "";
+    try {
+      const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
+      const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
+      const path = `pack/cover-${stamp}.${extension}`;
+      const { data: uploaded, error: uploadError } = await supabase.storage
+        .from(BUCKET)
+        .upload(path, selectedPackFile, {
+          cacheControl: "31536000",
+          contentType,
+          upsert: false
+        });
+      if (uploadError) throw uploadError;
+      uploadedPath = uploaded.path;
+
+      const { error: saveError } = await supabase
+        .from("collectible_pack_settings")
+        .upsert({
+          id: 1,
+          storage_path: uploadedPath,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "id" });
+      if (saveError) throw saveError;
+
+      const previousPath = packImagePath;
+      setPackImagePath(uploadedPath);
+      setPackImageUrl(publicImageUrl(uploadedPath));
+      setSelectedPackFile(null);
+      setPackPreviewUrl("");
+      if (packFileInputRef.current) packFileInputRef.current.value = "";
+      setPackSuccess("Immagine della bustina aggiornata. La nuova copertina verrà usata nello sbusto.");
+      if (previousPath && previousPath !== uploadedPath) {
+        const { error: removeError } = await supabase.storage.from(BUCKET).remove([previousPath]);
+        if (removeError) setPackSuccess("Nuova immagine attiva. La vecchia copia è rimasta nell'archivio.");
+      }
+    } catch (saveError) {
+      if (uploadedPath) {
+        await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+      }
+      setPackError(saveError.message || "Non è stato possibile aggiornare l'immagine della bustina.");
+    } finally {
+      setPackSaving(false);
+    }
+  }
 
   async function loadCards() {
     if (!supabase) {
@@ -248,6 +363,42 @@ export default function CardCatalogAdmin() {
           <small>CARTE REGISTRATE</small>
         </div>
       </div>
+
+      <section className="card-pack-admin">
+        <div className="card-pack-admin-copy">
+          <span className="card-catalog-step">IMMAGINE DELLA BUSTINA</span>
+          <h3>Cambia la copertina di Before The K.O.</h3>
+          <p>Carica qui la nuova immagine: verrà usata nella pagina delle carte, nella bustina chiusa e nell'animazione dello sbusto.</p>
+          <form onSubmit={handlePackImageSave} className="card-pack-admin-form">
+            <label className="card-catalog-field">
+              <span>Nuova immagine della bustina</span>
+              <input
+                ref={packFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handlePackFileChange}
+              />
+              <small>PNG, JPG o WEBP · massimo 20 MB. La nuova immagine sostituirà quella attualmente mostrata nell'app.</small>
+            </label>
+            {selectedPackFile && <p className="card-pack-selected-file">Selezionata: <strong>{selectedPackFile.name}</strong></p>}
+            {packError && <div className="card-catalog-message error" role="alert">{packError}</div>}
+            {packSuccess && <div className="card-catalog-message success" role="status">{packSuccess}</div>}
+            <button type="submit" className="primary" disabled={packSaving || packLoading || !selectedPackFile}>
+              {packSaving ? "Caricamento in corso…" : "Carica e sostituisci la bustina"}
+            </button>
+          </form>
+        </div>
+        <div className="card-pack-admin-preview">
+          <span>ANTEPRIMA ATTUALE</span>
+          <div className="card-pack-admin-image-frame">
+            <img
+              src={packPreviewUrl || packImageUrl}
+              alt="Anteprima dell'immagine della bustina NostraTopus"
+            />
+          </div>
+          <small>{packLoading ? "Caricamento immagine…" : packImagePath ? "Immagine personalizzata attiva" : "Immagine predefinita attiva"}</small>
+        </div>
+      </section>
 
       <div className="card-catalog-workspace">
         <form className="card-catalog-form" onSubmit={handleSubmit}>
