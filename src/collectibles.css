@@ -961,3 +961,46 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+
+/* The uploaded artwork already contains its own complete trading-card frame.
+   Remove the redundant rarity-colored rectangular shell around the artwork. */
+.collectible-single-card.has-art {
+  display: grid;
+  place-items: center;
+  width: min(78vw, 370px);
+  max-height: 58vh;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  overflow: visible;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.collectible-single-card.has-art::before {
+  content: none !important;
+  display: none !important;
+}
+.collectible-single-card.has-art .collectible-single-card-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 58vh;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 22px 38px rgba(0, 0, 0, .48);
+}
+@media (max-width: 620px) {
+  .collectible-single-card.has-art {
+    width: min(80vw, 350px);
+    max-height: 58vh;
+    padding: 0;
+    aspect-ratio: 2 / 3;
+  }
+  .collectible-single-card.has-art .collectible-single-card-image {
+    max-height: 58vh;
+  }
+}
