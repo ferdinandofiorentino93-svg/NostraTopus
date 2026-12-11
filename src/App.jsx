@@ -344,7 +344,8 @@ function App() {
           item.id === notification.id ? { ...item, read_at: readAt } : item
         ));
       }
-      setTab(notification.reference_type === "bet" ? "bets" : "home");
+      if (notification.reference_type === "bet") setTab("bets");
+      else if (notification.notification_type !== "ability_attack") setTab("home");
       setNotificationsOpen(false);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile aggiornare la notifica.");
@@ -856,6 +857,9 @@ function App() {
   }, []);
   const myRank = leaderboard.findIndex((row) => row.user_id === session.user.id);
   const myStanding = myRank >= 0 ? leaderboard[myRank] : null;
+  const activeAbilityAlert = notifications.find((item) =>
+    item.notification_type === "ability_attack" && !item.read_at
+  );
 
   function renderLeaderboard() {
     return (
@@ -940,7 +944,7 @@ function App() {
                       key={item.id}
                       onClick={() => markNotificationRead(item)}
                     >
-                      <span className="notification-item-icon">{item.reference_type === "bet" ? "♙" : "✧"}</span>
+                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.reference_type === "bet" ? "♙" : "✧"}</span>
                       <span className="notification-item-copy">
                         <strong>{item.title}</strong>
                         <span>{item.body}</span>
@@ -953,7 +957,7 @@ function App() {
                     <div className="notification-empty">
                       <span>✧</span>
                       <strong>Nessuna notifica</strong>
-                      <small>Qui appariranno le nuove scommesse e previsioni.</small>
+                      <small>Qui appariranno le nuove sfide e gli avvertimenti delle ombre.</small>
                     </div>
                   )}
                 </div>
@@ -1823,6 +1827,34 @@ function App() {
           </section>
         )}
       </main>
+      {activeAbilityAlert && (
+        <div className="ability-attack-overlay" role="presentation">
+          <section className="ability-attack-modal" role="dialog" aria-modal="true" aria-labelledby="ability-attack-title">
+            <div className="ability-attack-topline">
+              <span>✦ SEGNALE ANONIMO RICEVUTO ✦</span>
+              <span className="ability-attack-mark">NO. 0{notifications.filter((item) => item.notification_type === "ability_attack").length}</span>
+            </div>
+            <div className="ability-attack-art">
+              <img src={import.meta.env.BASE_URL + "ability-rat-mascot.svg"} alt="Un topo incappucciato sogghigna nell'ombra" />
+            </div>
+            <div className="ability-attack-copy">
+              <p className="ability-attack-kicker">IL CIRCOLO DELLE OMBRE</p>
+              <h2 id="ability-attack-title">{activeAbilityAlert.title}</h2>
+              <p>{activeAbilityAlert.body}</p>
+              <div className="ability-attack-seal">
+                <span>STRUMENTO RILEVATO</span>
+                <strong>{activeAbilityAlert.body.match(/Strumento utilizzato: ([^.]+)/i)?.[1] ||
+                  activeAbilityAlert.body.match(/tentato di usare ([^ ]+(?: [^ ]+)?)/i)?.[1] ||
+                  "EFFETTO MISTERIOSO"}</strong>
+              </div>
+              <small className="ability-attack-anonymity">NESSUNA FIRMA. NESSUNA TRACCIA.</small>
+            </div>
+            <button type="button" className="ability-attack-dismiss" onClick={() => markNotificationRead(activeAbilityAlert)}>
+              Ho capito. Per ora.
+            </button>
+          </section>
+        </div>
+      )}
       <footer className="dashboard-footer">NOSTRATOPUS <span>☽</span> MISURA LA TUA AURA</footer>
     </div>
   );
