@@ -243,18 +243,3 @@
 }
 @media(max-height:700px) and (max-width:620px){.collectible-fullscreen-heading{margin-bottom:6px}.collectible-single-card{width:min(66vw,300px);max-height:48vh}.collectible-single-card-expanded{width:min(78vw,355px);max-height:66vh}}
 @media(prefers-reduced-motion:reduce){.collectible-single-card,.collectible-card-detail-backdrop{animation:none!important}}
-
-
-/* Subtle local sharpening for the low-resolution booster preview. */
-.collectible-pack-frame { isolation: isolate; }
-.collectible-pack-filters {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.collectible-pack-image {
-  filter: url(#pack-sharpen-filter);
-  backface-visibility: hidden;
-}
