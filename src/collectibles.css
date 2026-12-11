@@ -662,3 +662,302 @@
     animation: none !important;
   }
 }
+
+
+/* Four genuinely different reveal languages: paper, crystal, electric and prophecy. */
+.collectible-single-reveal {
+  position: relative;
+  isolation: isolate;
+}
+.collectible-single-progress,
+.collectible-card-reveal-wrap,
+.collectible-single-actions,
+.collectible-single-disclaimer {
+  position: relative;
+  z-index: 3;
+}
+.collectible-rarity-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* COMMON: the card is always above the full-screen rarity scene. */
+.collectible-single-reveal .collectible-card-reveal-wrap { z-index: 2; }
+
+/* NON DIGNITOSA — a deliberately plain, slightly battered paper reveal. */
+.collectible-rarity-scene.scene-non-dignitosa {
+  background: radial-gradient(ellipse at 50% 52%, rgba(159, 168, 183, .12), transparent 34%);
+  animation: fxPaperFade .72s ease-out both;
+}
+.scene-non-dignitosa::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(74vw, 390px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(174, 180, 191, .15), transparent 68%);
+  transform: translate(-50%, -50%);
+  animation: fxPaperPuff .58s ease-out both;
+}
+.fx-paper-dust { position: absolute; inset: 0; }
+.fx-paper-dust i {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 5px;
+  height: 7px;
+  border-radius: 1px;
+  background: linear-gradient(145deg, #d6d4cb, #747b89);
+  opacity: 0;
+  animation: fxPaperFleck .68s ease-out both;
+}
+.fx-paper-dust i:nth-child(1) { --dx: -105px; --dy: -88px; animation-delay: .02s; }
+.fx-paper-dust i:nth-child(2) { --dx: 118px; --dy: -74px; animation-delay: .07s; }
+.fx-paper-dust i:nth-child(3) { --dx: -138px; --dy: 42px; animation-delay: .12s; }
+.fx-paper-dust i:nth-child(4) { --dx: 131px; --dy: 85px; animation-delay: .04s; }
+.fx-paper-dust i:nth-child(5) { --dx: -55px; --dy: 139px; animation-delay: .1s; }
+.fx-paper-dust i:nth-child(6) { --dx: 72px; --dy: -145px; animation-delay: .15s; }
+.fx-paper-dust i:nth-child(7) { --dx: -168px; --dy: -12px; animation-delay: .06s; }
+.fx-paper-dust i:nth-child(8) { --dx: 166px; --dy: 15px; animation-delay: .13s; }
+.collectible-single-reveal.rarity-non-dignitosa .collectible-single-card {
+  animation: fxPaperCard .34s cubic-bezier(.2,.7,.35,1) both !important;
+}
+
+/* DIGNITOSA — cool, clean crystal beams and a bright diagonal foil sweep. */
+.collectible-rarity-scene.scene-dignitosa {
+  background: radial-gradient(ellipse at 50% 50%, rgba(87, 190, 239, .2), transparent 40%);
+  animation: fxCrystalScene .95s ease-out both;
+}
+.fx-crystal-beams { position: absolute; inset: -20%; }
+.fx-crystal-beams i {
+  position: absolute;
+  top: -15%;
+  left: 50%;
+  width: 3px;
+  height: 135%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, transparent, rgba(220, 249, 255, .9) 42%, rgba(92, 192, 255, .7) 55%, transparent);
+  box-shadow: 0 0 16px rgba(104, 207, 255, .85);
+  transform: rotate(var(--angle)) scaleY(.1);
+  animation: fxCrystalBeam .9s cubic-bezier(.12,.75,.2,1) both;
+}
+.fx-crystal-beams i:nth-child(1) { --angle: 0deg; }
+.fx-crystal-beams i:nth-child(2) { --angle: 28deg; animation-delay: .04s; }
+.fx-crystal-beams i:nth-child(3) { --angle: -28deg; animation-delay: .08s; }
+.fx-crystal-beams i:nth-child(4) { --angle: 56deg; animation-delay: .12s; opacity: .7; }
+.fx-crystal-beams i:nth-child(5) { --angle: -56deg; animation-delay: .16s; opacity: .7; }
+.fx-crystal-shards { position: absolute; inset: 0; }
+.fx-crystal-shards i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  border: 1px solid rgba(226, 249, 255, .95);
+  background: rgba(135, 215, 255, .35);
+  box-shadow: 0 0 16px rgba(121, 215, 255, .9);
+  transform: translate(-50%, -50%) rotate(45deg) scale(.1);
+  animation: fxCrystalShard .82s cubic-bezier(.1,.8,.2,1) both;
+}
+.fx-crystal-shards i:nth-child(1) { --dx: -145px; --dy: -100px; }
+.fx-crystal-shards i:nth-child(2) { --dx: 145px; --dy: -88px; animation-delay: .05s; }
+.fx-crystal-shards i:nth-child(3) { --dx: -160px; --dy: 75px; animation-delay: .1s; }
+.fx-crystal-shards i:nth-child(4) { --dx: 157px; --dy: 92px; animation-delay: .15s; }
+.fx-crystal-shards i:nth-child(5) { --dx: -42px; --dy: -175px; animation-delay: .08s; }
+.fx-crystal-shards i:nth-child(6) { --dx: 55px; --dy: 168px; animation-delay: .17s; }
+.fx-crystal-sweep {
+  position: absolute;
+  top: -30%;
+  left: -60%;
+  width: 42%;
+  height: 165%;
+  background: linear-gradient(90deg, transparent, rgba(229, 250, 255, .5), rgba(255,255,255,.92), rgba(123, 211, 255, .35), transparent);
+  filter: blur(7px);
+  transform: rotate(22deg);
+  animation: fxCrystalSweep 1.05s .08s ease-out both;
+}
+.collectible-single-reveal.rarity-dignitosa .collectible-single-card {
+  animation: fxCrystalCard .85s cubic-bezier(.16,.85,.25,1) both !important;
+}
+
+/* CMP — unstable violet electricity, scanline interference and a hard pulse. */
+.collectible-rarity-scene.scene-cmp {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 5px, rgba(196, 123, 255, .055) 6px 7px),
+    radial-gradient(ellipse at 50% 49%, rgba(154, 57, 242, .31), transparent 42%);
+  animation: fxCmpGlitch .82s steps(2, end) both;
+}
+.scene-cmp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0 13%, rgba(178, 78, 255, .13) 14% 15%, transparent 16% 75%, rgba(80, 207, 255, .13) 76% 77%, transparent 78%);
+  animation: fxCmpSlice .65s steps(3, end) both;
+}
+.fx-glitch-scan { position: absolute; inset: 0; }
+.fx-glitch-scan i {
+  position: absolute;
+  left: -10%;
+  width: 120%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #e6b5ff, #8a45ff, #65e9ff, transparent);
+  box-shadow: 0 0 13px #b85bff;
+  opacity: 0;
+  animation: fxCmpScan .72s steps(2, end) both;
+}
+.fx-glitch-scan i:nth-child(1) { top: 23%; animation-delay: .02s; }
+.fx-glitch-scan i:nth-child(2) { top: 36%; animation-delay: .12s; }
+.fx-glitch-scan i:nth-child(3) { top: 49%; animation-delay: .06s; }
+.fx-glitch-scan i:nth-child(4) { top: 62%; animation-delay: .16s; }
+.fx-glitch-scan i:nth-child(5) { top: 75%; animation-delay: .09s; }
+.fx-glitch-scan i:nth-child(6) { top: 87%; animation-delay: .2s; }
+.fx-electric-bolts { position: absolute; inset: 0; }
+.fx-electric-bolts i {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  width: 48px;
+  height: 65%;
+  background: linear-gradient(180deg, #f8e6ff, #b95dff 38%, #6df2ff 72%, transparent);
+  filter: drop-shadow(0 0 8px #d47aff) drop-shadow(0 0 22px #8f3dff);
+  clip-path: polygon(53% 0, 100% 0, 60% 39%, 88% 39%, 18% 100%, 39% 55%, 8% 55%);
+  opacity: 0;
+  animation: fxCmpBolt .56s steps(2, end) both;
+}
+.fx-electric-bolts .bolt-one { transform: translateX(-155px) rotate(-17deg); }
+.fx-electric-bolts .bolt-two { transform: translateX(112px) rotate(19deg) scale(.76); animation-delay: .08s; }
+.fx-electric-bolts .bolt-three { transform: translateX(-8px) rotate(4deg) scale(.5); animation-delay: .16s; }
+.fx-cmp-emblem {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: rgba(224, 179, 255, .45);
+  font: 950 clamp(4rem, 18vw, 9rem)/1 Georgia, serif;
+  letter-spacing: .12em;
+  text-shadow: 0 0 24px #a43fff, 0 0 58px #6a35ff;
+  transform: translate(-50%, -50%) scale(1.8);
+  animation: fxCmpEmblem .72s ease-out both;
+}
+.collectible-single-reveal.rarity-cmp .collectible-card-reveal-wrap { animation: fxCmpCardStage 1s cubic-bezier(.12,.8,.2,1) both !important; }
+.collectible-single-reveal.rarity-cmp .collectible-single-card {
+  animation: fxCmpCard .78s cubic-bezier(.12,.8,.2,1) both !important;
+}
+
+/* PROFETICA — blackout, a golden column of light, a three-ring portal and stars. */
+.collectible-rarity-scene.scene-profetica {
+  background: radial-gradient(ellipse at 50% 48%, rgba(232, 179, 76, .2), rgba(7, 7, 17, .72) 58%, rgba(2, 3, 10, .94) 100%);
+  animation: fxPropheticBlackout 1.45s ease-out both;
+}
+.fx-prophetic-pillar {
+  position: absolute;
+  top: -25%;
+  left: 50%;
+  width: min(40vw, 280px);
+  height: 150%;
+  background: linear-gradient(90deg, transparent, rgba(255, 206, 111, .12), rgba(255, 239, 190, .8), rgba(255, 190, 73, .22), transparent);
+  filter: blur(10px);
+  transform: translateX(-50%) scaleX(.05);
+  animation: fxPropheticPillar 1.55s cubic-bezier(.1,.7,.15,1) both;
+}
+.fx-prophetic-portal { position: absolute; top: 50%; left: 50%; width: min(94vw, 740px); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.fx-prophetic-portal i {
+  position: absolute;
+  inset: 7%;
+  border: 2px solid rgba(255, 221, 151, .82);
+  border-radius: 50%;
+  box-shadow: 0 0 20px rgba(255, 202, 97, .55), inset 0 0 22px rgba(255, 202, 97, .23);
+  animation: fxPropheticPortal 1.65s cubic-bezier(.1,.65,.15,1) both;
+}
+.fx-prophetic-portal i:nth-child(2) { inset: 18%; border-style: dashed; border-width: 1px; animation-delay: .1s; }
+.fx-prophetic-portal i:nth-child(3) { inset: 29%; border-width: 3px; animation-delay: .2s; }
+.fx-prophetic-stars { position: absolute; inset: 0; }
+.fx-prophetic-stars i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff3c9;
+  box-shadow: 0 0 12px 4px rgba(255, 214, 126, .78), 0 0 30px rgba(255, 189, 70, .5);
+  animation: fxPropheticStar 1.45s cubic-bezier(.12,.75,.2,1) both;
+}
+.fx-prophetic-stars i:nth-child(1) { --dx: -190px; --dy: -120px; }
+.fx-prophetic-stars i:nth-child(2) { --dx: 190px; --dy: -112px; animation-delay: .06s; }
+.fx-prophetic-stars i:nth-child(3) { --dx: -210px; --dy: 82px; animation-delay: .12s; }
+.fx-prophetic-stars i:nth-child(4) { --dx: 205px; --dy: 95px; animation-delay: .18s; }
+.fx-prophetic-stars i:nth-child(5) { --dx: -85px; --dy: -190px; animation-delay: .08s; }
+.fx-prophetic-stars i:nth-child(6) { --dx: 87px; --dy: 190px; animation-delay: .14s; }
+.fx-prophetic-stars i:nth-child(7) { --dx: -145px; --dy: 165px; animation-delay: .2s; }
+.fx-prophetic-stars i:nth-child(8) { --dx: 145px; --dy: -168px; animation-delay: .24s; }
+.fx-prophetic-stars i:nth-child(9) { --dx: 0px; --dy: -225px; animation-delay: .1s; }
+.fx-prophetic-stars i:nth-child(10) { --dx: 0px; --dy: 225px; animation-delay: .16s; }
+.fx-prophecy-word {
+  position: absolute;
+  top: 16%;
+  left: 0;
+  width: 100%;
+  color: #ffe4a3;
+  font: 900 clamp(.62rem, 2vw, .9rem)/1.3 Georgia, serif;
+  letter-spacing: .3em;
+  text-align: center;
+  text-shadow: 0 0 15px #f4c66d, 0 0 35px rgba(244, 198, 109, .9);
+  animation: fxPropheticWord 1.4s .2s ease-out both;
+}
+.collectible-single-reveal.rarity-profetica .collectible-card-reveal-wrap {
+  animation: fxPropheticCardStage 1.65s cubic-bezier(.12,.75,.2,1) both !important;
+}
+.collectible-single-reveal.rarity-profetica .collectible-single-card {
+  animation: fxPropheticCard 1.5s cubic-bezier(.12,.75,.2,1) both !important;
+}
+
+/* Independent timing curves make each card's entrance unmistakable. */
+@keyframes fxPaperFade { from { opacity: 0; } 25% { opacity: 1; } to { opacity: .35; } }
+@keyframes fxPaperPuff { from { opacity: .7; transform: translate(-50%,-50%) scale(.3); } to { opacity: 0; transform: translate(-50%,-50%) scale(1.25); } }
+@keyframes fxPaperFleck { 0% { opacity: 0; transform: translate(0,0) rotate(0) scale(.4); } 25% { opacity: .8; } 100% { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(190deg) scale(.8); } }
+@keyframes fxPaperCard { 0% { opacity: .45; transform: translateY(10px) rotate(-3deg) scale(.96); filter: grayscale(.85) brightness(.8); } 65% { transform: translateY(-2px) rotate(1deg) scale(1.01); } 100% { opacity: 1; transform: none; filter: grayscale(.15) brightness(1); } }
+@keyframes fxCrystalScene { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: .68; } }
+@keyframes fxCrystalBeam { 0% { opacity: 0; transform: rotate(var(--angle)) scaleY(.08); } 40% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--angle)) scaleY(1.15); } }
+@keyframes fxCrystalShard { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.1) rotate(45deg); } 35% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.1) rotate(225deg); } }
+@keyframes fxCrystalSweep { 0% { left: -60%; opacity: 0; } 25% { opacity: 1; } 100% { left: 125%; opacity: 0; } }
+@keyframes fxCrystalCard { 0% { opacity: 0; transform: translateY(44px) rotateY(62deg) scale(.72); filter: brightness(2.5) saturate(.4); } 62% { opacity: 1; transform: translateY(-5px) rotateY(-7deg) scale(1.045); filter: brightness(1.6) saturate(1.3); } 100% { transform: none; filter: brightness(1) saturate(1); } }
+@keyframes fxCmpGlitch { 0%, 18%, 42%, 65% { opacity: .2; } 10%, 30%, 54% { opacity: 1; } 100% { opacity: .8; } }
+@keyframes fxCmpSlice { 0%, 100% { opacity: 0; transform: translateX(0); } 20%, 55% { opacity: 1; transform: translateX(-13px); } 38% { transform: translateX(15px); } }
+@keyframes fxCmpScan { 0%, 100% { opacity: 0; transform: translateX(-8%); } 28%, 48% { opacity: 1; } 70% { opacity: 0; transform: translateX(9%); } }
+@keyframes fxCmpBolt { 0%, 100% { opacity: 0; filter: brightness(1); } 18%, 45% { opacity: 1; filter: brightness(2.2); } 65% { opacity: .25; } }
+@keyframes fxCmpEmblem { 0% { opacity: 0; transform: translate(-50%,-50%) scale(2.5) skewX(12deg); } 28%, 55% { opacity: .9; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(.82) skewX(-5deg); } }
+@keyframes fxCmpCardStage { 0%, 12%, 28%, 44% { transform: translateX(0) rotate(0); } 7%, 22%, 38% { transform: translateX(-8px) rotate(-1.6deg); } 16%, 33% { transform: translateX(8px) rotate(1.6deg); } 60%, 100% { transform: translateX(0) rotate(0); } }
+@keyframes fxCmpCard { 0% { opacity: 0; transform: scale(.58) rotate(-9deg); filter: brightness(3) hue-rotate(35deg); } 34% { opacity: 1; transform: scale(1.08) rotate(4deg); filter: brightness(1.8) hue-rotate(-20deg); } 60% { transform: scale(.97) rotate(-1deg); } 100% { transform: scale(1) rotate(0); filter: brightness(1); } }
+@keyframes fxPropheticBlackout { 0% { opacity: 0; } 12%, 42% { opacity: 1; } 100% { opacity: .88; } }
+@keyframes fxPropheticPillar { 0% { opacity: 0; transform: translateX(-50%) scaleX(.02); } 28% { opacity: 1; transform: translateX(-50%) scaleX(1.3); } 100% { opacity: .25; transform: translateX(-50%) scaleX(.65); } }
+@keyframes fxPropheticPortal { 0% { opacity: 0; transform: scale(.15) rotate(-35deg); } 35% { opacity: 1; } 100% { opacity: .18; transform: scale(1.32) rotate(35deg); } }
+@keyframes fxPropheticStar { 0% { opacity: 0; transform: translate(0,0) scale(.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx),var(--dy)) scale(2.1); } }
+@keyframes fxPropheticWord { 0%, 100% { opacity: 0; transform: translateY(12px); letter-spacing: .55em; } 28%, 64% { opacity: 1; transform: translateY(0); letter-spacing: .3em; } }
+@keyframes fxPropheticCardStage { 0% { transform: translateY(32px) scale(.68); filter: brightness(3); } 34% { transform: translateY(-7px) scale(1.07); filter: brightness(1.8); } 65% { transform: scale(.985); } 100% { transform: none; filter: brightness(1); } }
+@keyframes fxPropheticCard { 0% { opacity: 0; transform: translateY(65px) scale(.55) rotateX(28deg); filter: brightness(4) saturate(2); } 28% { opacity: 1; transform: translateY(-9px) scale(1.1) rotateX(-7deg); filter: brightness(2.2) saturate(1.7); } 57% { transform: translateY(2px) scale(.98); filter: brightness(1.3); } 100% { opacity: 1; transform: none; filter: brightness(1) saturate(1); } }
+
+@media (max-width: 620px) {
+  .fx-prophetic-portal { width: 112vw; }
+  .fx-prophetic-stars i:nth-child(1) { --dx: -34vw; }
+  .fx-prophetic-stars i:nth-child(2) { --dx: 34vw; }
+  .fx-prophetic-stars i:nth-child(3) { --dx: -37vw; }
+  .fx-prophetic-stars i:nth-child(4) { --dx: 37vw; }
+  .fx-cmp-emblem { font-size: 4.3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .collectible-rarity-scene, .collectible-rarity-scene *,
+  .collectible-single-reveal.rarity-non-dignitosa .collectible-single-card,
+  .collectible-single-reveal.rarity-dignitosa .collectible-single-card,
+  .collectible-single-reveal.rarity-cmp .collectible-card-reveal-wrap,
+  .collectible-single-reveal.rarity-cmp .collectible-single-card,
+  .collectible-single-reveal.rarity-profetica .collectible-card-reveal-wrap,
+  .collectible-single-reveal.rarity-profetica .collectible-single-card {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
