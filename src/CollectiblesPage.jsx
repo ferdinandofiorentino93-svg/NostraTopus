@@ -141,8 +141,8 @@ export default function CollectiblesPage() {
             <div><strong>1–90</strong><span>NUMERI PER IL BINGO</span></div>
           </div>
           <div className="collectible-actions">
-            <button type="button" className="primary collectible-open-button" onClick={startDemoOpening} disabled={opening}>
-              {opening ? "Sbusto in corso…" : opened ? "Apri un'altra anteprima" : "Prova lo sbusto"} <span aria-hidden="true">✦</span>
+            <button type="button" className="primary collectible-open-button" onClick={startDemoOpening} disabled={showOpening}>
+              {showOpening ? "Sbusto in corso…" : "Prova lo sbusto"} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">Anteprima animata · nessuna carta viene salvata</span>
           </div>
