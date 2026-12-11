@@ -55,7 +55,7 @@ alter table public.user_notifications drop constraint if exists user_notificatio
 alter table public.user_notifications add constraint user_notifications_reference_type_check
   check (reference_type = any (array['bet','prediction','ability_attack','wheel']::text[]));
 
-create or replace function public.start_wheel_event(p_title text default 'Ruota di Natale 2026', p_theme text default 'Natale')
+create or replace function public.start_wheel_event(p_title text default 'La Ruota dei Topoloni - Natale 2026', p_theme text default 'Natale')
 returns uuid language plpgsql security definer set search_path = ''
 as $function$
 declare
@@ -252,9 +252,9 @@ grant execute on function public.close_wheel_event(uuid) to authenticated;
 grant execute on function public.spin_wheel(uuid) to authenticated;
 grant execute on function public.complete_wheel_tool_gift(uuid,uuid) to authenticated;
 
--- Attiva subito la Ruota di Natale 2026 in un progetto già popolato.
+-- Attiva subito la La Ruota dei Topoloni - Natale 2026 in un progetto già popolato.
 insert into public.wheel_events(title,theme,prize_slices,spins_per_user,status,created_by)
-select 'Ruota di Natale 2026','Natale',
+select 'La Ruota dei Topoloni - Natale 2026','Natale',
   jsonb_build_array(
     jsonb_build_object('key','plus_5','label','+5 PUNTI','type','points','value',5,'weight',18,'tone','positive','emoji','🎁'),
     jsonb_build_object('key','minus_3','label','-3 PUNTI','type','points','value',-3,'weight',14,'tone','negative','emoji','🧊'),
