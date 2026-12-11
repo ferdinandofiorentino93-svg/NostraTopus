@@ -521,7 +521,34 @@ export default function CollectiblesPage() {
             )}
 
             {openingStage === "card" && currentCard && (
-              <div className={"collectible-single-reveal rarity-" + currentCard.rarity.id}>
+              <div key={currentCard.id + "-reveal-" + revealed} className={"collectible-single-reveal rarity-" + currentCard.rarity.id}>
+                <div className={"collectible-rarity-scene scene-" + currentCard.rarity.id} aria-hidden="true">
+                  {currentCard.rarity.id === "non-dignitosa" && (
+                    <div className="fx-paper-dust"><i /><i /><i /><i /><i /><i /><i /><i /></div>
+                  )}
+                  {currentCard.rarity.id === "dignitosa" && (
+                    <>
+                      <div className="fx-crystal-beams"><i /><i /><i /><i /><i /></div>
+                      <div className="fx-crystal-shards"><i /><i /><i /><i /><i /><i /></div>
+                      <div className="fx-crystal-sweep" />
+                    </>
+                  )}
+                  {currentCard.rarity.id === "cmp" && (
+                    <>
+                      <div className="fx-glitch-scan"><i /><i /><i /><i /><i /><i /></div>
+                      <div className="fx-electric-bolts"><i className="bolt-one" /><i className="bolt-two" /><i className="bolt-three" /></div>
+                      <div className="fx-cmp-emblem">CMP</div>
+                    </>
+                  )}
+                  {currentCard.rarity.id === "profetica" && (
+                    <>
+                      <div className="fx-prophetic-pillar" />
+                      <div className="fx-prophetic-portal"><i /><i /><i /></div>
+                      <div className="fx-prophetic-stars"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
+                      <div className="fx-prophecy-word">LA PROFEZIA SI È AVVERATA</div>
+                    </>
+                  )}
+                </div>
                 <div className="collectible-single-progress">
                   <div>
                     <p>LA TUA PESCATA</p>
