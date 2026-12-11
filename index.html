@@ -2,18 +2,76 @@
 <html lang="it">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#080611" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="NostraTopus" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%icon.svg" />
     <link rel="apple-touch-icon" href="%BASE_URL%icon.svg" />
     <meta name="description" content="NostraTopus — misura la tua aura, sfida i topoloni." />
     <title>NostraTopus · Misura la tua aura</title>
+    <style>
+      html,body { margin:0; min-height:100%; background:#0b1114; color:#eee7d8; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+      #boot-splash { min-height:100dvh; display:grid; place-items:center; padding:24px; box-sizing:border-box; text-align:center; }
+      #boot-splash-card { width:min(100%,360px); padding:28px 22px; border:1px solid rgba(185,154,105,.28); background:linear-gradient(145deg,rgba(29,45,45,.96),rgba(15,26,28,.98)); }
+      #boot-splash-mark { display:grid; place-items:center; width:58px; height:58px; margin:0 auto 18px; border:1px solid rgba(185,154,105,.6); border-radius:50%; color:#d4bc8d; font:32px Georgia,serif; }
+      #boot-splash h1 { margin:0 0 8px; font:500 30px Georgia,serif; }
+      #boot-splash p { color:#aab4aa; font-size:14px; line-height:1.55; }
+      #boot-splash small { color:#89978e; font-size:11px; }
+      #boot-reload { display:none; margin:18px auto 0; min-height:44px; padding:0 20px; border:1px solid #c5a873; border-radius:5px; background:#d8bd87; color:#1b201d; font-weight:800; }
+      #boot-splash.boot-failed #boot-reload { display:inline-block; }
+      #boot-splash.boot-failed #boot-splash-status { color:#e7c98f; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main id="boot-splash">
+        <section id="boot-splash-card">
+          <div id="boot-splash-mark" aria-hidden="true">☾</div>
+          <h1>NostraTopus</h1>
+          <p id="boot-splash-status">Il circolo si sta preparando…</p>
+          <small>Attendi il caricamento dell'interfaccia.</small>
+          <button id="boot-reload" type="button">Ricarica NostraTopus</button>
+        </section>
+      </main>
+    </div>
+    <script>
+      (function () {
+        var root = document.getElementById("root");
+        var splash = document.getElementById("boot-splash");
+        var status = document.getElementById("boot-splash-status");
+        var reload = document.getElementById("boot-reload");
+        window.__NOSTRATOPUS_BOOTED__ = false;
+
+        function showBootFailure() {
+          if (window.__NOSTRATOPUS_BOOTED__ || !splash || !splash.isConnected) return;
+          splash.classList.add("boot-failed");
+          status.textContent = "L'app non è riuscita ad avviarsi. Ricarica la pagina per scaricare la versione aggiornata.";
+        }
+
+        reload.addEventListener("click", function () {
+          var url = new URL(window.location.href);
+          url.searchParams.set("refresh", String(Date.now()));
+          window.location.replace(url.toString());
+        });
+
+        window.addEventListener("error", function () { showBootFailure(); });
+        window.addEventListener("unhandledrejection", function () { showBootFailure(); });
+        window.setTimeout(showBootFailure, 12000);
+
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function (registrations) {
+            registrations.forEach(function (registration) {
+              registration.update().catch(function () {});
+            });
+          }).catch(function () {});
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
