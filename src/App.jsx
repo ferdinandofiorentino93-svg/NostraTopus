@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import CollectiblesPage from "./CollectiblesPage.jsx";
 import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
+import PersonalCardCatalog from "./PersonalCardCatalog.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -1226,6 +1227,7 @@ function App() {
           <button className={tab === "bets" ? "selected" : ""} onClick={() => setTab("bets")}>Scommesse</button>
           <button className={tab === "wheel" ? "selected" : ""} onClick={() => setTab("wheel")}>Ruota della fortuna</button>
           <button className={tab === "cards" ? "selected" : ""} onClick={() => setTab("cards")}>Carte collezionabili</button>
+          <button className={tab === "collection" ? "selected" : ""} onClick={() => setTab("collection")}>Catalogo personale</button>
           <button className={tab === "store" ? "selected" : ""} onClick={() => setTab("store")}>Strumentopoli da comprare</button>
           <button className={tab === "lab" ? "selected" : ""} onClick={() => setTab("lab")}>Laboratorio dei Topoloni</button>
           <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
@@ -1237,6 +1239,7 @@ function App() {
         {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
 
         {!loading && tab === "cards" && <CollectiblesPage />}
+        {!loading && tab === "collection" && <PersonalCardCatalog />}
 
         {!loading && tab === "home" && (
           <>
