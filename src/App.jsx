@@ -32,6 +32,40 @@ function getAbilityNameFromNotification(body = "") {
     .find((name) => body.includes(name)) || "EFFETTO MISTERIOSO";
 }
 
+function getWheelSegments(slices = []) {
+  const total = slices.reduce((sum, slice) => sum + Number(slice.weight || 0), 0);
+  if (!total) return [];
+  let offset = 0;
+  return slices.map((slice, index) => {
+    const startOffset = offset;
+    const sweep = Number(slice.weight || 0) / total * 360;
+    const startAngle = -90 + startOffset / total * 360;
+    const endAngle = startAngle + sweep;
+    const point = (radius, angle) => ({
+      x: 200 + radius * Math.cos(angle * Math.PI / 180),
+      y: 200 + radius * Math.sin(angle * Math.PI / 180)
+    });
+    const start = point(185, startAngle);
+    const end = point(185, endAngle);
+    const middle = point(118, (startAngle + endAngle) / 2);
+    const largeArc = sweep > 180 ? 1 : 0;
+    const path = `M 200 200 L ${start.x} ${start.y} A 185 185 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
+    offset += Number(slice.weight || 0);
+    return { ...slice, index, path, middle, sweep };
+  });
+}
+
+function getWheelRotationTarget(currentRotation, segments, selectedIndex) {
+  const selected = segments[selectedIndex];
+  if (!selected) return currentRotation + 360 * 6;
+  const offset = selected.startOffset ?? segments
+    .slice(0, selectedIndex)
+    .reduce((sum, item) => sum + item.sweep, 0) + selected.sweep / 2;
+  const currentModulo = ((currentRotation % 360) + 360) % 360;
+  const delta = (360 - ((currentModulo + offset) % 360)) % 360;
+  return currentRotation + 360 * 6 + delta;
+}
+
 function base64UrlToUint8Array(value) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -75,6 +109,16 @@ function App() {
   const [smarmellataTargets, setSmarmellataTargets] = useState([]);
   const [abilityTargets, setAbilityTargets] = useState({});
   const [stalkingResults, setStalkingResults] = useState(null);
+  const [wheelEvent, setWheelEvent] = useState(null);
+  const [wheelSpins, setWheelSpins] = useState([]);
+  const [wheelPlayers, setWheelPlayers] = useState([]);
+  const [wheelTitleDraft, setWheelTitleDraft] = useState("Ruota a tema");
+  const [wheelThemeDraft, setWheelThemeDraft] = useState("Natale");
+  const [wheelRotation, setWheelRotation] = useState(0);
+  const [wheelSpinning, setWheelSpinning] = useState(false);
+  const [wheelLastSpin, setWheelLastSpin] = useState(null);
+  const [wheelGiftRecipient, setWheelGiftRecipient] = useState("");
+  const [wheelBusy, setWheelBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [notifications, setNotifications] = useState([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -86,7 +130,7 @@ function App() {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab");
-    if (["home", "bets", "store", "lab", "ranking", "archive", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "store", "lab", "ranking", "archive", "wheel", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
   }, []);
@@ -129,6 +173,10 @@ function App() {
       setUserAbilities([]);
       setSmarmellataTargets([]);
       setStalkingResults(null);
+      setWheelEvent(null);
+      setWheelSpins([]);
+      setWheelPlayers([]);
+      setWheelLastSpin(null);
       setNotifications([]);
       setNotificationsOpen(false);
       setVapidPublicKey("");
@@ -202,8 +250,8 @@ function App() {
     };
   }, [session?.user?.id]);
 
-  async function loadData() {
-    setLoading(true);
+  async function loadData(quiet = false) {
+    if (!quiet) setLoading(true);
     const userId = session?.user?.id;
     try {
       const { data: userProfile, error: profileError } = await supabase
@@ -211,7 +259,7 @@ function App() {
       if (profileError) throw profileError;
       setProfile(userProfile);
 
-      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes, notificationsRes, pushConfigRes, archiveRes] = await Promise.all([
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes, notificationsRes, pushConfigRes, archiveRes, wheelEventRes, wheelPlayersRes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
         supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
@@ -224,7 +272,9 @@ function App() {
         supabase.rpc("get_smarmellata_targets"),
         supabase.from("user_notifications").select("*").order("created_at", { ascending: false }).limit(40),
         supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle(),
-        supabase.from("completed_prediction_archive").select("*").order("context").order("question_title").order("username")
+        supabase.from("completed_prediction_archive").select("*").order("context").order("question_title").order("username"),
+        supabase.from("wheel_events").select("*").eq("status", "active").maybeSingle(),
+        supabase.from("profiles").select("id,username").order("username")
       ]);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
@@ -239,6 +289,8 @@ function App() {
       if (notificationsRes.error) throw notificationsRes.error;
       if (pushConfigRes.error) throw pushConfigRes.error;
       if (archiveRes.error) throw archiveRes.error;
+      if (wheelEventRes.error) throw wheelEventRes.error;
+      if (wheelPlayersRes.error) throw wheelPlayersRes.error;
       setNotifications(notificationsRes.data || []);
       setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
       setQuestions(qRes.data || []);
@@ -252,6 +304,24 @@ function App() {
       setAbilityCatalog(catalogRes.data || []);
       setUserAbilities(abilitiesRes.data || []);
       setSmarmellataTargets(smarmellataTargetsRes.data || []);
+      setWheelEvent(wheelEventRes.data || null);
+      setWheelPlayers(wheelPlayersRes.data || []);
+
+      if (wheelEventRes.data?.id) {
+        const { data: spinRows, error: spinError } = await supabase
+          .from("wheel_spins").select("*")
+          .eq("event_id", wheelEventRes.data.id)
+          .order("created_at", { ascending: true });
+        if (spinError) throw spinError;
+        setWheelSpins(spinRows || []);
+        const ownLatest = (spinRows || [])
+          .filter((spin) => spin.user_id === userId)
+          .slice(-1)[0] || null;
+        setWheelLastSpin(ownLatest);
+      } else {
+        setWheelSpins([]);
+        setWheelLastSpin(null);
+      }
 
       if (userProfile?.role === "admin") {
         const [reviewRes, peopleRes, questionRes, solutionRes, allBetEntriesRes] = await Promise.all([
@@ -296,7 +366,7 @@ function App() {
     } catch (error) {
       setNotice(error.message || "Errore durante il caricamento dei dati.");
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }
 
