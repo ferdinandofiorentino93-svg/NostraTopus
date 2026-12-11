@@ -161,7 +161,7 @@ export default function PersonalCardCatalog() {
         <div className="personal-catalog-grid" aria-label="Catalogo delle 90 carte in ordine numerico">
           {slots.map((slot) => {
             const card = slot.card;
-            const imageUrl = card?.storage_path ? getCardImageUrl(card.storage_path) : "";
+            const imageUrl = card?.storage_path && slot.status === "owned" ? getCardImageUrl(card.storage_path) : "";
             const stateLabel = slot.status === "owned"
               ? `Posseduta · ${slot.quantity} copie`
               : slot.status === "missing"
