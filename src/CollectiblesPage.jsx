@@ -5,6 +5,16 @@ import "./collectibles.css";
 const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
+function hasCompleteCardSet(cards) {
+  if (!Array.isArray(cards) || cards.length !== 90) return false;
+  const numbers = new Set(cards.map((card) => Number(card.public_number)));
+  if (numbers.size !== 90) return false;
+  for (let number = 1; number <= 90; number += 1) {
+    if (!numbers.has(number)) return false;
+  }
+  return cards.every((card) => typeof card.storage_path === "string" && card.storage_path.trim());
+}
+
 const RARITIES = [
   { id: "non-dignitosa", name: "Non dignitosa", rate: 70, color: "#a7adb9", description: "La rarità più frequente del Pacchetto Base." },
   { id: "dignitosa", name: "Dignitosa", rate: 26.25, color: "#60b6e8", description: "Una carta meno comune, con una cornice più luminosa." },
@@ -24,6 +34,7 @@ export default function CollectiblesPage() {
   const [showOpening, setShowOpening] = useState(false);
   const [openingStage, setOpeningStage] = useState("sealed");
   const [showCardFullscreen, setShowCardFullscreen] = useState(false);
+  const [packCollectionUnlocked, setPackCollectionUnlocked] = useState(false);
 
   async function fetchCatalogCards() {
     if (!supabase) throw new Error("Connessione al catalogo non disponibile.");
@@ -106,6 +117,7 @@ export default function CollectiblesPage() {
     try {
       const latestCards = await fetchCatalogCards();
       setCatalogCards(latestCards);
+      setPackCollectionUnlocked(hasCompleteCardSet(latestCards));
 
       const { data: drawnCards, error: drawError } = await supabase.rpc("open_collectible_pack");
       if (drawError) throw drawError;
@@ -238,8 +250,15 @@ export default function CollectiblesPage() {
               {cardsLoading ? "Aggiornamento catalogo…" : showOpening ? "Sbusto in corso…" : "Apri una bustina"} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
-              {catalogCards.length} carte reali disponibili · le immagini vengono lette dal catalogo
+              {catalogCards.length} carte con immagine · catalogo numerato da 1 a 90
             </span>
+            {!cardsLoading && (
+              <p className="collectible-catalog-message" role="status">
+                {hasCompleteCardSet(catalogCards)
+                  ? "CATALOGO COMPLETO 90/90 · Lo sbusto può assegnare le carte all’album personale."
+                  : `MODALITÀ DI PROVA · ${catalogCards.length}/90 carte complete. Puoi provare lo sbusto, ma nessuna carta verrà assegnata all’album personale finché tutte le 90 carte non saranno inserite con immagine.`}
+              </p>
+            )}
             {catalogError && <p className="collectible-catalog-message" role="alert">{catalogError}</p>}
             {openingError && <p className="collectible-catalog-message" role="alert">{openingError}</p>}
             {!catalogCards.some((card) => card.rarity_key === "non-dignitosa") && !cardsLoading && (
@@ -331,7 +350,11 @@ export default function CollectiblesPage() {
                     {revealed === 4 ? "Concludi lo sbusto" : "Prossima carta"} <span aria-hidden="true">➜</span>
                   </button>
                 </div>
-                <small className="collectible-single-disclaimer">CARTA ESTRATTA DAL CATALOGO · NON ANCORA ASSEGNATA ALL'ALBUM PERSONALE</small>
+                <small className="collectible-single-disclaimer">
+                  {packCollectionUnlocked
+                    ? "CARTA ASSEGNATA ALL’ALBUM PERSONALE"
+                    : "SBUSTO DI PROVA · NESSUNA ASSEGNAZIONE ALL’ALBUM PERSONALE"}
+                </small>
               </div>
             )}
 
@@ -365,7 +388,11 @@ export default function CollectiblesPage() {
                     </div>
                   ))}
                 </div>
-                <p>Hai visualizzato cinque carte reali del catalogo. L'assegnazione delle copie all'album e l'uso dei Punti Aura saranno collegati in una fase successiva.</p>
+                <p>
+                  {packCollectionUnlocked
+                    ? "Il catalogo completo 90/90 è attivo: le cinque carte estratte sono state assegnate all’album personale."
+                    : "Hai visualizzato cinque carte reali del catalogo in modalità prova. Nessuna copia è stata assegnata all’album personale."}
+                </p>
                 <div className="collectible-fullscreen-summary-actions">
                   <button type="button" className="collectible-replay-button" onClick={restartOpening}>Rivedi lo sbusto</button>
                   <button type="button" className="collectible-finish-button" onClick={closeOpening}>Torna alla collezione</button>
