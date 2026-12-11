@@ -243,3 +243,49 @@
 }
 @media(max-height:700px) and (max-width:620px){.collectible-fullscreen-heading{margin-bottom:6px}.collectible-single-card{width:min(66vw,300px);max-height:48vh}.collectible-single-card-expanded{width:min(78vw,355px);max-height:66vh}}
 @media(prefers-reduced-motion:reduce){.collectible-single-card,.collectible-card-detail-backdrop{animation:none!important}}
+
+
+/* Uploaded card artwork is already a complete trading card: show it without a second placeholder frame. */
+.collectible-single-card.has-art {
+  width: min(78vw, 370px);
+  max-height: 58vh;
+  aspect-ratio: 2 / 3;
+  padding: 5px;
+  overflow: hidden;
+  background: #100d18;
+}
+.collectible-single-card-image {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  border-radius: 11px;
+}
+.collectible-catalog-message {
+  margin: 9px 0 0;
+  color: #e8d2a7;
+  font-size: .76rem;
+  line-height: 1.45;
+}
+.collectible-single-card-expanded.has-art {
+  width: min(84vw, 480px);
+  max-height: 76vh;
+  max-height: 76dvh;
+  aspect-ratio: 2 / 3;
+}
+@media (max-width: 620px) {
+  .collectible-single-card.has-art {
+    width: min(80vw, 350px);
+    max-height: 58vh;
+    padding: 4px;
+    aspect-ratio: 2 / 3;
+  }
+  .collectible-single-card-expanded.has-art {
+    width: min(88vw, 430px);
+    max-height: 76vh;
+    max-height: 76dvh;
+  }
+}
