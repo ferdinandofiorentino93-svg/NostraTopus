@@ -34,6 +34,7 @@ function App() {
   const [tab, setTab] = useState("home");
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
+  const [archiveEntries, setArchiveEntries] = useState([]);
   const [adminAnswers, setAdminAnswers] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [profiles, setProfiles] = useState([]);
@@ -72,7 +73,7 @@ function App() {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab");
-    if (["home", "bets", "store", "lab", "ranking", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "store", "lab", "ranking", "archive", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
   }, []);
@@ -102,6 +103,7 @@ function App() {
       setProfile(null);
       setQuestions([]);
       setAnswers([]);
+      setArchiveEntries([]);
       setAdminAnswers([]);
       setLeaderboard([]);
       setProfiles([]);
@@ -196,7 +198,7 @@ function App() {
       if (profileError) throw profileError;
       setProfile(userProfile);
 
-      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes, notificationsRes, pushConfigRes] = await Promise.all([
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes, notificationsRes, pushConfigRes, archiveRes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
         supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
@@ -208,7 +210,8 @@ function App() {
         supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false }),
         supabase.rpc("get_smarmellata_targets"),
         supabase.from("user_notifications").select("*").order("created_at", { ascending: false }).limit(40),
-        supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
+        supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle(),
+        supabase.from("completed_prediction_archive").select("*").order("context").order("question_title").order("username")
       ]);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
@@ -222,10 +225,12 @@ function App() {
       if (smarmellataTargetsRes.error) throw smarmellataTargetsRes.error;
       if (notificationsRes.error) throw notificationsRes.error;
       if (pushConfigRes.error) throw pushConfigRes.error;
+      if (archiveRes.error) throw archiveRes.error;
       setNotifications(notificationsRes.data || []);
       setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
       setQuestions(qRes.data || []);
       setAnswers(aRes.data || []);
+      setArchiveEntries(archiveRes.data || []);
       setLeaderboard(boardRes.data || []);
       setBettingQuestions(betsRes.data || []);
       setBetEntries(myBetEntriesRes.data || []);
@@ -822,6 +827,25 @@ function App() {
   );
   const unansweredQuestions = dashboardQuestions.filter((question) => !myAnswers[question.id]);
   const answeredQuestions = dashboardQuestions.filter((question) => Boolean(myAnswers[question.id]));
+  const archiveGroups = archiveEntries.reduce((groups, entry) => {
+    let group = groups.find((item) => item.context === entry.context);
+    if (!group) {
+      group = { context: entry.context, questions: [] };
+      groups.push(group);
+    }
+    let question = group.questions.find((item) => item.question_id === entry.question_id);
+    if (!question) {
+      question = {
+        question_id: entry.question_id,
+        question_title: entry.question_title,
+        exact_result: entry.exact_result,
+        entries: []
+      };
+      group.questions.push(question);
+    }
+    question.entries.push(entry);
+    return groups;
+  }, []);
   const myRank = leaderboard.findIndex((row) => row.user_id === session.user.id);
   const myStanding = myRank >= 0 ? leaderboard[myRank] : null;
 
@@ -1001,6 +1025,7 @@ function App() {
           <button className={tab === "store" ? "selected" : ""} onClick={() => setTab("store")}>Strumentopoli da comprare</button>
           <button className={tab === "lab" ? "selected" : ""} onClick={() => setTab("lab")}>Laboratorio dei Topoloni</button>
           <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
+          <button className={tab === "archive" ? "selected" : ""} onClick={() => setTab("archive")}>Archivio</button>
           {profile?.role === "admin" && <button className={tab === "admin" ? "selected" : ""} onClick={() => setTab("admin")}>Gestione admin</button>}
         </nav>
 
@@ -1137,6 +1162,78 @@ function App() {
               {renderLeaderboard()}
             </section>
           </>
+        )}
+
+
+        {!loading && tab === "archive" && (
+          <section className="dashboard-section archive-page">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">MEMORIA DEL CIRCOLO</p>
+                <h2>Archivio delle previsioni concluse <span className="section-count">{archiveGroups.reduce((total, group) => total + group.questions.length, 0)}</span></h2>
+                <p className="section-hint">Ogni previsione, le risposte dei Topoloni e il risultato ufficiale, raccolti per contesto.</p>
+              </div>
+              <span className="section-symbol answered-symbol">▤</span>
+            </div>
+
+            {archiveGroups.length > 0 ? archiveGroups.map((group) => (
+              <section className="archive-context" key={group.context}>
+                <div className="archive-context-heading">
+                  <div>
+                    <p className="section-kicker">CONTESTO</p>
+                    <h3>{group.context}</h3>
+                  </div>
+                  <span>{group.questions.length} {group.questions.length === 1 ? "previsione" : "previsioni"}</span>
+                </div>
+
+                <div className="archive-question-list">
+                  {group.questions.map((question) => (
+                    <article className="archive-question" key={question.question_id}>
+                      <div className="archive-question-heading">
+                        <div className="archive-question-name">
+                          <p className="section-kicker">PREVISIONE CONCLUSA</p>
+                          <h4>{question.question_title}</h4>
+                        </div>
+                        <div className="archive-exact-result">
+                          <small>RISULTATO ESATTO</small>
+                          <strong>{question.exact_result}</strong>
+                        </div>
+                      </div>
+
+                      <div className="archive-table-wrap">
+                        <table className="archive-table">
+                          <thead>
+                            <tr><th>Utente</th><th>Previsione</th><th>Risultato esatto</th><th>Esito</th></tr>
+                          </thead>
+                          <tbody>
+                            {question.entries.map((entry) => (
+                              <tr key={entry.question_id + "-" + entry.username}>
+                                <td><strong>{entry.username}</strong></td>
+                                <td>{entry.user_prediction}</td>
+                                <td>{entry.exact_result}</td>
+                                <td>
+                                  <span className={entry.is_correct ? "archive-outcome archive-correct" : "archive-outcome archive-incorrect"}>
+                                    {entry.is_correct ? "Indovinata" : "Non indovinata"}
+                                  </span>
+                                  <small className="archive-points">{entry.awarded_points > 0 ? "+" : ""}{entry.awarded_points} pt</small>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )) : (
+              <div className="empty-state archive-empty">
+                <span className="empty-icon">▤</span>
+                <strong>Nessuna previsione conclusa archiviata</strong>
+                <p>Le previsioni compariranno qui quando saranno chiuse e valutate.</p>
+              </div>
+            )}
+          </section>
         )}
 
         {!loading && tab === "bets" && (
