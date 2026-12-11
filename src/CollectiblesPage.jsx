@@ -31,22 +31,15 @@ export default function CollectiblesPage() {
   const [revealed, setRevealed] = useState(0);
   const [showOpening, setShowOpening] = useState(false);
   const [openingStage, setOpeningStage] = useState("sealed");
+  const [showCardFullscreen, setShowCardFullscreen] = useState(false);
 
   useEffect(() => {
     if (openingStage === "tearing") {
-      const timer = window.setTimeout(() => setOpeningStage("revealing"), 1120);
-      return () => window.clearTimeout(timer);
-    }
-    if (openingStage === "revealing" && revealed < demoCards.length) {
-      const timer = window.setTimeout(() => setRevealed((value) => value + 1), 680);
-      return () => window.clearTimeout(timer);
-    }
-    if (openingStage === "revealing" && revealed >= demoCards.length) {
-      const timer = window.setTimeout(() => setOpeningStage("complete"), 420);
+      const timer = window.setTimeout(() => setOpeningStage("card"), 1120);
       return () => window.clearTimeout(timer);
     }
     return undefined;
-  }, [openingStage, revealed, demoCards.length]);
+  }, [openingStage]);
 
   useEffect(() => {
     if (!showOpening) return undefined;
@@ -89,17 +82,28 @@ export default function CollectiblesPage() {
   }
 
   function skipOpening() {
-    setRevealed(5);
-    setOpeningStage("complete");
+    setRevealed(0);
+    setOpeningStage("card");
+  }
+
+  function advanceCard() {
+    setShowCardFullscreen(false);
+    if (revealed >= 4) {
+      setOpeningStage("complete");
+    } else {
+      setRevealed((value) => value + 1);
+    }
   }
 
   function restartOpening() {
+    setShowCardFullscreen(false);
     setDemoCards(createDemoCards());
     setRevealed(0);
     setOpeningStage("sealed");
   }
 
   function closeOpening() {
+    setShowCardFullscreen(false);
     setShowOpening(false);
     setOpeningStage("sealed");
     if (document.fullscreenElement && document.exitFullscreen) {
@@ -109,6 +113,7 @@ export default function CollectiblesPage() {
   }
 
   const isComplete = openingStage === "complete";
+  const currentCard = demoCards[revealed];
   const rarityCounts = RARITIES.map((rarity) => ({
     ...rarity,
     count: demoCards.filter((card) => card.rarity.id === rarity.id).length
@@ -128,8 +133,7 @@ export default function CollectiblesPage() {
       <div className="collectible-hero">
         <div className="collectible-pack-frame">
           <div className="collectible-pack-glow" />
-          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
-          <span className="collectible-pack-edition">ESPANSIONE I</span>
+          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack-cover.webp"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
         </div>
         <div className="collectible-hero-copy">
           <p className="collectible-overline">NOSTRATOPUS PRESENTA</p>
@@ -183,7 +187,7 @@ export default function CollectiblesPage() {
               <div className="collectible-fullscreen-sealed">
                 <div className="collectible-fullscreen-pack">
                   <div className="collectible-pack-aura" />
-                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="Pacchetto Base Before The K.O." />
+                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-cover.webp"} alt="Pacchetto Base Before The K.O." />
                 </div>
                 <p className="collectible-fullscreen-prompt">La bustina è sigillata. Il contenuto aspetta solo te.</p>
                 <button type="button" className="collectible-tear-button" onClick={beginPackOpening}>
@@ -197,7 +201,7 @@ export default function CollectiblesPage() {
               <div className="collectible-fullscreen-tearing">
                 <div className="collectible-tear-light" />
                 <div className="collectible-torn-pack">
-                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="" />
+                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-cover.webp"} alt="" />
                 </div>
                 <div className="collectible-tear-particles" aria-hidden="true">✦　✧　✦</div>
                 <h3>La bustina si apre…</h3>
@@ -205,62 +209,106 @@ export default function CollectiblesPage() {
               </div>
             )}
 
-            {(openingStage === "revealing" || isComplete) && (
-              <div className="collectible-fullscreen-reveal">
-                <div className="collectible-fullscreen-reveal-heading">
+            {openingStage === "card" && currentCard && (
+              <div className="collectible-single-reveal">
+                <div className="collectible-single-progress">
                   <div>
-                    <p>{isComplete ? "SBUSTO COMPLETATO" : "IL MOMENTO DELLA VERITÀ"}</p>
-                    <h3>{isComplete ? "Ecco le tue cinque carte!" : "Una carta alla volta…"}</h3>
+                    <p>LA TUA PESCATA</p>
+                    <h3>Carta {revealed + 1} <span>di 5</span></h3>
                   </div>
-                  <span className="collectible-fullscreen-counter">{Math.min(revealed, 5)} / 5</span>
-                </div>
-                <div className="collectible-fullscreen-card-grid">
-                  {demoCards.map((card, index) => {
-                    const isRevealed = index < revealed || isComplete;
-                    return (
-                      <article
-                        className={"collectible-fullscreen-card " + (isRevealed ? "is-revealed " : "is-hidden ") + (isRevealed ? "rarity-" + card.rarity.id : "")}
-                        key={"fullscreen-demo-" + index}
-                        style={{ "--rarity-color": card.rarity.color, "--card-index": index }}
-                      >
-                        {isRevealed ? (
-                          <div className="collectible-fullscreen-card-face">
-                            <span className="collectible-fullscreen-card-label">NUMERO DA ASSEGNARE</span>
-                            <strong className="collectible-fullscreen-card-question">?</strong>
-                            <span className="collectible-fullscreen-card-demo">CARTA DEMO</span>
-                            <span className="collectible-fullscreen-card-rarity">{card.rarity.name}</span>
-                            <small>Illustrazione in arrivo</small>
-                          </div>
-                        ) : (
-                          <div className="collectible-fullscreen-card-back">
-                            <span className="collectible-fullscreen-card-sigil">N</span>
-                            <small>NOSTRATOPUS</small>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
+                  <span className="collectible-single-counter">{revealed + 1}/5</span>
                 </div>
 
-                {isComplete && (
-                  <div className="collectible-fullscreen-summary">
-                    <div className="collectible-fullscreen-summary-title"><span>✦</span><strong>Riepilogo dello sbusto</strong><span>✦</span></div>
-                    <div className="collectible-fullscreen-rarity-counts">
-                      {rarityCounts.map((rarity) => (
-                        <div key={rarity.id} style={{ "--rarity-color": rarity.color }}>
-                          <span>{rarity.name}</span><strong>{rarity.count}</strong>
-                        </div>
-                      ))}
+                <article className={"collectible-single-card rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
+                  <div className="collectible-single-card-top">
+                    <span>NOSTRATOPUS</span>
+                    <span>BEFORE THE K.O.</span>
+                  </div>
+                  <div className="collectible-single-card-art">
+                    <div className="collectible-single-card-aura" />
+                    <strong>?</strong>
+                    <span>ILLUSTRAZIONE IN ARRIVO</span>
+                    <small>CARTA DIMOSTRATIVA</small>
+                  </div>
+                  <div className="collectible-single-card-info">
+                    <div>
+                      <small>NUMERO COLLEZIONE</small>
+                      <strong>—</strong>
                     </div>
-                    <p>Simulazione dimostrativa: nessuna carta viene assegnata, salvata nell'album o collegata al saldo Aura.</p>
-                    <div className="collectible-fullscreen-summary-actions">
-                      <button type="button" className="collectible-replay-button" onClick={restartOpening}>Rivedi lo sbusto</button>
-                      <button type="button" className="collectible-finish-button" onClick={closeOpening}>Torna alla collezione</button>
+                    <div>
+                      <small>RARITÀ</small>
+                      <strong>{currentCard.rarity.name}</strong>
                     </div>
                   </div>
-                )}
+                  <div className="collectible-single-card-footer">
+                    <span>BEFORE THE K.O.</span>
+                    <span>NUMERO DA ASSEGNARE</span>
+                  </div>
+                </article>
+
+                <div className="collectible-single-actions">
+                  <button type="button" className="collectible-card-view-button" onClick={() => setShowCardFullscreen(true)}>
+                    <span aria-hidden="true">⛶</span> Visualizza a schermo intero
+                  </button>
+                  <button type="button" className="collectible-card-next-button" onClick={advanceCard}>
+                    {revealed === 4 ? "Concludi lo sbusto" : "Prossima carta"} <span aria-hidden="true">➜</span>
+                  </button>
+                </div>
+                <small className="collectible-single-disclaimer">ANTEPRIMA GRATUITA · LA CARTA NON VIENE SALVATA</small>
               </div>
             )}
+
+            {showCardFullscreen && openingStage === "card" && currentCard && (
+              <div className="collectible-card-detail-fullscreen" role="dialog" aria-modal="true" aria-label="Carta dimostrativa a schermo intero">
+                <div className="collectible-card-detail-backdrop" />
+                <div className="collectible-card-detail-top">
+                  <span>BEFORE THE K.O. · CARTA {revealed + 1}/5</span>
+                  <button type="button" onClick={() => setShowCardFullscreen(false)} aria-label="Torna allo sbusto">×</button>
+                </div>
+                <article className={"collectible-single-card collectible-single-card-expanded rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
+                  <div className="collectible-single-card-top">
+                    <span>NOSTRATOPUS</span>
+                    <span>BEFORE THE K.O.</span>
+                  </div>
+                  <div className="collectible-single-card-art">
+                    <div className="collectible-single-card-aura" />
+                    <strong>?</strong>
+                    <span>ILLUSTRAZIONE IN ARRIVO</span>
+                    <small>CARTA DIMOSTRATIVA</small>
+                  </div>
+                  <div className="collectible-single-card-info">
+                    <div><small>NUMERO COLLEZIONE</small><strong>—</strong></div>
+                    <div><small>RARITÀ</small><strong>{currentCard.rarity.name}</strong></div>
+                  </div>
+                  <div className="collectible-single-card-footer">
+                    <span>BEFORE THE K.O.</span>
+                    <span>NUMERO DA ASSEGNARE</span>
+                  </div>
+                </article>
+                <button type="button" className="collectible-card-detail-return" onClick={() => setShowCardFullscreen(false)}>
+                  Torna allo sbusto
+                </button>
+              </div>
+            )}
+
+            {isComplete && (
+              <div className="collectible-fullscreen-summary">
+                <div className="collectible-fullscreen-summary-title"><span>✦</span><strong>Hai scoperto tutte e cinque le carte!</strong><span>✦</span></div>
+                <div className="collectible-fullscreen-rarity-counts">
+                  {rarityCounts.map((rarity) => (
+                    <div key={rarity.id} style={{ "--rarity-color": rarity.color }}>
+                      <span>{rarity.name}</span><strong>{rarity.count}</strong>
+                    </div>
+                  ))}
+                </div>
+                <p>Simulazione dimostrativa: nessuna carta viene assegnata, salvata nell'album o collegata al saldo Aura.</p>
+                <div className="collectible-fullscreen-summary-actions">
+                  <button type="button" className="collectible-replay-button" onClick={restartOpening}>Rivedi lo sbusto</button>
+                  <button type="button" className="collectible-finish-button" onClick={closeOpening}>Torna alla collezione</button>
+                </div>
+              </div>
+            )}
+
           </main>
         </div>
       )}
