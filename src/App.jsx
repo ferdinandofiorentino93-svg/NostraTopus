@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import CollectiblesPage from "./CollectiblesPage.jsx";
+import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -1995,6 +1996,7 @@ function App() {
 
         {!loading && tab === "admin" && profile?.role === "admin" && (
           <section className="admin-layout">
+            <CardCatalogAdmin />
             <div className="panel wheel-admin-panel">
               <p className="eyebrow">EVENTI SPECIALI</p>
               <h2>Gestione Ruota della fortuna</h2>
