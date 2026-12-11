@@ -133,7 +133,7 @@ export default function CollectiblesPage() {
       <div className="collectible-hero">
         <div className="collectible-pack-frame">
           <div className="collectible-pack-glow" />
-          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack-cover.webp"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
+          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
         </div>
         <div className="collectible-hero-copy">
           <p className="collectible-overline">NOSTRATOPUS PRESENTA</p>
@@ -187,7 +187,7 @@ export default function CollectiblesPage() {
               <div className="collectible-fullscreen-sealed">
                 <div className="collectible-fullscreen-pack">
                   <div className="collectible-pack-aura" />
-                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-cover.webp"} alt="Pacchetto Base Before The K.O." />
+                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="Pacchetto Base Before The K.O." />
                 </div>
                 <p className="collectible-fullscreen-prompt">La bustina è sigillata. Il contenuto aspetta solo te.</p>
                 <button type="button" className="collectible-tear-button" onClick={beginPackOpening}>
@@ -201,7 +201,7 @@ export default function CollectiblesPage() {
               <div className="collectible-fullscreen-tearing">
                 <div className="collectible-tear-light" />
                 <div className="collectible-torn-pack">
-                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-cover.webp"} alt="" />
+                  <img src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="" />
                 </div>
                 <div className="collectible-tear-particles" aria-hidden="true">✦　✧　✦</div>
                 <h3>La bustina si apre…</h3>
