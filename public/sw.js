@@ -11,6 +11,7 @@ self.addEventListener("push", (event) => {
     body: payload.body || "È arrivata una nuova attività nel circolo.",
     icon: new URL("icon.svg", self.registration.scope).href,
     badge: new URL("icon.svg", self.registration.scope).href,
+    image: payload.image || undefined,
     tag: payload.tag || "nostratopus-notification",
     renotify: false,
     data: {
