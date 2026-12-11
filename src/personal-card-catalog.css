@@ -50,3 +50,15 @@
 @media(max-width:760px){.personal-catalog-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.personal-catalog-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}}
 @media(max-width:480px){.personal-card-catalog-heading{align-items:flex-start;flex-direction:column}.personal-catalog-refresh{align-self:flex-start}.personal-catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.personal-catalog-card-info{min-height:76px;padding:7px}.personal-catalog-card-info>strong{font-size:.62rem}.personal-catalog-state{font-size:.52rem}.personal-catalog-rarity{font-size:.49rem}.personal-catalog-progress-copy{align-items:flex-start;flex-direction:column;gap:5px}}
 @media(prefers-reduced-motion:reduce){.personal-catalog-progress-track>span,.personal-catalog-card-slot{transition:none}}
+
+
+.personal-catalog-lock-note {
+  margin: 0 0 18px;
+  padding: 12px 15px;
+  border: 1px solid rgba(212, 178, 103, 0.28);
+  border-radius: 12px;
+  background: rgba(25, 20, 35, 0.72);
+  color: #e7d8b8;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
