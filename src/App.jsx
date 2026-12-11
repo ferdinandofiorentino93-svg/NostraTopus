@@ -27,6 +27,11 @@ function getBetRewardMultiplier(submittedAt, referenceTime = Date.now()) {
   return 2 + completePeriods * 0.5;
 }
 
+function getAbilityNameFromNotification(body = "") {
+  return ["Sbugbata finale", "Smarmellata", "Macumba", "Stalking"]
+    .find((name) => body.includes(name)) || "EFFETTO MISTERIOSO";
+}
+
 function base64UrlToUint8Array(value) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -1843,9 +1848,7 @@ function App() {
               <p>{activeAbilityAlert.body}</p>
               <div className="ability-attack-seal">
                 <span>STRUMENTO RILEVATO</span>
-                <strong>{activeAbilityAlert.body.match(/Strumento utilizzato: ([^.]+)/i)?.[1] ||
-                  activeAbilityAlert.body.match(/tentato di usare ([^ ]+(?: [^ ]+)?)/i)?.[1] ||
-                  "EFFETTO MISTERIOSO"}</strong>
+                <strong>{getAbilityNameFromNotification(activeAbilityAlert.body)}</strong>
               </div>
               <small className="ability-attack-anonymity">NESSUNA FIRMA. NESSUNA TRACCIA.</small>
             </div>
