@@ -63,7 +63,7 @@ export default function CollectiblesPage() {
       <div className="collectible-hero">
         <div className="collectible-pack-frame">
           <div className="collectible-pack-glow" />
-          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack.webp"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
+          <img className="collectible-pack-image" src={import.meta.env.BASE_URL + "before-the-ko-pack.jpg"} alt="Busta della prima espansione Before The K.O. con Mary Holmes" />
           <span className="collectible-pack-edition">ESPANSIONE I</span>
         </div>
         <div className="collectible-hero-copy">
@@ -103,7 +103,7 @@ export default function CollectiblesPage() {
           </div>
           <div className="collectible-opening-stage">
             <div className={"collectible-opening-pack " + (opening ? "collectible-pack-shake" : "collectible-pack-faded")}>
-              <img src={import.meta.env.BASE_URL + "before-the-ko-pack.webp"} alt="" />
+              <img src={import.meta.env.BASE_URL + "before-the-ko-pack.jpg"} alt="" />
               <span>BEFORE THE K.O.</span>
             </div>
             <div className="collectible-demo-cards">
