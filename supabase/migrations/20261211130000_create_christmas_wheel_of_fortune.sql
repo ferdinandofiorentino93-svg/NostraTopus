@@ -96,6 +96,14 @@ begin
   if auth.uid() is null or not exists (
     select 1 from public.profiles where id = auth.uid() and role = 'admin'
   ) then raise exception 'Solo l’amministratore può fermare la ruota.'; end if;
+  if exists (
+    select 1 from public.wheel_spins
+    where event_id = p_event_id
+      and prize_key = 'gift_tool_to_player'
+      and gift_completed_at is null
+  ) then
+    raise exception 'Non puoi chiudere la ruota: ci sono ancora regali da consegnare.';
+  end if;
   update public.wheel_events set status = 'closed', closed_at = now()
   where id = p_event_id and status = 'active';
   if not found then raise exception 'La ruota non è attiva o non esiste.'; end if;
