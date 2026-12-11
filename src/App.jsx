@@ -1390,6 +1390,17 @@ function App() {
                         <h3>{bet?.title || "Scommessa"}</h3>
                         <p>La tua previsione: <strong>{entry.answer_choice || entry.answer_text}</strong></p>
                         <small>Hai puntato {entry.stake} punti</small>
+                        {!cancelled && !entry.voided && (
+                          <small>
+                            Coefficiente premio: x{(resolved
+                              ? Number(entry.reward_multiplier ?? 2)
+                              : getBetRewardMultiplier(entry.submitted_at)
+                            ).toFixed(1)}
+                            {resolved
+                              ? ` · attesa effettiva: ${entry.reward_wait_days ?? 0} giorni`
+                              : " · in crescita ogni 30 giorni completi, fino a x3,0"}
+                          </small>
+                        )}
                       </div>
                       <div className="bet-history-payout">
                         <span>{cancelled ? "RIMBORSO" : resolved ? (entry.is_winner ? "VINCITA" : "PUNTATA PERSA") : "POTENZIALE"}</span>
