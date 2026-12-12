@@ -744,7 +744,7 @@ export default function CollectiblesPage() {
                     <img
                       className="collectible-single-card-image"
                       src={currentCard.imageUrl}
-                      alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard)")}
+                      alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
                     />
                   </article>
                 </div>
@@ -778,7 +778,7 @@ export default function CollectiblesPage() {
                   <img
                     className="collectible-single-card-image"
                     src={currentCard.imageUrl}
-                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)"}
+                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
                   />
                 </article>
                 <button type="button" className="collectible-card-detail-return" onClick={() => setShowCardFullscreen(false)}>
