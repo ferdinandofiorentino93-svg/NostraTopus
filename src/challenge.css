@@ -135,3 +135,5 @@
   .challenge-timer.urgent { animation: none; }
   .challenge-progress span { transition: none; }
 }
+
+/* Challenge mode styling loaded with the dashboard bundle. */
