@@ -84,6 +84,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const [offerNotes, setOfferNotes] = useState({});
   const [now, setNow] = useState(Date.now());
   const walletUpdateRef = useRef(onWalletUpdate);
+  const previousBalanceRef = useRef(null);
 
   useEffect(() => {
     walletUpdateRef.current = onWalletUpdate;
@@ -101,10 +102,14 @@ export default function Bacheca({ session, onWalletUpdate }) {
       const { data, error: rpcError } = await supabase.rpc("get_collectible_marketplace");
       if (rpcError) throw rpcError;
       setBoard(data || {});
+      const nextBalance = Number(data?.wallet_balance || 0);
       if (Number(data?.settled_auctions || 0) > 0) {
         walletUpdateRef.current?.();
         setNotice("Una o più aste sono state chiuse: carte e Aura sono state trasferite automaticamente.");
+      } else if (previousBalanceRef.current !== null && previousBalanceRef.current !== nextBalance) {
+        walletUpdateRef.current?.();
       }
+      previousBalanceRef.current = nextBalance;
       setError("");
     } catch (loadError) {
       setError(loadError.message || "Non è stato possibile caricare la Bacheca.");
@@ -265,7 +270,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
         : "Proposta rifiutata. La carta offerta è di nuovo disponibile.",
       false
     );
-    if (accept) onWalletUpdate?.();
+    if (accept) walletUpdateRef.current?.();
   }
 
   async function cancelTradeListing(listing) {
@@ -437,7 +442,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                               required
                             />
                           </label>
-                          <button type="submit" className="primary small-btn" disabled={busyAction !== "" || (Number(board?.wallet_balance) < minimum && !bidDrafts[auction.id])}>
+                          <button type="submit" className="primary small-btn" disabled={busyAction !== "" || Number(board?.wallet_balance) < Math.max(0, Number(bidDrafts[auction.id] || minimum) - (auction.current_bidder_id === userId ? Number(auction.current_bid || 0) : 0))}>
                             {busyAction === `bid-${auction.id}` ? "Invio…" : "Rilancia"}
                           </button>
                         </form>
