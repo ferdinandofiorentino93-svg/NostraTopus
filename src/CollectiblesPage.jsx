@@ -671,7 +671,7 @@ export default function CollectiblesPage() {
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
-          Il Pacchetto Base contiene cinque carte, tutte estratte in modo indipendente secondo i pull rate qui sotto. Non ci sono rarità o carte garantite: anche una bustina interamente composta da carte della stessa rarità è possibile.
+          Il Pacchetto Base contiene cinque carte, tutte estratte in modo indipendente secondo i pull rate qui sotto. Non ci sono rarità o carte garantite: anche una bustina interamente composta da carte della stessa rarità è possibile. Se una rarità non ha ancora carte caricate, la sua quota passa a Indegna o Non Dignitosa e non aumenta CMP o Profetica.
         </p>
         <div className="collectible-rarity-grid">
           {rarityDisplay.map((rarity, index) => (
