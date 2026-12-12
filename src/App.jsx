@@ -316,7 +316,6 @@ function App() {
       if (wheelEventRes.error) throw wheelEventRes.error;
       if (wheelPlayersRes.error) throw wheelPlayersRes.error;
       if (wheelStatusRes.error) throw wheelStatusRes.error;
-      if (wheelStatusRes.error) throw wheelStatusRes.error;
       setNotifications(notificationsRes.data || []);
       setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
       setQuestions(qRes.data || []);
@@ -332,7 +331,6 @@ function App() {
       setSmarmellataTargets(smarmellataTargetsRes.data || []);
       setWheelEvent(wheelEventRes.data || null);
       setWheelPlayers(wheelPlayersRes.data || []);
-      setWheelDailyStatus(wheelStatusRes.data || null);
       setWheelDailyStatus(wheelStatusRes.data || null);
 
       if (wheelEventRes.data?.id) {
@@ -977,23 +975,6 @@ function App() {
     }
   }
 
-  async function giftWheelPoint() {
-    if (!wheelGiftRecipient || wheelGiftBusy || wheelBusy) return;
-    setWheelGiftBusy(true);
-    setNotice("");
-    try {
-      const { data, error } = await supabase.rpc("gift_wheel_point", { p_recipient_user_id: wheelGiftRecipient });
-      if (error) throw error;
-      setNotice(data?.message || "Punto donato: un giro extra è stato aggiunto.");
-      setWheelGiftRecipient("");
-      await loadData(true);
-    } catch (error) {
-      setNotice(error.message || "Non è stato possibile donare il punto.");
-    } finally {
-      setWheelGiftBusy(false);
-    }
-  }
-
   async function completeWheelGift(spin) {
     if (!wheelGiftRecipient) {
       setNotice("Scegli il Topolone a cui regalare lo strumentopolo.");
@@ -1590,22 +1571,7 @@ function App() {
                       <small>Hai donato {Number(wheelDailyStatus?.points_given_today || 0)} / 10 punti oggi.</small>
                     </div>
                     {pendingWheelGift && (
-                      <div className="wheel-gift-choice">
-                        <p className="section-kicker">IL PACCO È TUO DA CONSEGNARE</p>
-                        <h4>Scegli chi riceverà uno strumentopolo</h4>
-                        <p>La ruota ha scelto il regalo: ora seleziona un altro Topolone. Il tipo di strumento sarà estratto casualmente.</p>
-                        <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelBusy}>
-                          <option value="">Scegli il destinatario…</option>
-                          {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
-                            <option value={player.id} key={player.id}>{player.username}</option>
-                          ))}
-                        </select>
-                        <button className="primary full" disabled={wheelBusy || !wheelGiftRecipient}
-                          onClick={() => completeWheelGift(pendingWheelGift)}>
-                          Consegna il regalo
-                        </button>
-                      </div>
-                    )}
+                      )}
                     {displayedWheelSpin && (
                       <div className="wheel-result-card">
                         <small>ULTIMO RISULTATO · GIRO {displayedWheelSpin.spin_number}</small>
