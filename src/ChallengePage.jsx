@@ -146,6 +146,10 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
 
   async function startGame() {
     if (!selectedTopic || busy || game) return;
+    if (mode === "solo" && Number(lobby.daily_solo_runs || 0) >= Number(lobby.daily_solo_limit || 3)) {
+      setNotice("Hai già utilizzato le 3 prove personali disponibili per oggi. Torna domani per giocare ancora.");
+      return;
+    }
     if (mode === "duel" && !selectedOpponent) {
       setNotice("Scegli il Topolone a cui lanciare la Sfida.");
       return;
@@ -161,6 +165,9 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
       });
       if (error) throw error;
       finishingRef.current = false;
+      if (mode === "solo") {
+        setLobby((current) => ({ ...current, daily_solo_runs: Number(current.daily_solo_runs || 0) + 1 }));
+      }
       setGame({ ...data, run_mode: mode === "solo" ? "solo" : "duel_challenger", answered_count: 0, score: 0, correct_count: 0, wrong_count: 0 });
       setTimeLeft(90);
       setFeedback(null);
@@ -303,6 +310,11 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
     }
   }
 
+  const soloRunsToday = Number(lobby.daily_solo_runs || 0);
+  const soloRunsLimit = Number(lobby.daily_solo_limit || 3);
+  const soloRunsRemaining = Math.max(0, soloRunsLimit - soloRunsToday);
+  const paidDuelOpponentIdsToday = lobby.paid_duel_opponent_ids_today || [];
+  const selectedOpponentAlreadyRewarded = paidDuelOpponentIdsToday.includes(selectedOpponent);
   const incomingDuels = lobby.duels.filter((duel) => duel.is_incoming && duel.status === "waiting");
   const sentDuels = lobby.duels.filter((duel) => !(duel.is_incoming && duel.status === "waiting"));
   const incomingCount = incomingDuels.length;
@@ -328,7 +340,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
               <div className="challenge-rules">
                 <div><strong>+2</strong><span>Risposta corretta</span></div>
                 <div><strong>−1</strong><span>Risposta errata</span></div>
-                <div><strong>30 pt</strong><span>Premio per chi vince la sfida tra Topoloni</span></div>
+                <div><strong>30 pt</strong><span>Una sola sfida premiata al giorno tra gli stessi Topoloni</span></div>
               </div>
 
               <div className="challenge-mode-grid">
@@ -336,7 +348,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                   <span className="challenge-mode-icon">◈</span>
                   <strong>Sfida te stesso</strong>
                   <span>90 secondi per rispondere a più domande possibili. Ogni risposta corretta vale 2 punti, ogni errore ne costa 1.</span>
-                  <small>{mode === "solo" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                  <small>{soloRunsToday >= soloRunsLimit ? "Limite giornaliero raggiunto" : mode === "solo" ? "Modalità selezionata" : "Seleziona modalità"}</small>
                 </button>
                 <button type="button" className={mode === "duel" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("duel")}>
                   <span className="challenge-mode-icon">⚔</span>
@@ -345,6 +357,10 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                   <small>{mode === "duel" ? "Modalità selezionata" : "Seleziona modalità"}</small>
                 </button>
               </div>
+              <p className="challenge-topic-description">
+                Prove personali di oggi: <strong>{soloRunsToday}/{soloRunsLimit}</strong>
+                {soloRunsRemaining > 0 ? ` · Te ne restano ${soloRunsRemaining}.` : " · Hai raggiunto il limite giornaliero."}
+              </p>
 
               <div className="challenge-start-panel">
                 <div>
@@ -364,9 +380,16 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                       <option value="">Scegli un avversario…</option>
                       {players.map((player) => <option key={player.id} value={player.id}>{player.username}</option>)}
                     </select>
+                    {selectedOpponent && (
+                      <p className="challenge-topic-description">
+                        {selectedOpponentAlreadyRewarded
+                          ? "Avete già disputato la sfida premiata di oggi: questa partita sarà solo per divertimento, senza punti premio."
+                          : "Questa è la vostra sfida giornaliera per il premio di 30 punti. Le eventuali sfide successive saranno solo per divertimento."}
+                      </p>
+                    )}
                   </div>
                 )}
-                <button type="button" className="primary challenge-start-button" onClick={startGame} disabled={busy || !selectedTopic || (mode === "duel" && !selectedOpponent)}>
+                <button type="button" className="primary challenge-start-button" onClick={startGame} disabled={busy || !selectedTopic || (mode === "solo" && soloRunsToday >= soloRunsLimit) || (mode === "duel" && !selectedOpponent)}>
                   {busy ? "Preparazione…" : mode === "solo" ? "Inizia la prova" : "Inizia e lancia la Sfida"}
                 </button>
               </div>
@@ -379,6 +402,13 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                 <div>
                   <p className="section-kicker">{game.mode === "solo" ? "SFIDA PERSONALE" : game.run_mode === "duel_opponent" ? "SFIDA RICEVUTA" : "LA TUA SFIDA"}</p>
                   <h3>{game.topic_title}</h3>
+                  {game.mode !== "solo" && (
+                    <p className="challenge-topic-description">
+                      {Number(game.prize_points || 0) > 0
+                        ? "SFIDA CON PREMIO · 30 PUNTI"
+                        : "SFIDA PER DIVERTIMENTO · NESSUN PREMIO"}
+                    </p>
+                  )}
                 </div>
                 <div className={timeLeft <= 15 ? "challenge-timer urgent" : "challenge-timer"}>
                   <strong>{timeLeft}</strong><span>SEC</span>
@@ -444,9 +474,22 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                   {result.wallet_delta !== result.score && result.score < 0 && <small> La perdita è stata limitata ai punti presenti nel portafoglio.</small>}
                 </p>
               )}
-              {result.status === "waiting" && <p>Il tuo avversario è stato avvisato. Ora ha 90 secondi per superare il tuo punteggio di {result.score} punti.</p>}
+              {result.status === "waiting" && (
+                <p>
+                  Il tuo avversario è stato avvisato. Ora ha 90 secondi per superare il tuo punteggio di {result.score} punti.
+                  {Number(result.prize_points || 0) > 0 ? " Questa è la sfida premiata da 30 punti." : " Questa partita è solo per divertimento, senza premio."}
+                </p>
+              )}
               {result.status === "completed" && (
-                <p>{result.winner_user_id === myId ? "Il premio di 30 punti è stato aggiunto al tuo portafoglio." : "L'avversario ha superato il tuo punteggio. Il premio di 30 punti è stato assegnato a lui."}</p>
+                <p>
+                  {Number(result.prize_points || 0) > 0
+                    ? result.winner_user_id === myId
+                      ? "Hai vinto e hai ricevuto 30 punti nel portafoglio."
+                      : "L'avversario ha vinto e ha ricevuto 30 punti."
+                    : result.winner_user_id === myId
+                      ? "Hai vinto! Questa sfida era solo per divertimento: nessun punto premio."
+                      : "Hai perso, ma questa sfida era solo per divertimento: nessun punto premio."}
+                </p>
               )}
               {result.status === "tie" && <p>Avete ottenuto lo stesso punteggio: nessuno riceve i 30 punti.</p>}
               <button type="button" className="primary" onClick={() => setResult(null)}>Torna alla modalità Sfida</button>
@@ -463,7 +506,10 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                 <article className="challenge-duel-card incoming" key={duel.id}>
                   <div>
                     <strong>{duel.challenger_name} ti sfida su {duel.topic_title}</strong>
-                    <p>Devi superare il punteggio di <b>{duel.challenger_score}</b> punti in 90 secondi per vincere 30 punti.</p>
+                    <p>
+                      Devi superare il punteggio di <b>{duel.challenger_score}</b> punti in 90 secondi
+                      {Number(duel.prize_points || 0) > 0 ? " per vincere 30 punti." : " per divertimento: questa sfida non assegna punti premio."}
+                    </p>
                   </div>
                   <div className="challenge-duel-actions">
                     <button type="button" className="primary" disabled={busy} onClick={() => acceptDuel(duel.id)}>Accetta e gioca</button>
@@ -492,7 +538,13 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                           ? " · " + (duel.is_incoming ? "Avversario: " + duel.challenger_score : "Avversario: " + duel.opponent_score)
                           : ""}
                       </p>
-                      {duel.status === "completed" && <small>{duel.winner_user_id === myId ? "Vittoria · 30 punti assegnati" : "Sconfitta · il premio è andato all'avversario"}</small>}
+                      {duel.status === "completed" && (
+                        <small>
+                          {Number(duel.prize_points || 0) > 0
+                            ? duel.winner_user_id === myId ? "Vittoria · 30 punti assegnati" : "Sconfitta · 30 punti all'avversario"
+                            : duel.winner_user_id === myId ? "Vittoria · solo divertimento" : "Sconfitta · solo divertimento"}
+                        </small>
+                      )}
                       {duel.status === "tie" && <small>Pareggio · nessun premio assegnato</small>}
                     </div>
                     <span className={"challenge-duel-status " + duel.status}>{statusLabel(duel.status)}</span>
