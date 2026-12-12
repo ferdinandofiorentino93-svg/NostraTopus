@@ -1782,7 +1782,33 @@ function App() {
                         <span><strong>Regala un giro</strong><small>1 punto · un giro extra</small></span>
                         <span className="wheel-gift-chevron" aria-hidden="true">⌄</span>
                       </summary>
-                      <div className="wheel-gift-choice">
+                      {displayedWheelSpin && (
+                      <div className="wheel-result-card">
+                        <small>ULTIMO RISULTATO · GIRO {displayedWheelSpin.spin_number}</small>
+                        <strong>{displayedWheelSpin.prize_label}</strong>
+                        {displayedWheelSpin.prize_type === "points" && (
+                          <p>{Number(displayedWheelSpin.points_delta || 0) > 0
+                            ? `Hai guadagnato ${displayedWheelSpin.points_delta} punti nel portafoglio.`
+                            : Number(displayedWheelSpin.points_delta || 0) < 0
+                              ? `Hai perso ${Math.abs(displayedWheelSpin.points_delta)} punti dal portafoglio.`
+                              : "Il tuo portafoglio era già a zero: nessun punto è stato sottratto."}</p>
+                        )}
+                        {displayedWheelSpin.prize_type === "tool" && (
+                          <p>Strumentopolo estratto: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code || "Premio assegnato"}</b>. Lo trovi nel Laboratorio dei Topoloni.</p>
+                        )}
+                        {displayedWheelSpin.prize_key === "gift_tool_to_player" && displayedWheelSpin.gift_completed_at && (
+                          <p>Regalo consegnato a {wheelPlayers.find((player) => player.id === displayedWheelSpin.gifted_to)?.username || "un Topolone"}: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code}</b>.</p>
+                        )}
+                        {displayedWheelSpin.prize_key === "gift_tool_to_player" && !displayedWheelSpin.gift_completed_at && (
+                          <p>Prima di girare ancora, scegli a chi regalare lo strumentopolo casuale.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="wheel-extras">
+                    <div className="wheel-gift-choice">
                         <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
                         <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
                           <option value="">Scegli a chi donare 1 punto…</option>
@@ -1813,29 +1839,6 @@ function App() {
                         </button>
                       </div>
                     )}
-                    {displayedWheelSpin && (
-                      <div className="wheel-result-card">
-                        <small>ULTIMO RISULTATO · GIRO {displayedWheelSpin.spin_number}</small>
-                        <strong>{displayedWheelSpin.prize_label}</strong>
-                        {displayedWheelSpin.prize_type === "points" && (
-                          <p>{Number(displayedWheelSpin.points_delta || 0) > 0
-                            ? `Hai guadagnato ${displayedWheelSpin.points_delta} punti nel portafoglio.`
-                            : Number(displayedWheelSpin.points_delta || 0) < 0
-                              ? `Hai perso ${Math.abs(displayedWheelSpin.points_delta)} punti dal portafoglio.`
-                              : "Il tuo portafoglio era già a zero: nessun punto è stato sottratto."}</p>
-                        )}
-                        {displayedWheelSpin.prize_type === "tool" && (
-                          <p>Strumentopolo estratto: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code || "Premio assegnato"}</b>. Lo trovi nel Laboratorio dei Topoloni.</p>
-                        )}
-                        {displayedWheelSpin.prize_key === "gift_tool_to_player" && displayedWheelSpin.gift_completed_at && (
-                          <p>Regalo consegnato a {wheelPlayers.find((player) => player.id === displayedWheelSpin.gifted_to)?.username || "un Topolone"}: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code}</b>.</p>
-                        )}
-                        {displayedWheelSpin.prize_key === "gift_tool_to_player" && !displayedWheelSpin.gift_completed_at && (
-                          <p>Prima di girare ancora, scegli a chi regalare lo strumentopolo casuale.</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
                 </div>
 
                 <section className="wheel-prize-guide">
