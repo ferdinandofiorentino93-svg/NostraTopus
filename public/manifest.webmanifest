@@ -6,8 +6,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#1a1025",
-  "theme_color": "#1a1025",
+  "background_color": "#170f20",
+  "theme_color": "#170f20",
   "icons": [
     {
       "src": "nostratopus-icon-v2-192.png?v=2",

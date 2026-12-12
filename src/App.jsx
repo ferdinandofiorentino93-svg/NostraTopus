@@ -159,7 +159,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261212-brandnav3", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261212-foil-redesign", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -252,7 +252,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261212-brandnav3",
+          import.meta.env.BASE_URL + "sw.js?v=20261212-foil-redesign",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
