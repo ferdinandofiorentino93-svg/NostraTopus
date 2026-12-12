@@ -3,6 +3,7 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import CollectiblesPage from "./CollectiblesPage.jsx";
 import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
 import PersonalCardCatalog from "./PersonalCardCatalog.jsx";
+import ChallengePage from "./ChallengePage.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -150,7 +151,7 @@ function App() {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab");
-    if (["home", "bets", "store", "lab", "ranking", "archive", "wheel", "cards", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "cards", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
   }, []);
@@ -446,6 +447,7 @@ function App() {
       }
       if (notification.reference_type === "bet") setTab("bets");
       else if (notification.reference_type === "wheel") setTab("wheel");
+      else if (notification.reference_type === "challenge") setTab("challenges");
       else if (notification.notification_type !== "ability_attack") setTab("home");
       setNotificationsOpen(false);
     } catch (error) {
@@ -1162,7 +1164,7 @@ function App() {
                       key={item.id}
                       onClick={() => markNotificationRead(item)}
                     >
-                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.reference_type === "wheel" ? "🎡" : item.reference_type === "bet" ? "♙" : "✧"}</span>
+                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.reference_type === "wheel" ? "🎡" : item.reference_type === "bet" ? "♙" : item.reference_type === "challenge" ? "⚔" : "✧"}</span>
                       <span className="notification-item-copy">
                         <strong>{item.title}</strong>
                         <span>{item.body}</span>
@@ -1252,6 +1254,7 @@ function App() {
         <nav className="tabs dashboard-tabs">
           <button className={tab === "home" ? "selected" : ""} onClick={() => setTab("home")}>La mia area</button>
           <button className={tab === "bets" ? "selected" : ""} onClick={() => setTab("bets")}>Scommesse</button>
+          <button className={tab === "challenges" ? "selected" : ""} onClick={() => setTab("challenges")}>⚔ Sfida</button>
           <button className={tab === "wheel" ? "selected" : ""} onClick={() => setTab("wheel")}>Ruota della fortuna</button>
           <button className={tab === "cards" ? "selected" : ""} onClick={() => setTab("cards")}>Carte collezionabili</button>
           <button className={tab === "collection" ? "selected" : ""} onClick={() => setTab("collection")}>Catalogo personale</button>
@@ -1266,7 +1269,10 @@ function App() {
         {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
 
         {!loading && tab === "cards" && <CollectiblesPage />}
-        {!loading && tab === "collection" && <PersonalCardCatalog />}
+        {!loading && tab === "collection" && <PersonalCardCatalog />
+        {!loading && tab === "challenges" && (
+          <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} />
+        )}}
 
         {!loading && tab === "home" && (
           <>
