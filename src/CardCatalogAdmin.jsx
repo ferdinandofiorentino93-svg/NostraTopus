@@ -11,7 +11,8 @@ const RARITIES = [
   { value: "cmp", label: "CMP" },
   { value: "profetica", label: "Profetica" },
   { value: "indegna", label: "Indegna · non numerata" },
-  { value: "omega", label: "Omega · rarità massima" }
+  { value: "omega", label: "Omega · rarità massima" },
+  { value: "forbidden", label: "Forbidden · esclusiva della carta 91" }
 ];
 
 const EMPTY_DRAFT = {
@@ -254,6 +255,7 @@ export default function CardCatalogAdmin() {
     const name = draft.name.trim();
     const internalId = draft.internal_id.trim();
     const isIndegna = draft.rarity_key === "indegna";
+    const isForbidden = draft.rarity_key === "forbidden";
     const publicNumber = isIndegna ? null : Number(draft.public_number);
     if (!name) {
       setError("Inserisci il nome della carta.");
@@ -267,8 +269,8 @@ export default function CardCatalogAdmin() {
       setError("Il codice identificativo non può superare 32 caratteri.");
       return;
     }
-    if (!isIndegna && (!Number.isInteger(publicNumber) || publicNumber < 1 || publicNumber > 90)) {
-      setError("Il numero pubblico deve essere compreso tra 1 e 90. Solo le carte Indegna non hanno numerazione.");
+    if ((isForbidden && publicNumber !== 91) || (!isIndegna && !isForbidden && (!Number.isInteger(publicNumber) || publicNumber < 1 || publicNumber > 90))) {
+      setError("Forbidden è riservata esclusivamente al numero 91; le altre rarità usano i numeri da 1 a 90.");
       return;
     }
     if (!RARITIES.some((rarity) => rarity.value === draft.rarity_key)) {
@@ -357,6 +359,7 @@ export default function CardCatalogAdmin() {
 
   async function deleteCard(card) {
     if (!supabase || saving || deletingCardId) return;
+    if (card.rarity_key === "forbidden") { setError("La posizione Forbidden #91 è riservata e non può essere eliminata."); return; }
 
     const publicNumber = String(card.public_number).padStart(2, "0");
     const confirmed = window.confirm(
@@ -406,7 +409,7 @@ export default function CardCatalogAdmin() {
           <p>Carica le illustrazioni dal telefono e associa numero, rarità e codice interno.</p>
         </div>
         <div className="card-catalog-count">
-          <strong>{cards.length}<span>/90</span></strong>
+          <strong>{cards.length}<span>/91</span></strong>
           <small>CARTE REGISTRATE · {cards.filter((card) => card.public_number == null).length} SPECIALI FUORI NUMERO</small>
         </div>
       </div>
@@ -484,16 +487,16 @@ export default function CardCatalogAdmin() {
 
           <div className="card-catalog-fields-row">
             <label className="card-catalog-field">
-              <span>{draft.rarity_key === "indegna" ? "Numerazione" : "Numero pubblico (1–90)"}</span>
-              {draft.rarity_key === "indegna" ? <div className="card-catalog-unnumbered-note">INDEGNA · CARTA NON NUMERATA</div> : <input type="number" min="1" max="90" step="1" value={draft.public_number} onChange={(event) => setDraft((current) => ({ ...current, public_number: event.target.value }))} placeholder="Es. 37" required />}
+              <span>{draft.rarity_key === "indegna" ? "Numerazione" : draft.rarity_key === "forbidden" ? "Numero pubblico riservato" : "Numero pubblico (1–90)"}</span>
+              {draft.rarity_key === "indegna" ? <div className="card-catalog-unnumbered-note">INDEGNA · CARTA NON NUMERATA</div> : draft.rarity_key === "forbidden" ? <div className="card-catalog-unnumbered-note">FORBIDDEN · POSIZIONE ESCLUSIVA #91</div> : <input type="number" min="1" max="90" step="1" value={draft.public_number} onChange={(event) => setDraft((current) => ({ ...current, public_number: event.target.value }))} placeholder="Es. 37" required />}
             </label>
             <label className="card-catalog-field">
               <span>Rarità</span>
               <select
                 value={draft.rarity_key}
-                onChange={(event) => setDraft((current) => ({ ...current, rarity_key: event.target.value, public_number: event.target.value === "indegna" ? "" : current.public_number }))}
+                onChange={(event) => setDraft((current) => ({ ...current, rarity_key: event.target.value, public_number: event.target.value === "indegna" ? "" : event.target.value === "forbidden" ? "91" : current.rarity_key === "forbidden" ? "" : current.public_number }))}
               >
-                {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value}>{rarity.label}</option>)}
+                {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value} disabled={rarity.value === "forbidden" && !draft.id}>{rarity.label}</option>)}
               </select>
             </label>
           </div>
@@ -560,7 +563,7 @@ export default function CardCatalogAdmin() {
                   </div>
                   <div className="card-catalog-item-copy">
                     <strong>{card.name}</strong>
-                    <span>#{card.public_number == null ? "SENZA NUMERO" : `${String(card.public_number).padStart(2, "0")}/90`} · {RARITIES.find((rarity) => rarity.value === card.rarity_key)?.label || card.rarity_key}</span>
+                    <span>#{card.public_number == null ? "SENZA NUMERO" : `${String(card.public_number).padStart(2, "0")}/${card.rarity_key === "forbidden" ? "91" : "90"}`} · {RARITIES.find((rarity) => rarity.value === card.rarity_key)?.label || card.rarity_key}</span>
                     <small>{card.internal_id} · {card.storage_path ? "Immagine caricata" : "Immagine da caricare"}</small>
                   </div>
                   <div className="card-catalog-item-actions">
@@ -569,7 +572,8 @@ export default function CardCatalogAdmin() {
                       type="button"
                       className="ghost small-btn card-catalog-delete-btn"
                       onClick={() => deleteCard(card)}
-                      disabled={saving || Boolean(deletingCardId)}
+                      disabled={saving || Boolean(deletingCardId) || card.rarity_key === "forbidden"}
+                      title={card.rarity_key === "forbidden" ? "La posizione Forbidden #91 è riservata." : undefined}
                     >
                       {deletingCardId === card.id ? "Eliminazione…" : "Elimina"}
                     </button>
