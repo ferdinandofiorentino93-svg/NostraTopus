@@ -1363,7 +1363,7 @@ function App() {
         {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
 
         {!loading && tab === "cards" && <CollectiblesPage />}
-        {!loading && tab === "collection" && <PersonalCardCatalog />}
+        {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "challenges" && (
           <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} />
         )}

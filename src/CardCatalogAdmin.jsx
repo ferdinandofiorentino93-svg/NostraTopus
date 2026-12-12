@@ -9,7 +9,9 @@ const RARITIES = [
   { value: "non-dignitosa", label: "Non Dignitosa" },
   { value: "dignitosa", label: "Dignitosa" },
   { value: "cmp", label: "CMP" },
-  { value: "profetica", label: "Profetica" }
+  { value: "profetica", label: "Profetica" },
+  { value: "indegna", label: "Indegna · non numerata" },
+  { value: "omega", label: "Omega · rarità massima" }
 ];
 
 const EMPTY_DRAFT = {
@@ -226,7 +228,7 @@ export default function CardCatalogAdmin() {
       id: card.id,
       name: card.name,
       internal_id: card.internal_id || "",
-      public_number: String(card.public_number),
+      public_number: card.public_number == null ? "" : String(card.public_number),
       rarity_key: card.rarity_key,
       storage_path: card.storage_path || ""
     });
@@ -251,7 +253,8 @@ export default function CardCatalogAdmin() {
 
     const name = draft.name.trim();
     const internalId = draft.internal_id.trim();
-    const publicNumber = Number(draft.public_number);
+    const isIndegna = draft.rarity_key === "indegna";
+    const publicNumber = isIndegna ? null : Number(draft.public_number);
     if (!name) {
       setError("Inserisci il nome della carta.");
       return;
@@ -264,8 +267,8 @@ export default function CardCatalogAdmin() {
       setError("Il codice identificativo non può superare 32 caratteri.");
       return;
     }
-    if (!Number.isInteger(publicNumber) || publicNumber < 1 || publicNumber > 90) {
-      setError("Il numero pubblico deve essere compreso tra 1 e 90.");
+    if (!isIndegna && (!Number.isInteger(publicNumber) || publicNumber < 1 || publicNumber > 90)) {
+      setError("Il numero pubblico deve essere compreso tra 1 e 90. Solo le carte Indegna non hanno numerazione.");
       return;
     }
     if (!RARITIES.some((rarity) => rarity.value === draft.rarity_key)) {
@@ -298,7 +301,8 @@ export default function CardCatalogAdmin() {
         const contentType = imageContentType(selectedFile);
         const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
         const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
-        const path = `${draft.rarity_key}/${String(publicNumber).padStart(2, "0")}-${slugify(name)}-${stamp}.${extension}`;
+        const prefix = isIndegna ? "senza-numero" : String(publicNumber).padStart(2, "0");
+        const path = `${draft.rarity_key}/${prefix}-${slugify(name)}-${stamp}.${extension}`;
         const { data: uploaded, error: uploadError } = await supabase.storage
           .from(BUCKET)
           .upload(path, selectedFile, {
@@ -403,7 +407,7 @@ export default function CardCatalogAdmin() {
         </div>
         <div className="card-catalog-count">
           <strong>{cards.length}<span>/90</span></strong>
-          <small>CARTE REGISTRATE</small>
+          <small>CARTE REGISTRATE · {cards.filter((card) => card.public_number == null).length} SPECIALI FUORI NUMERO</small>
         </div>
       </div>
 
@@ -480,23 +484,14 @@ export default function CardCatalogAdmin() {
 
           <div className="card-catalog-fields-row">
             <label className="card-catalog-field">
-              <span>Numero pubblico (1–90)</span>
-              <input
-                type="number"
-                min="1"
-                max="90"
-                step="1"
-                value={draft.public_number}
-                onChange={(event) => setDraft((current) => ({ ...current, public_number: event.target.value }))}
-                placeholder="Es. 37"
-                required
-              />
+              <span>{draft.rarity_key === "indegna" ? "Numerazione" : "Numero pubblico (1–90)"}</span>
+              {draft.rarity_key === "indegna" ? <div className="card-catalog-unnumbered-note">INDEGNA · CARTA NON NUMERATA</div> : <input type="number" min="1" max="90" step="1" value={draft.public_number} onChange={(event) => setDraft((current) => ({ ...current, public_number: event.target.value }))} placeholder="Es. 37" required />}
             </label>
             <label className="card-catalog-field">
               <span>Rarità</span>
               <select
                 value={draft.rarity_key}
-                onChange={(event) => setDraft((current) => ({ ...current, rarity_key: event.target.value }))}
+                onChange={(event) => setDraft((current) => ({ ...current, rarity_key: event.target.value, public_number: event.target.value === "indegna" ? "" : current.public_number }))}
               >
                 {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value}>{rarity.label}</option>)}
               </select>
@@ -565,7 +560,7 @@ export default function CardCatalogAdmin() {
                   </div>
                   <div className="card-catalog-item-copy">
                     <strong>{card.name}</strong>
-                    <span>#{String(card.public_number).padStart(2, "0")}/90 · {RARITIES.find((rarity) => rarity.value === card.rarity_key)?.label || card.rarity_key}</span>
+                    <span>#{card.public_number == null ? "SENZA NUMERO" : `${String(card.public_number).padStart(2, "0")}/90`} · {RARITIES.find((rarity) => rarity.value === card.rarity_key)?.label || card.rarity_key}</span>
                     <small>{card.internal_id} · {card.storage_path ? "Immagine caricata" : "Immagine da caricare"}</small>
                   </div>
                   <div className="card-catalog-item-actions">

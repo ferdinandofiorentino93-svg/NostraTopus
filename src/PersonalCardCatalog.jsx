@@ -1,205 +1,33 @@
-import { useEffect, useMemo, useState } from "react";
-import { supabase } from "./lib/supabase";
+import {useEffect,useMemo,useState} from "react";
+import {supabase} from "./lib/supabase";
 import "./personal-card-catalog.css";
-
-const BUCKET = "collectible-cards";
-const TOTAL_CARDS = 90;
-
-const RARITY_LABELS = {
-  "non-dignitosa": "Non Dignitosa",
-  dignitosa: "Dignitosa",
-  cmp: "CMP",
-  profetica: "Profetica"
-};
-
-function hasCompleteCardSet(cards) {
-  if (!Array.isArray(cards) || cards.length !== TOTAL_CARDS) return false;
-  const numbers = new Set(cards.map((card) => Number(card.public_number)));
-  if (numbers.size !== TOTAL_CARDS) return false;
-  for (let number = 1; number <= TOTAL_CARDS; number += 1) {
-    if (!numbers.has(number)) return false;
-  }
-  return cards.every((card) => typeof card.storage_path === "string" && card.storage_path.trim());
-}
-
-function getCardImageUrl(path) {
-  if (!path || !supabase) return "";
-  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-}
-
-export default function PersonalCardCatalog() {
-  const [catalogCards, setCatalogCards] = useState([]);
-  const [ownedCards, setOwnedCards] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  async function loadCollection() {
-    if (!supabase) {
-      setError("Connessione al catalogo non disponibile.");
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    try {
-      const [catalogResult, collectionResult] = await Promise.all([
-        supabase
-          .from("collectible_cards")
-          .select("id,name,public_number,rarity_key,storage_path")
-          .order("public_number", { ascending: true }),
-        supabase
-          .from("user_collectible_cards")
-          .select("card_id,quantity")
-      ]);
-
-      if (catalogResult.error) throw catalogResult.error;
-      if (collectionResult.error) throw collectionResult.error;
-
-      setCatalogCards(catalogResult.data || []);
-      setOwnedCards(collectionResult.data || []);
-    } catch (loadError) {
-      setError(loadError.message || "Non è stato possibile caricare il tuo catalogo personale.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadCollection();
-  }, []);
-
-  const collectionUnlocked = hasCompleteCardSet(catalogCards);
-  const cardsByNumber = useMemo(
-    () => new Map(catalogCards.map((card) => [Number(card.public_number), card])),
-    [catalogCards]
-  );
-  const ownedByCardId = useMemo(
-    () => new Map((collectionUnlocked ? ownedCards : []).map((card) => [card.card_id, Number(card.quantity) || 0])),
-    [ownedCards, collectionUnlocked]
-  );
-
-  const slots = Array.from({ length: TOTAL_CARDS }, (_, index) => {
-    const publicNumber = index + 1;
-    const card = cardsByNumber.get(publicNumber) || null;
-    const quantity = card ? (ownedByCardId.get(card.id) || 0) : 0;
-    return {
-      publicNumber,
-      card,
-      quantity,
-      status: !card ? "upcoming" : quantity > 0 ? "owned" : "missing"
-    };
-  });
-
-  const registeredCount = catalogCards.length;
-  const ownedCount = catalogCards.filter((card) => (ownedByCardId.get(card.id) || 0) > 0).length;
-  const missingCount = Math.max(0, registeredCount - ownedCount);
-  const notReleasedCount = Math.max(0, TOTAL_CARDS - registeredCount);
-  const progress = registeredCount > 0 ? (ownedCount / registeredCount) * 100 : 0;
-  const totalCopies = (collectionUnlocked ? ownedCards : []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-
-  return (
-    <section className="dashboard-section personal-card-catalog">
-      <div className="section-title-row personal-card-catalog-heading">
-        <div>
-          <p className="section-kicker">BEFORE THE K.O. · ALBUM PERSONALE</p>
-          <h2>Il mio catalogo</h2>
-          <p className="section-hint">Novanta posizioni fisse: ogni carta occupa il posto del proprio numero, dal primo all’ultimo.</p>
-        </div>
-        <button type="button" className="personal-catalog-refresh" onClick={loadCollection} disabled={loading}>
-          {loading ? "Aggiornamento…" : "Aggiorna catalogo"}
-        </button>
-      </div>
-
-      {!collectionUnlocked && (
-        <p className="personal-catalog-lock-note" role="status">
-          ALBUM IN MODALITÀ DI PROVA · {catalogCards.filter((card) => card.storage_path).length}/90 carte complete.
-          Le copie resteranno nascoste e non verranno assegnate finché tutti i 90 numeri non avranno la propria immagine.
-        </p>
-      )}
-
-      <div className="personal-catalog-stats">
-        <article className="personal-catalog-stat">
-          <span>CARTE DISTINTE POSSEDUTE</span>
-          <strong>{ownedCount}<small> / {registeredCount}</small></strong>
-        </article>
-        <article className="personal-catalog-stat">
-          <span>CARTE MANCANTI</span>
-          <strong>{missingCount}</strong>
-        </article>
-        <article className="personal-catalog-stat">
-          <span>POSIZIONI DA CARICARE</span>
-          <strong>{notReleasedCount}<small> / 90</small></strong>
-        </article>
-        <article className="personal-catalog-stat">
-          <span>COPIE TOTALI</span>
-          <strong>{totalCopies}</strong>
-        </article>
-      </div>
-
-      <div className="personal-catalog-progress">
-        <div className="personal-catalog-progress-copy">
-          <strong>Completamento della collezione pubblicata</strong>
-          <span>{ownedCount} di {registeredCount} carte</span>
-        </div>
-        <div className="personal-catalog-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax={registeredCount || 1} aria-valuenow={ownedCount}>
-          <span style={{ width: progress + "%" }} />
-        </div>
-        <small>Il catalogo mantiene sempre tutte le 90 posizioni. Le carte non ancora inserite rimangono vuote, senza spostare quelle successive.</small>
-      </div>
-
-      <div className="personal-catalog-legend" aria-label="Legenda stati carte">
-        <span><i className="owned" /> Posseduta</span>
-        <span><i className="missing" /> Mancante</span>
-        <span><i className="upcoming" /> Da caricare</span>
-      </div>
-
-      {error && <div className="personal-catalog-error" role="alert">{error}</div>}
-      {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto ordinando le novanta carte…</div>}
-
-      {!loading && (
-        <div className="personal-catalog-grid" aria-label="Catalogo delle 90 carte in ordine numerico">
-          {slots.map((slot) => {
-            const card = slot.card;
-            const imageUrl = card?.storage_path && slot.status === "owned" ? getCardImageUrl(card.storage_path) : "";
-            const stateLabel = slot.status === "owned"
-              ? `Posseduta · ${slot.quantity} copie`
-              : slot.status === "missing"
-                ? "Mancante"
-                : "Da caricare";
-
-            return (
-              <article
-                key={slot.publicNumber}
-                className={`personal-catalog-card-slot ${slot.status}`}
-                aria-label={`Numero ${slot.publicNumber}: ${card?.name || "carta non ancora caricata"}, ${stateLabel}`}
-              >
-                <div className="personal-catalog-art">
-                  {imageUrl ? (
-                    <img src={imageUrl} alt={card.name} loading="lazy" />
-                  ) : (
-                    <div className="personal-catalog-empty-art" aria-hidden="true">
-                      <span>{card ? "✧" : "＋"}</span>
-                    </div>
-                  )}
-                  <span className="personal-catalog-number">{String(slot.publicNumber).padStart(2, "0")}</span>
-                  {slot.status === "owned" && <span className="personal-catalog-owned-mark">✓</span>}
-                  {slot.status === "missing" && <span className="personal-catalog-missing-mark">×</span>}
-                </div>
-                <div className="personal-catalog-card-info">
-                  <strong title={card?.name || `Carta ${slot.publicNumber}`}>
-                    {card?.name || "In arrivo"}
-                  </strong>
-                  {card && <small className={`personal-catalog-rarity rarity-${card.rarity_key}`}>{RARITY_LABELS[card.rarity_key] || card.rarity_key}</small>}
-                  <span className={`personal-catalog-state state-${slot.status}`}>
-                    {slot.status === "owned" ? `Posseduta ×${slot.quantity}` : slot.status === "missing" ? "Mancante" : "Da caricare"}
-                  </span>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </section>
-  );
+const BUCKET="collectible-cards",TOTAL=90;
+const LABEL={"non-dignitosa":"Non Dignitosa",dignitosa:"Dignitosa",cmp:"CMP",profetica:"Profetica",indegna:"Indegna",omega:"Omega"};
+const REWARD={"non-dignitosa":2,dignitosa:20,cmp:50,profetica:100};
+const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
+function complete(cards){const a=numbered(cards),s=new Set(a.map(c=>Number(c.public_number)));return a.length===90&&s.size===90&&Array.from({length:90},(_,i)=>s.has(i+1)).every(Boolean)&&a.every(c=>c.storage_path&&c.storage_path.trim());}
+const img=(p)=>p&&supabase?supabase.storage.from(BUCKET).getPublicUrl(p).data.publicUrl:"";
+export default function PersonalCardCatalog({onWalletUpdate}){
+ const[cards,setCards]=useState([]),[copies,setCopies]=useState([]),[qty,setQty]=useState({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ async function load(){if(!supabase){setError("Connessione al catalogo non disponibile.");setLoading(false);return;}setLoading(true);try{const[a,b]=await Promise.all([supabase.from("collectible_cards").select("id,name,public_number,rarity_key,storage_path").order("public_number"),supabase.from("user_collectible_cards").select("card_id,quantity")]);if(a.error)throw a.error;if(b.error)throw b.error;setCards(a.data||[]);setCopies(b.data||[]);}catch(e){setError(e.message||"Errore caricamento collezione.");}finally{setLoading(false);}}
+ useEffect(()=>{load();},[]);
+ const unlocked=complete(cards),nums=useMemo(()=>numbered(cards),[cards]),owned=useMemo(()=>new Map((unlocked?copies:[]).map(x=>[x.card_id,Number(x.quantity)||0])),[copies,unlocked]),byNum=useMemo(()=>new Map(nums.map(c=>[Number(c.public_number),c])),[nums]);
+ const slots=Array.from({length:TOTAL},(_,i)=>{const n=i+1,c=byNum.get(n)||null,q=c?owned.get(c.id)||0:0;return{n,c,q,status:!c?"upcoming":q?"owned":"missing"};});
+ const ownedCount=nums.filter(c=>(owned.get(c.id)||0)>0).length,totalCopies=unlocked?copies.reduce((s,x)=>s+(Number(x.quantity)||0),0):0;
+ const burnable=unlocked?cards.filter(c=>REWARD[c.rarity_key]).map(c=>({...c,dups:Math.max(0,(owned.get(c.id)||0)-1),reward:REWARD[c.rarity_key]})).filter(c=>c.dups>0):[];
+ const specials=cards.filter(c=>c.rarity_key==="indegna"&&c.public_number==null);
+ async function burn(c){const n=Number(qty[c.id]??c.dups);if(busy||!Number.isInteger(n)||n<1||n>c.dups){setError("Quantità doppioni non valida.");return;}setBusy(true);setError("");setNotice("");try{const{data,error:e}=await supabase.rpc("burn_collectible_duplicates",{p_card_id:c.id,p_quantity:n});if(e)throw e;setCopies(old=>old.map(x=>x.card_id===c.id?{...x,quantity:Number(data.remaining_quantity)}:x));setQty(old=>({...old,[c.id]:Math.max(1,Number(data.remaining_quantity)-1)}));setNotice(`Convertiti ${n} doppion${n===1?"e":"i"} di ${c.name}: +${data.aura_earned} Punti Aura.`);onWalletUpdate?.();}catch(e){setError(e.message||"Conversione non riuscita.");}finally{setBusy(false);}}
+ return <section className="dashboard-section personal-card-catalog">
+ <div className="section-title-row personal-card-catalog-heading"><div><p className="section-kicker">BEFORE THE K.O. · ALBUM PERSONALE</p><h2>Il mio catalogo</h2><p className="section-hint">Novanta posizioni numerate e versioni speciali.</p></div><button className="personal-catalog-refresh" onClick={load} disabled={loading||busy}>{loading?"Aggiornamento…":"Aggiorna catalogo"}</button></div>
+ {!unlocked&&<p className="personal-catalog-lock-note">ALBUM IN MODALITÀ DI PROVA · {nums.filter(c=>c.storage_path).length}/90 carte numerate complete. Le carte non vengono assegnate durante le prove.</p>}
+ <div className="personal-catalog-stats"><article className="personal-catalog-stat"><span>CARTE NUMERATE POSSEDUTE</span><strong>{ownedCount}<small> / {nums.length}</small></strong></article><article className="personal-catalog-stat"><span>CARTE MANCANTI</span><strong>{Math.max(0,nums.length-ownedCount)}</strong></article><article className="personal-catalog-stat"><span>POSIZIONI DA CARICARE</span><strong>{Math.max(0,TOTAL-nums.length)}<small> / 90</small></strong></article><article className="personal-catalog-stat"><span>COPIE TOTALI</span><strong>{totalCopies}</strong></article></div>
+ <div className="personal-catalog-progress"><div className="personal-catalog-progress-copy"><strong>Completamento collezione numerata</strong><span>{ownedCount} di {nums.length}</span></div><div className="personal-catalog-progress-track"><span style={{width:(nums.length?ownedCount/nums.length*100:0)+"%"}}/></div><small>Indegna e Omega sono protette; Indegna non occupa una posizione numerata.</small></div>
+ {error&&<div className="personal-catalog-error" role="alert">{error}</div>}{notice&&<div className="personal-catalog-success" role="status">{notice}</div>}
+ {loading?<div className="loading-panel">Caricamento album…</div>:<>
+ <div className="personal-catalog-grid">{slots.map(({n,c,q,status})=><article key={n} className={`personal-catalog-card-slot ${status} ${c?"rarity-"+c.rarity_key:""}`}><div className="personal-catalog-art">{c?.storage_path&&status==="owned"?<img src={img(c.storage_path)} alt={c.name}/>:<div className="personal-catalog-empty-art"><span>{c?"✧":"＋"}</span></div>}<span className="personal-catalog-number">{String(n).padStart(2,"0")}</span></div><div className="personal-catalog-card-info"><strong>{c?.name||"In arrivo"}</strong>{c&&<small className={`personal-catalog-rarity rarity-${c.rarity_key}`}>{LABEL[c.rarity_key]}</small>}<span className={`personal-catalog-state state-${status}`}>{status==="owned"?`Posseduta ×${q}`:status==="missing"?"Mancante":"Da caricare"}</span></div></article>)}</div>
+ {specials.length>0&&<section className="personal-catalog-specials"><p className="section-kicker">FUORI NUMERAZIONE</p><h3>Carte Indegna</h3><div className="personal-catalog-special-grid">{specials.map(c=><article className="personal-catalog-special-card" key={c.id}><div className="personal-catalog-special-art">{c.storage_path?<img src={img(c.storage_path)} alt={c.name}/>: "✧"}</div><strong>{c.name}</strong><span>NON BRUCIABILE</span></article>)}</div></section>}
+ </>}
+ <section className={unlocked?"personal-catalog-burn":"personal-catalog-burn locked"}><p className="section-kicker">ABILITÀ DI COLLEZIONE</p><h3>Brucia doppioni</h3><p>Converti le copie in eccesso in Punti Aura, mantenendo almeno una copia.</p><div className="personal-catalog-burn-rates"><span>Non Dignitosa <b>2 Aura</b></span><span>Dignitosa <b>20 Aura</b></span><span>CMP <b>50 Aura</b></span><span>Profetica <b>100 Aura</b></span></div><p>Indegna e Omega non possono essere bruciate.</p>
+ {!unlocked?<div className="personal-catalog-burn-locked"><strong>ABILITÀ NON ANCORA ATTIVA</strong><span>Si sbloccherà quando tutte le 90 carte numerate avranno un'immagine. Nessuna carta delle sbustate di prova è consumabile.</span></div>:burnable.length?<div className="personal-catalog-burn-list">{burnable.map(c=>{const selected=Math.min(c.dups,Math.max(1,Number(qty[c.id]??c.dups)));return <article className="personal-catalog-burn-row" key={c.id}><div className="personal-catalog-burn-card"><div className="personal-catalog-burn-thumb">{c.storage_path?<img src={img(c.storage_path)} alt=""/>:"✧"}</div><div><strong>{c.name}</strong><small>{c.public_number==null?"Senza numero":`#${String(c.public_number).padStart(2,"0")}/90`} · {LABEL[c.rarity_key]}</small><small>{c.dups} doppioni · {c.reward} Aura ciascuno</small></div></div><div className="personal-catalog-burn-controls"><input aria-label="Copie da bruciare" type="number" min="1" max={c.dups} value={selected} disabled={busy} onChange={e=>setQty(v=>({...v,[c.id]:e.target.value}))}/><button className="primary" disabled={busy||selected<1||selected>c.dups} onClick={()=>burn(c)}>{busy?"Conversione…":`Brucia · +${selected*c.reward} Aura`}</button></div></article>;})}</div>:<p>Nessun doppione convertibile al momento.</p>}
+ </section></section>;
 }
