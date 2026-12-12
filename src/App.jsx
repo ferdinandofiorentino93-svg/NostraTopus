@@ -297,7 +297,6 @@ function App() {
         supabase.from("completed_prediction_archive").select("*").order("context").order("question_title").order("username"),
         supabase.from("wheel_events").select("*").eq("status", "active").maybeSingle(),
         supabase.from("profiles").select("id,username").order("username"),
-        supabase.rpc("get_wheel_daily_status"),
         supabase.rpc("get_wheel_daily_status")
       ]);
       if (qRes.error) throw qRes.error;
@@ -1068,10 +1067,6 @@ function App() {
   const wheelSegments = getWheelSegments(wheelEvent?.prize_slices || []);
   const ownWheelSpins = wheelSpins.filter((spin) => spin.user_id === session.user.id);
   const wheelSpinsUsed = ownWheelSpins.length;
-  const wheelFreeUsed = Number(wheelDailyStatus?.free_spins_used || 0);
-  const wheelFreeRemaining = Number(wheelDailyStatus?.free_spins_remaining ?? 5);
-  const wheelExtraRemaining = Number(wheelDailyStatus?.extra_spins_available || 0);
-  const wheelSpinsRemaining = wheelFreeRemaining + wheelExtraRemaining;
   const wheelFreeUsed = Number(wheelDailyStatus?.free_spins_used || 0);
   const wheelFreeRemaining = Number(wheelDailyStatus?.free_spins_remaining ?? 5);
   const wheelExtraRemaining = Number(wheelDailyStatus?.extra_spins_available || 0);
