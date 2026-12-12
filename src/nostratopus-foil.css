@@ -1219,6 +1219,10 @@ input[type="radio"],input[type="checkbox"] { accent-color:#d65a99; }
   .christmas-wheel-page .wheel-play-panel > p:not(.section-kicker) {
     display: none;
   }
+  .christmas-wheel-page .wheel-play-panel > .wheel-daily-extra {
+    display: block;
+    margin: 0;
+  }
   .christmas-wheel-page .wheel-attempts {
     gap: 4px;
     padding: 0;
@@ -1299,7 +1303,7 @@ input[type="radio"],input[type="checkbox"] { accent-color:#d65a99; }
     font-size: .51rem;
   }
   .christmas-wheel-page .wheel-result-card,
-  .christmas-wheel-page .wheel-gift-choice:not(.wheel-gift-details .wheel-gift-choice) {
+  .christmas-wheel-page .wheel-play-panel > .wheel-gift-choice {
     padding: 9px;
   }
   .christmas-wheel-page .wheel-prize-guide,
