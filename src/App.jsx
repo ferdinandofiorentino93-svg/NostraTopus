@@ -1565,8 +1565,6 @@ function App() {
                       </button>
                       <small>Hai donato {Number(wheelDailyStatus?.points_given_today || 0)} / 10 punti oggi.</small>
                     </div>
-                    {pendingWheelGift && (
-                      )}
                     {displayedWheelSpin && (
                       <div className="wheel-result-card">
                         <small>ULTIMO RISULTATO · GIRO {displayedWheelSpin.spin_number}</small>
