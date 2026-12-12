@@ -105,7 +105,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
       if (error) throw error;
       setGame(null);
       setFeedback(null);
-      setResult(data || null);
+      setResult(data ? { ...data, scoring_mode: game.scoring_mode || "standard" } : null);
       await refreshLobby(false);
       if (game.run_mode === "solo" || game.mode === "solo" || Number(data?.prize_points || 0) > 0) {
         await onWalletUpdate?.();
@@ -143,9 +143,18 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
   const progress = game
     ? Math.min(100, (Number(game.answered_count || 0) / (game.questions?.length || 100)) * 100)
     : 0;
+  const topicExtraRunsUsed = Number(chosenTopic?.post_40_solo_runs_used || 0);
+  const topicExtraRunsRemaining = chosenTopic?.over_40_unlocked
+    ? Number(chosenTopic?.post_40_solo_runs_remaining || 0)
+    : null;
+  const topicSoloLocked = Boolean(chosenTopic?.post_40_solo_runs_exhausted);
 
   async function startGame() {
     if (!selectedTopic || busy || game) return;
+    if (mode === "solo" && chosenTopic?.post_40_solo_runs_exhausted) {
+      setNotice("Hai superato i 40 punti in questo argomento e hai già utilizzato le 3 prove individuali aggiuntive disponibili.");
+      return;
+    }
     if (mode === "solo" && Number(lobby.daily_solo_runs || 0) >= Number(lobby.daily_solo_limit || 3)) {
       setNotice("Hai già utilizzato le 3 prove personali disponibili per oggi. Torna domani per giocare ancora.");
       return;
@@ -338,9 +347,10 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
           {!game && (
             <>
               <div className="challenge-rules">
-                <div><strong>+2</strong><span>Risposta corretta</span></div>
-                <div><strong>−1</strong><span>Risposta errata</span></div>
+                <div><strong>+2</strong><span>Risposta corretta nelle prove standard</span></div>
+                <div><strong>−1</strong><span>Risposta errata nelle prove standard</span></div>
                 <div><strong>30 pt</strong><span>Una sola sfida premiata al giorno tra gli stessi Topoloni</span></div>
+                <div><strong>40+</strong><span>Dopo una prova oltre 40 punti: altre 3 prove su quell'argomento, con +1 e −2</span></div>
               </div>
 
               <div className="challenge-mode-grid">
@@ -348,7 +358,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                   <span className="challenge-mode-icon">◈</span>
                   <strong>Sfida te stesso</strong>
                   <span>90 secondi per rispondere a più domande possibili. Ogni risposta corretta vale 2 punti, ogni errore ne costa 1.</span>
-                  <small>{soloRunsToday >= soloRunsLimit ? "Limite giornaliero raggiunto" : mode === "solo" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                  <small>{soloRunsToday >= soloRunsLimit ? "Limite giornaliero raggiunto" : mode === "solo" && topicSoloLocked ? "Prove esaurite per questo argomento" : mode === "solo" ? "Modalità selezionata" : "Seleziona modalità"}</small>
                 </button>
                 <button type="button" className={mode === "duel" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("duel")}>
                   <span className="challenge-mode-icon">⚔</span>
@@ -372,6 +382,15 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                     ))}
                   </select>
                   {chosenTopic && <p className="challenge-topic-description">{chosenTopic.description}</p>}
+                  {chosenTopic && (
+                    <p className="challenge-topic-description">
+                      {chosenTopic.over_40_unlocked
+                        ? topicSoloLocked
+                          ? "Hai superato i 40 punti in questo argomento e hai esaurito le 3 prove individuali aggiuntive: non puoi più giocare in solitaria su questo argomento."
+                          : `Hai superato i 40 punti: ti restano ${topicExtraRunsRemaining} prove individuali su questo argomento (usate ${topicExtraRunsUsed}/3). In queste prove ottieni +1 per risposta corretta e perdi 2 punti per risposta errata.`
+                        : "Quando concludi una prova individuale con più di 40 punti, sblocchi altre 3 prove su questo argomento. In quelle prove ottieni +1 per risposta corretta e perdi 2 punti per risposta errata."}
+                    </p>
+                  )}
                 </div>
                 {mode === "duel" && (
                   <div>
@@ -389,8 +408,14 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                     )}
                   </div>
                 )}
-                <button type="button" className="primary challenge-start-button" onClick={startGame} disabled={busy || !selectedTopic || (mode === "solo" && soloRunsToday >= soloRunsLimit) || (mode === "duel" && !selectedOpponent)}>
-                  {busy ? "Preparazione…" : mode === "solo" ? "Inizia la prova" : "Inizia e lancia la Sfida"}
+                <button type="button" className="primary challenge-start-button" onClick={startGame} disabled={busy || !selectedTopic || (mode === "solo" && (soloRunsToday >= soloRunsLimit || topicSoloLocked)) || (mode === "duel" && !selectedOpponent)}>
+                  {busy
+                    ? "Preparazione…"
+                    : mode === "solo" && topicSoloLocked
+                      ? "Prove individuali esaurite"
+                      : mode === "solo"
+                        ? "Inizia la prova"
+                        : "Inizia e lancia la Sfida"}
                 </button>
               </div>
             </>
@@ -402,6 +427,11 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                 <div>
                   <p className="section-kicker">{game.mode === "solo" ? "SFIDA PERSONALE" : game.run_mode === "duel_opponent" ? "SFIDA RICEVUTA" : "LA TUA SFIDA"}</p>
                   <h3>{game.topic_title}</h3>
+                  {game.mode === "solo" && game.scoring_mode === "post_40" && (
+                    <p className="challenge-topic-description">
+                      PROVA DOPO I 40 PUNTI · +1 RISPOSTA CORRETTA · −2 RISPOSTA ERRATA
+                    </p>
+                  )}
                   {game.mode !== "solo" && (
                     <p className="challenge-topic-description">
                       {Number(game.prize_points || 0) > 0
@@ -425,7 +455,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
               {feedback ? (
                 <div className={feedback.is_correct ? "challenge-feedback correct" : "challenge-feedback wrong"}>
                   <p className="section-kicker">{feedback.is_correct ? "RISPOSTA CORRETTA" : "RISPOSTA ERRATA"}</p>
-                  <h3>{feedback.is_correct ? "+2 punti" : "−1 punto"}</h3>
+                  <h3>{formatScore(feedback.points_delta)} {Math.abs(Number(feedback.points_delta)) === 1 ? "punto" : "punti"}</h3>
                   <p className="challenge-feedback-question">{feedback.prompt}</p>
                   <p>Risposta corretta: <strong>{feedback.options[feedback.correct_index]}</strong></p>
                   {feedback.explanation && <p className="challenge-explanation">{feedback.explanation}</p>}
@@ -468,6 +498,9 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
               <h3>{result.status === "waiting" ? "Sfida inviata!" : result.status === "tie" ? "È un pareggio" : result.winner_user_id === myId ? "Hai vinto!" : result.winner_user_id ? "La sfida è persa" : "Prova conclusa"}</h3>
               <div className="challenge-result-score">{formatScore(result.score)}</div>
               <p>{result.correct_count || 0} risposte corrette · {result.wrong_count || 0} errate · {result.answered_count || 0} risposte date</p>
+              {result.mode === "solo" && result.scoring_mode === "post_40" && (
+                <p>Hai giocato con la regola successiva ai 40 punti: +1 per ogni risposta corretta e −2 per ogni risposta errata.</p>
+              )}
               {result.mode === "solo" && (
                 <p className="challenge-result-reward">
                   Variazione del portafoglio: <strong>{formatScore(result.wallet_delta)} punti</strong>
