@@ -76,3 +76,10 @@
 .personal-catalog-card-slot.rarity-forbidden .personal-catalog-empty-art{background:radial-gradient(circle at 50% 45%,rgba(220,58,197,.2),transparent 54%),linear-gradient(140deg,#1c1028,#090b1a);color:rgba(255,146,238,.78);animation:forbiddenSlotPulse 3.8s ease-in-out infinite alternate}
 @keyframes forbiddenSlotPulse{from{box-shadow:inset 0 0 8px rgba(196,51,196,.08)}to{box-shadow:inset 0 0 34px rgba(226,66,214,.42),0 0 18px rgba(225,66,214,.16)}}
 @media(prefers-reduced-motion:reduce){.personal-catalog-card-slot.rarity-forbidden .personal-catalog-empty-art{animation:none}}
+
+.personal-catalog-forbidden{margin-top:22px;padding:18px;border:1px solid rgba(240,107,220,.4);border-radius:16px;background:radial-gradient(circle at 50% 0%,rgba(240,107,220,.13),transparent 65%),rgba(12,9,24,.7)}
+.personal-catalog-forbidden h3{color:#f7c7f1}
+.personal-catalog-forbidden .personal-catalog-special-card{max-width:210px;border-color:rgba(240,107,220,.55);box-shadow:0 0 28px rgba(240,107,220,.12)}
+.personal-catalog-forbidden .personal-catalog-special-art{position:relative;background:radial-gradient(circle,#34103b,#080711 72%);color:#f7b7ef;text-shadow:0 0 18px #ee5cdd}
+.personal-catalog-forbidden .personal-catalog-special-art b{position:absolute;right:9px;bottom:8px;font-size:.7rem;letter-spacing:.1em}
+.personal-catalog-forbidden .personal-catalog-special-card>span{color:#f3a5e8}

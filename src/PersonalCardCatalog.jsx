@@ -17,6 +17,8 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const positionsToLoad=Math.max(0,TOTAL-nums.filter(c=>c.storage_path&&c.storage_path.trim()).length);
  const burnable=unlocked?cards.filter(c=>REWARD[c.rarity_key]).map(c=>({...c,dups:Math.max(0,(owned.get(c.id)||0)-1),reward:REWARD[c.rarity_key]})).filter(c=>c.dups>0):[];
  const specials=cards.filter(c=>c.rarity_key==="indegna"&&c.public_number==null);
+ const forbidden=cards.find(c=>c.rarity_key==="forbidden"&&Number(c.public_number)===91)||null;
+ const forbiddenOwned=unlocked&&forbidden?(owned.get(forbidden.id)||0):0;
  async function burn(c){const n=Number(qty[c.id]??c.dups);if(busy||!Number.isInteger(n)||n<1||n>c.dups){setError("Quantità doppioni non valida.");return;}setBusy(true);setError("");setNotice("");try{const{data,error:e}=await supabase.rpc("burn_collectible_duplicates",{p_card_id:c.id,p_quantity:n});if(e)throw e;setCopies(old=>old.map(x=>x.card_id===c.id?{...x,quantity:Number(data.remaining_quantity)}:x));setQty(old=>({...old,[c.id]:Math.max(1,Number(data.remaining_quantity)-1)}));setNotice(`Convertiti ${n} doppion${n===1?"e":"i"} di ${c.name}: +${data.aura_earned} Punti Aura.`);onWalletUpdate?.();}catch(e){setError(e.message||"Conversione non riuscita.");}finally{setBusy(false);}}
  return <section className="dashboard-section personal-card-catalog">
  <div className="section-title-row personal-card-catalog-heading"><div><p className="section-kicker">BEFORE THE K.O. · ALBUM PERSONALE</p><h2>Il mio catalogo</h2><p className="section-hint">Novanta posizioni numerate e versioni speciali.</p></div><button className="personal-catalog-refresh" onClick={load} disabled={loading||busy}>{loading?"Aggiornamento…":"Aggiorna catalogo"}</button></div>
