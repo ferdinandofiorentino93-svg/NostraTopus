@@ -3794,3 +3794,141 @@ footer.dashboard-footer span { color: #c2a575; }
     font-size: 1rem;
   }
 }
+
+
+/* Admin settlement: predictions and betting outcomes. */
+.admin-settlement-list {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0 16px;
+}
+.admin-settlement-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  background: rgba(15,10,25,.48);
+  border-color: rgba(202,174,116,.22);
+}
+.admin-settlement-meta {
+  display: grid;
+  gap: 5px;
+}
+.admin-settlement-meta strong {
+  color: #f0dfc0;
+  line-height: 1.35;
+}
+.admin-settlement-meta span {
+  color: #ad9db6;
+  font-size: .75rem;
+}
+.admin-settlement-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.admin-settlement-field p {
+  margin: 0;
+}
+.admin-settlement-answers {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.admin-settlement-answer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(202,174,116,.13);
+  border-radius: 9px;
+  background: rgba(255,255,255,.025);
+}
+.admin-settlement-answer > strong,
+.admin-open-answer-copy strong {
+  flex: 0 0 auto;
+  color: #ead9b9;
+  font-size: .78rem;
+}
+.admin-settlement-answer > span,
+.admin-open-answer-copy > span {
+  min-width: 0;
+  color: #d3c7d9;
+  font-size: .78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.admin-settlement-answer > small {
+  flex: 0 0 auto;
+  color: #d4b87b;
+  font-size: .7rem;
+}
+.admin-open-answer {
+  align-items: center;
+}
+.admin-open-answer-copy,
+.admin-bet-winner-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.admin-answer-score {
+  display: grid;
+  flex: 0 0 82px;
+  gap: 4px;
+  color: #cbb98e;
+  font-size: .68rem;
+}
+.admin-answer-score input {
+  width: 82px;
+  min-width: 0;
+  padding: 8px;
+}
+.admin-settlement-submit {
+  width: 100%;
+}
+.admin-settlement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.admin-settlement-actions > button {
+  flex: 1 1 180px;
+}
+.admin-settlement-answer.is-voided {
+  opacity: .48;
+  text-decoration: line-through;
+}
+.admin-bet-winner {
+  align-items: center;
+  justify-content: flex-start;
+  cursor: pointer;
+}
+.admin-bet-winner > input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+}
+.admin-bet-winner-copy small {
+  color: #d4b87b;
+  font-size: .68rem;
+}
+@media (max-width: 600px) {
+  .admin-settlement-answer {
+    gap: 8px;
+  }
+  .admin-open-answer {
+    align-items: flex-start;
+  }
+  .admin-answer-score {
+    flex-basis: 70px;
+  }
+  .admin-answer-score input {
+    width: 70px;
+  }
+  .admin-settlement-actions {
+    display: grid;
+  }
+}
