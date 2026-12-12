@@ -297,6 +297,7 @@ function App() {
         supabase.from("completed_prediction_archive").select("*").order("context").order("question_title").order("username"),
         supabase.from("wheel_events").select("*").eq("status", "active").maybeSingle(),
         supabase.from("profiles").select("id,username").order("username"),
+        supabase.rpc("get_wheel_daily_status"),
         supabase.rpc("get_wheel_daily_status")
       ]);
       if (qRes.error) throw qRes.error;
@@ -315,6 +316,7 @@ function App() {
       if (wheelEventRes.error) throw wheelEventRes.error;
       if (wheelPlayersRes.error) throw wheelPlayersRes.error;
       if (wheelStatusRes.error) throw wheelStatusRes.error;
+      if (wheelStatusRes.error) throw wheelStatusRes.error;
       setNotifications(notificationsRes.data || []);
       setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
       setQuestions(qRes.data || []);
@@ -330,6 +332,7 @@ function App() {
       setSmarmellataTargets(smarmellataTargetsRes.data || []);
       setWheelEvent(wheelEventRes.data || null);
       setWheelPlayers(wheelPlayersRes.data || []);
+      setWheelDailyStatus(wheelStatusRes.data || null);
       setWheelDailyStatus(wheelStatusRes.data || null);
 
       if (wheelEventRes.data?.id) {
@@ -974,6 +977,23 @@ function App() {
     }
   }
 
+  async function giftWheelPoint() {
+    if (!wheelGiftRecipient || wheelGiftBusy || wheelBusy) return;
+    setWheelGiftBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("gift_wheel_point", { p_recipient_user_id: wheelGiftRecipient });
+      if (error) throw error;
+      setNotice(data?.message || "Punto donato: un giro extra è stato aggiunto.");
+      setWheelGiftRecipient("");
+      await loadData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile donare il punto.");
+    } finally {
+      setWheelGiftBusy(false);
+    }
+  }
+
   async function completeWheelGift(spin) {
     if (!wheelGiftRecipient) {
       setNotice("Scegli il Topolone a cui regalare lo strumentopolo.");
@@ -1067,6 +1087,10 @@ function App() {
   const wheelSegments = getWheelSegments(wheelEvent?.prize_slices || []);
   const ownWheelSpins = wheelSpins.filter((spin) => spin.user_id === session.user.id);
   const wheelSpinsUsed = ownWheelSpins.length;
+  const wheelFreeUsed = Number(wheelDailyStatus?.free_spins_used || 0);
+  const wheelFreeRemaining = Number(wheelDailyStatus?.free_spins_remaining ?? 5);
+  const wheelExtraRemaining = Number(wheelDailyStatus?.extra_spins_available || 0);
+  const wheelSpinsRemaining = wheelFreeRemaining + wheelExtraRemaining;
   const wheelFreeUsed = Number(wheelDailyStatus?.free_spins_used || 0);
   const wheelFreeRemaining = Number(wheelDailyStatus?.free_spins_remaining ?? 5);
   const wheelExtraRemaining = Number(wheelDailyStatus?.extra_spins_available || 0);
@@ -1550,21 +1574,6 @@ function App() {
                       onClick={spinWheel}>
                       {wheelSpinning ? "La ruota sta girando…" : wheelBusy ? "Un momento…" : wheelSpinsRemaining <= 0 ? "GIRI DI OGGI TERMINATI" : "GIRA LA RUOTA ✦"}
                     </button>
-                    <div className="wheel-gift-choice">
-                      <p className="section-kicker">REGALA UN GIRO</p>
-                      <h4>Un punto, un giro in più</h4>
-                      <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
-                      <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
-                        <option value="">Scegli a chi donare 1 punto…</option>
-                        {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
-                          <option value={player.id} key={player.id}>{player.username}</option>
-                        ))}
-                      </select>
-                      <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1 || Number(wheelDailyStatus?.points_given_today || 0) >= 10} onClick={giftWheelPoint}>
-                        {wheelGiftBusy ? "Invio in corso…" : "Dona 1 punto · regala un giro"}
-                      </button>
-                      <small>Hai donato {Number(wheelDailyStatus?.points_given_today || 0)} / 10 punti oggi.</small>
-                    </div>
                     <div className="wheel-gift-choice">
                       <p className="section-kicker">REGALA UN GIRO</p>
                       <h4>Un punto, un giro in più</h4>
