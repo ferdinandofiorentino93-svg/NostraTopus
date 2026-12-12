@@ -117,6 +117,14 @@ function App() {
   const [bonusForm, setBonusForm] = useState({ user_id: "", points: 1, note: "" });
   const [bettingQuestions, setBettingQuestions] = useState([]);
   const [betEntries, setBetEntries] = useState([]);
+  const [adminReviewData, setAdminReviewData] = useState({
+    questions: [], answers: [], solutions: [], bets: [], entries: []
+  });
+  const [adminReviewLoading, setAdminReviewLoading] = useState(false);
+  const [adminReviewBusy, setAdminReviewBusy] = useState(false);
+  const [adminPredictionResults, setAdminPredictionResults] = useState({});
+  const [adminPredictionPoints, setAdminPredictionPoints] = useState({});
+  const [adminBetDrafts, setAdminBetDrafts] = useState({});
   const [betWalletBalance, setBetWalletBalance] = useState(0);
   const [betTransactions, setBetTransactions] = useState([]);
   const [betDrafts, setBetDrafts] = useState({});
@@ -401,6 +409,53 @@ function App() {
     }
   }
 
+  async function loadAdminSettlementData(quiet = false) {
+    if (profile?.role !== "admin" || !session?.user?.id) return;
+    if (!quiet) setAdminReviewLoading(true);
+    try {
+      const [questionsRes, answersRes, solutionsRes, betsRes, entriesRes] = await Promise.all([
+        supabase.from("questions")
+          .select("id,title,description,question_type,options,points_correct,published,closes_at,created_at")
+          .eq("published", true)
+          .order("created_at", { ascending: false }),
+        supabase.from("answers")
+          .select("id,question_id,user_id,answer_choice,answer_text,awarded_points,graded_at,submitted_at")
+          .is("graded_at", null)
+          .order("submitted_at", { ascending: true }),
+        supabase.from("question_solutions").select("question_id,correct_answer"),
+        supabase.from("betting_questions")
+          .select("id,title,description,question_type,options,closes_at,status,created_at")
+          .eq("status", "open")
+          .order("created_at", { ascending: false }),
+        supabase.from("betting_entries")
+          .select("id,bet_id,user_id,answer_choice,answer_text,stake,is_winner,voided,payout,submitted_at,reward_multiplier")
+          .order("submitted_at", { ascending: true })
+      ]);
+
+      for (const result of [questionsRes, answersRes, solutionsRes, betsRes, entriesRes]) {
+        if (result.error) throw result.error;
+      }
+
+      setAdminReviewData({
+        questions: questionsRes.data || [],
+        answers: answersRes.data || [],
+        solutions: solutionsRes.data || [],
+        bets: betsRes.data || [],
+        entries: entriesRes.data || []
+      });
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare le previsioni e le scommesse da chiudere.");
+    } finally {
+      if (!quiet) setAdminReviewLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (tab !== "admin" || profile?.role !== "admin") return;
+    loadAdminSettlementData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, profile?.role, session?.user?.id]);
+
   useEffect(() => {
     if (tab !== "store" || !session?.user?.id) return undefined;
 
@@ -660,6 +715,151 @@ function App() {
       setNotice(error.message || "Non è stato possibile creare la domanda.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function closeAdminPrediction(question) {
+    const correctAnswer = String(adminPredictionResults[question.id] || "").trim();
+    if (!correctAnswer) {
+      setNotice("Inserisci o seleziona il risultato corretto prima di chiudere la previsione.");
+      return;
+    }
+
+    const pendingAnswers = adminReviewData.answers.filter((answer) => answer.question_id === question.id);
+    let awards = [];
+    if (question.question_type === "open") {
+      const invalidScore = pendingAnswers.find((answer) => {
+        const value = adminPredictionPoints[answer.id] ?? "0";
+        return !Number.isInteger(Number(value)) || String(value).trim() === "";
+      });
+      if (invalidScore) {
+        setNotice("Inserisci un punteggio intero per ogni risposta.");
+        return;
+      }
+      awards = pendingAnswers.map((answer) => ({
+        answer_id: answer.id,
+        points: Number(adminPredictionPoints[answer.id] ?? 0)
+      }));
+    }
+
+    const confirmation = question.question_type === "choice"
+      ? "Confermare l'esito "" + correctAnswer + ""? I punti previsti saranno assegnati automaticamente a tutte le risposte."
+      : "Chiudere questa previsione e assegnare i punteggi manuali a tutte le risposte?";
+    if (!window.confirm(confirmation)) return;
+
+    setAdminReviewBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("admin_close_prediction", {
+        p_question_id: question.id,
+        p_correct_answer: correctAnswer,
+        p_awards: awards
+      });
+      if (error) throw error;
+
+      setNotice("Previsione chiusa. Corrette " + Number(data?.graded_answers || 0) + " risposte; classifica e archivio aggiornati.");
+      setAdminPredictionResults((current) => {
+        const next = { ...current };
+        delete next[question.id];
+        return next;
+      });
+      setAdminPredictionPoints((current) => {
+        const next = { ...current };
+        pendingAnswers.forEach((answer) => delete next[answer.id]);
+        return next;
+      });
+      await loadData(true);
+      await loadAdminSettlementData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile chiudere la previsione.");
+    } finally {
+      setAdminReviewBusy(false);
+    }
+  }
+
+  async function settleAdminBet(bet) {
+    const draft = adminBetDrafts[bet.id] || {};
+    const entries = adminReviewData.entries.filter((entry) => entry.bet_id === bet.id && !entry.voided);
+    let winningOption = null;
+    let winningEntryIds = null;
+
+    if (bet.question_type === "choice") {
+      winningOption = String(draft.option || "");
+      if (!winningOption) {
+        setNotice("Seleziona l'esito vincente della scommessa.");
+        return;
+      }
+      const matchingEntries = entries.filter((entry) => entry.answer_choice === winningOption);
+      if (matchingEntries.length === 0) {
+        setNotice("Nessuna puntata attiva ha scelto questo esito. Se non esistono vincitori, annulla e rimborsa.");
+        return;
+      }
+    } else {
+      winningEntryIds = Array.isArray(draft.winnerIds) ? draft.winnerIds.filter((id) =>
+        entries.some((entry) => entry.id === id)
+      ) : [];
+      if (winningEntryIds.length === 0) {
+        setNotice("Seleziona almeno una puntata vincente.");
+        return;
+      }
+    }
+
+    const winnerCount = bet.question_type === "choice"
+      ? entries.filter((entry) => entry.answer_choice === winningOption).length
+      : winningEntryIds.length;
+    if (!window.confirm(
+      "Chiudere "" + bet.title + "" con " + winnerCount +
+      " puntate vincenti? Il sistema calcolerà automaticamente vincite, montepremi e moltiplicatore di attesa."
+    )) return;
+
+    setAdminReviewBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("admin_resolve_bet", {
+        p_bet_id: bet.id,
+        p_winning_option: winningOption,
+        p_winning_entry_ids: winningEntryIds
+      });
+      if (error) throw error;
+
+      setNotice("Scommessa chiusa e vincite accreditate. Portafogli e classifica sono stati aggiornati.");
+      setAdminBetDrafts((current) => {
+        const next = { ...current };
+        delete next[bet.id];
+        return next;
+      });
+      await loadData(true);
+      await loadAdminSettlementData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile chiudere la scommessa.");
+    } finally {
+      setAdminReviewBusy(false);
+    }
+  }
+
+  async function cancelAdminBet(bet) {
+    if (!window.confirm(
+      "Annullare "" + bet.title + ""? Tutte le puntate ancora attive saranno rimborsate ai rispettivi giocatori."
+    )) return;
+
+    setAdminReviewBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("cancel_bet", { p_bet_id: bet.id });
+      if (error) throw error;
+
+      setNotice("Scommessa annullata: le puntate attive sono state rimborsate.");
+      setAdminBetDrafts((current) => {
+        const next = { ...current };
+        delete next[bet.id];
+        return next;
+      });
+      await loadData(true);
+      await loadAdminSettlementData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile annullare la scommessa.");
+    } finally {
+      setAdminReviewBusy(false);
     }
   }
 
@@ -1021,6 +1221,16 @@ function App() {
   const displayedWheelSpin = wheelLastSpin || ownWheelSpins[ownWheelSpins.length - 1] || null;
   const activeAbilityAlert = notifications.find((item) =>
     item.notification_type === "ability_attack" && !item.read_at
+  );
+  const solvedPredictionIds = new Set(adminReviewData.solutions.map((item) => item.question_id));
+  const adminPendingPredictions = adminReviewData.questions
+    .filter((question) => question.published && !solvedPredictionIds.has(question.id))
+    .map((question) => ({
+      ...question,
+      pendingAnswers: adminReviewData.answers.filter((answer) => answer.question_id === question.id)
+    }));
+  const adminPendingAnswerCount = adminPendingPredictions.reduce(
+    (total, question) => total + question.pendingAnswers.length, 0
   );
 
   function renderLeaderboard() {
@@ -2077,6 +2287,251 @@ function App() {
 
         {!loading && tab === "admin" && profile?.role === "admin" && (
           <section className="admin-layout">
+            <details className="panel admin-fold admin-fold-wide">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">CORREZIONE PREVISIONI · {adminPendingPredictions.length}</span>
+                  <strong>Assegna i punti e chiudi le previsioni</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <p className="muted">
+                  Le risposte a scelta multipla vengono corrette automaticamente usando i punti previsti dalla domanda.
+                  Per le risposte libere puoi assegnare un punteggio intero, anche negativo, a ogni partecipante.
+                  La chiusura registra il risultato e aggiorna classifica e archivio.
+                </p>
+                {adminReviewLoading ? (
+                  <div className="loading-panel">Caricamento delle previsioni da correggere…</div>
+                ) : adminPendingPredictions.length === 0 ? (
+                  <div className="empty-state"><strong>Nessuna previsione da correggere.</strong><p>Tutte le previsioni pubblicate risultano già chiuse.</p></div>
+                ) : (
+                  <div className="admin-settlement-list">
+                    {adminPendingPredictions.map((question) => (
+                      <article className="review-card admin-settlement-card" key={question.id}>
+                        <div className="review-meta admin-settlement-meta">
+                          <strong>{question.title}</strong>
+                          <span>{question.question_type === "choice" ? "Scelta multipla" : "Risposta libera"} · {question.pendingAnswers.length} risposte da correggere</span>
+                          <span>{question.closes_at ? "Scadenza: " + formatDate(question.closes_at) : "Senza scadenza programmata"}</span>
+                        </div>
+
+                        {question.question_type === "choice" ? (
+                          <>
+                            <div className="admin-settlement-field">
+                              <label>Risultato corretto
+                                <select
+                                  value={adminPredictionResults[question.id] || ""}
+                                  disabled={adminReviewBusy}
+                                  onChange={(event) => setAdminPredictionResults((current) => ({
+                                    ...current,
+                                    [question.id]: event.target.value
+                                  }))}
+                                >
+                                  <option value="">Seleziona l'opzione vincente…</option>
+                                  {(question.options || []).map((option) => (
+                                    <option key={option} value={option}>{option}</option>
+                                  ))}
+                                </select>
+                              </label>
+                              <p className="muted">Ogni risposta esatta riceverà {question.points_correct} punti; le altre riceveranno 0.</p>
+                            </div>
+                            <div className="admin-settlement-answers">
+                              {question.pendingAnswers.length > 0 ? question.pendingAnswers.map((answer) => (
+                                <div className="admin-settlement-answer" key={answer.id}>
+                                  <strong>{profiles.find((person) => person.id === answer.user_id)?.username || "Topolone"}</strong>
+                                  <span>{answer.answer_choice || "Nessuna risposta"}</span>
+                                </div>
+                              )) : <p className="muted">Nessun giocatore ha ancora risposto.</p>}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="admin-settlement-field">
+                              <label>Risultato ufficiale / risposta corretta
+                                <input
+                                  value={adminPredictionResults[question.id] || ""}
+                                  disabled={adminReviewBusy}
+                                  onChange={(event) => setAdminPredictionResults((current) => ({
+                                    ...current,
+                                    [question.id]: event.target.value
+                                  }))}
+                                  placeholder="Es. 2 a 1 per la Roma"
+                                />
+                              </label>
+                              <p className="muted">Assegna i punti manualmente a ogni risposta. Puoi usare valori positivi, zero o negativi.</p>
+                            </div>
+                            {question.pendingAnswers.length > 0 ? (
+                              <div className="admin-settlement-answers">
+                                {question.pendingAnswers.map((answer) => (
+                                  <div className="admin-settlement-answer admin-open-answer" key={answer.id}>
+                                    <div className="admin-open-answer-copy">
+                                      <strong>{profiles.find((person) => person.id === answer.user_id)?.username || "Topolone"}</strong>
+                                      <span>{answer.answer_text || "Risposta vuota"}</span>
+                                    </div>
+                                    <label className="admin-answer-score">
+                                      <span>Punti</span>
+                                      <input
+                                        type="number"
+                                        step="1"
+                                        value={adminPredictionPoints[answer.id] ?? "0"}
+                                        disabled={adminReviewBusy}
+                                        onChange={(event) => setAdminPredictionPoints((current) => ({
+                                          ...current,
+                                          [answer.id]: event.target.value
+                                        }))}
+                                      />
+                                    </label>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : <p className="muted">Nessun giocatore ha ancora risposto: puoi comunque registrare il risultato ufficiale e chiudere la previsione.</p>}
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          className="primary admin-settlement-submit"
+                          disabled={adminReviewBusy || !String(adminPredictionResults[question.id] || "").trim()}
+                          onClick={() => closeAdminPrediction(question)}
+                        >
+                          {adminReviewBusy ? "Salvataggio…" : "Assegna i punti e chiudi la previsione"}
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+                <button type="button" className="ghost refresh-button" disabled={adminReviewLoading || adminReviewBusy} onClick={() => loadAdminSettlementData()}>
+                  ↻ Aggiorna previsioni
+                </button>
+              </div>
+            </details>
+
+            <details className="panel admin-fold admin-fold-wide">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">LIQUIDAZIONE SCOMMESSE · {adminReviewData.bets.length}</span>
+                  <strong>Chiudi le scommesse e accredita le vincite</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <p className="muted">
+                  Puoi liquidare anche prima della scadenza impostata. Scegli l'esito vincente; il database calcola automaticamente
+                  il montepremi, la quota di vincita e il moltiplicatore legato al tempo di attesa. Per le scommesse a risposta libera
+                  seleziona una o più puntate vincenti. Se non c'è un vincitore, annulla e rimborsa.
+                </p>
+                {adminReviewLoading ? (
+                  <div className="loading-panel">Caricamento delle scommesse aperte…</div>
+                ) : adminReviewData.bets.length === 0 ? (
+                  <div className="empty-state"><strong>Nessuna scommessa aperta.</strong><p>Non ci sono scommesse da liquidare.</p></div>
+                ) : (
+                  <div className="admin-settlement-list">
+                    {adminReviewData.bets.map((bet) => {
+                      const entries = adminReviewData.entries.filter((entry) => entry.bet_id === bet.id);
+                      const activeEntries = entries.filter((entry) => !entry.voided);
+                      const draft = adminBetDrafts[bet.id] || {};
+                      const selectedWinners = Array.isArray(draft.winnerIds) ? draft.winnerIds : [];
+                      const chosenOptionCount = activeEntries.filter((entry) => entry.answer_choice === draft.option).length;
+                      const canResolve = bet.question_type === "choice"
+                        ? Boolean(draft.option) && chosenOptionCount > 0
+                        : selectedWinners.some((id) => activeEntries.some((entry) => entry.id === id));
+
+                      return (
+                        <article className="review-card admin-settlement-card" key={bet.id}>
+                          <div className="review-meta admin-settlement-meta">
+                            <strong>{bet.title}</strong>
+                            <span>{bet.question_type === "choice" ? "Scommessa a opzioni" : "Scommessa a risposta libera"} · {activeEntries.length} puntate attive</span>
+                            <span>Termine programmato: {formatDate(bet.closes_at)}</span>
+                          </div>
+                          {bet.description && <p>{bet.description}</p>}
+
+                          {bet.question_type === "choice" ? (
+                            <>
+                              <label className="admin-settlement-field">Esito vincente
+                                <select
+                                  value={draft.option || ""}
+                                  disabled={adminReviewBusy}
+                                  onChange={(event) => setAdminBetDrafts((current) => ({
+                                    ...current,
+                                    [bet.id]: { ...current[bet.id], option: event.target.value }
+                                  }))}
+                                >
+                                  <option value="">Seleziona l'esito vincente…</option>
+                                  {(bet.options || []).map((option) => {
+                                    const count = activeEntries.filter((entry) => entry.answer_choice === option).length;
+                                    return <option key={option} value={option}>{option} · {count} puntate</option>;
+                                  })}
+                                </select>
+                              </label>
+                              <div className="admin-settlement-answers">
+                                {entries.length > 0 ? entries.map((entry) => (
+                                  <div className={"admin-settlement-answer" + (entry.voided ? " is-voided" : "")} key={entry.id}>
+                                    <strong>{profiles.find((person) => person.id === entry.user_id)?.username || "Topolone"}</strong>
+                                    <span>{entry.answer_choice || "Nessun esito"}</span>
+                                    <small>{entry.stake} pt{entry.voided ? " · Annullata" : ""}</small>
+                                  </div>
+                                )) : <p className="muted">Nessuna puntata registrata.</p>}
+                              </div>
+                            </>
+                          ) : (
+                            <div className="admin-settlement-answers">
+                              {entries.length > 0 ? entries.map((entry) => {
+                                const selected = selectedWinners.includes(entry.id);
+                                return (
+                                  <label className={"admin-settlement-answer admin-bet-winner" + (entry.voided ? " is-voided" : "")} key={entry.id}>
+                                    <input
+                                      type="checkbox"
+                                      checked={selected}
+                                      disabled={adminReviewBusy || entry.voided}
+                                      onChange={(event) => setAdminBetDrafts((current) => {
+                                        const previous = current[bet.id] || {};
+                                        const previousIds = Array.isArray(previous.winnerIds) ? previous.winnerIds : [];
+                                        const winnerIds = event.target.checked
+                                          ? [...previousIds, entry.id]
+                                          : previousIds.filter((id) => id !== entry.id);
+                                        return { ...current, [bet.id]: { ...previous, winnerIds } };
+                                      })}
+                                    />
+                                    <span className="admin-bet-winner-copy">
+                                      <strong>{profiles.find((person) => person.id === entry.user_id)?.username || "Topolone"}</strong>
+                                      <span>{entry.answer_text || "Risposta vuota"}</span>
+                                      <small>{entry.stake} pt{entry.voided ? " · Annullata" : ""}</small>
+                                    </span>
+                                  </label>
+                                );
+                              }) : <p className="muted">Nessuna puntata registrata.</p>}
+                            </div>
+                          )}
+
+                          <div className="admin-settlement-actions">
+                            <button
+                              type="button"
+                              className="primary"
+                              disabled={adminReviewBusy || !canResolve}
+                              onClick={() => settleAdminBet(bet)}
+                            >
+                              {adminReviewBusy ? "Elaborazione…" : "Chiudi e liquida"}
+                            </button>
+                            <button
+                              type="button"
+                              className="ghost danger"
+                              disabled={adminReviewBusy}
+                              onClick={() => cancelAdminBet(bet)}
+                            >
+                              Annulla e rimborsa
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <button type="button" className="ghost refresh-button" disabled={adminReviewLoading || adminReviewBusy} onClick={() => loadAdminSettlementData()}>
+                  ↻ Aggiorna scommesse
+                </button>
+              </div>
+            </details>
+
             <details className="admin-fold admin-fold-wide">
               <summary className="admin-fold-summary">
                 <span className="admin-fold-heading">
