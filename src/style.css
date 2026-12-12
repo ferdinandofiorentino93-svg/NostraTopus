@@ -1800,6 +1800,51 @@ input:focus, textarea:focus, select:focus {
 }
 .ability-wallet span { color: #b6a8ce; font-size: .64rem; font-weight: 900; letter-spacing: .14em; }
 .ability-wallet strong { color: var(--nt-gold-bright); font-size: 1.3rem; }
+.ability-inflation-panel {
+  display: grid;
+  gap: 8px;
+  margin: -5px 0 18px;
+  padding: 16px 18px;
+  border: 1px solid rgba(214,184,117,.25);
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(38,32,55,.82), rgba(24,28,43,.86));
+}
+.ability-inflation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ability-inflation-heading > div { display: grid; gap: 4px; }
+.ability-inflation-heading span {
+  color: #d7c18e;
+  font-size: .66rem;
+  font-weight: 850;
+  letter-spacing: .12em;
+}
+.ability-inflation-heading small,
+.ability-inflation-panel > small {
+  color: #a9a0b8;
+  font-size: .72rem;
+  line-height: 1.5;
+}
+.ability-inflation-heading > strong {
+  color: var(--nt-gold-bright);
+  font: 700 1.4rem Georgia,serif;
+  white-space: nowrap;
+}
+.ability-inflation-panel p {
+  margin: 0;
+  color: #c1b8cf;
+  font-size: .78rem;
+  line-height: 1.55;
+}
+.ability-base-price {
+  display: block;
+  margin: -7px 0 12px;
+  color: #978ca8;
+  font-size: .7rem;
+}
 .ability-grid, .ability-lab-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
