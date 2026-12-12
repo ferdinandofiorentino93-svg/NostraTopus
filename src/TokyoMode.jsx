@@ -83,6 +83,7 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
     }
 
     let cancelled = false;
+    let invitationWasHandled = false;
     setNotificationRoomLoading(true);
     setNotificationRoom(null);
 
@@ -103,6 +104,7 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
           activeGameIdRef.current = targetGameId;
           setCurrentGame(existingGame);
           setNotice("Sei già nella stanza Tokyo indicata dalla notifica.");
+          invitationWasHandled = true;
           return;
         }
 
@@ -150,6 +152,7 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
         await onWalletUpdate?.();
         if (!cancelled) {
           setNotice("Sei entrato nella stanza Tokyo. La puntata di " + stakeAmount + " Aura è stata versata.");
+          invitationWasHandled = true;
         }
       } catch (error) {
         if (!cancelled) {
@@ -159,7 +162,9 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
         if (!cancelled) {
           setBusy(false);
           setNotificationRoomLoading(false);
-          onInviteHandled?.();
+          // Keep cancelled/full/insufficient-funds previews visible; clear only
+          // after the invite led to the requested room.
+          if (invitationWasHandled) onInviteHandled?.();
         }
       }
     };
