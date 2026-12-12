@@ -75,8 +75,6 @@ begin
 end;
 $function$;
 
-revoke all on function private.track_ability_store_aura_earned() from public, anon, authenticated;
-
 drop trigger if exists track_ability_store_aura_earned on public.leaderboard;
 create trigger track_ability_store_aura_earned
 after insert or update on public.leaderboard
@@ -166,7 +164,6 @@ as $function$
   select private.get_ability_store();
 $function$;
 
-revoke all on function public.get_ability_store() from public, anon;
 grant execute on function public.get_ability_store() to authenticated;
 
 create or replace function private.buy_ability(p_ability_code text)
