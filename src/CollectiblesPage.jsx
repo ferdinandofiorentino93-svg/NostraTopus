@@ -6,7 +6,7 @@ const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
 function hasCompleteCardSet(cards) {
-  const numbered=(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=91);
+  const numbered=(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
   const numbers=new Set(numbered.map(c=>Number(c.public_number)));
   return numbered.length===90&&numbers.size===90&&Array.from({length:90},(_,i)=>numbers.has(i+1)).every(Boolean)&&numbered.every(c=>c.storage_path&&c.storage_path.trim());
 }
@@ -18,7 +18,7 @@ const RARITIES = [
   { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
   { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
   { id:"omega",name:"Omega",rate:0.25,color:"#f4dfa0",description:"Una carta rarissima: 0,25%, una possibilità su 400 per estrazione." },
-  { id:"forbidden",name:"Forbidden",rate:0.01,color:"#f06bdc",description:"La carta fuori dal catalogo: 0,001%, una possibilità su 10.000 per estrazione." }
+  { id:"forbidden",name:"Forbidden",rate:0.01,color:"#f06bdc",description:"La carta fuori dal catalogo: 0,01%, una possibilità su 10.000 per estrazione." }
 ];
 
 function cardEditionLabel(card) {
