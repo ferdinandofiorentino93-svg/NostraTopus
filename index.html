@@ -3,22 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#080611" />
+    <meta name="theme-color" content="#1a1025" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="NostraTopus" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="%BASE_URL%icon.svg" />
-    <link rel="apple-touch-icon" href="%BASE_URL%icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%nostratopus-icon-2026.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="%BASE_URL%nostratopus-icon-2026.png" />
     <meta name="description" content="NostraTopus — misura la tua aura, sfida i topoloni." />
     <title>NostraTopus · Misura la tua aura</title>
     <style>
       html,body { margin:0; min-height:100%; background:#0b1114; color:#eee7d8; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
       #boot-splash { min-height:100dvh; display:grid; place-items:center; padding:24px; box-sizing:border-box; text-align:center; }
       #boot-splash-card { width:min(100%,360px); padding:28px 22px; border:1px solid rgba(185,154,105,.28); background:linear-gradient(145deg,rgba(29,45,45,.96),rgba(15,26,28,.98)); }
-      #boot-splash-mark { display:grid; place-items:center; width:58px; height:58px; margin:0 auto 18px; border:1px solid rgba(185,154,105,.6); border-radius:50%; color:#d4bc8d; font:32px Georgia,serif; }
+      #boot-splash-mark { display:grid; place-items:center; width:58px; height:58px; margin:0 auto 18px; overflow:hidden; border:1px solid rgba(185,154,105,.6); border-radius:14px; background:#1a1025; box-shadow:0 6px 20px rgba(0,0,0,.24); }
+      #boot-splash-mark img { display:block; width:100%; height:100%; object-fit:cover; }
       #boot-splash h1 { margin:0 0 8px; font:500 30px Georgia,serif; }
       #boot-splash p { color:#aab4aa; font-size:14px; line-height:1.55; }
       #boot-splash small { color:#89978e; font-size:11px; }
@@ -31,7 +32,7 @@
     <div id="root">
       <main id="boot-splash">
         <section id="boot-splash-card">
-          <div id="boot-splash-mark" aria-hidden="true">☾</div>
+          <div id="boot-splash-mark" aria-hidden="true"><img src="%BASE_URL%nostratopus-icon-2026.png" alt="" /></div>
           <h1>NostraTopus</h1>
           <p id="boot-splash-status">Il circolo si sta preparando…</p>
           <small>Attendi il caricamento dell'interfaccia.</small>
