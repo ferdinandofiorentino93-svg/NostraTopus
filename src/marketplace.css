@@ -138,3 +138,5 @@
   .market-auction-price { grid-template-columns:1fr 1fr; }
   .market-progress-count { align-self:flex-start; }
 }
+
+.market-rarity.rarity-forbidden{color:#ff91e8;text-shadow:0 0 9px rgba(240,107,220,.25)}
