@@ -129,13 +129,15 @@ function App() {
   const [stalkingResults, setStalkingResults] = useState(null);
   const [wheelEvent, setWheelEvent] = useState(null);
   const [wheelSpins, setWheelSpins] = useState([]);
+  const [wheelDailyStatus, setWheelDailyStatus] = useState(null);
+  const [wheelGiftRecipient, setWheelGiftRecipient] = useState("");
+  const [wheelGiftBusy, setWheelGiftBusy] = useState(false);
   const [wheelPlayers, setWheelPlayers] = useState([]);
   const [wheelTitleDraft, setWheelTitleDraft] = useState("Ruota a tema");
   const [wheelThemeDraft, setWheelThemeDraft] = useState("Natale");
   const [wheelRotation, setWheelRotation] = useState(0);
   const [wheelSpinning, setWheelSpinning] = useState(false);
   const [wheelLastSpin, setWheelLastSpin] = useState(null);
-  const [wheelGiftRecipient, setWheelGiftRecipient] = useState("");
   const [wheelBusy, setWheelBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [notifications, setNotifications] = useState([]);
@@ -193,6 +195,8 @@ function App() {
       setStalkingResults(null);
       setWheelEvent(null);
       setWheelSpins([]);
+      setWheelDailyStatus(null);
+      setWheelGiftRecipient("");
       setWheelPlayers([]);
       setWheelLastSpin(null);
       setNotifications([]);
@@ -277,7 +281,7 @@ function App() {
       if (profileError) throw profileError;
       setProfile(userProfile);
 
-      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes, notificationsRes, pushConfigRes, archiveRes, wheelEventRes, wheelPlayersRes] = await Promise.all([
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes, notificationsRes, pushConfigRes, archiveRes, wheelEventRes, wheelPlayersRes, wheelStatusRes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
         supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
@@ -292,7 +296,8 @@ function App() {
         supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle(),
         supabase.from("completed_prediction_archive").select("*").order("context").order("question_title").order("username"),
         supabase.from("wheel_events").select("*").eq("status", "active").maybeSingle(),
-        supabase.from("profiles").select("id,username").order("username")
+        supabase.from("profiles").select("id,username").order("username"),
+        supabase.rpc("get_wheel_daily_status")
       ]);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
@@ -309,6 +314,7 @@ function App() {
       if (archiveRes.error) throw archiveRes.error;
       if (wheelEventRes.error) throw wheelEventRes.error;
       if (wheelPlayersRes.error) throw wheelPlayersRes.error;
+      if (wheelStatusRes.error) throw wheelStatusRes.error;
       setNotifications(notificationsRes.data || []);
       setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
       setQuestions(qRes.data || []);
@@ -324,6 +330,7 @@ function App() {
       setSmarmellataTargets(smarmellataTargetsRes.data || []);
       setWheelEvent(wheelEventRes.data || null);
       setWheelPlayers(wheelPlayersRes.data || []);
+      setWheelDailyStatus(wheelStatusRes.data || null);
 
       if (wheelEventRes.data?.id) {
         const { data: spinRows, error: spinError } = await supabase
@@ -894,7 +901,7 @@ function App() {
         p_theme: wheelThemeDraft.trim() || "Speciale"
       });
       if (error) throw error;
-      setNotice("Nuova edizione attivata: tre giri sono disponibili per ogni Topolone.");
+      setNotice("Nuova edizione attivata: 5 giri gratuiti al giorno per ogni Topolone.");
       setTab("wheel");
       await loadData(true);
     } catch (error) {
@@ -947,6 +954,23 @@ function App() {
       setNotice(error.message || "Non è stato possibile girare la ruota.");
     } finally {
       setWheelBusy(false);
+    }
+  }
+
+  async function giftWheelPoint() {
+    if (!wheelGiftRecipient || wheelGiftBusy || wheelBusy) return;
+    setWheelGiftBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("gift_wheel_point", { p_recipient_user_id: wheelGiftRecipient });
+      if (error) throw error;
+      setNotice(data?.message || "Punto donato: un giro extra è stato aggiunto.");
+      setWheelGiftRecipient("");
+      await loadData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile donare il punto.");
+    } finally {
+      setWheelGiftBusy(false);
     }
   }
 
@@ -1043,7 +1067,10 @@ function App() {
   const wheelSegments = getWheelSegments(wheelEvent?.prize_slices || []);
   const ownWheelSpins = wheelSpins.filter((spin) => spin.user_id === session.user.id);
   const wheelSpinsUsed = ownWheelSpins.length;
-  const wheelSpinsRemaining = wheelEvent ? Math.max(0, wheelEvent.spins_per_user - wheelSpinsUsed) : 0;
+  const wheelFreeUsed = Number(wheelDailyStatus?.free_spins_used || 0);
+  const wheelFreeRemaining = Number(wheelDailyStatus?.free_spins_remaining ?? 5);
+  const wheelExtraRemaining = Number(wheelDailyStatus?.extra_spins_available || 0);
+  const wheelSpinsRemaining = wheelFreeRemaining + wheelExtraRemaining;
   const pendingWheelGift = ownWheelSpins.find((spin) =>
     spin.prize_key === "gift_tool_to_player" && !spin.gift_completed_at
   );
@@ -1449,19 +1476,19 @@ function App() {
           <section className="dashboard-section christmas-wheel-page">
             <div className="wheel-hero">
               <div>
-                <p className="section-kicker">EDIZIONE SPECIALE · NATALE 2026</p>
+                <p className="section-kicker">EDIZIONE SPECIALE · LA FORTUNA DEI TOPOLONI</p>
                 <h2>La Ruota dei Topoloni</h2>
-                <p className="section-hint">Tre giri per scoprire cosa ti ha lasciato Babbo Topo. La fortuna sorride… ma il Grinch è in agguato.</p>
+                <p className="section-hint">Cinque giri gratuiti ogni giorno. E la generosità degli altri Topoloni può regalarti qualche tentativo in più.</p>
               </div>
-              <div className="wheel-hero-stamp" aria-hidden="true">🎄<strong>3</strong><small>GIRI</small></div>
+              <div className="wheel-hero-stamp" aria-hidden="true">🎡<strong>5</strong><small>AL GIORNO</small></div>
             </div>
 
             {wheelEvent ? (
               <>
                 <div className="wheel-status-strip">
                   <div><small>EDIZIONE ATTIVA</small><strong>{wheelEvent.title}</strong></div>
-                  <div><small>I TUOI GIRI</small><strong>{wheelSpinsUsed} / {wheelEvent.spins_per_user}</strong></div>
-                  <div><small>ANCORA DISPONIBILI</small><strong>{wheelSpinsRemaining}</strong></div>
+                  <div><small>GRATUITI OGGI</small><strong>{wheelFreeUsed} / 5</strong></div>
+                  <div><small>GIRI EXTRA</small><strong>{wheelExtraRemaining}</strong></div>
                 </div>
 
                 <div className="christmas-wheel-layout">
@@ -1506,22 +1533,38 @@ function App() {
 
                   <div className="wheel-play-panel">
                     <p className="section-kicker">IL TUO TURNO</p>
-                    <h3>{wheelSpinsRemaining > 0 ? "La ruota ti aspetta" : "I tuoi tre giri sono terminati"}</h3>
+                    <h3>{wheelSpinsRemaining > 0 ? "La ruota ti aspetta" : "Hai esaurito i giri di oggi"}</h3>
                     <p>{wheelSpinsRemaining > 0
-                      ? "Premi il pulsante e lascia che sia la ruota a scegliere il tuo destino. Ogni giro viene registrato: non si può ripetere."
-                      : "Hai esaurito i tre lanci di questa edizione. La ruota resterà bloccata per te fino alla prossima attivazione dell’Admin."}</p>
-                    <div className="wheel-attempts" aria-label={`${wheelSpinsUsed} giri utilizzati su ${wheelEvent.spins_per_user}`}>
-                      {Array.from({ length: wheelEvent.spins_per_user }).map((_, index) => (
-                        <span className={index < wheelSpinsUsed ? "wheel-attempt used" : "wheel-attempt"} key={index}>
-                          {index < wheelSpinsUsed ? "★" : "☆"}
+                      ? "Ogni giorno hai 5 giri gratuiti. Se ne hai ricevuti in dono, puoi usarli dopo aver consumato quelli gratuiti."
+                      : "Hai usato i 5 giri gratuiti e tutti gli eventuali giri extra. Domani i 5 gratuiti si ricaricheranno."}</p>
+                    <div className="wheel-attempts" aria-label={`${wheelFreeUsed} giri gratuiti utilizzati su 5`}>
+                      {Array.from({ length: 5 }).map((_, index) => (
+                        <span className={index < wheelFreeUsed ? "wheel-attempt used" : "wheel-attempt"} key={index}>
+                          {index < wheelFreeUsed ? "★" : "☆"}
                         </span>
                       ))}
                     </div>
+                    <p className="wheel-daily-extra">Punti disponibili: <b>{Number(wheelDailyStatus?.points_balance ?? betWalletBalance)}</b> · Donati oggi: <b>{Number(wheelDailyStatus?.points_given_today || 0)}/10</b></p>
                     <button className="primary christmas-spin-button"
                       disabled={wheelBusy || wheelSpinning || wheelSpinsRemaining <= 0 || Boolean(pendingWheelGift)}
                       onClick={spinWheel}>
-                      {wheelSpinning ? "La ruota sta girando…" : wheelBusy ? "Un momento…" : wheelSpinsRemaining <= 0 ? "GIRI TERMINATI" : "GIRA LA RUOTA ✦"}
+                      {wheelSpinning ? "La ruota sta girando…" : wheelBusy ? "Un momento…" : wheelSpinsRemaining <= 0 ? "GIRI DI OGGI TERMINATI" : "GIRA LA RUOTA ✦"}
                     </button>
+                    <div className="wheel-gift-choice">
+                      <p className="section-kicker">REGALA UN GIRO</p>
+                      <h4>Un punto, un giro in più</h4>
+                      <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
+                      <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
+                        <option value="">Scegli a chi donare 1 punto…</option>
+                        {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
+                          <option value={player.id} key={player.id}>{player.username}</option>
+                        ))}
+                      </select>
+                      <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1 || Number(wheelDailyStatus?.points_given_today || 0) >= 10} onClick={giftWheelPoint}>
+                        {wheelGiftBusy ? "Invio in corso…" : "Dona 1 punto · regala un giro"}
+                      </button>
+                      <small>Hai donato {Number(wheelDailyStatus?.points_given_today || 0)} / 10 punti oggi.</small>
+                    </div>
                     {pendingWheelGift && (
                       <div className="wheel-gift-choice">
                         <p className="section-kicker">IL PACCO È TUO DA CONSEGNARE</p>
@@ -2018,12 +2061,12 @@ function App() {
                     <div><small>Giocatori coinvolti</small><strong>{new Set(wheelSpins.map((spin) => spin.user_id)).size} / {wheelPlayers.length}</strong></div>
                     <div><small>Premi rari vinti</small><strong>{wheelSpins.filter((spin) => spin.prize_key === "rare_tool").length}</strong></div>
                   </div>
-                  <p className="muted">Ogni giocatore può effettuare al massimo tre giri. La chiusura blocca i giri ancora non utilizzati; i risultati già registrati restano validi.</p>
+                  <p className="muted">Ogni giocatore riceve 5 giri gratuiti al giorno. I giri extra arrivano dalle donazioni: 1 punto donato equivale a 1 giro, con un tetto di 10 punti allo stesso destinatario e 20 punti ricevuti al giorno.</p>
                   <button className="danger ghost" disabled={wheelBusy} onClick={closeWheelEvent}>Chiudi questa edizione</button>
                 </>
               ) : (
                 <>
-                  <p className="muted">Attiva una nuova edizione a tema. Ogni giocatore riceverà tre giri; gli esiti e i premi vengono gestiti dal database e non sono modificabili dal browser.</p>
+                  <p className="muted">Attiva una nuova edizione a tema. Tutti gli utenti avranno 5 giri gratuiti al giorno, indipendentemente dall’edizione; gli esiti e i limiti sono gestiti dal database.</p>
                   <form className="stack" onSubmit={startWheelEvent}>
                     <label>Nome dell’edizione
                       <input required value={wheelTitleDraft} onChange={(event) => setWheelTitleDraft(event.target.value)} placeholder="Es. Ruota di Carnevale" />
@@ -2031,7 +2074,7 @@ function App() {
                     <label>Tema
                       <input required value={wheelThemeDraft} onChange={(event) => setWheelThemeDraft(event.target.value)} placeholder="Es. Carnevale" />
                     </label>
-                    <div className="wheel-admin-rules"><strong>Regole fisse dell’edizione</strong><span>3 giri per utente · premi positivi e negativi · strumentopolo casuale rarissimo (1%) · regalo di uno strumento a un altro utente.</span></div>
+                    <div className="wheel-admin-rules"><strong>Regole fisse</strong><span>5 giri gratuiti al giorno · 1 punto donato = 1 giro extra · massimo 10 punti donati allo stesso utente al giorno · massimo 20 punti ricevuti al giorno.</span></div>
                     <button className="primary" disabled={wheelBusy}>Attiva una nuova edizione</button>
                   </form>
                 </>
