@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import TokyoMode from "./TokyoMode.jsx";
 import "./challenge.css";
 
 const formatScore = (value) => (Number(value) > 0 ? "+" : "") + Number(value || 0);
@@ -346,12 +347,12 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
         <>
           {!game && (
             <>
-              <div className="challenge-rules">
+              {mode !== "tokyo" && <div className="challenge-rules">
                 <div><strong>+2</strong><span>Risposta corretta nelle prove standard</span></div>
                 <div><strong>−1</strong><span>Risposta errata nelle prove standard</span></div>
                 <div><strong>30 pt</strong><span>Una sola sfida premiata al giorno tra gli stessi Topoloni</span></div>
                 <div><strong>40+</strong><span>Dopo una prova oltre 40 punti: altre 3 prove su quell'argomento, con +1 e −2</span></div>
-              </div>
+              </div>}
 
               <div className="challenge-mode-grid">
                 <button type="button" className={mode === "solo" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("solo")}>
@@ -366,12 +367,21 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                   <span>Fai il tuo punteggio e invia la sfida. L'avversario avrà 90 secondi per superarti. Il vincitore riceve 30 punti.</span>
                   <small>{mode === "duel" ? "Modalità selezionata" : "Seleziona modalità"}</small>
                 </button>
+                <button type="button" className={mode === "tokyo" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("tokyo")}>
+                  <span className="challenge-mode-icon">🎲</span>
+                  <strong>Tokyo</strong>
+                  <span>Bluff con due dadi, cinque vite a testa e puntate in Aura. Crea una sala e sfida da un avversario a tutti gli altri.</span>
+                  <small>{mode === "tokyo" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                </button>
               </div>
-              <p className="challenge-topic-description">
+              {mode !== "tokyo" && <p className="challenge-topic-description">
                 Prove personali di oggi: <strong>{soloRunsToday}/{soloRunsLimit}</strong>
                 {soloRunsRemaining > 0 ? ` · Te ne restano ${soloRunsRemaining}.` : " · Hai raggiunto il limite giornaliero."}
-              </p>
+              </p>}
 
+              {mode === "tokyo" ? (
+                <TokyoMode session={session} onWalletUpdate={onWalletUpdate} />
+              ) : (
               <div className="challenge-start-panel">
                 <div>
                   <p className="section-kicker">SCEGLI L'ARGOMENTO</p>
@@ -418,6 +428,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                         : "Inizia e lancia la Sfida"}
                 </button>
               </div>
+              )}
             </>
           )}
 
@@ -529,7 +540,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
             </div>
           )}
 
-          {!game && incomingCount > 0 && (
+          {!game && mode !== "tokyo" && incomingCount > 0 && (
             <section className="challenge-duel-section">
               <div className="section-title-row">
                 <div><p className="section-kicker">INVITI RICEVUTI</p><h3>Ti hanno sfidato</h3></div>
@@ -553,7 +564,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
             </section>
           )}
 
-          {!game && sentDuels.length > 0 && (
+          {!game && mode !== "tokyo" && sentDuels.length > 0 && (
             <section className="challenge-duel-section">
               <div className="section-title-row">
                 <div><p className="section-kicker">LE TUE SFIDE</p><h3>Duelli inviati e risultati</h3></div>

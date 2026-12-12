@@ -1,0 +1,67 @@
+.tokyo-shell { display: grid; gap: 14px; }
+.tokyo-wallet-strip { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+.tokyo-wallet-strip > div { display: grid; gap: 5px; padding: 12px 14px; border: 1px solid rgba(181,157,111,.2); border-radius: 8px; background: rgba(15,29,28,.76); }
+.tokyo-wallet-strip small,.tokyo-pot small { color: #97a69b; font-size: .58rem; letter-spacing: .12em; }
+.tokyo-wallet-strip strong { color: #ead4a6; font: 700 1.18rem Georgia,serif; }
+.tokyo-notice { padding: 11px 14px; border: 1px solid rgba(198,166,111,.35); border-radius: 7px; color: #e8d6b1; background: rgba(166,127,72,.1); font-size: .8rem; line-height: 1.45; }
+.tokyo-create-panel,.tokyo-open-section,.tokyo-game-panel { display: grid; gap: 14px; padding: 18px; border: 1px solid rgba(176,164,132,.2); border-radius: 9px; background: rgba(15,28,27,.77); }
+.tokyo-create-panel h3,.tokyo-open-section h3 { margin: 3px 0 0; color: #ead9b5; font: 600 1.25rem Georgia,serif; }
+.tokyo-create-panel p:not(.section-kicker),.tokyo-phase-card p { margin: 5px 0 0; color: #aab8ad; font-size: .77rem; line-height: 1.5; }
+.tokyo-create-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.tokyo-create-fields label,.tokyo-select-label { display: grid; gap: 7px; color: #d3c7ac; font-size: .74rem; }
+.tokyo-create-fields input,.tokyo-select-label select { width: 100%; min-width: 0; border: 1px solid rgba(166,180,164,.24); border-radius: 6px; padding: 11px 12px; color: #e5e3d8; background: #101f1e; outline: none; }
+.tokyo-create-fields input:focus,.tokyo-select-label select:focus { border-color: #b99a66; }
+.tokyo-create-fields small { color: #94a398; font-size: .67rem; }
+.tokyo-stake-preview { color: #e2c58d !important; font-weight: 700; }
+.tokyo-section-heading,.tokyo-game-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tokyo-section-heading > span { min-width: 28px; padding: 5px 8px; border: 1px solid rgba(193,170,125,.22); border-radius: 99px; color: #dfc58f; text-align: center; font-size: .7rem; }
+.tokyo-room-list { display: grid; gap: 8px; }
+.tokyo-room-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid rgba(170,180,165,.16); border-radius: 7px; background: rgba(8,18,18,.35); }
+.tokyo-room-card strong { color: #e5d7bd; font-size: .82rem; }
+.tokyo-room-card p { margin: 5px 0 0; color: #9eada2; font-size: .73rem; line-height: 1.45; }
+.tokyo-room-card small { display: block; margin-top: 5px; color: #9eada2; font-size: .65rem; line-height: 1.4; }
+.tokyo-room-card button { flex: 0 0 auto; }
+.tokyo-game-panel { background: linear-gradient(145deg,rgba(22,39,37,.97),rgba(24,28,35,.96)); }
+.tokyo-game-heading h3 { margin: 2px 0 0; color: #ead9b5; font: 600 1.35rem Georgia,serif; }
+.tokyo-game-heading p:not(.section-kicker) { margin: 5px 0 0; color: #9eada2; font-size: .74rem; }
+.tokyo-pot { display: grid; gap: 4px; justify-items: end; }
+.tokyo-pot strong { color: #edcf93; font: 700 1.22rem Georgia,serif; }
+.tokyo-game-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+.tokyo-game-stats span { padding: 6px 9px; border-radius: 5px; color: #cbb98e; background: rgba(8,18,18,.42); font-size: .66rem; }
+.tokyo-roster { display: grid; gap: 7px; }
+.tokyo-player { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid rgba(170,180,165,.16); border-radius: 7px; background: rgba(8,18,18,.35); }
+.tokyo-player.turn { border-color: rgba(211,178,118,.65); background: rgba(74,67,48,.24); }
+.tokyo-player.eliminated { opacity: .43; }
+.tokyo-player-name,.tokyo-player-lives { display: grid; gap: 3px; }
+.tokyo-player-name strong { color: #e5d7bd; font-size: .78rem; }
+.tokyo-player-name small,.tokyo-player-lives small { color: #96a398; font-size: .62rem; }
+.tokyo-player-lives { justify-items: end; }
+.tokyo-player-lives span { color: #e4a39c; letter-spacing: .09em; font-size: .9rem; }
+.tokyo-phase-card { display: grid; gap: 10px; padding: 16px; border: 1px solid rgba(195,166,111,.28); border-radius: 8px; background: rgba(8,19,19,.45); }
+.tokyo-phase-card h4 { margin: 0; color: #efe5d1; font: 600 1.1rem Georgia,serif; }
+.tokyo-phase-card > p { margin: 0; }
+.tokyo-phase-card .primary,.tokyo-phase-card .ghost { justify-self: start; }
+.tokyo-claim-banner { display: grid; gap: 4px; justify-items: center; padding: 14px; border: 1px solid rgba(199,166,111,.3); border-radius: 8px; background: rgba(181,149,97,.08); }
+.tokyo-claim-banner small { color: #a99a79; font-size: .58rem; letter-spacing: .13em; }
+.tokyo-claim-banner strong { color: #f0d7a2; font: 700 2rem Georgia,serif; }
+.tokyo-claim-banner span { color: #9eada2; font-size: .7rem; }
+.tokyo-warning { color: #e5b09a !important; font-size: .72rem !important; line-height: 1.45; }
+.tokyo-select-label { max-width: 340px; }
+.tokyo-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.tokyo-last-message { margin: 0; padding: 9px 12px; border-left: 2px solid #b49561; color: #c4c6b8; background: rgba(181,149,97,.07); font-size: .7rem; line-height: 1.5; }
+.tokyo-status { flex: 0 0 auto; padding: 6px 9px; border: 1px solid rgba(193,170,125,.22); border-radius: 99px; color: #c8b487; font-size: .62rem; }
+.tokyo-status.completed { color: #a7d1ad; border-color: rgba(106,165,115,.3); }
+.tokyo-status.cancelled { color: #d49c95; border-color: rgba(189,103,97,.3); }
+.tokyo-empty { margin: 0; padding: 16px; border-radius: 7px; color: #9eada2; background: rgba(8,18,18,.3); font-size: .75rem; }
+.tokyo-rules { padding: 12px 14px; border: 1px solid rgba(175,164,133,.18); border-radius: 8px; color: #b8c2b7; background: rgba(15,28,27,.58); font-size: .72rem; }
+.tokyo-rules summary { color: #e0c58f; cursor: pointer; font-weight: 600; }
+.tokyo-rules ol { display: grid; gap: 7px; padding-left: 19px; margin: 12px 0 0; line-height: 1.5; }
+@media (max-width: 600px) {
+  .tokyo-wallet-strip { grid-template-columns: 1fr 1fr; }
+  .tokyo-create-fields { grid-template-columns: 1fr; }
+  .tokyo-room-card { align-items: flex-start; flex-direction: column; }
+  .tokyo-room-card button { width: 100%; }
+  .tokyo-game-heading { align-items: flex-start; }
+  .tokyo-actions { width: 100%; }
+  .tokyo-actions button { flex: 1 1 100%; }
+}
