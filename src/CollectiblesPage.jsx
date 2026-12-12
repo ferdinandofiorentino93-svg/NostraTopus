@@ -12,13 +12,13 @@ function hasCompleteCardSet(cards) {
 }
 
 const RARITIES = [
-  { id:"indegna",name:"Indegna",rate:47.49,color:"#d18aa5",description:"La rarità più frequente, ma non più schiacciante." },
+  { id:"indegna",name:"Indegna",rate:47.499995,color:"#d18aa5",description:"La rarità più frequente, con il peso residuo del sistema." },
   { id:"non-dignitosa",name:"Non Dignitosa",rate:29.75,color:"#a7adb9",description:"Una carta comune, ma meno frequente dell'Indegna." },
   { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
   { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
   { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
   { id:"omega",name:"Omega",rate:0.25,color:"#f4dfa0",description:"Una carta rarissima: 0,25%, una possibilità su 400 per estrazione." },
-  { id:"forbidden",name:"Forbidden",rate:0.01,color:"#f06bdc",description:"La carta fuori dal catalogo: 0,01%, una possibilità su 10.000 per estrazione." }
+  { id:"forbidden",name:"Forbidden",rate:0.000005,color:"#f06bdc",description:"Una probabilità quasi impossibile: 0,000005%, circa una su 20 milioni per carta. Ne esiste un solo esemplare globale." }
 ];
 
 function cardEditionLabel(card) {
@@ -988,7 +988,7 @@ export default function CollectiblesPage() {
               <span className="collectible-rarity-index">0{index + 1}</span>
               <span className="collectible-rarity-glyph" aria-hidden="true">{["☠", "◇", "✧", "✷", "♛", "✦", "⛧"][index]}</span>
               <h4>{rarity.name}</h4>
-              <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 3 })}%`}</strong>
+              <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 6 })}%`}</strong>
               <p>{rarity.description}</p>
               <span className="collectible-rarity-meter"><i style={{ width: Math.min(100, rarity.displayedRate || 0) + "%" }} /></span>
               <small>{rarity.hasCards ? "PULL RATE CONFIGURATO" : "IN ATTESA DI CARTE · IL PESO PASSA A UNA RARITÀ PIÙ COMUNE"}</small>
@@ -1002,8 +1002,8 @@ export default function CollectiblesPage() {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          Ogni carta viene estratta indipendentemente: 47,499% Indegna, 29,75% Non Dignitosa, 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,25% Omega e 0,01% Forbidden. Forbidden equivale a circa una possibilità su 10.000 per carta e a circa una su 20.000 bustine da cinque carte.
-          Nessuna rarità è garantita. Finché Forbidden non avrà la sua illustrazione caricata, la sua estrazione ripiegherà su Indegna e poi Non Dignitosa: le percentuali delle altre rarità speciali non aumentano.
+          Ogni carta viene estratta indipendentemente: 47,499995% Indegna, 29,75% Non Dignitosa, 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,25% Omega e 0,000005% Forbidden. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
+          Esiste un solo esemplare globale: la prima estrazione ufficiale valida lo assegna a un giocatore e registra definitivamente il ritrovamento. Da quel momento la Forbidden viene esclusa da tutte le estrazioni successive. Le sbustate di prova non possono generarla. Finché non avrà la sua illustrazione caricata, il suo peso ripiegherà su Indegna e poi Non Dignitosa: le altre rarità speciali non aumentano.
         </p>
       </section>
 
