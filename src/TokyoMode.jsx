@@ -289,7 +289,15 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "" }
       )}
       {notificationRoom && !notificationRoom.available && !notificationRoomLoading && !currentGame && (
         <div className="tokyo-invitation-unavailable" role="status">
-          <strong>{notificationRoom.status === "cancelled" ? "Questa sala è stata annullata." : notificationRoom.status === "error" ? "Non riesco ad aprire la stanza." : "Questa sala Tokyo non è più disponibile."}</strong>
+          <strong>{
+            notificationRoom.status === "cancelled" ? "Questa sala è stata annullata." :
+            notificationRoom.status === "full" ? "Questa sala è già al completo." :
+            notificationRoom.status === "active" ? "Questa partita è già iniziata." :
+            notificationRoom.status === "completed" ? "Questa partita è terminata." :
+            notificationRoom.status === "already_in_game" ? "Sei già in un'altra partita Tokyo." :
+            notificationRoom.status === "error" ? "Non riesco ad aprire la stanza." :
+            "Questa sala Tokyo non è più disponibile."
+          }</strong>
           <span>{notificationRoom.last_message || "La sala potrebbe essere stata chiusa o aver già raggiunto il numero massimo di giocatori. Qui sotto puoi comunque vedere le altre sale aperte."}</span>
         </div>
       )}
