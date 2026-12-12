@@ -15,7 +15,7 @@ const emptyLobby = {
   wallet_balance: 0, available_opponents: 0
 };
 
-export default function TokyoMode({ session, onWalletUpdate }) {
+export default function TokyoMode({ session, onWalletUpdate, targetGameId = "" }) {
   const myId = session?.user?.id;
   const [lobby, setLobby] = useState(emptyLobby);
   const [currentGame, setCurrentGame] = useState(null);
@@ -25,6 +25,9 @@ export default function TokyoMode({ session, onWalletUpdate }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [notificationRoom, setNotificationRoom] = useState(null);
+  const [notificationRoomLoading, setNotificationRoomLoading] = useState(false);
+  const invitationRef = useRef(null);
   const activeGameIdRef = useRef(null);
   const pollInFlightRef = useRef(false);
 
@@ -72,6 +75,38 @@ export default function TokyoMode({ session, onWalletUpdate }) {
       window.clearInterval(timer);
     };
   }, [refreshLobby]);
+
+  useEffect(() => {
+    if (!targetGameId || !myId) {
+      setNotificationRoom(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setNotificationRoomLoading(true);
+    supabase.rpc("get_tokyo_room_preview", { p_game_id: targetGameId })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) throw error;
+        setNotificationRoom(data || { available: false, status: "missing" });
+      })
+      .catch((error) => {
+        if (!cancelled) setNotificationRoom({
+          available: false,
+          status: "error",
+          last_message: error.message || "Non è stato possibile recuperare la stanza."
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setNotificationRoomLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [targetGameId, myId]);
+
+  useEffect(() => {
+    if (notificationRoom?.available && invitationRef.current) {
+      invitationRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [notificationRoom]);
 
   const aliveCount = useMemo(
     () => (currentGame?.players || []).filter((player) => Number(player.lives) > 0).length,
@@ -137,7 +172,8 @@ export default function TokyoMode({ session, onWalletUpdate }) {
   }
 
   async function joinRoom(gameId) {
-    await performAction("join_tokyo_game", { p_game_id: gameId }, { refreshWallet: true });
+    const joined = await performAction("join_tokyo_game", { p_game_id: gameId }, { refreshWallet: true });
+    if (joined) setNotificationRoom(null);
   }
 
   async function runDiceAction(rpcName, extra = {}) {
@@ -157,6 +193,41 @@ export default function TokyoMode({ session, onWalletUpdate }) {
       </div>
 
       {notice && <div className="tokyo-notice" role="status">{notice}</div>}
+      {notificationRoomLoading && <div className="tokyo-notice" role="status">Apro la stanza indicata dalla notifica…</div>}
+      {notificationRoom?.available && !currentGame && (
+        <section className="tokyo-invitation-panel" ref={invitationRef}>
+          <div>
+            <p className="section-kicker">STANZA APERTA DALLA NOTIFICA</p>
+            <h3>{notificationRoom.room.creator_name} · Tokyo</h3>
+            <p>
+              {notificationRoom.room.player_count}/{notificationRoom.room.target_players} giocatori ·
+              {" "}{notificationRoom.room.stake} Aura a testa ·
+              {" "}Piatto {notificationRoom.room.pot} Aura
+            </p>
+          </div>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy
+              || Number(notificationRoom.room.player_count) >= Number(notificationRoom.room.target_players)
+              || Number(lobby.wallet_balance || 0) < Number(notificationRoom.room.stake)}
+            onClick={() => joinRoom(notificationRoom.room.id)}
+          >
+            {Number(notificationRoom.room.player_count) >= Number(notificationRoom.room.target_players)
+              ? "Sala completa"
+              : Number(lobby.wallet_balance || 0) < Number(notificationRoom.room.stake)
+                ? "Aura insufficienti"
+                : "Entra e versa " + notificationRoom.room.stake + " Aura"}
+          </button>
+          <small>La puntata viene versata soltanto quando premi il pulsante. La notifica non effettua addebiti automatici.</small>
+        </section>
+      )}
+      {notificationRoom && !notificationRoom.available && !notificationRoomLoading && !currentGame && (
+        <div className="tokyo-invitation-unavailable" role="status">
+          <strong>{notificationRoom.status === "cancelled" ? "Questa sala è stata annullata." : notificationRoom.status === "error" ? "Non riesco ad aprire la stanza." : "Questa sala Tokyo non è più disponibile."}</strong>
+          <span>{notificationRoom.last_message || "La sala potrebbe essere stata chiusa o aver già raggiunto il numero massimo di giocatori. Qui sotto puoi comunque vedere le altre sale aperte."}</span>
+        </div>
+      )}
       {loading && !currentGame ? (
         <div className="tokyo-empty">Caricamento delle sale Tokyo…</div>
       ) : currentGame ? (
@@ -326,11 +397,15 @@ export default function TokyoMode({ session, onWalletUpdate }) {
               <div><p className="section-kicker">SALE APERTE</p><h3>Unisciti a una partita</h3></div>
               <span>{lobby.open_games.length}</span>
             </div>
-            {lobby.open_games.length === 0 ? (
-              <p className="tokyo-empty">Non ci sono sale aperte. Crea la prima sfida Tokyo!</p>
+            {lobby.open_games.filter((room) => room.id !== notificationRoom?.room?.id).length === 0 ? (
+              <p className="tokyo-empty">
+                {notificationRoom?.available
+                  ? "La stanza aperta dalla notifica è mostrata sopra. Al momento non ci sono altre sale."
+                  : "Non ci sono sale aperte. Crea la prima sfida Tokyo!"}
+              </p>
             ) : (
               <div className="tokyo-room-list">
-                {lobby.open_games.map((room) => {
+                {lobby.open_games.filter((room) => room.id !== notificationRoom?.room?.id).map((room) => {
                   const isFull = Number(room.player_count) >= Number(room.target_players);
                   return (
                     <article className="tokyo-room-card" key={room.id}>
