@@ -1413,7 +1413,10 @@ function App() {
           <button type="button" className={tab === "challenges" ? "selected" : ""} aria-current={tab === "challenges" ? "page" : undefined} onClick={() => setTab("challenges")}>
             <span className="nav-icon" aria-hidden="true">⚔</span><span>Sfida</span>
           </button>
-          <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={() => setTab("wheel")}>
+          <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={(event) => {
+            setTab("wheel");
+            event.currentTarget.closest(".dashboard-tabs")?.querySelectorAll("details.nav-group[open]").forEach((group) => group.removeAttribute("open"));
+          }}>
             <span className="nav-icon" aria-hidden="true">◉</span><span>Ruota</span>
           </button>
 
@@ -1774,21 +1777,25 @@ function App() {
                       onClick={spinWheel}>
                       {wheelSpinning ? "La ruota sta girando…" : wheelBusy ? "Un momento…" : wheelSpinsRemaining <= 0 ? "GIRI DI OGGI TERMINATI" : "GIRA LA RUOTA ✦"}
                     </button>
-                    <div className="wheel-gift-choice">
-                      <p className="section-kicker">REGALA UN GIRO</p>
-                      <h4>Un punto, un giro in più</h4>
-                      <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
-                      <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
-                        <option value="">Scegli a chi donare 1 punto…</option>
-                        {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
-                          <option value={player.id} key={player.id}>{player.username}</option>
-                        ))}
-                      </select>
-                      <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1} onClick={giftWheelPoint}>
-                        {wheelGiftBusy ? "Invio in corso…" : "Dona 1 punto · regala un giro"}
-                      </button>
-                      <small>Donazioni totali effettuate oggi: {Number(wheelDailyStatus?.points_given_today || 0)} punti.</small>
-                    </div>
+                    <details className="wheel-gift-details">
+                      <summary>
+                        <span><strong>Regala un giro</strong><small>1 punto · un giro extra</small></span>
+                        <span className="wheel-gift-chevron" aria-hidden="true">⌄</span>
+                      </summary>
+                      <div className="wheel-gift-choice">
+                        <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
+                        <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
+                          <option value="">Scegli a chi donare 1 punto…</option>
+                          {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
+                            <option value={player.id} key={player.id}>{player.username}</option>
+                          ))}
+                        </select>
+                        <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1} onClick={giftWheelPoint}>
+                          {wheelGiftBusy ? "Invio in corso…" : "Dona 1 punto · regala un giro"}
+                        </button>
+                        <small>Donazioni totali effettuate oggi: {Number(wheelDailyStatus?.points_given_today || 0)} punti.</small>
+                      </div>
+                    </details>
                     {pendingWheelGift && (
                       <div className="wheel-gift-choice">
                         <p className="section-kicker">IL PACCO È TUO DA CONSEGNARE</p>
