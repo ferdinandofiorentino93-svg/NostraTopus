@@ -1169,7 +1169,7 @@ function App() {
                 <span>Carte collezionabili</span><small>Before The K.O.</small>
               </button>
               <button type="button" className={tab === "collection" ? "selected" : ""} aria-current={tab === "collection" ? "page" : undefined} onClick={(event) => { setTab("collection"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Catalogo personale</span><small>Le tue 90 posizioni</small>
+                <span>Catalogo personale</span><small>Le tue 91 posizioni</small>
               </button>
             </div>
           </details>
