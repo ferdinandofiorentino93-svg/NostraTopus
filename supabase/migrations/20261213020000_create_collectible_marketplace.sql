@@ -903,6 +903,11 @@ begin
   return jsonb_build_object(
     'wallet_balance', v_wallet_balance,
     'collection_unlocked', v_unlocked,
+    'catalog_numbered_cards', (
+      select count(*) from public.collectible_cards c
+      where c.public_number between 1 and 90
+        and c.storage_path is not null and btrim(c.storage_path) <> ''
+    ),
     'settled_auctions', v_settled,
     'auctions', v_auctions,
     'trade_listings', v_trades,
