@@ -503,7 +503,11 @@ function App() {
         body: { action: "setup" }
       });
       if (error) throw error;
-      if (!data?.publicKey) throw new Error(data?.error || "Il server non ha restituito la chiave pubblica.");
+      if (!data?.publicKey) {
+        const stage = data?.stage ? " (fase: " + data.stage + ")" : "";
+        const code = data?.code ? " · codice " + data.code : "";
+        throw new Error((data?.error || "Il server non ha restituito la chiave pubblica.") + stage + code);
+      }
       setVapidPublicKey(data.publicKey);
       setNotice("Notifiche push configurate. Ora ogni utente può attivarle sul proprio dispositivo.");
     } catch (error) {

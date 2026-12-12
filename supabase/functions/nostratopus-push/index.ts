@@ -183,28 +183,68 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action ?? "");
 
     if (action === "setup") {
-      if (profile.role !== "admin") return response({ error: "Solo l’amministratore può configurare le notifiche push." }, 403);
+      if (profile.role !== "admin") {
+        return response({ error: "Solo l’amministratore può configurare le notifiche push." }, 403);
+      }
 
+      // Keep setup failures readable to the client and log only safe diagnostics.
       const { data: currentConfig, error: configError } = await admin
         .from("notification_settings")
         .select("vapid_public_key")
         .eq("id", 1)
         .maybeSingle();
-      if (configError) return response({ error: "Impossibile leggere la configurazione push." }, 500);
+
+      if (configError) {
+        console.error("push.setup.config_read_failed", {
+          code: configError.code ?? null,
+          message: configError.message ?? null,
+        });
+        return response({
+          error: "Impossibile leggere la configurazione push.",
+          stage: "config_read",
+        });
+      }
 
       if (currentConfig?.vapid_public_key) {
         return response({ configured: true, publicKey: currentConfig.vapid_public_key });
       }
 
-      const privateJwk = await generateVapidKey();
-      const publicKey = await vapidPublicKey(privateJwk);
+      let privateJwk: JsonWebKey;
+      let publicKey: string;
+      try {
+        privateJwk = await generateVapidKey();
+        publicKey = await vapidPublicKey(privateJwk);
+      } catch (error) {
+        console.error("push.setup.vapid_generation_failed", {
+          name: error instanceof Error ? error.name : "UnknownError",
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return response({
+          error: "Non è stato possibile generare le chiavi VAPID.",
+          stage: "vapid_generation",
+        });
+      }
+
       const { error: saveError } = await admin.rpc("nt_store_push_config", {
         p_private_jwk: privateJwk,
         p_public_key: publicKey,
         p_service_key: SERVICE_KEY,
         p_project_url: SUPABASE_URL,
       });
-      if (saveError) return response({ error: "Salvataggio sicuro delle chiavi push non riuscito." }, 500);
+
+      if (saveError) {
+        console.error("push.setup.vault_save_failed", {
+          code: saveError.code ?? null,
+          message: saveError.message ?? null,
+          details: saveError.details ?? null,
+          hint: saveError.hint ?? null,
+        });
+        return response({
+          error: "Le chiavi VAPID sono state generate, ma il salvataggio sicuro non è riuscito.",
+          stage: "vault_save",
+          code: saveError.code ?? null,
+        });
+      }
 
       return response({ configured: true, publicKey });
     }
@@ -264,6 +304,10 @@ Deno.serve(async (req: Request) => {
 
     return response({ error: "Azione non riconosciuta." }, 400);
   } catch (error) {
+    console.error("push.request.unexpected_error", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      message: error instanceof Error ? error.message : String(error),
+    });
     return response({ error: error instanceof Error ? error.message : "Errore interno." }, 500);
   }
 });
