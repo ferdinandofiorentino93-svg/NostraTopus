@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import "./marketplace.css";
 
@@ -83,6 +83,11 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const [offerSelections, setOfferSelections] = useState({});
   const [offerNotes, setOfferNotes] = useState({});
   const [now, setNow] = useState(Date.now());
+  const walletUpdateRef = useRef(onWalletUpdate);
+
+  useEffect(() => {
+    walletUpdateRef.current = onWalletUpdate;
+  }, [onWalletUpdate]);
 
   const loadBoard = useCallback(async (silent = false) => {
     if (!userId || !supabase) {
@@ -97,7 +102,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
       if (rpcError) throw rpcError;
       setBoard(data || {});
       if (Number(data?.settled_auctions || 0) > 0) {
-        onWalletUpdate?.();
+        walletUpdateRef.current?.();
         setNotice("Una o più aste sono state chiuse: carte e Aura sono state trasferite automaticamente.");
       }
       setError("");
@@ -107,7 +112,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [userId, onWalletUpdate]);
+  }, [userId]);
 
   useEffect(() => {
     loadBoard(false);
@@ -148,7 +153,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
       if (rpcError) throw rpcError;
       setNotice(successMessage);
       await loadBoard(true);
-      if (refreshWallet) onWalletUpdate?.();
+      if (refreshWallet) walletUpdateRef.current?.();
       return data;
     } catch (actionError) {
       setError(actionError.message || "Operazione non riuscita.");
