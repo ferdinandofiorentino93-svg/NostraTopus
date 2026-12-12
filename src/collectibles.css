@@ -1005,3 +1005,175 @@
   }
 }
 .collectible-rarity-card.rarity-indegna{--rarity-color:#cf7c98}.collectible-rarity-card.rarity-omega{--rarity-color:#f1dd9b}.collectible-single-reveal.rarity-indegna{--rarity-color:#cf7c98}.collectible-single-reveal.rarity-omega{--rarity-color:#f1dd9b}
+
+
+/* INDEGNA — intentionally the lowest, roughest, anti-climactic rarity. */
+.collectible-rarity-scene.scene-indegna {
+  background: radial-gradient(ellipse at 50% 50%, rgba(116, 46, 65, .12), rgba(11, 10, 18, .72) 58%, rgba(3, 3, 8, .96));
+  animation: fxIndegnaScene .68s steps(3, end) both;
+}
+.fx-indegna-scene { position: absolute; inset: 0; display: grid; place-items: center; }
+.fx-indegna-stamp {
+  position: absolute; top: 24%; left: 50%; padding: 9px 22px;
+  border: 4px double rgba(190, 75, 96, .72); color: rgba(210, 91, 112, .82);
+  font: 1000 clamp(1.7rem, 8vw, 4.8rem)/1 Impact, sans-serif;
+  letter-spacing: .16em; transform: translate(-50%,-50%) rotate(-13deg) scale(1.8);
+  text-shadow: 3px 3px 0 rgba(0,0,0,.8); opacity: 0;
+  animation: fxIndegnaStamp .42s .08s steps(2, end) both;
+}
+.fx-indegna-caption {
+  position: absolute; top: 37%; left: 0; width: 100%; color: #77717b;
+  font: 900 clamp(.55rem, 2vw, .82rem)/1.2 monospace; letter-spacing: .2em;
+  text-align: center; opacity: 0; animation: fxIndegnaCaption .5s .2s ease-out both;
+}
+.fx-indegna-scratches { position: absolute; inset: 0; opacity: .42; }
+.fx-indegna-scratches i {
+  position: absolute; left: 50%; top: 50%; width: min(46vw, 260px); height: 2px;
+  background: linear-gradient(90deg, transparent, #8b6871, transparent);
+  transform: translate(-50%,-50%) rotate(var(--scratch-angle)); opacity: 0;
+  animation: fxIndegnaScratch .45s .08s ease-out both;
+}
+.fx-indegna-scratches i:nth-child(1){--scratch-angle:-24deg}
+.fx-indegna-scratches i:nth-child(2){--scratch-angle:18deg;animation-delay:.13s}
+.fx-indegna-scratches i:nth-child(3){--scratch-angle:54deg;animation-delay:.18s}
+.fx-indegna-scratches i:nth-child(4){--scratch-angle:-61deg;animation-delay:.22s}
+.fx-indegna-scratches i:nth-child(5){--scratch-angle:82deg;animation-delay:.26s}
+.collectible-single-reveal.rarity-indegna .collectible-rarity-burst { opacity: .12; filter: grayscale(1); }
+.collectible-single-reveal.rarity-indegna .collectible-rarity-burst .burst-ring,
+.collectible-single-reveal.rarity-indegna .collectible-rarity-burst .burst-ray,
+.collectible-single-reveal.rarity-indegna .collectible-rarity-burst .burst-spark { opacity: .12; }
+.collectible-single-reveal.rarity-indegna .collectible-rarity-announcement {
+  color: #c18a98; text-shadow: 0 2px 6px #000; filter: grayscale(.85);
+}
+.collectible-single-reveal.rarity-indegna .collectible-card-reveal-wrap { animation: fxIndegnaCardStage .6s steps(3, end) both !important; }
+.collectible-single-reveal.rarity-indegna .collectible-single-card {
+  filter: grayscale(.65) saturate(.35); animation: fxIndegnaCard .52s steps(3, end) both !important;
+}
+
+/* OMEGA — apex pull: eclipse, dimensional rings, starburst and a long card arrival. */
+.collectible-rarity-scene.scene-omega {
+  background: radial-gradient(ellipse at 50% 47%, rgba(255, 242, 190, .22), rgba(107, 76, 158, .36) 24%, rgba(7, 7, 22, .96) 68%, #020208 100%);
+  animation: fxOmegaBlackout 2.45s ease-out both;
+}
+.fx-omega-scene { position: absolute; inset: 0; overflow: hidden; }
+.fx-omega-eclipse {
+  position: absolute; top: 50%; left: 50%; width: min(68vw, 460px); aspect-ratio: 1;
+  border-radius: 50%; transform: translate(-50%,-50%) scale(.02);
+  background: radial-gradient(circle, #090914 0 34%, rgba(21,17,45,.96) 35% 48%, rgba(255,225,155,.9) 49% 50%, rgba(183,139,255,.62) 51% 53%, transparent 68%);
+  box-shadow: 0 0 45px rgba(255,222,155,.75), 0 0 110px rgba(166,125,255,.65);
+  animation: fxOmegaEclipse 2.25s cubic-bezier(.08,.72,.12,1) both;
+}
+.fx-omega-rings { position: absolute; top: 50%; left: 50%; width: min(108vw, 850px); aspect-ratio: 1; transform: translate(-50%,-50%); }
+.fx-omega-rings i {
+  position: absolute; inset: 8%; border: 2px solid rgba(255,231,173,.88); border-radius: 50%;
+  box-shadow: 0 0 24px rgba(255,224,151,.62), inset 0 0 24px rgba(184,146,255,.24);
+  opacity: 0; animation: fxOmegaRing 2.2s cubic-bezier(.08,.7,.12,1) both;
+}
+.fx-omega-rings i:nth-child(2){inset:17%;border-style:dashed;animation-delay:.12s}
+.fx-omega-rings i:nth-child(3){inset:27%;border-width:3px;animation-delay:.24s}
+.fx-omega-rings i:nth-child(4){inset:37%;border-color:rgba(193,162,255,.9);animation-delay:.36s}
+.fx-omega-rays { position: absolute; inset: 0; }
+.fx-omega-rays i {
+  position: absolute; top: 50%; left: 50%; width: 3px; height: 53vh; transform-origin: 50% 100%;
+  background: linear-gradient(to top, transparent, rgba(255,232,175,.9), transparent);
+  opacity: 0; animation: fxOmegaRay 2.1s ease-out both;
+}
+.fx-omega-rays i:nth-child(1){transform:translate(-50%,-100%) rotate(0deg)}
+.fx-omega-rays i:nth-child(2){transform:translate(-50%,-100%) rotate(30deg);animation-delay:.04s}
+.fx-omega-rays i:nth-child(3){transform:translate(-50%,-100%) rotate(60deg);animation-delay:.08s}
+.fx-omega-rays i:nth-child(4){transform:translate(-50%,-100%) rotate(90deg);animation-delay:.12s}
+.fx-omega-rays i:nth-child(5){transform:translate(-50%,-100%) rotate(120deg);animation-delay:.16s}
+.fx-omega-rays i:nth-child(6){transform:translate(-50%,-100%) rotate(150deg);animation-delay:.2s}
+.fx-omega-rays i:nth-child(7){transform:translate(-50%,-100%) rotate(180deg);animation-delay:.24s}
+.fx-omega-rays i:nth-child(8){transform:translate(-50%,-100%) rotate(210deg);animation-delay:.28s}
+.fx-omega-rays i:nth-child(9){transform:translate(-50%,-100%) rotate(240deg);animation-delay:.32s}
+.fx-omega-rays i:nth-child(10){transform:translate(-50%,-100%) rotate(270deg);animation-delay:.36s}
+.fx-omega-rays i:nth-child(11){transform:translate(-50%,-100%) rotate(300deg);animation-delay:.4s}
+.fx-omega-rays i:nth-child(12){transform:translate(-50%,-100%) rotate(330deg);animation-delay:.44s}
+.fx-omega-particles { position: absolute; inset: 0; }
+.fx-omega-particles i {
+  position: absolute; top: 50%; left: 50%; width: 5px; height: 5px; border-radius: 50%;
+  background: #fff3cf; box-shadow: 0 0 15px 5px rgba(255,225,160,.9),0 0 32px rgba(174,142,255,.7);
+  opacity: 0; animation: fxOmegaParticle 2s cubic-bezier(.08,.72,.12,1) both;
+}
+.fx-omega-particles i:nth-child(1){--omega-x:210px;--omega-y:0px;animation-delay:0s}
+.fx-omega-particles i:nth-child(2){--omega-x:194px;--omega-y:80px;animation-delay:0.045s}
+.fx-omega-particles i:nth-child(3){--omega-x:148px;--omega-y:148px;animation-delay:0.09s}
+.fx-omega-particles i:nth-child(4){--omega-x:80px;--omega-y:194px;animation-delay:0.135s}
+.fx-omega-particles i:nth-child(5){--omega-x:0px;--omega-y:210px;animation-delay:0s}
+.fx-omega-particles i:nth-child(6){--omega-x:-80px;--omega-y:194px;animation-delay:0.045s}
+.fx-omega-particles i:nth-child(7){--omega-x:-148px;--omega-y:148px;animation-delay:0.09s}
+.fx-omega-particles i:nth-child(8){--omega-x:-194px;--omega-y:80px;animation-delay:0.135s}
+.fx-omega-particles i:nth-child(9){--omega-x:-210px;--omega-y:0px;animation-delay:0s}
+.fx-omega-particles i:nth-child(10){--omega-x:-194px;--omega-y:-80px;animation-delay:0.045s}
+.fx-omega-particles i:nth-child(11){--omega-x:-148px;--omega-y:-148px;animation-delay:0.09s}
+.fx-omega-particles i:nth-child(12){--omega-x:-80px;--omega-y:-194px;animation-delay:0.135s}
+.fx-omega-particles i:nth-child(13){--omega-x:0px;--omega-y:-210px;animation-delay:0s}
+.fx-omega-particles i:nth-child(14){--omega-x:80px;--omega-y:-194px;animation-delay:0.045s}
+.fx-omega-particles i:nth-child(15){--omega-x:148px;--omega-y:-148px;animation-delay:0.09s}
+.fx-omega-particles i:nth-child(16){--omega-x:194px;--omega-y:-80px;animation-delay:0.135s}
+.fx-omega-title {
+  position: absolute; top: 13%; left: 0; width: 100%; text-align: center; color: #fff0c1;
+  font: 900 clamp(1.15rem, 5vw, 3.2rem)/1 Georgia,serif; letter-spacing: .32em;
+  text-shadow: 0 0 18px #f7d88d,0 0 55px rgba(185,142,255,.9);
+  opacity: 0; animation: fxOmegaTitle 2.35s .35s ease-out both;
+}
+.fx-omega-subtitle {
+  position: absolute; top: 20%; left: 0; width: 100%; text-align: center; color: rgba(255,235,191,.8);
+  font: 800 clamp(.48rem,1.35vw,.72rem)/1.4 sans-serif; letter-spacing: .24em;
+  opacity: 0; animation: fxOmegaSubtitle 2.1s .55s ease-out both;
+}
+.collectible-single-reveal.rarity-omega .collectible-rarity-burst { opacity: 1; }
+.collectible-single-reveal.rarity-omega .collectible-rarity-burst::before { opacity: 1; animation-duration: 1.45s; }
+.collectible-single-reveal.rarity-omega .collectible-rarity-burst::after { opacity: 1; animation-duration: 1.8s; }
+.collectible-single-reveal.rarity-omega .collectible-rarity-burst .ring-one,
+.collectible-single-reveal.rarity-omega .collectible-rarity-burst .ring-two { border-width: 4px; box-shadow: 0 0 32px rgba(255,226,166,.8); }
+.collectible-single-reveal.rarity-omega .collectible-rarity-burst .burst-ray { width: 6px; height: 60%; }
+.collectible-single-reveal.rarity-omega .collectible-rarity-announcement {
+  color: #fff0bf; font-size: clamp(.85rem,2.4vw,1.25rem);
+  text-shadow: 0 0 16px #f8d98f,0 0 40px rgba(177,145,255,.9);
+  animation: fxOmegaTitle 1.8s .25s ease-out both;
+}
+.collectible-single-reveal.rarity-omega .collectible-card-reveal-wrap {
+  animation: fxOmegaCardStage 2.25s cubic-bezier(.08,.72,.12,1) both !important;
+}
+.collectible-single-reveal.rarity-omega .collectible-single-card {
+  animation: fxOmegaCard 2.1s cubic-bezier(.08,.72,.12,1) both !important;
+  box-shadow: 0 0 0 2px rgba(255,238,191,.75),0 26px 70px rgba(0,0,0,.72),0 0 85px rgba(255,220,150,.75),0 0 145px rgba(169,137,255,.5);
+}
+.collectible-single-reveal.rarity-omega .collectible-single-card-image {
+  filter: drop-shadow(0 0 18px rgba(255,230,174,.48));
+}
+
+@keyframes fxIndegnaScene { 0%{opacity:0;filter:grayscale(1)} 20%{opacity:1} 100%{opacity:.42;filter:grayscale(1)} }
+@keyframes fxIndegnaStamp { 0%{opacity:0;transform:translate(-50%,-50%) rotate(-18deg) scale(2.2)} 35%{opacity:1;transform:translate(-50%,-50%) rotate(-13deg) scale(.92)} 100%{opacity:.7;transform:translate(-50%,-50%) rotate(-13deg) scale(1)} }
+@keyframes fxIndegnaCaption { 0%{opacity:0;transform:translateY(9px)} 100%{opacity:.75;transform:translateY(0)} }
+@keyframes fxIndegnaScratch { 0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--scratch-angle)) scaleX(.1)} 75%{opacity:.8} 100%{opacity:.2;transform:translate(-50%,-50%) rotate(var(--scratch-angle)) scaleX(1)} }
+@keyframes fxIndegnaCardStage { 0%{transform:translateY(4px) rotate(0) scale(.95)} 30%{transform:translateX(-5px) rotate(-1deg)} 65%{transform:translateX(4px) rotate(1deg)} 100%{transform:none} }
+@keyframes fxIndegnaCard { 0%{opacity:0;transform:translateY(10px) scale(.94);filter:grayscale(1) brightness(.7)} 100%{opacity:1;transform:none;filter:grayscale(.55) saturate(.4) brightness(.88)} }
+
+@keyframes fxOmegaBlackout { 0%{opacity:0} 13%{opacity:1} 100%{opacity:.92} }
+@keyframes fxOmegaEclipse { 0%{opacity:0;transform:translate(-50%,-50%) scale(.02) rotate(-90deg)} 38%{opacity:1;transform:translate(-50%,-50%) scale(1.08) rotate(18deg)} 68%{transform:translate(-50%,-50%) scale(.92) rotate(0)} 100%{transform:translate(-50%,-50%) scale(1)} }
+@keyframes fxOmegaRing { 0%{opacity:0;transform:scale(.08) rotate(-60deg)} 35%{opacity:1} 100%{opacity:.38;transform:scale(1.3) rotate(35deg)} }
+@keyframes fxOmegaRay { 0%{opacity:0;filter:blur(8px) brightness(3)} 38%{opacity:.9} 100%{opacity:.22;filter:blur(2px) brightness(1)} }
+@keyframes fxOmegaParticle { 0%{opacity:0;transform:translate(0,0) scale(.2)} 30%{opacity:1} 100%{opacity:0;transform:translate(var(--omega-x),var(--omega-y)) scale(2.1)} }
+@keyframes fxOmegaTitle { 0%{opacity:0;transform:translateY(16px) scale(.8);letter-spacing:.65em} 40%,76%{opacity:1;transform:translateY(0) scale(1);letter-spacing:.32em} 100%{opacity:0;transform:translateY(-8px) scale(1.04)} }
+@keyframes fxOmegaSubtitle { 0%,100%{opacity:0} 35%,75%{opacity:.86} }
+@keyframes fxOmegaCardStage { 0%{transform:translateY(58px) scale(.45);filter:brightness(4)} 30%{transform:translateY(-12px) scale(1.13);filter:brightness(2.2)} 58%{transform:translateY(3px) scale(.98);filter:brightness(1.25)} 100%{transform:none;filter:none} }
+@keyframes fxOmegaCard { 0%{opacity:0;transform:translateY(80px) rotateY(48deg) scale(.35);filter:brightness(5) saturate(2)} 31%{opacity:1;transform:translateY(-12px) rotateY(-7deg) scale(1.13);filter:brightness(2.25) saturate(1.5)} 58%{transform:translateY(3px) rotateY(2deg) scale(.98);filter:brightness(1.35)} 100%{opacity:1;transform:none;filter:brightness(1) saturate(1)} }
+
+@media (max-width: 620px) {
+  .fx-omega-rays i { height: 40vh; }
+  .fx-omega-title { top: 12%; letter-spacing: .18em; }
+  .fx-omega-subtitle { top: 19%; letter-spacing: .12em; }
+  .fx-indegna-caption { top: 40%; letter-spacing: .12em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-indegna-scene, .fx-indegna-scene *, .fx-omega-scene, .fx-omega-scene *,
+  .collectible-single-reveal.rarity-indegna .collectible-card-reveal-wrap,
+  .collectible-single-reveal.rarity-indegna .collectible-single-card,
+  .collectible-single-reveal.rarity-omega .collectible-card-reveal-wrap,
+  .collectible-single-reveal.rarity-omega .collectible-single-card {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+  }
+}
