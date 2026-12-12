@@ -107,7 +107,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
       setFeedback(null);
       setResult(data || null);
       await refreshLobby(false);
-      if (game.run_mode === "solo" || game.mode === "solo") {
+      if (game.run_mode === "solo" || game.mode === "solo" || Number(data?.prize_points || 0) > 0) {
         await onWalletUpdate?.();
       }
     } catch (error) {
@@ -304,7 +304,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
   }
 
   const incomingDuels = lobby.duels.filter((duel) => duel.is_incoming && duel.status === "waiting");
-  const sentDuels = lobby.duels.filter((duel) => !duel.is_incoming);
+  const sentDuels = lobby.duels.filter((duel) => !(duel.is_incoming && duel.status === "waiting"));
   const incomingCount = incomingDuels.length;
 
   return (
@@ -483,10 +483,14 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                 {sentDuels.slice(0, 12).map((duel) => (
                   <article className="challenge-duel-card" key={duel.id}>
                     <div>
-                      <strong>Contro {duel.opponent_name} · {duel.topic_title}</strong>
+                      <strong>Contro {duel.is_incoming ? duel.challenger_name : duel.opponent_name} · {duel.topic_title}</strong>
                       <p>
-                        {duel.challenger_score !== null ? "Tuo punteggio: " + duel.challenger_score : "La tua manche non è ancora conclusa"}
-                        {duel.opponent_score !== null ? " · Avversario: " + duel.opponent_score : ""}
+                        {duel.is_incoming
+                          ? (duel.opponent_score !== null ? "Il tuo punteggio: " + duel.opponent_score : "La tua manche non è ancora conclusa")
+                          : (duel.challenger_score !== null ? "Il tuo punteggio: " + duel.challenger_score : "La tua manche non è ancora conclusa")}
+                        {duel.challenger_score !== null && duel.opponent_score !== null
+                          ? " · " + (duel.is_incoming ? "Avversario: " + duel.challenger_score : "Avversario: " + duel.opponent_score)
+                          : ""}
                       </p>
                       {duel.status === "completed" && <small>{duel.winner_user_id === myId ? "Vittoria · 30 punti assegnati" : "Sconfitta · il premio è andato all'avversario"}</small>}
                       {duel.status === "tie" && <small>Pareggio · nessun premio assegnato</small>}
