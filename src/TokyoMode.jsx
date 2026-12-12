@@ -153,7 +153,7 @@ export default function TokyoMode({ session, onWalletUpdate }) {
       <div className="tokyo-wallet-strip">
         <div><small>IL TUO PORTAFOGLIO</small><strong>{Number(lobby.wallet_balance || 0)} Aura</strong></div>
         <div><small>GIOCATORI LIBERI</small><strong>{Number(lobby.available_opponents || 0)}</strong></div>
-        <div><small>VITE PER GIOCATORE</small><strong>5 ♥</strong></div>
+        <div><small>VITE STANDARD</small><strong>5 ♥</strong></div>
       </div>
 
       {notice && <div className="tokyo-notice" role="status">{notice}</div>}
