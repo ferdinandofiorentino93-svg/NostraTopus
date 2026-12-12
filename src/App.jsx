@@ -1646,7 +1646,7 @@ function App() {
               <div className="wheel-closed-state">
                 <div className="wheel-closed-icon">🎡</div>
                 <h3>La ruota è a riposo</h3>
-                <p>Le ruote vengono attivate periodicamente dall’Admin. Quando una nuova edizione sarà aperta, qui troverai i tuoi tre giri.</p>
+                <p>Le ruote vengono attivate periodicamente dall’Admin. Quando una nuova edizione sarà aperta, qui troverai i tuoi 5 giri gratuiti giornalieri e gli eventuali giri extra ricevuti in dono.</p>
               </div>
             )}
           </section>
