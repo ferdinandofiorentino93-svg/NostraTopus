@@ -8,7 +8,7 @@ const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 function hasCompleteCardSet(cards) {
   const numbered=(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=91);
   const numbers=new Set(numbered.map(c=>Number(c.public_number)));
-  return numbered.length===91&&numbers.size===91&&Array.from({length:91},(_,i)=>numbers.has(i+1)).every(Boolean)&&numbered.every(c=>c.storage_path&&c.storage_path.trim());
+  return numbered.length===90&&numbers.size===90&&Array.from({length:90},(_,i)=>numbers.has(i+1)).every(Boolean)&&numbered.every(c=>c.storage_path&&c.storage_path.trim());
 }
 
 const RARITIES = [
@@ -483,7 +483,7 @@ export default function CollectiblesPage() {
     displayedRate: rarity.rate,
     hasCards: catalogCards.some((card) => card.rarity_key === rarity.id)
   }));
-  const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=91).length;
+  const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=90).length;
   const trialLimitReached = !hasCompleteCardSet(catalogCards)
     && trialStatus
     && !trialStatus.is_admin
@@ -538,8 +538,8 @@ export default function CollectiblesPage() {
             {!cardsLoading && (
               <p className="collectible-catalog-message" role="status">
                 {hasCompleteCardSet(catalogCards)
-                  ? "CATALOGO COMPLETO 91/91 · Lo sbusto può assegnare le carte all’album personale."
-                  : `MODALITÀ DI PROVA · ${numberedCardsWithImage}/91 carte numerate complete. Puoi provare lo sbusto, ma nessuna carta verrà assegnata all’album personale finché tutte le 91 carte numerate non saranno inserite con immagine.`}
+                  ? "CATALOGO STANDARD COMPLETO 90/90 · Lo sbusto può assegnare le carte all’album personale."
+                  : `MODALITÀ DI PROVA · ${numberedCardsWithImage}/90 carte standard complete. Puoi provare lo sbusto, ma nessuna carta verrà assegnata all’album personale finché tutte le 90 carte standard non saranno inserite con immagine.`}
               </p>
             )}
             {catalogError && <p className="collectible-catalog-message" role="alert">{catalogError}</p>}
@@ -799,7 +799,7 @@ export default function CollectiblesPage() {
                 </div>
                 <p>
                   {packCollectionUnlocked
-                    ? "Il catalogo completo 91/91 è attivo: le cinque carte estratte sono state assegnate all’album personale."
+                    ? "Il catalogo standard 90/90 è attivo: le cinque carte estratte sono state assegnate all’album personale."
                     : "Hai visualizzato cinque carte reali del catalogo in modalità prova. Nessuna copia è stata assegnata all’album personale."}
                 </p>
                 <div className="collectible-fullscreen-summary-actions">

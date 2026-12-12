@@ -601,7 +601,7 @@ begin
   if v_user_id is null then raise exception 'Devi accedere.' using errcode='42501'; end if;
   if p_quantity is null or p_quantity < 1 then raise exception 'Quantità non valida.' using errcode='22023'; end if;
   if not public.collectible_catalog_is_complete() then
-    raise exception 'La conversione dei doppioni si attiverà al completamento delle 91 carte numerate.';
+    raise exception 'La conversione dei doppioni si attiverà al completamento delle 90 carte standard.';
   end if;
 
   perform pg_advisory_xact_lock(913202612, 1);
