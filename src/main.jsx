@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
 import "./style.css";
 import "./layout-refresh.css";
+import "./nostratopus-foil.css";
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {

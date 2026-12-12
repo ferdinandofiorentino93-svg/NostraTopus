@@ -1259,6 +1259,7 @@ function App() {
 
       <main className="content dashboard-content" onClick={(event) => { if (!event.target.closest(".dashboard-tabs")) { event.currentTarget.querySelectorAll(".dashboard-tabs details.nav-group[open]").forEach((group) => group.removeAttribute("open")); } }}>
         <section className="dashboard-hero">
+          <img className="hero-art" src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="" aria-hidden="true" />
           <div className="hero-glow hero-glow-one" />
           <div className="hero-glow hero-glow-two" />
           <div className="hero-copy">
@@ -1439,15 +1440,15 @@ function App() {
               )}
             </section>
 
-            <section className="dashboard-section answered-section">
-              <div className="section-title-row">
+            <details className="dashboard-section answered-section home-fold">
+              <summary className="section-title-row home-fold-summary">
                 <div>
-                  <p className="section-kicker">IL TUO STORICO</p>
+                  <p className="section-kicker">IL TUO REGISTRO</p>
                   <h2>In attesa di correzione <span className="section-count">{answeredQuestions.length}</span></h2>
                   <p className="section-hint">Qui restano soltanto i pronostici non ancora valutati. Quelli corretti sono nell’Archivio.</p>
                 </div>
-                <span className="section-symbol answered-symbol">✓</span>
-              </div>
+                <span className="section-symbol answered-symbol" aria-hidden="true">⌄</span>
+              </summary>
 
               {answeredQuestions.length > 0 ? (
                 <div className="answered-list">
@@ -1483,19 +1484,19 @@ function App() {
                   <p>Le previsioni già valutate sono consultabili nell’Archivio.</p>
                 </div>
               )}
-            </section>
+          </details>
 
-            <section className="dashboard-section leaderboard-section">
-              <div className="section-title-row">
+            <details className="dashboard-section leaderboard-section home-fold">
+              <summary className="section-title-row home-fold-summary">
                 <div>
-                  <p className="section-kicker">CHI COMANDA NELLA LEGA?</p>
+                  <p className="section-kicker">IL PODIO DEL CIRCOLO</p>
                   <h2>Classifica generale</h2>
                   <p className="section-hint">Totale = punti delle previsioni + portafoglio + bonus. I premi già conteggiati nelle previsioni non vengono sommati una seconda volta; le puntate ancora aperte restano conteggiate.</p>
                 </div>
-                <span className="section-symbol ranking-symbol">♛</span>
-              </div>
+                <span className="section-symbol ranking-symbol" aria-hidden="true">⌄</span>
+              </summary>
               {renderLeaderboard()}
-            </section>
+          </details>
           </>
         )}
 
