@@ -106,7 +106,11 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
       if (error) throw error;
       setGame(null);
       setFeedback(null);
-      setResult(data ? { ...data, scoring_mode: game.scoring_mode || "standard" } : null);
+      setResult(data ? {
+        ...data,
+        scoring_mode: game.scoring_mode || "standard",
+        macumba_applied: Boolean(game.macumba_applied)
+      } : null);
       await refreshLobby(false);
       if (game.run_mode === "solo" || game.mode === "solo" || Number(data?.prize_points || 0) > 0) {
         await onWalletUpdate?.();
