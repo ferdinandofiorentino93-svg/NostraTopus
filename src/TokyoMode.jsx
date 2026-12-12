@@ -81,26 +81,91 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "" }
       setNotificationRoom(null);
       return undefined;
     }
+
     let cancelled = false;
     setNotificationRoomLoading(true);
-    supabase.rpc("get_tokyo_room_preview", { p_game_id: targetGameId })
-      .then(({ data, error }) => {
+    setNotificationRoom(null);
+
+    const openAndJoinInvitedRoom = async () => {
+      try {
+        // Avoid charging twice when the player is already in this same room.
+        const { data: lobbyData, error: lobbyError } = await supabase.rpc("get_tokyo_lobby");
+        if (lobbyError) throw lobbyError;
         if (cancelled) return;
-        if (error) throw error;
-        setNotificationRoom(data || { available: false, status: "missing" });
-      })
-      .catch((error) => {
-        if (!cancelled) setNotificationRoom({
-          available: false,
-          status: "error",
-          last_message: error.message || "Non è stato possibile recuperare la stanza."
+
+        if (lobbyData?.current_game_id === targetGameId) {
+          const { data: existingGame, error: existingGameError } = await supabase.rpc("get_tokyo_game_state", {
+            p_game_id: targetGameId
+          });
+          if (existingGameError) throw existingGameError;
+          if (cancelled) return;
+          setLobby({ ...emptyLobby, ...(lobbyData || {}) });
+          activeGameIdRef.current = targetGameId;
+          setCurrentGame(existingGame);
+          setNotice("Sei già nella stanza Tokyo indicata dalla notifica.");
+          return;
+        }
+
+        if (lobbyData?.current_game_id) {
+          setNotificationRoom({
+            available: false,
+            status: "already_in_game",
+            last_message: "Hai già un'altra partita Tokyo aperta o in corso. Non è stata scalata alcuna Aura."
+          });
+          return;
+        }
+
+        const { data: preview, error: previewError } = await supabase.rpc("get_tokyo_room_preview", {
+          p_game_id: targetGameId
         });
-      })
-      .finally(() => {
-        if (!cancelled) setNotificationRoomLoading(false);
-      });
+        if (previewError) throw previewError;
+        if (cancelled) return;
+
+        if (!preview?.available) {
+          setNotificationRoom(preview || { available: false, status: "missing" });
+          return;
+        }
+
+        setNotificationRoom(preview);
+        const stakeAmount = Number(preview.room?.stake || 0);
+        if (Number(lobbyData?.wallet_balance || 0) < stakeAmount) {
+          setNotice("Non hai Aura sufficienti per entrare nella stanza Tokyo. La puntata non è stata addebitata.");
+          return;
+        }
+
+        // Tapping the room invitation is an explicit request to enter:
+        // the server checks the room again, charges the stake once and adds the player atomically.
+        setBusy(true);
+        setNotice("Ingresso nella stanza Tokyo…");
+        const { data: joinedGame, error: joinError } = await supabase.rpc("join_tokyo_game", {
+          p_game_id: targetGameId
+        });
+        if (joinError) throw joinError;
+        if (cancelled) return;
+
+        activeGameIdRef.current = targetGameId;
+        setCurrentGame(joinedGame);
+        setNotificationRoom(null);
+        await refreshLobby();
+        await onWalletUpdate?.();
+        if (!cancelled) {
+          setNotice("Sei entrato nella stanza Tokyo. La puntata di " + stakeAmount + " Aura è stata versata.");
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setNotice(error.message || "Non è stato possibile entrare nella stanza Tokyo.");
+        }
+      } finally {
+        if (!cancelled) {
+          setBusy(false);
+          setNotificationRoomLoading(false);
+        }
+      }
+    };
+
+    openAndJoinInvitedRoom();
     return () => { cancelled = true; };
-  }, [targetGameId, myId]);
+  }, [targetGameId, myId, refreshLobby, onWalletUpdate]);
 
   useEffect(() => {
     if (notificationRoom?.available && invitationRef.current) {
