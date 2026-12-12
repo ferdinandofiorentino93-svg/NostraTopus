@@ -51,6 +51,7 @@ export default function CardCatalogAdmin() {
   const [previewUrl, setPreviewUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingCardId, setDeletingCardId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const fileInputRef = useRef(null);
@@ -350,6 +351,48 @@ export default function CardCatalogAdmin() {
     }
   }
 
+  async function deleteCard(card) {
+    if (!supabase || saving || deletingCardId) return;
+
+    const publicNumber = String(card.public_number).padStart(2, "0");
+    const confirmed = window.confirm(
+      `Vuoi eliminare "${card.name}" (n. ${publicNumber}/90)?\n\nLa carta verrà rimossa dal catalogo, il codice interno sarà liberato e il numero ${publicNumber} potrà essere riutilizzato per caricare la sostituta.\n\nL'operazione non può essere annullata.`
+    );
+    if (!confirmed) return;
+
+    setDeletingCardId(card.id);
+    setError("");
+    setSuccess("");
+    try {
+      const { data: storagePath, error: deleteError } = await supabase.rpc("delete_collectible_card", {
+        p_card_id: card.id
+      });
+      if (deleteError) throw deleteError;
+
+      let imageCleanupFailed = false;
+      if (storagePath) {
+        const { error: storageError } = await supabase.storage.from(BUCKET).remove([storagePath]);
+        imageCleanupFailed = Boolean(storageError);
+      }
+
+      if (draft.id === card.id) {
+        setDraft(EMPTY_DRAFT);
+        setSelectedFile(null);
+        setPreviewUrl("");
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
+
+      await loadCards();
+      setSuccess(imageCleanupFailed
+        ? `Carta n. ${publicNumber} rimossa dal catalogo e numero liberato. Non è stato possibile eliminare il vecchio file immagine dallo spazio di archiviazione.`
+        : `Carta n. ${publicNumber} eliminata. Il numero è ora libero per caricare la sostituta.`);
+    } catch (deleteError) {
+      setError(deleteError.message || "Non è stato possibile eliminare la carta.");
+    } finally {
+      setDeletingCardId(null);
+    }
+  }
+
   return (
     <section className="card-catalog-admin panel">
       <div className="card-catalog-heading">
@@ -501,8 +544,11 @@ export default function CardCatalogAdmin() {
               <span className="card-catalog-step">CATALOGO</span>
               <h3>Carte registrate</h3>
             </div>
-            <button type="button" className="ghost small-btn" onClick={loadCards} disabled={loading}>↻ Aggiorna</button>
+            <button type="button" className="ghost small-btn" onClick={loadCards} disabled={loading || Boolean(deletingCardId)}>↻ Aggiorna</button>
           </div>
+          <p className="card-catalog-list-note">
+            Per sostituire una carta, eliminala qui: il suo numero tornerà disponibile. Le carte già assegnate agli album personali sono protette; per quelle puoi sostituire l'illustrazione tramite “Apri”.
+          </p>
 
           {loading ? (
             <p className="card-catalog-empty">Caricamento catalogo…</p>
@@ -522,7 +568,17 @@ export default function CardCatalogAdmin() {
                     <span>#{String(card.public_number).padStart(2, "0")}/90 · {RARITIES.find((rarity) => rarity.value === card.rarity_key)?.label || card.rarity_key}</span>
                     <small>{card.internal_id} · {card.storage_path ? "Immagine caricata" : "Immagine da caricare"}</small>
                   </div>
-                  <button type="button" className="ghost small-btn" onClick={() => editCard(card)}>Apri</button>
+                  <div className="card-catalog-item-actions">
+                    <button type="button" className="ghost small-btn" onClick={() => editCard(card)} disabled={Boolean(deletingCardId)}>Apri</button>
+                    <button
+                      type="button"
+                      className="ghost small-btn card-catalog-delete-btn"
+                      onClick={() => deleteCard(card)}
+                      disabled={saving || Boolean(deletingCardId)}
+                    >
+                      {deletingCardId === card.id ? "Eliminazione…" : "Elimina"}
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
