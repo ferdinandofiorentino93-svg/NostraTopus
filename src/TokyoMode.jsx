@@ -188,7 +188,7 @@ export default function TokyoMode({ session, onWalletUpdate }) {
                 </div>
                 <div className="tokyo-player-lives">
                   <span>{livesLabel(player.lives) || "—"}</span>
-                  <small>{player.lives}/5 vite</small>
+                  <small>{player.lives}/5 vite{player.macumba_applied ? " · Macumba" : ""}</small>
                 </div>
               </div>
             ))}
