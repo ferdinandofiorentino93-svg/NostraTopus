@@ -1,0 +1,494 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "./lib/supabase";
+import "./bingo.css";
+
+const PRIZE_TIERS = [
+  { matches: 2, key: "ambo", label: "Ambo", share: 5 },
+  { matches: 3, key: "terna", label: "Terna", share: 10 },
+  { matches: 4, key: "quaterna", label: "Quaterna", share: 15 },
+  { matches: 5, key: "cinquina", label: "Cinquina", share: 20 },
+  { matches: 6, key: "tombola", label: "Tombola", share: 50 }
+];
+
+const RARITY_LABELS = {
+  omega: "Omega",
+  profetica: "Profetica",
+  cmp: "CMP",
+  dignitosa: "Dignitosa"
+};
+
+const RARITY_WEIGHTS = [
+  { key: "omega", label: "Omega", weight: 50 },
+  { key: "profetica", label: "Profetica", weight: 25 },
+  { key: "cmp", label: "CMP", weight: 15 },
+  { key: "dignitosa", label: "Dignitosa", weight: 10 }
+];
+
+function formatDate(value) {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("it-IT", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+}
+
+function toLocalDateTimeValue(value) {
+  const date = new Date(value);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+function rarityClass(rarity) {
+  return `bingo-rarity-${String(rarity || "").toLowerCase()}`;
+}
+
+function getEffectiveRarityWeights(numberPool = []) {
+  const totals = {};
+  numberPool.forEach((item) => {
+    totals[item.rarity_key] = (totals[item.rarity_key] || 0) + Number(item.weight || 0);
+  });
+  const sum = Object.values(totals).reduce((total, value) => total + value, 0);
+  return RARITY_WEIGHTS.map((rarity) => ({
+    ...rarity,
+    available: Number(totals[rarity.key] || 0) > 0,
+    effective: sum > 0 ? (Number(totals[rarity.key] || 0) / sum) * 100 : 0
+  }));
+}
+
+export default function BingoPage({ session, profile, onWalletUpdate }) {
+  const [state, setState] = useState(null);
+  const [selectedNumbers, setSelectedNumbers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [roundTitle, setRoundTitle] = useState("Bingo NostraTopus");
+  const [drawAt, setDrawAt] = useState(() => toLocalDateTimeValue(Date.now() + 2 * 60 * 60 * 1000));
+  const [ticketCost, setTicketCost] = useState("5");
+  const activeRoundIdRef = useRef(null);
+
+  const isAdmin = profile?.role === "admin";
+  const currentRound = state?.current_round || null;
+  const numberPool = currentRound?.number_pool || [];
+  const myEntry = currentRound?.my_entry || null;
+  const drawAtMs = currentRound?.draw_at ? new Date(currentRound.draw_at).getTime() : 0;
+  const registrationClosed = Boolean(currentRound && drawAtMs <= Date.now());
+  const selectedSorted = useMemo(
+    () => [...selectedNumbers].map(Number).sort((a, b) => a - b),
+    [selectedNumbers]
+  );
+  const raritySummary = useMemo(
+    () => getEffectiveRarityWeights(numberPool),
+    [numberPool]
+  );
+  const numberPoolMap = useMemo(
+    () => new Map(numberPool.map((item) => [Number(item.number), item])),
+    [numberPool]
+  );
+
+  const loadBingoState = useCallback(async (silent = false) => {
+    if (!supabase || !session?.user?.id) {
+      setLoading(false);
+      return;
+    }
+    if (!silent) setLoading(true);
+    try {
+      const { data, error: stateError } = await supabase.rpc("get_bingo_state");
+      if (stateError) throw stateError;
+      setState(data || null);
+      setError("");
+    } catch (loadError) {
+      setError(loadError.message || "Non è stato possibile caricare il Bingo.");
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    loadBingoState(false);
+    const interval = window.setInterval(() => loadBingoState(true), 20000);
+    return () => window.clearInterval(interval);
+  }, [loadBingoState]);
+
+  useEffect(() => {
+    const nextRoundId = currentRound?.id || null;
+    if (activeRoundIdRef.current !== nextRoundId) {
+      activeRoundIdRef.current = nextRoundId;
+      setSelectedNumbers(
+        Array.isArray(myEntry?.selected_numbers)
+          ? myEntry.selected_numbers.map(Number)
+          : []
+      );
+    }
+  }, [currentRound?.id, myEntry?.id]);
+
+  function toggleNumber(number) {
+    if (registrationClosed || busy || !numberPoolMap.has(Number(number))) return;
+    setError("");
+    setSelectedNumbers((current) => {
+      const value = Number(number);
+      if (current.includes(value)) return current.filter((item) => item !== value);
+      if (current.length >= 6) return current;
+      return [...current, value];
+    });
+  }
+
+  async function saveParticipation() {
+    if (!currentRound || selectedSorted.length !== 6 || busy || registrationClosed) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: joinError } = await supabase.rpc("join_bingo_round", {
+        p_round_id: currentRound.id,
+        p_numbers: selectedSorted
+      });
+      if (joinError) throw joinError;
+      setNotice(data?.updated_selection
+        ? "I tuoi sei numeri sono stati aggiornati. Non hai pagato una seconda quota."
+        : "Partecipazione registrata! La quota è entrata nel montepremi.");
+      await loadBingoState(true);
+      await onWalletUpdate?.();
+    } catch (joinError) {
+      setError(joinError.message || "Non è stato possibile registrare la partecipazione.");
+      await loadBingoState(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createRound(event) {
+    event.preventDefault();
+    if (busy) return;
+    const parsedCost = Number(ticketCost);
+    const drawDate = new Date(drawAt);
+    if (!Number.isFinite(drawDate.getTime()) || drawDate.getTime() <= Date.now() + 120000) {
+      setError("Scegli una data e un orario almeno due minuti nel futuro.");
+      return;
+    }
+    if (!Number.isInteger(parsedCost) || parsedCost < 1) {
+      setError("La quota deve essere un numero intero positivo.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: createError } = await supabase.rpc("admin_create_bingo_round", {
+        p_title: roundTitle,
+        p_draw_at: drawDate.toISOString(),
+        p_ticket_cost: parsedCost
+      });
+      if (createError) throw createError;
+      setNotice(`Bingo aperto! Estrazione programmata per ${formatDate(data?.draw_at)}.`);
+      await loadBingoState(true);
+    } catch (createError) {
+      setError(createError.message || "Non è stato possibile aprire il Bingo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelRound() {
+    if (!currentRound || busy) return;
+    const confirmed = window.confirm(
+      "Annullare questo Bingo? Tutte le quote già versate saranno restituite ai partecipanti."
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: cancelError } = await supabase.rpc("admin_cancel_bingo_round", {
+        p_round_id: currentRound.id
+      });
+      if (cancelError) throw cancelError;
+      setNotice(`Bingo annullato. Rimborsati ${Number(data?.refunded_points || 0)} punti complessivi.`);
+      await loadBingoState(true);
+      await onWalletUpdate?.();
+    } catch (cancelError) {
+      setError(cancelError.message || "Non è stato possibile annullare il Bingo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const winners = (round) => round?.awards || [];
+
+  return (
+    <section className="dashboard-section bingo-page">
+      <header className="bingo-hero">
+        <div>
+          <p className="section-kicker">IL GRANDE GIOCO DEI NUMERI</p>
+          <h2>Bingo NostraTopus</h2>
+          <p className="section-hint">
+            Scegli sei numeri, attendi l'estrazione e prova a fare tombola.
+          </p>
+        </div>
+        <div className="bingo-hero-mark" aria-hidden="true">🎱</div>
+      </header>
+
+      {notice && <div className="notice banner bingo-notice" role="status">{notice}</div>}
+      {error && <div className="notice banner bingo-error" role="alert">{error}</div>}
+
+      {loading ? (
+        <div className="loading-panel"><span className="loading-spinner" /> Caricamento del Bingo…</div>
+      ) : (
+        <>
+          <div className="bingo-wallet-strip">
+            <div><small>IL TUO PORTAFOGLIO</small><strong>{Number(state?.wallet_balance || 0)} pt</strong></div>
+            <div><small>MONTEPREMI RIPORTATO</small><strong>{Number(state?.carryover_balance || 0)} pt</strong></div>
+            <div><small>NUMERI DISPONIBILI</small><strong>{numberPool.length || 0} / 90</strong></div>
+          </div>
+
+          {currentRound ? (
+            <>
+              <section className="bingo-round-card">
+                <div className="bingo-round-heading">
+                  <div>
+                    <p className="section-kicker">ISCRIZIONI APERTE</p>
+                    <h3>{currentRound.title}</h3>
+                    <p>Estrazione programmata: <strong>{formatDate(currentRound.draw_at)}</strong></p>
+                  </div>
+                  <span className="bingo-open-pill">IN CORSO</span>
+                </div>
+
+                <div className="bingo-round-stats">
+                  <div><small>MONTEPREMI PREVISTO</small><strong>{Number(currentRound.pool_total_estimate || 0)} pt</strong></div>
+                  <div><small>PARTECIPANTI</small><strong>{Number(currentRound.entry_count || 0)}</strong></div>
+                  <div><small>QUOTA</small><strong>{Number(currentRound.ticket_cost || 0)} pt</strong></div>
+                </div>
+
+                <div className="bingo-weight-explainer">
+                  <div>
+                    <strong>Estrazione pesata per rarità</strong>
+                    <span>Sei numeri distinti, senza reinserimento. Indegne, Non Dignitose e Forbidden sono escluse.</span>
+                  </div>
+                  <div className="bingo-weight-list">
+                    {raritySummary.map((rarity) => (
+                      <span key={rarity.key} className={rarityClass(rarity.key)}>
+                        {rarity.label} <b>{rarity.available ? `${rarity.effective.toFixed(1)}%` : "non presenti"}</b>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bingo-ticket-heading">
+                  <div>
+                    <p className="section-kicker">LA TUA SCHEDINA</p>
+                    <h3>{myEntry ? "I tuoi numeri" : "Scegli i tuoi sei numeri"}</h3>
+                    <p>Selezionati: <strong>{selectedNumbers.length} / 6</strong></p>
+                  </div>
+                  {myEntry && <span className="bingo-paid-chip">Quota versata · {Number(myEntry.ticket_cost)} pt</span>}
+                </div>
+
+                <div className="bingo-number-grid">
+                  {numberPool.map((item) => {
+                    const number = Number(item.number);
+                    const selected = selectedNumbers.includes(number);
+                    return (
+                      <button
+                        key={number}
+                        type="button"
+                        className={`bingo-number-tile ${selected ? "selected" : ""} ${rarityClass(item.rarity_key)}`}
+                        aria-pressed={selected}
+                        disabled={registrationClosed || busy || (!selected && selectedNumbers.length >= 6)}
+                        onClick={() => toggleNumber(number)}
+                      >
+                        <strong>{number}</strong>
+                        <small>{RARITY_LABELS[item.rarity_key] || item.rarity_key}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="bingo-ticket-footer">
+                  <div className="bingo-selected-list">
+                    {selectedSorted.length > 0
+                      ? selectedSorted.map((number) => <span key={number}>{number}</span>)
+                      : <small>Nessun numero selezionato</small>}
+                  </div>
+                  <button
+                    className="primary bingo-submit-button"
+                    type="button"
+                    disabled={
+                      busy ||
+                      registrationClosed ||
+                      selectedSorted.length !== 6 ||
+                      (!myEntry && Number(state?.wallet_balance || 0) < Number(currentRound.ticket_cost || 0))
+                    }
+                    onClick={saveParticipation}
+                  >
+                    {busy
+                      ? "Salvataggio…"
+                      : registrationClosed
+                        ? "ISCRIZIONI CHIUSE"
+                        : myEntry
+                          ? "AGGIORNA I SEI NUMERI"
+                          : `PARTECIPA · ${Number(currentRound.ticket_cost)} PT`}
+                  </button>
+                </div>
+
+                {registrationClosed && (
+                  <p className="bingo-deadline-note">
+                    Il termine è scaduto. L'estrazione automatica verrà registrata dal sistema.
+                  </p>
+                )}
+
+                {isAdmin && (
+                  <details className="bingo-admin-fold admin-fold" open>
+                    <summary className="admin-fold-summary">
+                      <span className="admin-fold-heading">
+                        <span className="eyebrow">PANNELLO AMMINISTRATORE · {Number(currentRound.entry_count || 0)} PARTECIPANTI</span>
+                        <strong>Partecipazioni e gestione del Bingo</strong>
+                      </span>
+                      <span className="admin-fold-indicator" aria-hidden="true" />
+                    </summary>
+                    <div className="admin-fold-content">
+                      <p className="muted">
+                        Il montepremi aumenta con ogni quota versata. L'annullamento restituisce automaticamente tutte le quote.
+                      </p>
+                      <div className="bingo-admin-entries">
+                        {(currentRound.admin_entries || []).map((entry) => (
+                          <div key={entry.user_id}>
+                            <strong>{entry.username}</strong>
+                            <span>{(entry.selected_numbers || []).map(Number).sort((a, b) => a - b).join(" · ")}</span>
+                            <small>{Number(entry.ticket_cost)} pt</small>
+                          </div>
+                        ))}
+                        {(!currentRound.admin_entries || currentRound.admin_entries.length === 0) && (
+                          <p className="muted">Ancora nessuna partecipazione.</p>
+                        )}
+                      </div>
+                      <button type="button" className="danger bingo-cancel-button" disabled={busy} onClick={cancelRound}>
+                        Annulla Bingo e rimborsa tutti
+                      </button>
+                    </div>
+                  </details>
+                )}
+              </section>
+            </>
+          ) : (
+            <section className="bingo-empty-card">
+              <div className="bingo-empty-icon" aria-hidden="true">🎱</div>
+              <p className="section-kicker">NESSUNA ESTRAZIONE ATTIVA</p>
+              <h3>Il prossimo Bingo deve ancora essere programmato.</h3>
+              <p>Quando l'amministratore aprirà una nuova partita, potrai scegliere i tuoi sei numeri e partecipare al montepremi.</p>
+              {Number(state?.carryover_balance || 0) > 0 && (
+                <strong className="bingo-rollover-pill">Montepremi riportato: {Number(state.carryover_balance)} pt</strong>
+              )}
+            </section>
+          )}
+
+          {isAdmin && !currentRound && (
+            <details className="panel admin-fold bingo-admin-fold" open>
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">PANNELLO AMMINISTRATORE</span>
+                  <strong>Programma una nuova estrazione</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <form className="bingo-admin-form" onSubmit={createRound}>
+                  <label>
+                    Nome del Bingo
+                    <input value={roundTitle} onChange={(event) => setRoundTitle(event.target.value)} maxLength={70} />
+                  </label>
+                  <div className="bingo-admin-form-row">
+                    <label>
+                      Data e ora dell'estrazione
+                      <input type="datetime-local" value={drawAt} onChange={(event) => setDrawAt(event.target.value)} required />
+                    </label>
+                    <label>
+                      Quota per partecipare
+                      <input type="number" min="1" max="10000" step="1" value={ticketCost} onChange={(event) => setTicketCost(event.target.value)} required />
+                      <small>La quota viene addebitata una sola volta per account.</small>
+                    </label>
+                  </div>
+
+                  <div className="bingo-admin-rules-grid">
+                    <div>
+                      <strong>Probabilità per rarità</strong>
+                      {RARITY_WEIGHTS.map((rarity) => (
+                        <span key={rarity.key}>{rarity.label}<b>{rarity.weight}%</b></span>
+                      ))}
+                      <small>Se una rarità non ha numeri nel catalogo, il suo peso viene redistribuito.</small>
+                    </div>
+                    <div>
+                      <strong>Ripartizione montepremi</strong>
+                      {PRIZE_TIERS.map((tier) => (
+                        <span key={tier.key}>{tier.label}<b>{tier.share}%</b></span>
+                      ))}
+                      <small>Le quote dei premi senza vincitori passano alla categoria più alta raggiunta.</small>
+                    </div>
+                  </div>
+
+                  <button className="primary full" type="submit" disabled={busy}>
+                    {busy ? "Programmazione…" : "APRI ISCRIZIONI E PROGRAMMA L'ESTRAZIONE"}
+                  </button>
+                </form>
+              </div>
+            </details>
+          )}
+
+          <section className="bingo-history-section">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">RISULTATI UFFICIALI</p>
+                <h3>Le ultime estrazioni</h3>
+              </div>
+            </div>
+
+            {(state?.history || []).length === 0 ? (
+              <div className="bingo-history-empty">Non ci sono ancora estrazioni concluse.</div>
+            ) : (
+              <div className="bingo-history-list">
+                {(state.history || []).map((round) => (
+                  <article className="bingo-history-card" key={round.id}>
+                    <div className="bingo-history-heading">
+                      <div>
+                        <strong>{round.title}</strong>
+                        <small>{round.drawn_at ? formatDate(round.drawn_at) : "Annullato"}</small>
+                      </div>
+                      <b>{Number(round.pool_total || 0)} pt</b>
+                    </div>
+                    {Array.isArray(round.drawn_numbers) && round.drawn_numbers.length > 0 ? (
+                      <div className="bingo-drawn-numbers">
+                        {round.drawn_numbers.map((number) => (
+                          <span key={number}>{number}</span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="muted">Round annullato.</p>
+                    )}
+                    <div className="bingo-history-summary">
+                      {Number(round.distributed_points || 0) > 0
+                        ? `Distribuiti ${Number(round.distributed_points)} punti`
+                        : Number(round.rollover_out || 0) > 0
+                          ? `Nessun ambo · ${Number(round.rollover_out)} punti riportati`
+                          : "Nessun premio distribuito"}
+                    </div>
+                    {(round.awards || []).length > 0 && (
+                      <div className="bingo-winners-list">
+                        {winners(round).map((award, index) => (
+                          <div key={`${round.id}-${index}`}>
+                            <strong>{award.username}</strong>
+                            <span>{award.prize_tier} · {Number(award.match_count)} numeri</span>
+                            <b>+{Number(award.prize_points)} pt</b>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </section>
+  );
+}
