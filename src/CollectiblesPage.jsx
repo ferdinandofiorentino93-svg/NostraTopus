@@ -370,15 +370,6 @@ export default function CollectiblesPage() {
       ? (rarity.rate / availableRarityWeight) * 100
       : 0
   }));
-  const availablePremiumWeight = RARITIES
-    .filter((rarity) => rarity.id !== "non-dignitosa" && catalogCards.some((card) => card.rarity_key === rarity.id))
-    .reduce((total, rarity) => total + rarity.rate, 0);
-  const guaranteedPremiumDisplay = RARITIES
-    .filter((rarity) => rarity.id !== "non-dignitosa" && catalogCards.some((card) => card.rarity_key === rarity.id))
-    .map((rarity) => ({
-      ...rarity,
-      displayedRate: availablePremiumWeight > 0 ? (rarity.rate / availablePremiumWeight) * 100 : 0
-    }));
   const trialLimitReached = !hasCompleteCardSet(catalogCards)
     && trialStatus
     && !trialStatus.is_admin
@@ -439,9 +430,6 @@ export default function CollectiblesPage() {
             )}
             {catalogError && <p className="collectible-catalog-message" role="alert">{catalogError}</p>}
             {openingError && <p className="collectible-catalog-message" role="alert">{openingError}</p>}
-            {!catalogCards.some((card) => card.rarity_key === "non-dignitosa") && !cardsLoading && (
-              <p className="collectible-catalog-message">Per iniziare lo sbusto serve almeno una carta Non Dignitosa con immagine caricata.</p>
-            )}
           </div>
           <div className="collectible-buy-status">
             <span className="collectible-lock">◇</span>
@@ -648,8 +636,7 @@ export default function CollectiblesPage() {
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
-          Il Pacchetto Base contiene sempre cinque carte: <strong>due Non dignitose garantite</strong>,
-          <strong> una Dignitosa o superiore garantita</strong> e <strong>due pescate libere</strong> con i pull rate qui sotto.
+          Il Pacchetto Base contiene cinque carte, tutte estratte in modo indipendente secondo i pull rate qui sotto. Non ci sono rarità o carte garantite: anche una bustina interamente composta da carte della stessa rarità è possibile.
         </p>
         <div className="collectible-rarity-grid">
           {rarityDisplay.map((rarity, index) => (
@@ -665,20 +652,14 @@ export default function CollectiblesPage() {
           ))}
         </div>
         <div className="collectible-rules-strip">
-          <div><strong>2 carte</strong><span>Non dignitose garantite</span></div>
-          <div><strong>1 carta</strong><span>Dignitosa o superiore garantita</span></div>
-          <div><strong>2 carte</strong><span>Estratte con i pull rate</span></div>
+          <div><strong>5 carte</strong><span>Tutte estratte con i pull rate</span></div>
+          <div><strong>Zero</strong><span>Rarità garantite</span></div>
+          <div><strong>Indipendenti</strong><span>Ogni estrazione riparte da zero</span></div>
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
-        <div className="collectible-guaranteed-premium-note">
-          <strong>Distribuzione dello slot garantito — Dignitosa o superiore</strong>
-          <span>
-            {guaranteedPremiumDisplay.map((rarity) => `${rarity.name} ${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`).join(" · ")}
-          </span>
-        </div>
         <p className="collectible-rarity-clarifier">
-          I pull rate mostrati qui sopra si applicano a ciascuna delle due pescate libere. Il pull rate CMP è stato ridotto dal 3% al 2%. La terza pescata è sempre una carta Dignitosa, CMP o Profetica: lo slot premium usa i pesi relativi delle rarità premium disponibili.
-          Se una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Con tutte e quattro le rarità disponibili, le due pescate libere seguono esattamente questi valori: 70%, 27,25%, 2% e 0,75%.
+          Ciascuna delle cinque carte viene estratta indipendentemente usando questi pull rate: 70% Non Dignitosa, 27,25% Dignitosa, 2% CMP e 0,75% Profetica. Nessuna rarità è garantita.
+          Se una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Con tutte e quattro le rarità disponibili, ogni estrazione segue esattamente le percentuali indicate qui sopra.
         </p>
       </section>
 
