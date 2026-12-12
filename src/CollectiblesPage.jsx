@@ -12,12 +12,12 @@ function hasCompleteCardSet(cards) {
 }
 
 const RARITIES = [
-  { id: "indegna", name: "Indegna", rate: 75, color: "#d18aa5", description: "La rarità più frequente: una pescata indegna è quasi la norma." },
-  { id: "non-dignitosa", name: "Non dignitosa", rate: 20, color: "#a7adb9", description: "Una carta comune, ma già meno frequente dell'Indegna." },
-  { id: "dignitosa", name: "Dignitosa", rate: 4, color: "#60b6e8", description: "Una carta non comune, con una cornice più luminosa." },
-  { id: "cmp", name: "CMP", rate: 0.8, color: "#b28aff", description: "Una rarità speciale, resa ancora più difficile da trovare." },
-  { id: "profetica", name: "Profetica", rate: 0.19, color: "#f1c873", description: "Una visione rarissima, con probabilità ridotta." },
-  { id: "omega", name: "Omega", rate: 0.01, color: "#f4dfa0", description: "Un evento quasi irripetibile: circa una possibilità su diecimila per carta." }
+  { id: "indegna", name: "Indegna", rate: 50, color: "#d18aa5", description: "La rarità più frequente, ma non più schiacciante." },
+  { id: "non-dignitosa", name: "Non dignitosa", rate: 28.5, color: "#a7adb9", description: "Una carta comune, ma meno frequente dell'Indegna." },
+  { id: "dignitosa", name: "Dignitosa", rate: 15, color: "#60b6e8", description: "Una pescata più interessante, ora decisamente più accessibile." },
+  { id: "cmp", name: "CMP", rate: 5, color: "#b28aff", description: "Una rarità speciale, con una possibilità concreta di uscire." },
+  { id: "profetica", name: "Profetica", rate: 1, color: "#f1c873", description: "Una carta molto rara: 1 possibilità su 100 per estrazione." },
+  { id: "omega", name: "Omega", rate: 0.5, color: "#f4dfa0", description: "La rarità massima: 0,5% per estrazione, una possibilità su 200." }
 ];
 
 function getAudioContext(contextRef) {
@@ -810,7 +810,7 @@ export default function CollectiblesPage() {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          Ciascuna delle cinque carte viene estratta indipendentemente usando questi pull rate: 70% Non Dignitosa, 27,25% Dignitosa, 2% CMP e 0,75% Profetica. Nessuna rarità è garantita.
+          Ciascuna delle cinque carte viene estratta indipendentemente usando questi pull rate: 50% Indegna, 28,5% Non Dignitosa, 15% Dignitosa, 5% CMP, 1% Profetica e 0,5% Omega. Nessuna rarità è garantita.
           Se una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Con tutte e quattro le rarità disponibili, ogni estrazione segue esattamente le percentuali indicate qui sopra.
         </p>
       </section>
