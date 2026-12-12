@@ -187,9 +187,11 @@ async function handlePushWebhook(req: Request) {
     ? "bets"
     : notification.reference_type === "wheel"
       ? "wheel"
-      : isTokyoRoomNotification
-        ? "challenges"
-        : "home";
+      : notification.reference_type === "bingo"
+        ? "bingo"
+        : isTokyoRoomNotification
+          ? "challenges"
+          : "home";
   const targetUrl = isTokyoRoomNotification
     ? `${APP_URL}?tab=challenges&mode=tokyo&room=${encodeURIComponent(notification.reference_id)}`
     : `${APP_URL}?tab=${targetTab}`;
