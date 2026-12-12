@@ -1777,12 +1777,7 @@ function App() {
                       onClick={spinWheel}>
                       {wheelSpinning ? "La ruota sta girando…" : wheelBusy ? "Un momento…" : wheelSpinsRemaining <= 0 ? "GIRI DI OGGI TERMINATI" : "GIRA LA RUOTA ✦"}
                     </button>
-                    <details className="wheel-gift-details">
-                      <summary>
-                        <span><strong>Regala un giro</strong><small>1 punto · un giro extra</small></span>
-                        <span className="wheel-gift-chevron" aria-hidden="true">⌄</span>
-                      </summary>
-                      {displayedWheelSpin && (
+                    {displayedWheelSpin && (
                       <div className="wheel-result-card">
                         <small>ULTIMO RISULTATO · GIRO {displayedWheelSpin.spin_number}</small>
                         <strong>{displayedWheelSpin.prize_label}</strong>
@@ -1808,37 +1803,44 @@ function App() {
                 </div>
 
                 <div className="wheel-extras">
+                  <details className="wheel-gift-details">
+                    <summary>
+                      <span><strong>Regala un giro</strong><small>1 punto · un giro extra</small></span>
+                      <span className="wheel-gift-chevron" aria-hidden="true">⌄</span>
+                    </summary>
                     <div className="wheel-gift-choice">
-                        <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
-                        <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
-                          <option value="">Scegli a chi donare 1 punto…</option>
-                          {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
-                            <option value={player.id} key={player.id}>{player.username}</option>
-                          ))}
-                        </select>
-                        <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1} onClick={giftWheelPoint}>
-                          {wheelGiftBusy ? "Invio in corso…" : "Dona 1 punto · regala un giro"}
-                        </button>
-                        <small>Donazioni totali effettuate oggi: {Number(wheelDailyStatus?.points_given_today || 0)} punti.</small>
-                      </div>
-                    </details>
-                    {pendingWheelGift && (
-                      <div className="wheel-gift-choice">
-                        <p className="section-kicker">IL PACCO È TUO DA CONSEGNARE</p>
-                        <h4>Scegli chi riceverà uno strumentopolo</h4>
-                        <p>La ruota ha scelto il regalo: seleziona un altro Topolone. Il tipo di strumento sarà estratto casualmente.</p>
-                        <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelBusy}>
-                          <option value="">Scegli il destinatario…</option>
-                          {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
-                            <option value={player.id} key={player.id}>{player.username}</option>
-                          ))}
-                        </select>
-                        <button className="primary full" disabled={wheelBusy || !wheelGiftRecipient}
-                          onClick={() => completeWheelGift(pendingWheelGift)}>
-                          Consegna il regalo
-                        </button>
-                      </div>
-                    )}
+                      <p className="section-kicker">REGALA UN GIRO</p>
+                      <h4>Un punto, un giro in più</h4>
+                      <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
+                      <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
+                        <option value="">Scegli a chi donare 1 punto…</option>
+                        {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
+                          <option value={player.id} key={player.id}>{player.username}</option>
+                        ))}
+                      </select>
+                      <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1} onClick={giftWheelPoint}>
+                        {wheelGiftBusy ? "Invio in corso…" : "Dona 1 punto · regala un giro"}
+                      </button>
+                      <small>Donazioni totali effettuate oggi: {Number(wheelDailyStatus?.points_given_today || 0)} punti.</small>
+                    </div>
+                  </details>
+                  {pendingWheelGift && (
+                    <div className="wheel-gift-choice">
+                      <p className="section-kicker">IL PACCO È TUO DA CONSEGNARE</p>
+                      <h4>Scegli chi riceverà uno strumentopolo</h4>
+                      <p>La ruota ha scelto il regalo: seleziona un altro Topolone. Il tipo di strumento sarà estratto casualmente.</p>
+                      <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelBusy}>
+                        <option value="">Scegli il destinatario…</option>
+                        {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
+                          <option value={player.id} key={player.id}>{player.username}</option>
+                        ))}
+                      </select>
+                      <button className="primary full" disabled={wheelBusy || !wheelGiftRecipient}
+                        onClick={() => completeWheelGift(pendingWheelGift)}>
+                        Consegna il regalo
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <section className="wheel-prize-guide">
