@@ -342,6 +342,7 @@ export default function CollectiblesPage() {
       id: `${featuredBase.id}-admin-preview-${rarity.id}`,
       rarity_key: rarity.id,
       rarity,
+      isAdminRarityPlaceholder: matchingCards.length === 0,
       imageUrl: imageUrlFor(featuredBase)
     };
 
@@ -712,7 +713,7 @@ export default function CollectiblesPage() {
                     <img
                       className="collectible-single-card-image"
                       src={currentCard.imageUrl}
-                      alt={currentCard.name + " · " + currentCard.rarity.name + " · " + String(currentCard.public_number).padStart(2, "0") + "/90"}
+                      alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + String(currentCard.public_number).padStart(2, "0") + "/90")}
                     />
                   </article>
                 </div>
