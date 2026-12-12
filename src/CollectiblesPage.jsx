@@ -12,12 +12,12 @@ function hasCompleteCardSet(cards) {
 }
 
 const RARITIES = [
-  { id: "non-dignitosa", name: "Non dignitosa", rate: 70, color: "#a7adb9", description: "La rarità più frequente del Pacchetto Base." },
-  { id: "dignitosa", name: "Dignitosa", rate: 27.25, color: "#60b6e8", description: "Una carta meno comune, con una cornice più luminosa." },
-  { id: "cmp", name: "CMP", rate: 2, color: "#b28aff", description: "Una rarità speciale, più difficile da trovare." },
-  { id: "profetica", name: "Profetica", rate: 0.75, color: "#f1c873", description: "La rarità più difficile da trovare." },
-  { id: "indegna", name: "Indegna", rate: null, color: "#d18aa5", description: "Versione speciale non numerata, protetta e non bruciabile." },
-  { id: "omega", name: "Omega", rate: null, color: "#f4dfa0", description: "La massima rarità, protetta e non bruciabile." }
+  { id: "indegna", name: "Indegna", rate: 75, color: "#d18aa5", description: "La rarità più frequente: una pescata indegna è quasi la norma." },
+  { id: "non-dignitosa", name: "Non dignitosa", rate: 20, color: "#a7adb9", description: "Una carta comune, ma già meno frequente dell'Indegna." },
+  { id: "dignitosa", name: "Dignitosa", rate: 4, color: "#60b6e8", description: "Una carta non comune, con una cornice più luminosa." },
+  { id: "cmp", name: "CMP", rate: 0.8, color: "#b28aff", description: "Una rarità speciale, resa ancora più difficile da trovare." },
+  { id: "profetica", name: "Profetica", rate: 0.19, color: "#f1c873", description: "Una visione rarissima, con probabilità ridotta." },
+  { id: "omega", name: "Omega", rate: 0.01, color: "#f4dfa0", description: "Un evento quasi irripetibile: circa una possibilità su diecimila per carta." }
 ];
 
 function getAudioContext(contextRef) {
@@ -383,8 +383,11 @@ export default function CollectiblesPage() {
     ...rarity,
     count: packCards.filter((card) => card.rarity.id === rarity.id).length
   }));
-  const availableRarityWeight = RARITIES.filter((r) => Number.isFinite(r.rate) && catalogCards.some((c) => c.rarity_key === r.id)).reduce((t,r)=>t+r.rate,0);
-  const rarityDisplay = RARITIES.map((r)=>({...r,displayedRate:r.rate===null?null:catalogCards.some((c)=>c.rarity_key===r.id)&&availableRarityWeight>0?(r.rate/availableRarityWeight)*100:0}));
+  const rarityDisplay = RARITIES.map((rarity) => ({
+    ...rarity,
+    displayedRate: rarity.rate,
+    hasCards: catalogCards.some((card) => card.rarity_key === rarity.id)
+  }));
   const trialLimitReached = !hasCompleteCardSet(catalogCards)
     && trialStatus
     && !trialStatus.is_admin
@@ -664,7 +667,7 @@ export default function CollectiblesPage() {
 
       <section className="collectible-rarity-section">
         <div className="collectible-section-heading">
-          <div><p className="section-kicker">LE QUATTRO RARITÀ</p><h3>Quanto è dignitosa la tua pescata?</h3></div>
+          <div><p className="section-kicker">LE SEI RARITÀ</p><h3>Quanto è dignitosa la tua pescata?</h3></div>
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
@@ -674,12 +677,12 @@ export default function CollectiblesPage() {
           {rarityDisplay.map((rarity, index) => (
             <article className={"collectible-rarity-card rarity-" + rarity.id} key={rarity.id} style={{ "--rarity-color": rarity.color }}>
               <span className="collectible-rarity-index">0{index + 1}</span>
-              <span className="collectible-rarity-glyph" aria-hidden="true">{["◇", "✧", "✷", "♛"][index]}</span>
+              <span className="collectible-rarity-glyph" aria-hidden="true">{["☠", "◇", "✧", "✷", "♛", "✦"][index]}</span>
               <h4>{rarity.name}</h4>
               <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`}</strong>
               <p>{rarity.description}</p>
               <span className="collectible-rarity-meter"><i style={{ width: Math.min(100, rarity.displayedRate || 0) + "%" }} /></span>
-              <small>{rarity.displayedRate === null ? "FUORI DAL POOL BASE" : rarity.displayedRate > 0 ? "PULL RATE EFFETTIVO" : "NESSUNA CARTA CARICATA"}</small>
+              <small>{rarity.hasCards ? "PULL RATE CONFIGURATO" : "IN ATTESA DI CARTE · IL PESO PASSA A UNA RARITÀ PIÙ COMUNE"}</small>
             </article>
           ))}
         </div>
