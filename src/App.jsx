@@ -847,6 +847,17 @@ function App() {
     }
   }
 
+  async function refreshAbilityStore() {
+    try {
+      const { data, error } = await supabase.rpc("get_ability_store");
+      if (error) throw error;
+      setAbilityCatalog(data?.items || []);
+      setAbilityEconomy(data || null);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile aggiornare i prezzi di Strumentopoli.");
+    }
+  }
+
   async function buyAbility(item) {
     setBusy(true);
     setNotice("");
@@ -1261,7 +1272,7 @@ function App() {
           <button className={tab === "wheel" ? "selected" : ""} onClick={() => setTab("wheel")}>Ruota della fortuna</button>
           <button className={tab === "cards" ? "selected" : ""} onClick={() => setTab("cards")}>Carte collezionabili</button>
           <button className={tab === "collection" ? "selected" : ""} onClick={() => setTab("collection")}>Catalogo personale</button>
-          <button className={tab === "store" ? "selected" : ""} onClick={() => setTab("store")}>Strumentopoli da comprare</button>
+          <button className={tab === "store" ? "selected" : ""} onClick={() => { setTab("store"); refreshAbilityStore(); }}>Strumentopoli da comprare</button>
           <button className={tab === "lab" ? "selected" : ""} onClick={() => setTab("lab")}>Laboratorio dei Topoloni</button>
           <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
           <button className={tab === "archive" ? "selected" : ""} onClick={() => setTab("archive")}>Archivio</button>
