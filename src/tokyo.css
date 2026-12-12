@@ -65,3 +65,68 @@
   .tokyo-actions { width: 100%; }
   .tokyo-actions button { flex: 1 1 100%; }
 }
+
+
+/* Deep-linked room preview opened from a Tokyo notification. */
+.tokyo-invitation-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 15px;
+  padding: 17px;
+  border: 1px solid rgba(231,195,135,.62);
+  border-radius: 14px;
+  background: linear-gradient(130deg, rgba(89,52,84,.72), rgba(32,28,47,.96));
+  box-shadow: 0 0 0 2px rgba(231,195,135,.08), 0 14px 32px rgba(0,0,0,.18);
+}
+.tokyo-invitation-panel h3 {
+  margin: 4px 0 5px;
+  color: #f3deb5;
+  font: 700 1.2rem/1.2 Georgia, serif;
+}
+.tokyo-invitation-panel p:not(.section-kicker) {
+  margin: 0;
+  color: #d3c3cf;
+  font-size: .78rem;
+  line-height: 1.45;
+}
+.tokyo-invitation-panel .section-kicker {
+  margin: 0;
+  color: #d9b879;
+  font-size: .59rem;
+  font-weight: 900;
+  letter-spacing: .13em;
+}
+.tokyo-invitation-panel button {
+  min-width: 165px;
+  white-space: normal;
+}
+.tokyo-invitation-panel small {
+  grid-column: 1 / -1;
+  color: #b6a8b7;
+  font-size: .65rem;
+  line-height: 1.4;
+}
+.tokyo-invitation-unavailable {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1px solid rgba(211,153,167,.4);
+  border-radius: 11px;
+  background: rgba(112,44,75,.22);
+  color: #f1ced7;
+  font-size: .76rem;
+  line-height: 1.45;
+}
+.tokyo-invitation-unavailable strong { color: #f5d5a5; }
+.tokyo-invitation-unavailable span { color: #cfb8c6; }
+@media (max-width: 620px) {
+  .tokyo-invitation-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+    padding: 14px;
+  }
+  .tokyo-invitation-panel button { width: 100%; }
+}
