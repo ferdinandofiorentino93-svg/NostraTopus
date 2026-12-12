@@ -9,7 +9,8 @@ const RARITY_LABELS = {
   dignitosa: "Dignitosa",
   cmp: "CMP",
   profetica: "Profetica",
-  omega: "Omega"
+  omega: "Omega",
+  forbidden: "Forbidden"
 };
 const DURATIONS = [
   { value: 1, label: "1 ora" },
@@ -329,9 +330,9 @@ export default function Bacheca({ session, onWalletUpdate }) {
           <span className="market-locked-symbol">▣</span>
           <div>
             <strong>La Bacheca si sbloccherà con la collezione completa.</strong>
-            <p>Per proteggere le sbustate di prova e permettere trasferimenti reali, aste e scambi si attiveranno quando tutte le 90 carte numerate saranno caricate e l'album personale sarà operativo.</p>
+            <p>Per proteggere le sbustate di prova e permettere trasferimenti reali, aste e scambi si attiveranno quando tutte le 91 carte numerate saranno caricate e l'album personale sarà operativo.</p>
           </div>
-          <span className="market-progress-count">{Math.min(90, Number(board?.catalog_numbered_cards || 0))}/90</span>
+          <span className="market-progress-count">{Math.min(91, Number(board?.catalog_numbered_cards || 0))}/91</span>
         </div>
       )}
 
@@ -405,7 +406,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                         <div className="market-card-headline">
                           <Rarity value={auction.rarity_key} />
                           <h4>{auction.card_name}</h4>
-                          <small>{auction.public_number ? `#${String(auction.public_number).padStart(2, "0")}/90` : "Carta speciale"}</small>
+                          <small>{auction.public_number ? `#${String(auction.public_number).padStart(2, "0")}/${auction.rarity_key === "forbidden" ? "91" : "90"}` : "Carta speciale"}</small>
                         </div>
                       </div>
                       <div className="market-auction-meta">
