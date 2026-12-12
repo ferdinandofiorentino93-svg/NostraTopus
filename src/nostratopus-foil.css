@@ -1338,3 +1338,203 @@ input[type="radio"],input[type="checkbox"] { accent-color:#d65a99; }
 }
 
 /* Reduce the sticky mobile navigation height when entering the wheel. */
+
+
+/* Compact wheel experience: keep the wheel and spin action in the same view. */
+@media (max-width: 760px) {
+  .christmas-wheel-page {
+    gap: 8px;
+    margin-top: 6px;
+    margin-bottom: 14px;
+  }
+
+  .christmas-wheel-page .wheel-hero {
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .christmas-wheel-page .wheel-hero .section-kicker {
+    margin: 0 0 3px;
+    font-size: .43rem;
+    letter-spacing: .08em;
+  }
+  .christmas-wheel-page .wheel-hero h2 {
+    margin: 0;
+    font-size: 1.12rem;
+    line-height: 1.08;
+  }
+  .christmas-wheel-page .wheel-hero .section-hint {
+    display: none;
+  }
+  .christmas-wheel-page .wheel-hero-stamp {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+    font-size: .76rem;
+  }
+  .christmas-wheel-page .wheel-hero-stamp strong { font-size: .94rem; }
+  .christmas-wheel-page .wheel-hero-stamp small {
+    font-size: .36rem;
+    letter-spacing: .08em;
+  }
+
+  .christmas-wheel-page .wheel-status-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4px;
+  }
+  .christmas-wheel-page .wheel-status-strip > div {
+    min-width: 0;
+    gap: 2px;
+    padding: 5px 6px;
+  }
+  .christmas-wheel-page .wheel-status-strip small {
+    overflow: hidden;
+    font-size: .37rem;
+    letter-spacing: .035em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .christmas-wheel-page .wheel-status-strip strong {
+    overflow: hidden;
+    font-size: .65rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .christmas-wheel-page .christmas-wheel-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr) !important;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+  }
+  .christmas-wheel-page .christmas-wheel-machine {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    justify-items: center;
+    align-content: center;
+    padding: 0;
+  }
+  .christmas-wheel-page .wheel-machine-lights,
+  .christmas-wheel-page .wheel-machine-base {
+    display: none;
+  }
+  .christmas-wheel-page .christmas-wheel-pointer {
+    height: 16px;
+    font-size: 1.2rem;
+    transform: translateY(4px);
+  }
+  .christmas-wheel-page .christmas-wheel {
+    width: min(100%, 250px);
+    max-width: none;
+    border-width: 4px !important;
+    box-shadow:
+      0 0 0 2px #55365e,
+      0 0 0 4px rgba(239,196,140,.42),
+      0 7px 15px rgba(0,0,0,.28) !important;
+  }
+
+  .christmas-wheel-page .wheel-play-panel {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+    align-content: center;
+  }
+  .christmas-wheel-page .wheel-play-panel > .section-kicker {
+    margin: 0;
+    font-size: .45rem;
+    letter-spacing: .09em;
+  }
+  .christmas-wheel-page .wheel-play-panel h3 {
+    margin: 0;
+    font-size: clamp(.86rem, 3.7vw, 1.08rem);
+    line-height: 1.12;
+    overflow-wrap: anywhere;
+  }
+  .christmas-wheel-page .wheel-play-panel > p:not(.section-kicker):not(.wheel-daily-extra) {
+    display: none;
+  }
+  .christmas-wheel-page .wheel-play-panel > .wheel-daily-extra {
+    display: block;
+    margin: 0;
+    font-size: .55rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .christmas-wheel-page .wheel-attempts {
+    display: flex;
+    justify-content: flex-start;
+    gap: 3px;
+    padding: 0;
+  }
+  .christmas-wheel-page .wheel-attempt {
+    font-size: clamp(.92rem, 3.8vw, 1.15rem);
+    line-height: 1;
+  }
+  .christmas-wheel-page .christmas-spin-button {
+    min-height: 42px;
+    padding: 7px 5px;
+    font-size: .58rem !important;
+    line-height: 1.15;
+    letter-spacing: .025em;
+    overflow-wrap: anywhere;
+  }
+  .christmas-wheel-page .wheel-result-card {
+    gap: 4px;
+    margin-top: 0;
+    padding: 7px;
+  }
+  .christmas-wheel-page .wheel-result-card small {
+    font-size: .41rem;
+    letter-spacing: .05em;
+  }
+  .christmas-wheel-page .wheel-result-card strong { font-size: .78rem; }
+  .christmas-wheel-page .wheel-result-card p {
+    font-size: .59rem;
+    line-height: 1.3;
+  }
+
+  .christmas-wheel-page .wheel-extras {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .christmas-wheel-page .wheel-gift-details > summary {
+    min-height: 34px;
+    padding: 6px 8px;
+  }
+}
+
+@media (max-width: 390px) {
+  .christmas-wheel-page .christmas-wheel-layout {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr) !important;
+    gap: 6px;
+    padding: 7px;
+  }
+  .christmas-wheel-page .wheel-play-panel { gap: 5px; }
+  .christmas-wheel-page .wheel-play-panel h3 { font-size: .86rem; }
+  .christmas-wheel-page .wheel-daily-extra { font-size: .5rem; }
+  .christmas-wheel-page .christmas-spin-button {
+    min-height: 40px;
+    font-size: .53rem !important;
+  }
+}
+
+@media (max-width: 340px) {
+  .christmas-wheel-page .christmas-wheel-layout {
+    grid-template-columns: 1fr !important;
+  }
+  .christmas-wheel-page .christmas-wheel { width: min(100%, 210px); }
+  .christmas-wheel-page .wheel-play-panel {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .christmas-wheel-page .wheel-play-panel > .section-kicker,
+  .christmas-wheel-page .wheel-play-panel h3,
+  .christmas-wheel-page .wheel-play-panel > .wheel-daily-extra,
+  .christmas-wheel-page .wheel-result-card {
+    grid-column: 1 / -1;
+  }
+}
