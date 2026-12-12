@@ -1,0 +1,541 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "./lib/supabase";
+import "./challenge.css";
+
+const formatScore = (value) => (Number(value) > 0 ? "+" : "") + Number(value || 0);
+
+function slugify(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function statusLabel(status) {
+  return ({
+    challenger_playing: "Manche del creatore in corso",
+    waiting: "In attesa della risposta",
+    opponent_playing: "L'avversario sta giocando",
+    completed: "Conclusa",
+    tie: "Parità",
+    declined: "Rifiutata"
+  })[status] || status;
+}
+
+export default function ChallengePage({ session, profile, onWalletUpdate }) {
+  const [lobby, setLobby] = useState({ topics: [], duels: [] });
+  const [players, setPlayers] = useState([]);
+  const [selectedTopic, setSelectedTopic] = useState("");
+  const [selectedOpponent, setSelectedOpponent] = useState("");
+  const [mode, setMode] = useState("solo");
+  const [game, setGame] = useState(null);
+  const [timeLeft, setTimeLeft] = useState(90);
+  const [feedback, setFeedback] = useState(null);
+  const [result, setResult] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [answerBusy, setAnswerBusy] = useState(false);
+  const [adminTitle, setAdminTitle] = useState("");
+  const [adminDescription, setAdminDescription] = useState("");
+  const [adminJson, setAdminJson] = useState("");
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const finishingRef = useRef(false);
+  const finishRef = useRef(null);
+
+  const myId = session?.user?.id;
+
+  const refreshLobby = useCallback(async (restoreRun = false) => {
+    if (!myId) return;
+    const [lobbyRes, peopleRes, activeRunRes] = await Promise.all([
+      supabase.rpc("get_challenge_lobby"),
+      supabase.from("profiles").select("id,username").neq("id", myId).order("username"),
+      restoreRun ? supabase.rpc("get_active_challenge_run") : Promise.resolve({ data: null, error: null })
+    ]);
+    if (lobbyRes.error) throw lobbyRes.error;
+    if (peopleRes.error) throw peopleRes.error;
+    if (activeRunRes.error) throw activeRunRes.error;
+    const nextLobby = lobbyRes.data || { topics: [], duels: [] };
+    setLobby(nextLobby);
+    setPlayers(peopleRes.data || []);
+    if (nextLobby.topics?.length) {
+      setSelectedTopic((current) =>
+        current && nextLobby.topics.some((topic) => topic.id === current)
+          ? current
+          : nextLobby.topics[0].id
+      );
+    }
+    if (activeRunRes.data?.run_id) {
+      const active = activeRunRes.data;
+      finishingRef.current = false;
+      setGame({
+        ...active,
+        currentIndex: Number(active.answered_count || 0)
+      });
+      setTimeLeft(Math.max(0, Math.ceil((new Date(active.ends_at).getTime() - Date.now()) / 1000)));
+      setFeedback(null);
+    }
+  }, [myId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function init() {
+      setLoading(true);
+      try {
+        await refreshLobby(true);
+      } catch (error) {
+        if (!cancelled) setNotice(error.message || "Non è stato possibile caricare la modalità Sfida.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    init();
+    return () => { cancelled = true; };
+  }, [refreshLobby]);
+
+  const finishGame = useCallback(async () => {
+    if (!game?.run_id || finishingRef.current) return;
+    finishingRef.current = true;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc("finish_challenge_run", { p_run_id: game.run_id });
+      if (error) throw error;
+      setGame(null);
+      setFeedback(null);
+      setResult(data || null);
+      await refreshLobby(false);
+      if (game.run_mode === "solo" || game.mode === "solo") {
+        await onWalletUpdate?.();
+      }
+    } catch (error) {
+      finishingRef.current = false;
+      setNotice(error.message || "Non è stato possibile concludere la partita.");
+    } finally {
+      setBusy(false);
+    }
+  }, [game, onWalletUpdate, refreshLobby]);
+
+  finishRef.current = finishGame;
+
+  useEffect(() => {
+    if (!game?.run_id) return undefined;
+    finishingRef.current = false;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((new Date(game.ends_at).getTime() - Date.now()) / 1000));
+      setTimeLeft(seconds);
+      if (seconds <= 0) finishRef.current?.();
+    };
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [game?.run_id, game?.ends_at]);
+
+  const chosenTopic = useMemo(
+    () => lobby.topics.find((topic) => topic.id === selectedTopic) || null,
+    [lobby.topics, selectedTopic]
+  );
+  const currentQuestion = game && !feedback
+    ? game.questions?.[Number(game.answered_count || 0)] || null
+    : null;
+  const progress = game
+    ? Math.min(100, (Number(game.answered_count || 0) / (game.questions?.length || 100)) * 100)
+    : 0;
+
+  async function startGame() {
+    if (!selectedTopic || busy || game) return;
+    if (mode === "duel" && !selectedOpponent) {
+      setNotice("Scegli il Topolone a cui lanciare la Sfida.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    setResult(null);
+    try {
+      const { data, error } = await supabase.rpc("start_challenge_run", {
+        p_topic_id: selectedTopic,
+        p_mode: mode,
+        p_opponent_user_id: mode === "duel" ? selectedOpponent : null
+      });
+      if (error) throw error;
+      finishingRef.current = false;
+      setGame({ ...data, run_mode: mode === "solo" ? "solo" : "duel_challenger", answered_count: 0, score: 0, correct_count: 0, wrong_count: 0 });
+      setTimeLeft(90);
+      setFeedback(null);
+      setResult(null);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile avviare la Sfida.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function answerQuestion(selectedIndex) {
+    if (!game || !currentQuestion || answerBusy || feedback) return;
+    setAnswerBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("answer_challenge_question", {
+        p_run_id: game.run_id,
+        p_question_id: currentQuestion.id,
+        p_selected_index: selectedIndex
+      });
+      if (error) throw error;
+      setGame((current) => current ? {
+        ...current,
+        score: data.score,
+        correct_count: data.correct_count,
+        wrong_count: data.wrong_count,
+        answered_count: data.answered_count
+      } : current);
+      setFeedback({
+        ...data,
+        prompt: currentQuestion.prompt,
+        options: currentQuestion.options,
+        selectedIndex
+      });
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile registrare la risposta.");
+      if (/Tempo scaduto/i.test(error.message || "")) finishRef.current?.();
+    } finally {
+      setAnswerBusy(false);
+    }
+  }
+
+  function continueGame() {
+    if (!game || !feedback) return;
+    setFeedback(null);
+    if (Number(game.answered_count) >= game.questions.length) {
+      finishRef.current?.();
+    }
+  }
+
+  async function acceptDuel(duelId) {
+    if (busy || game) return;
+    setBusy(true);
+    setNotice("");
+    setResult(null);
+    try {
+      const { data, error } = await supabase.rpc("accept_challenge", { p_duel_id: duelId });
+      if (error) throw error;
+      finishingRef.current = false;
+      setGame({ ...data, run_mode: "duel_opponent", answered_count: 0, score: 0, correct_count: 0, wrong_count: 0 });
+      setTimeLeft(90);
+      setFeedback(null);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile accettare la Sfida.");
+      await refreshLobby(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function declineDuel(duelId) {
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("decline_challenge", { p_duel_id: duelId });
+      if (error) throw error;
+      await refreshLobby(false);
+      setNotice("Hai rifiutato la Sfida.");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile rifiutare la Sfida.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadTopic(event) {
+    event.preventDefault();
+    if (uploadBusy) return;
+    let questions;
+    try {
+      questions = JSON.parse(adminJson);
+    } catch {
+      setNotice("Il contenuto delle domande non è un JSON valido.");
+      return;
+    }
+    if (!Array.isArray(questions) || questions.length !== 100) {
+      setNotice("Il pacchetto deve contenere esattamente 100 domande.");
+      return;
+    }
+    const slug = slugify(adminTitle);
+    if (!slug) {
+      setNotice("Inserisci il nome dell'argomento.");
+      return;
+    }
+    setUploadBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("admin_upload_challenge_topic", {
+        p_slug: slug,
+        p_title: adminTitle.trim(),
+        p_description: adminDescription.trim(),
+        p_questions: questions
+      });
+      if (error) throw error;
+      setAdminTitle("");
+      setAdminDescription("");
+      setAdminJson("");
+      await refreshLobby(false);
+      setNotice(`Argomento “${data.title}” caricato: ${data.questions_loaded} domande disponibili.`);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare l'argomento.");
+    } finally {
+      setUploadBusy(false);
+    }
+  }
+
+  async function loadJsonFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      JSON.parse(text);
+      setAdminJson(text);
+      setNotice("File JSON caricato. Controlla il contenuto e conferma l'argomento.");
+    } catch {
+      setNotice("Il file selezionato non contiene JSON valido.");
+    } finally {
+      event.target.value = "";
+    }
+  }
+
+  const incomingDuels = lobby.duels.filter((duel) => duel.is_incoming && duel.status === "waiting");
+  const sentDuels = lobby.duels.filter((duel) => !duel.is_incoming);
+  const incomingCount = incomingDuels.length;
+
+  return (
+    <section className="dashboard-section challenge-page">
+      <div className="challenge-hero">
+        <div>
+          <p className="section-kicker">NUOVA MODALITÀ · 90 SECONDI</p>
+          <h2>La Sfida</h2>
+          <p>Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca.</p>
+        </div>
+        <div className="challenge-hero-stamp"><strong>90</strong><small>SECONDI</small></div>
+      </div>
+
+      {notice && <div className="challenge-notice" role="status">{notice}</div>}
+      {loading ? (
+        <div className="loading-panel"><span className="loading-spinner" /> Preparazione delle sfide…</div>
+      ) : (
+        <>
+          {!game && (
+            <>
+              <div className="challenge-rules">
+                <div><strong>+2</strong><span>Risposta corretta</span></div>
+                <div><strong>−1</strong><span>Risposta errata</span></div>
+                <div><strong>30 pt</strong><span>Premio per chi vince la sfida tra Topoloni</span></div>
+              </div>
+
+              <div className="challenge-mode-grid">
+                <button type="button" className={mode === "solo" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("solo")}>
+                  <span className="challenge-mode-icon">◈</span>
+                  <strong>Sfida te stesso</strong>
+                  <span>90 secondi per rispondere a più domande possibili. Ogni risposta corretta vale 2 punti, ogni errore ne costa 1.</span>
+                  <small>{mode === "solo" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                </button>
+                <button type="button" className={mode === "duel" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("duel")}>
+                  <span className="challenge-mode-icon">⚔</span>
+                  <strong>Sfida un altro Topolone</strong>
+                  <span>Fai il tuo punteggio e invia la sfida. L'avversario avrà 90 secondi per superarti. Il vincitore riceve 30 punti.</span>
+                  <small>{mode === "duel" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                </button>
+              </div>
+
+              <div className="challenge-start-panel">
+                <div>
+                  <p className="section-kicker">SCEGLI L'ARGOMENTO</p>
+                  <select value={selectedTopic} onChange={(event) => setSelectedTopic(event.target.value)} disabled={busy || lobby.topics.length === 0}>
+                    {lobby.topics.length === 0 && <option value="">Nessun argomento disponibile</option>}
+                    {lobby.topics.map((topic) => (
+                      <option key={topic.id} value={topic.id}>{topic.title} · {topic.question_count} domande</option>
+                    ))}
+                  </select>
+                  {chosenTopic && <p className="challenge-topic-description">{chosenTopic.description}</p>}
+                </div>
+                {mode === "duel" && (
+                  <div>
+                    <p className="section-kicker">SCEGLI IL TOPOLONE</p>
+                    <select value={selectedOpponent} onChange={(event) => setSelectedOpponent(event.target.value)} disabled={busy}>
+                      <option value="">Scegli un avversario…</option>
+                      {players.map((player) => <option key={player.id} value={player.id}>{player.username}</option>)}
+                    </select>
+                  </div>
+                )}
+                <button type="button" className="primary challenge-start-button" onClick={startGame} disabled={busy || !selectedTopic || (mode === "duel" && !selectedOpponent)}>
+                  {busy ? "Preparazione…" : mode === "solo" ? "Inizia la prova" : "Inizia e lancia la Sfida"}
+                </button>
+              </div>
+            </>
+          )}
+
+          {game && (
+            <div className="challenge-game">
+              <div className="challenge-game-top">
+                <div>
+                  <p className="section-kicker">{game.mode === "solo" ? "SFIDA PERSONALE" : game.run_mode === "duel_opponent" ? "SFIDA RICEVUTA" : "LA TUA SFIDA"}</p>
+                  <h3>{game.topic_title}</h3>
+                </div>
+                <div className={timeLeft <= 15 ? "challenge-timer urgent" : "challenge-timer"}>
+                  <strong>{timeLeft}</strong><span>SEC</span>
+                </div>
+              </div>
+              <div className="challenge-score-row">
+                <div><small>PUNTEGGIO</small><strong>{formatScore(game.score)}</strong></div>
+                <div><small>CORRETTE</small><strong>{game.correct_count}</strong></div>
+                <div><small>ERRATE</small><strong>{game.wrong_count}</strong></div>
+                <div><small>RISPOSTE</small><strong>{game.answered_count}/100</strong></div>
+              </div>
+              <div className="challenge-progress"><span style={{ width: progress + "%" }} /></div>
+
+              {feedback ? (
+                <div className={feedback.is_correct ? "challenge-feedback correct" : "challenge-feedback wrong"}>
+                  <p className="section-kicker">{feedback.is_correct ? "RISPOSTA CORRETTA" : "RISPOSTA ERRATA"}</p>
+                  <h3>{feedback.is_correct ? "+2 punti" : "−1 punto"}</h3>
+                  <p className="challenge-feedback-question">{feedback.prompt}</p>
+                  <p>Risposta corretta: <strong>{feedback.options[feedback.correct_index]}</strong></p>
+                  {feedback.explanation && <p className="challenge-explanation">{feedback.explanation}</p>}
+                  <button type="button" className="primary" onClick={continueGame}>
+                    {Number(game.answered_count) >= game.questions.length ? "Vedi il risultato" : "Prossima domanda"}
+                  </button>
+                </div>
+              ) : currentQuestion ? (
+                <div className="challenge-question-card">
+                  <div className="challenge-question-meta">
+                    <span>DOMANDA {Number(game.answered_count) + 1} / 100</span>
+                    <span>{currentQuestion.difficulty}</span>
+                  </div>
+                  <h3>{currentQuestion.prompt}</h3>
+                  <div className="challenge-options">
+                    {currentQuestion.options.map((option, index) => (
+                      <button key={index} type="button" disabled={answerBusy || timeLeft <= 0} onClick={() => answerQuestion(index)}>
+                        <span>{String.fromCharCode(65 + index)}</span>{option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="challenge-question-card">
+                  <h3>Hai completato tutte le domande disponibili.</h3>
+                  <button type="button" className="primary" onClick={() => finishRef.current?.()}>Concludi e invia il risultato</button>
+                </div>
+              )}
+              <button type="button" className="challenge-end-button" onClick={() => {
+                if (window.confirm("Vuoi concludere subito la partita? Il punteggio attuale sarà registrato.")) finishRef.current?.();
+              }} disabled={busy}>
+                Termina la partita
+              </button>
+            </div>
+          )}
+
+          {result && !game && (
+            <div className="challenge-result">
+              <p className="section-kicker">RISULTATO DELLA PROVA</p>
+              <h3>{result.status === "waiting" ? "Sfida inviata!" : result.status === "tie" ? "È un pareggio" : result.winner_user_id === myId ? "Hai vinto!" : result.winner_user_id ? "La sfida è persa" : "Prova conclusa"}</h3>
+              <div className="challenge-result-score">{formatScore(result.score)}</div>
+              <p>{result.correct_count || 0} risposte corrette · {result.wrong_count || 0} errate · {result.answered_count || 0} risposte date</p>
+              {result.mode === "solo" && (
+                <p className="challenge-result-reward">
+                  Variazione del portafoglio: <strong>{formatScore(result.wallet_delta)} punti</strong>
+                  {result.wallet_delta !== result.score && result.score < 0 && <small> La perdita è stata limitata ai punti presenti nel portafoglio.</small>}
+                </p>
+              )}
+              {result.status === "waiting" && <p>Il tuo avversario è stato avvisato. Ora ha 90 secondi per superare il tuo punteggio di {result.score} punti.</p>}
+              {result.status === "completed" && (
+                <p>{result.winner_user_id === myId ? "Il premio di 30 punti è stato aggiunto al tuo portafoglio." : "L'avversario ha superato il tuo punteggio. Il premio di 30 punti è stato assegnato a lui."}</p>
+              )}
+              {result.status === "tie" && <p>Avete ottenuto lo stesso punteggio: nessuno riceve i 30 punti.</p>}
+              <button type="button" className="primary" onClick={() => setResult(null)}>Torna alla modalità Sfida</button>
+            </div>
+          )}
+
+          {!game && incomingCount > 0 && (
+            <section className="challenge-duel-section">
+              <div className="section-title-row">
+                <div><p className="section-kicker">INVITI RICEVUTI</p><h3>Ti hanno sfidato</h3></div>
+                <span className="section-count">{incomingCount}</span>
+              </div>
+              {incomingDuels.map((duel) => (
+                <article className="challenge-duel-card incoming" key={duel.id}>
+                  <div>
+                    <strong>{duel.challenger_name} ti sfida su {duel.topic_title}</strong>
+                    <p>Devi superare il punteggio di <b>{duel.challenger_score}</b> punti in 90 secondi per vincere 30 punti.</p>
+                  </div>
+                  <div className="challenge-duel-actions">
+                    <button type="button" className="primary" disabled={busy} onClick={() => acceptDuel(duel.id)}>Accetta e gioca</button>
+                    <button type="button" className="ghost" disabled={busy} onClick={() => declineDuel(duel.id)}>Rifiuta</button>
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+
+          {!game && sentDuels.length > 0 && (
+            <section className="challenge-duel-section">
+              <div className="section-title-row">
+                <div><p className="section-kicker">LE TUE SFIDE</p><h3>Duelli inviati e risultati</h3></div>
+              </div>
+              <div className="challenge-duel-list">
+                {sentDuels.slice(0, 12).map((duel) => (
+                  <article className="challenge-duel-card" key={duel.id}>
+                    <div>
+                      <strong>Contro {duel.opponent_name} · {duel.topic_title}</strong>
+                      <p>
+                        {duel.challenger_score !== null ? "Tuo punteggio: " + duel.challenger_score : "La tua manche non è ancora conclusa"}
+                        {duel.opponent_score !== null ? " · Avversario: " + duel.opponent_score : ""}
+                      </p>
+                      {duel.status === "completed" && <small>{duel.winner_user_id === myId ? "Vittoria · 30 punti assegnati" : "Sconfitta · il premio è andato all'avversario"}</small>}
+                      {duel.status === "tie" && <small>Pareggio · nessun premio assegnato</small>}
+                    </div>
+                    <span className={"challenge-duel-status " + duel.status}>{statusLabel(duel.status)}</span>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {!game && profile?.role === "admin" && (
+            <section className="challenge-admin">
+              <div className="section-title-row">
+                <div><p className="section-kicker">PANNELLO AMMINISTRATORE</p><h3>Carica un nuovo argomento</h3></div>
+                <span className="section-symbol">✎</span>
+              </div>
+              <p>Ogni argomento deve contenere esattamente 100 domande, ciascuna con quattro opzioni, indice della risposta corretta e difficoltà. Il caricamento viene validato dal database.</p>
+              <form onSubmit={uploadTopic}>
+                <label>Nome dell'argomento
+                  <input value={adminTitle} onChange={(event) => setAdminTitle(event.target.value)} placeholder="Es. Spider-Man" required />
+                </label>
+                <label>Descrizione
+                  <input value={adminDescription} onChange={(event) => setAdminDescription(event.target.value)} placeholder="100 domande di difficoltà media e alta" />
+                </label>
+                <label>File JSON delle 100 domande
+                  <input type="file" accept=".json,application/json" onChange={loadJsonFile} />
+                </label>
+                <label>Oppure incolla il JSON
+                  <textarea rows={7} value={adminJson} onChange={(event) => setAdminJson(event.target.value)} placeholder={'[
+  {
+    "prompt": "La domanda?",
+    "options": ["A", "B", "C", "D"],
+    "answer_index": 0,
+    "difficulty": "medio",
+    "explanation": "Spiegazione breve",
+    "source_url": "https://..."
+  }
+]'} />
+                </label>
+                <button type="submit" className="primary full" disabled={uploadBusy || !adminTitle.trim() || !adminJson.trim()}>
+                  {uploadBusy ? "Caricamento in corso…" : "Carica argomento · 100 domande"}
+                </button>
+              </form>
+              <small>Identificativo: verrà generato automaticamente dal nome dell'argomento. Per evitare sostituzioni accidentali, ogni identificativo può essere caricato una sola volta.</small>
+            </section>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
