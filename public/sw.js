@@ -24,8 +24,8 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "NostraTopus";
   const options = {
     body: payload.body || "È arrivata una nuova attività nel circolo.",
-    icon: new URL("nostratopus-icon-2026.png", self.registration.scope).href,
-    badge: new URL("nostratopus-icon-2026.png", self.registration.scope).href,
+    icon: new URL("nostratopus-icon-v2-192.png?v=2", self.registration.scope).href,
+    badge: new URL("nostratopus-icon-v2-192.png?v=2", self.registration.scope).href,
     image: payload.image || undefined,
     tag: payload.tag || "nostratopus-notification",
     renotify: false,
