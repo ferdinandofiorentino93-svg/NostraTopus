@@ -1177,3 +1177,55 @@
     animation-duration: .01ms !important; animation-iteration-count: 1 !important;
   }
 }
+
+
+/* Admin-only rarity simulator: local visual QA, never a real draw. */
+.collectible-admin-preview {
+  display: grid;
+  grid-template-columns: minmax(0,1.3fr) minmax(170px,.8fr) minmax(220px,1fr);
+  gap: 14px;
+  align-items: end;
+  margin: 18px 0 20px;
+  padding: 18px;
+  border: 1px solid rgba(244,223,160,.28);
+  border-radius: 17px;
+  background: linear-gradient(135deg,rgba(49,39,73,.78),rgba(22,25,48,.9));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
+}
+.collectible-admin-preview-copy { min-width: 0; }
+.collectible-admin-preview-kicker {
+  color: #f4dfa0; font-size: .62rem; font-weight: 900; letter-spacing: .16em;
+}
+.collectible-admin-preview h4 {
+  margin: 5px 0 6px; color: #f5e9c9; font-size: 1rem;
+}
+.collectible-admin-preview-copy p {
+  margin: 0; color: #b7b4c8; font-size: .78rem; line-height: 1.5;
+}
+.collectible-admin-preview-field { display: grid; gap: 7px; color: #ddd4eb; font-size: .72rem; font-weight: 800; }
+.collectible-admin-preview-field select {
+  width: 100%; min-height: 42px; padding: 9px 11px;
+  border: 1px solid rgba(244,223,160,.32); border-radius: 10px;
+  background: #17172a; color: #fff0c1; font: inherit;
+}
+.collectible-admin-preview-actions { display: grid; gap: 7px; }
+.collectible-admin-preview-button {
+  min-height: 42px; padding: 10px 14px; border: 1px solid rgba(244,223,160,.62);
+  border-radius: 10px; background: linear-gradient(135deg,#9b7840,#6d4d85);
+  color: #fff7df; font: 900 .75rem/1.2 inherit; cursor: pointer;
+}
+.collectible-admin-preview-button:disabled { opacity: .45; cursor: not-allowed; }
+.collectible-admin-preview-actions small {
+  color: #aaa5bd; font-size: .65rem; line-height: 1.4;
+}
+.collectible-admin-preview-safety {
+  grid-column: 1/-1; margin: 0; color: #b8a8cf;
+  font-size: .58rem; font-weight: 900; letter-spacing: .11em;
+}
+.collectible-admin-preview-notice {
+  max-width: min(90vw,540px); color: #f4dfa0; font-size: .68rem; line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .collectible-admin-preview { grid-template-columns: 1fr; align-items: stretch; gap: 12px; }
+  .collectible-admin-preview-safety { line-height: 1.6; }
+}
