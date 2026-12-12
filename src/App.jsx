@@ -152,7 +152,7 @@ function App() {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab");
-    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "cards", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "cards", "collection", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
   }, []);
@@ -1289,18 +1289,61 @@ function App() {
           </div>
         </section>
 
-        <nav className="tabs dashboard-tabs">
-          <button className={tab === "home" ? "selected" : ""} onClick={() => setTab("home")}>La mia area</button>
-          <button className={tab === "bets" ? "selected" : ""} onClick={() => setTab("bets")}>Scommesse</button>
-          <button className={tab === "challenges" ? "selected" : ""} onClick={() => setTab("challenges")}>⚔ Sfida</button>
-          <button className={tab === "wheel" ? "selected" : ""} onClick={() => setTab("wheel")}>Ruota della fortuna</button>
-          <button className={tab === "cards" ? "selected" : ""} onClick={() => setTab("cards")}>Carte collezionabili</button>
-          <button className={tab === "collection" ? "selected" : ""} onClick={() => setTab("collection")}>Catalogo personale</button>
-          <button className={tab === "store" ? "selected" : ""} onClick={() => { setTab("store"); refreshAbilityStore(); }}>Strumentopoli da comprare</button>
-          <button className={tab === "lab" ? "selected" : ""} onClick={() => setTab("lab")}>Laboratorio dei Topoloni</button>
-          <button className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Classifica</button>
-          <button className={tab === "archive" ? "selected" : ""} onClick={() => setTab("archive")}>Archivio</button>
-          {profile?.role === "admin" && <button className={tab === "admin" ? "selected" : ""} onClick={() => setTab("admin")}>Gestione admin</button>}
+        <nav className="tabs dashboard-tabs" aria-label="Navigazione principale">
+          <button type="button" className={tab === "home" ? "selected" : ""} aria-current={tab === "home" ? "page" : undefined} onClick={() => setTab("home")}>
+            <span className="nav-icon" aria-hidden="true">⌂</span><span>Area</span>
+          </button>
+          <button type="button" className={tab === "bets" ? "selected" : ""} aria-current={tab === "bets" ? "page" : undefined} onClick={() => setTab("bets")}>
+            <span className="nav-icon" aria-hidden="true">♙</span><span>Scommesse</span>
+          </button>
+          <button type="button" className={tab === "challenges" ? "selected" : ""} aria-current={tab === "challenges" ? "page" : undefined} onClick={() => setTab("challenges")}>
+            <span className="nav-icon" aria-hidden="true">⚔</span><span>Sfida</span>
+          </button>
+          <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={() => setTab("wheel")}>
+            <span className="nav-icon" aria-hidden="true">◉</span><span>Ruota</span>
+          </button>
+
+          <details className={tab === "cards" || tab === "collection" ? "nav-group has-active" : "nav-group"}>
+            <summary><span className="nav-icon" aria-hidden="true">▣</span><span>Collezione</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <div className="nav-group-menu">
+              <button type="button" className={tab === "cards" ? "selected" : ""} aria-current={tab === "cards" ? "page" : undefined} onClick={(event) => { setTab("cards"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Carte collezionabili</span><small>Before The K.O.</small>
+              </button>
+              <button type="button" className={tab === "collection" ? "selected" : ""} aria-current={tab === "collection" ? "page" : undefined} onClick={(event) => { setTab("collection"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Catalogo personale</span><small>Le tue 90 posizioni</small>
+              </button>
+            </div>
+          </details>
+
+          <details className={tab === "store" || tab === "lab" ? "nav-group has-active" : "nav-group"}>
+            <summary><span className="nav-icon" aria-hidden="true">✦</span><span>Strumenti</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <div className="nav-group-menu">
+              <button type="button" className={tab === "store" ? "selected" : ""} aria-current={tab === "store" ? "page" : undefined} onClick={(event) => { setTab("store"); refreshAbilityStore(); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Strumentopoli</span><small>Negozio e prezzi</small>
+              </button>
+              <button type="button" className={tab === "lab" ? "selected" : ""} aria-current={tab === "lab" ? "page" : undefined} onClick={(event) => { setTab("lab"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Laboratorio dei Topoloni</span><small>Strumenti posseduti</small>
+              </button>
+            </div>
+          </details>
+
+          <details className={tab === "ranking" || tab === "archive" ? "nav-group has-active" : "nav-group"}>
+            <summary><span className="nav-icon" aria-hidden="true">⌁</span><span>Dati</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <div className="nav-group-menu">
+              <button type="button" className={tab === "ranking" ? "selected" : ""} aria-current={tab === "ranking" ? "page" : undefined} onClick={(event) => { setTab("ranking"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Classifica</span><small>Posizioni e punteggi</small>
+              </button>
+              <button type="button" className={tab === "archive" ? "selected" : ""} aria-current={tab === "archive" ? "page" : undefined} onClick={(event) => { setTab("archive"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Archivio</span><small>Previsioni concluse</small>
+              </button>
+            </div>
+          </details>
+
+          {profile?.role === "admin" && (
+            <button type="button" className={tab === "admin" ? "selected admin-nav-button" : "admin-nav-button"} aria-current={tab === "admin" ? "page" : undefined} onClick={() => setTab("admin")}>
+              <span className="nav-icon" aria-hidden="true">⚙</span><span>Admin</span>
+            </button>
+          )}
         </nav>
 
         {notice && <div className="notice banner"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
