@@ -24,14 +24,6 @@ function formatDate(value) {
   });
 }
 
-function getBetRewardMultiplier(submittedAt, referenceTime = Date.now()) {
-  const submittedTime = new Date(submittedAt).getTime();
-  if (!Number.isFinite(submittedTime)) return 2;
-  const elapsedDays = Math.max(0, Math.floor((referenceTime - submittedTime) / 86400000));
-  const completePeriods = Math.min(12, Math.floor(elapsedDays / 30));
-  return 2 + completePeriods * 0.5;
-}
-
 function getAbilityNameFromNotification(body = "") {
   return ["Sbugbata finale", "Smarmellata", "Macumba", "Stalking"]
     .find((name) => body.includes(name)) || "EFFETTO MISTERIOSO";
@@ -102,28 +94,21 @@ function App() {
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
   const [archiveEntries, setArchiveEntries] = useState([]);
-  const [adminAnswers, setAdminAnswers] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [profiles, setProfiles] = useState([]);
-  const [solutions, setSolutions] = useState({});
-  const [solutionDrafts, setSolutionDrafts] = useState({});
   const [drafts, setDrafts] = useState({});
   const [authMode, setAuthMode] = useState("login");
   const [auth, setAuth] = useState({ username: "", email: "", password: "" });
   const [questionForm, setQuestionForm] = useState(emptyQuestion);
   const [bonusForm, setBonusForm] = useState({ user_id: "", points: 1, note: "" });
-  const [gradeDrafts, setGradeDrafts] = useState({});
   const [bettingQuestions, setBettingQuestions] = useState([]);
   const [betEntries, setBetEntries] = useState([]);
   const [betWalletBalance, setBetWalletBalance] = useState(0);
   const [betTransactions, setBetTransactions] = useState([]);
-  const [adminBetEntries, setAdminBetEntries] = useState([]);
   const [betDrafts, setBetDrafts] = useState({});
   const [bettingForm, setBettingForm] = useState({
     title: "", description: "", question_type: "choice", options: "", closes_at: ""
   });
-  const [betWinnerDrafts, setBetWinnerDrafts] = useState({});
-  const [betResultDrafts, setBetResultDrafts] = useState({});
   const [abilityCatalog, setAbilityCatalog] = useState([]);
   const [abilityEconomy, setAbilityEconomy] = useState(null);
   const [userAbilities, setUserAbilities] = useState([]);
@@ -185,14 +170,12 @@ function App() {
       setQuestions([]);
       setAnswers([]);
       setArchiveEntries([]);
-      setAdminAnswers([]);
       setLeaderboard([]);
       setProfiles([]);
       setBettingQuestions([]);
       setBetEntries([]);
       setBetWalletBalance(0);
       setBetTransactions([]);
-      setAdminBetEntries([]);
       setAbilityCatalog([]);
       setAbilityEconomy(null);
       setUserAbilities([]);
@@ -355,44 +338,14 @@ function App() {
       }
 
       if (userProfile?.role === "admin") {
-        const [reviewRes, peopleRes, questionRes, solutionRes, allBetEntriesRes] = await Promise.all([
-          supabase.from("answers")
-            .select("*")
-            .order("submitted_at", { ascending: false }),
-          supabase.from("profiles").select("id,username").order("username"),
-          supabase.from("questions").select("id,title,question_type,options"),
-          supabase.from("question_solutions").select("question_id,correct_answer"),
-          supabase.from("betting_entries").select("*").order("submitted_at", { ascending: false })
-        ]);
-        if (reviewRes.error) throw reviewRes.error;
-        if (peopleRes.error) throw peopleRes.error;
-        if (questionRes.error) throw questionRes.error;
-        if (solutionRes.error) throw solutionRes.error;
-        if (allBetEntriesRes.error) throw allBetEntriesRes.error;
-
-        // answers.user_id references auth.users, not profiles, so resolve labels separately.
-        const peopleById = new Map((peopleRes.data || []).map((person) => [person.id, person]));
-        const questionsById = new Map((questionRes.data || []).map((question) => [question.id, question]));
-        setAdminAnswers((reviewRes.data || []).map((answer) => ({
-          ...answer,
-          profiles: { username: peopleById.get(answer.user_id)?.username || "Giocatore" },
-          questions: questionsById.get(answer.question_id) || null
-        })));
-        const solutionMap = Object.fromEntries((solutionRes.data || []).map((item) => [
-          item.question_id,
-          typeof item.correct_answer === "string" ? item.correct_answer : JSON.stringify(item.correct_answer)
-        ]));
-        setSolutions(solutionMap);
-        setSolutionDrafts((current) => ({ ...solutionMap, ...current }));
-        setProfiles(peopleRes.data || []);
-        const betQuestionsById = new Map((betsRes.data || []).map((bet) => [bet.id, bet]));
-        setAdminBetEntries((allBetEntriesRes.data || []).map((entry) => ({
-          ...entry,
-          username: peopleById.get(entry.user_id)?.username || "Giocatore",
-          bet_title: betQuestionsById.get(entry.bet_id)?.title || "Scommessa"
-        })));
+        const { data: people, error: peopleError } = await supabase
+          .from("profiles")
+          .select("id,username")
+          .order("username");
+        if (peopleError) throw peopleError;
+        setProfiles(people || []);
       } else {
-        setAdminBetEntries([]);
+        setProfiles([]);
       }
     } catch (error) {
       setNotice(error.message || "Errore durante il caricamento dei dati.");
@@ -656,60 +609,6 @@ function App() {
     }
   }
 
-  async function removeQuestion(questionId) {
-    if (!window.confirm("Vuoi eliminare questa domanda e tutte le risposte associate?")) return;
-    const { error } = await supabase.from("questions").delete().eq("id", questionId);
-    if (error) setNotice(error.message);
-    else {
-      setNotice("Domanda eliminata.");
-      await loadData();
-    }
-  }
-
-  async function saveSolutionAndGrade(question) {
-    const correctAnswer = solutionDrafts[question.id];
-    if (!correctAnswer || !(question.options || []).includes(correctAnswer)) {
-      setNotice("Seleziona prima l'esito corretto tra le opzioni.");
-      return;
-    }
-    setBusy(true);
-    setNotice("");
-    try {
-      const { error: solutionError } = await supabase.from("question_solutions").upsert({
-        question_id: question.id,
-        correct_answer: correctAnswer
-      }, { onConflict: "question_id" });
-      if (solutionError) throw solutionError;
-      const { error: gradeError } = await supabase.rpc("grade_question", {
-        p_question_id: question.id
-      });
-      if (gradeError) throw gradeError;
-      setNotice("Esito salvato: punteggi aggiornati.");
-      await loadData();
-    } catch (error) {
-      setNotice(error.message || "Non è stato possibile salvare l'esito.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function gradeOpenAnswer(answerId) {
-    const value = Number(gradeDrafts[answerId]);
-    if (!Number.isInteger(value)) {
-      setNotice("Inserisci un punteggio intero.");
-      return;
-    }
-    const { error } = await supabase.rpc("grade_open_answer", {
-      p_answer_id: answerId,
-      p_points: value
-    });
-    if (error) setNotice(error.message);
-    else {
-      setNotice("Punteggio assegnato.");
-      await loadData();
-    }
-  }
-
   async function addBonus(event) {
     event.preventDefault();
     if (!bonusForm.user_id || !bonusForm.note.trim() || !Number.isInteger(Number(bonusForm.points))) {
@@ -806,68 +705,6 @@ function App() {
       await loadData();
     } catch (error) {
       setNotice(error.message || "Non è stato possibile creare la scommessa.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function resolveChoiceBet(bet) {
-    const winningOption = betResultDrafts[bet.id];
-    if (!winningOption) {
-      setNotice("Seleziona l'esito vincente.");
-      return;
-    }
-    setBusy(true);
-    setNotice("");
-    try {
-      const { error } = await supabase.rpc("resolve_closed_bet", {
-        p_bet_id: bet.id,
-        p_winning_option: winningOption
-      });
-      if (error) throw error;
-      setNotice("Scommessa risolta: il premio personale è stato calcolato con il coefficiente di attesa maturato da ciascun vincitore (da x2,0 a x8,0), più la quota del montepremi.");
-      await loadData();
-    } catch (error) {
-      setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function resolveOpenBet(bet) {
-    const winnerIds = betWinnerDrafts[bet.id] || [];
-    if (winnerIds.length === 0) {
-      setNotice("Seleziona almeno una risposta vincente.");
-      return;
-    }
-    setBusy(true);
-    setNotice("");
-    try {
-      const { error } = await supabase.rpc("resolve_open_bet", {
-        p_bet_id: bet.id,
-        p_winning_entry_ids: winnerIds
-      });
-      if (error) throw error;
-      setNotice("Scommessa aperta risolta: il premio personale è stato calcolato con il coefficiente di attesa maturato da ciascun vincitore (da x2,0 a x8,0), più la quota del montepremi.");
-      await loadData();
-    } catch (error) {
-      setNotice(error.message || "Non è stato possibile risolvere la scommessa.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function cancelBet(bet) {
-    if (!window.confirm("Annullare questa scommessa e restituire tutte le puntate ai partecipanti?")) return;
-    setBusy(true);
-    setNotice("");
-    try {
-      const { error } = await supabase.rpc("cancel_bet", { p_bet_id: bet.id });
-      if (error) throw error;
-      setNotice("Scommessa annullata: tutte le puntate sono state rimborsate.");
-      await loadData();
-    } catch (error) {
-      setNotice(error.message || "Non è stato possibile annullare la scommessa.");
     } finally {
       setBusy(false);
     }
@@ -2167,231 +2004,142 @@ function App() {
 
         {!loading && tab === "admin" && profile?.role === "admin" && (
           <section className="admin-layout">
-            <CardCatalogAdmin />
-            <div className="panel wheel-admin-panel">
-              <p className="eyebrow">EVENTI SPECIALI</p>
-              <h2>Gestione Ruota della fortuna</h2>
-              {wheelEvent ? (
-                <>
-                  <div className="wheel-admin-active">
-                    <span className="wheel-admin-icon">🎄</span>
-                    <div>
-                      <strong>{wheelEvent.title}</strong>
-                      <small>{wheelEvent.theme} · {wheelEvent.spins_per_user} giri per giocatore · attiva dal {formatDate(wheelEvent.activated_at)}</small>
+            <details className="admin-fold admin-fold-wide">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">COLLEZIONE</span>
+                  <strong>Gestione catalogo carte</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <CardCatalogAdmin />
+              </div>
+            </details>
+
+            <details className="panel admin-fold wheel-admin-panel">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">EVENTI SPECIALI</span>
+                  <strong>Gestione Ruota della fortuna</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                {wheelEvent ? (
+                  <>
+                    <div className="wheel-admin-active">
+                      <span className="wheel-admin-icon">🎄</span>
+                      <div>
+                        <strong>{wheelEvent.title}</strong>
+                        <small>{wheelEvent.theme} · {wheelEvent.spins_per_user} giri per giocatore · attiva dal {formatDate(wheelEvent.activated_at)}</small>
+                      </div>
+                      <span className="status-chip open-chip">ATTIVA</span>
                     </div>
-                    <span className="status-chip open-chip">ATTIVA</span>
-                  </div>
-                  <div className="wheel-admin-stats">
-                    <div><small>Giri effettuati</small><strong>{wheelSpins.length}</strong></div>
-                    <div><small>Giocatori coinvolti</small><strong>{new Set(wheelSpins.map((spin) => spin.user_id)).size} / {wheelPlayers.length}</strong></div>
-                    <div><small>Premi rari vinti</small><strong>{wheelSpins.filter((spin) => spin.prize_key === "rare_tool").length}</strong></div>
-                  </div>
-                  <p className="muted">Ogni giocatore riceve 5 giri gratuiti al giorno. I giri extra arrivano dalle donazioni: 1 punto donato equivale a 1 giro, con un tetto di 10 punti allo stesso destinatario e 20 punti ricevuti al giorno.</p>
-                  <button className="danger ghost" disabled={wheelBusy} onClick={closeWheelEvent}>Chiudi questa edizione</button>
-                </>
-              ) : (
-                <>
-                  <p className="muted">Attiva una nuova edizione a tema. Tutti gli utenti avranno 5 giri gratuiti al giorno, indipendentemente dall’edizione; gli esiti e i limiti sono gestiti dal database.</p>
-                  <form className="stack" onSubmit={startWheelEvent}>
-                    <label>Nome dell’edizione
-                      <input required value={wheelTitleDraft} onChange={(event) => setWheelTitleDraft(event.target.value)} placeholder="Es. Ruota di Carnevale" />
-                    </label>
-                    <label>Tema
-                      <input required value={wheelThemeDraft} onChange={(event) => setWheelThemeDraft(event.target.value)} placeholder="Es. Carnevale" />
-                    </label>
-                    <div className="wheel-admin-rules"><strong>Regole fisse</strong><span>5 giri gratuiti al giorno · 1 punto donato = 1 giro extra · massimo 10 punti donati allo stesso utente al giorno · massimo 20 punti ricevuti al giorno.</span></div>
-                    <button className="primary" disabled={wheelBusy}>Attiva una nuova edizione</button>
-                  </form>
-                </>
-              )}
-            </div>
-
-            <div className="panel">
-              <p className="eyebrow">NUOVA SFIDA</p><h2>Crea una domanda</h2>
-              <form className="stack" onSubmit={createQuestion}>
-                <label>Domanda<input required value={questionForm.title} onChange={(e) => setQuestionForm({ ...questionForm, title: e.target.value })} placeholder="Es. Chi vincerà le prossime elezioni…?" /></label>
-                <label>Dettagli (facoltativi)<textarea rows="2" value={questionForm.description} onChange={(e) => setQuestionForm({ ...questionForm, description: e.target.value })} /></label>
-                <label>Tipo di risposta<select value={questionForm.question_type} onChange={(e) => setQuestionForm({ ...questionForm, question_type: e.target.value })}><option value="choice">Chiusa – scelta multipla</option><option value="open">Aperta – testo libero</option></select></label>
-                {questionForm.question_type === "choice" && <>
-                  <label>Opzioni (una per riga)<textarea required rows="4" value={questionForm.options} onChange={(e) => setQuestionForm({ ...questionForm, options: e.target.value })} placeholder={"Opzione A\nOpzione B\nOpzione C"} /></label>
-                  <p className="muted">Non devi indicare subito la risposta corretta: potrai registrare l'esito quando sarà noto.</p>
-                </>}
-                <div className="two-cols">
-                  <label>Punti risposta corretta<input type="number" step="1" value={questionForm.points_correct} onChange={(e) => setQuestionForm({ ...questionForm, points_correct: e.target.value })} /></label>
-                  <label>Scadenza<input type="datetime-local" value={questionForm.closes_at} onChange={(e) => setQuestionForm({ ...questionForm, closes_at: e.target.value })} /></label>
-                </div>
-                <label className="check"><input type="checkbox" checked={questionForm.published} onChange={(e) => setQuestionForm({ ...questionForm, published: e.target.checked })} /> Pubblica subito</label>
-                <button className="primary" disabled={busy}>Crea domanda</button>
-              </form>
-            </div>
-
-            <div className="panel">
-              <p className="eyebrow">DOMANDE INSERITE</p><h2>Gestisci le sfide</h2>
-              <div className="admin-question-list">
-                {questions.map((q) => <div className="admin-row" key={q.id}>
-                  <div><strong>{q.title}</strong><small>{q.published ? "Pubblicata" : "Bozza"} · {q.question_type === "choice" ? "Chiusa" : "Aperta"}</small></div>
-                  <div className="row-actions">
-                    {q.question_type === "choice" && (
-                      <div className="solution-editor">
-                        <label>Esito corretto
-                          <select value={solutionDrafts[q.id] || ""} onChange={(e) => setSolutionDrafts({ ...solutionDrafts, [q.id]: e.target.value })}>
-                            <option value="">Da definire</option>
-                            {(q.options || []).map((option) => <option key={option} value={option}>{option}</option>)}
-                          </select>
-                        </label>
-                        <button className="primary" disabled={busy || !solutionDrafts[q.id]} onClick={() => saveSolutionAndGrade(q)}>
-                          {solutions[q.id] ? "Aggiorna esito e punti" : "Conferma esito e assegna punti"}
-                        </button>
-                        <small>{solutions[q.id] ? "Esito già registrato" : "In attesa dell'esito"}</small>
-                      </div>
-                    )}
-                    <button className="danger ghost" onClick={() => removeQuestion(q.id)}>Elimina</button>
-                  </div>
-                </div>)}
-                {questions.length === 0 && <p className="muted">Non hai ancora creato domande.</p>}
-              </div>
-            </div>
-
-            <div className="panel">
-              <p className="eyebrow">VALUTAZIONE</p><h2>Risposte aperte</h2>
-              <div className="review-list">
-                {adminAnswers.filter((a) => a.answer_text).map((a) => <div className="review-card" key={a.id}>
-                  <div className="review-meta"><strong>{a.profiles?.username || "Giocatore"}</strong><span>{a.questions?.title || "Domanda"}</span></div>
-                  <p>{a.answer_text}</p>
-                  <div className="row-actions">
-                    <input className="score-input" type="number" step="1" placeholder="Punti" value={gradeDrafts[a.id] ?? a.awarded_points ?? ""} onChange={(e) => setGradeDrafts({ ...gradeDrafts, [a.id]: e.target.value })} />
-                    <button className="primary" onClick={() => gradeOpenAnswer(a.id)}>Assegna punti</button>
-                  </div>
-                </div>)}
-                {adminAnswers.filter((a) => a.answer_text).length === 0 && <p className="muted">Non ci sono ancora risposte aperte.</p>}
-              </div>
-            </div>
-
-            <div className="panel">
-              <p className="eyebrow">PUNTEGGI MANUALI</p><h2>Bonus e penalità</h2>
-              <form className="bonus-form" onSubmit={addBonus}>
-                <label>Giocatore<select required value={bonusForm.user_id} onChange={(e) => setBonusForm({ ...bonusForm, user_id: e.target.value })}><option value="">Seleziona giocatore</option>{profiles.map((p) => <option key={p.id} value={p.id}>{p.username}</option>)}</select></label>
-                <label>Punti (anche negativi)<input required type="number" step="1" value={bonusForm.points} onChange={(e) => setBonusForm({ ...bonusForm, points: e.target.value })} /></label>
-                <label>Motivazione<input required value={bonusForm.note} onChange={(e) => setBonusForm({ ...bonusForm, note: e.target.value })} placeholder="Es. Bonus previsione speciale" /></label>
-                <button className="primary">Registra</button>
-              </form>
-            </div>
-            <div className="panel admin-betting-panel">
-              <p className="eyebrow">IL BANCO DEI TOPOLONI</p>
-              <h2>Crea una scommessa</h2>
-              <p className="muted">Ogni iscritto riceve 20 punti iniziali. Scegli se proporre una domanda a opzioni o una previsione libera.</p>
-              <form className="stack" onSubmit={createBet}>
-                <label>Domanda<input required value={bettingForm.title} onChange={(event) => setBettingForm({ ...bettingForm, title: event.target.value })} placeholder="Es. Chi vincerà il prossimo derby?" /></label>
-                <label>Descrizione (facoltativa)<textarea rows="2" value={bettingForm.description} onChange={(event) => setBettingForm({ ...bettingForm, description: event.target.value })} /></label>
-                <label>Tipo di scommessa
-                  <select value={bettingForm.question_type} onChange={(event) => setBettingForm({ ...bettingForm, question_type: event.target.value, options: "" })}>
-                    <option value="choice">Chiusa – scegli tra opzioni</option>
-                    <option value="open">Aperta – risposta libera</option>
-                  </select>
-                </label>
-                {bettingForm.question_type === "choice" && (
-                  <label>Opzioni possibili (una per riga)
-                    <textarea required rows="4" value={bettingForm.options} onChange={(event) => setBettingForm({ ...bettingForm, options: event.target.value })} placeholder={"Squadra A\nPareggio\nSquadra B"} />
-                  </label>
+                    <div className="wheel-admin-stats">
+                      <div><small>Giri effettuati</small><strong>{wheelSpins.length}</strong></div>
+                      <div><small>Giocatori coinvolti</small><strong>{new Set(wheelSpins.map((spin) => spin.user_id)).size} / {wheelPlayers.length}</strong></div>
+                      <div><small>Premi rari vinti</small><strong>{wheelSpins.filter((spin) => spin.prize_key === "rare_tool").length}</strong></div>
+                    </div>
+                    <p className="muted">Ogni giocatore riceve 5 giri gratuiti al giorno. I giri extra arrivano dalle donazioni: 1 punto donato equivale a 1 giro, con un tetto di 10 punti allo stesso destinatario e 20 punti ricevuti al giorno.</p>
+                    <button className="danger ghost" disabled={wheelBusy} onClick={closeWheelEvent}>Chiudi questa edizione</button>
+                  </>
+                ) : (
+                  <>
+                    <p className="muted">Attiva una nuova edizione a tema. Tutti gli utenti avranno 5 giri gratuiti al giorno, indipendentemente dall’edizione; gli esiti e i limiti sono gestiti dal database.</p>
+                    <form className="stack" onSubmit={startWheelEvent}>
+                      <label>Nome dell’edizione
+                        <input required value={wheelTitleDraft} onChange={(event) => setWheelTitleDraft(event.target.value)} placeholder="Es. Ruota di Carnevale" />
+                      </label>
+                      <label>Tema
+                        <input required value={wheelThemeDraft} onChange={(event) => setWheelThemeDraft(event.target.value)} placeholder="Es. Carnevale" />
+                      </label>
+                      <div className="wheel-admin-rules"><strong>Regole fisse</strong><span>5 giri gratuiti al giorno · 1 punto donato = 1 giro extra · massimo 10 punti donati allo stesso utente al giorno · massimo 20 punti ricevuti al giorno.</span></div>
+                      <button className="primary" disabled={wheelBusy}>Attiva una nuova edizione</button>
+                    </form>
+                  </>
                 )}
-                <label>Termine ultimo per puntare
-                  <input required type="datetime-local" value={bettingForm.closes_at} onChange={(event) => setBettingForm({ ...bettingForm, closes_at: event.target.value })} />
-                </label>
-                <button className="primary" disabled={busy}>Pubblica scommessa</button>
-              </form>
-            </div>
-
-            <div className="panel admin-betting-panel">
-              <p className="eyebrow">CHIUSURA E PAGAMENTI</p>
-              <h2>Gestisci le scommesse</h2>
-              <div className="bet-admin-list">
-                {bettingQuestions.map((bet) => {
-                  const entries = adminBetEntries.filter((entry) => entry.bet_id === bet.id);
-                  const totalPool = entries.filter((entry) => !entry.voided).reduce((sum, entry) => sum + Number(entry.stake || 0), 0);
-                  const chosenWinners = betWinnerDrafts[bet.id] || [];
-                  const closeReached = new Date(bet.closes_at) <= new Date();
-                  return (
-                    <article className="bet-admin-card" key={bet.id}>
-                      <div className="bet-admin-title">
-                        <div>
-                          <span className="prediction-type">{bet.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
-                          <h3>{bet.title}</h3>
-                          <small>{bet.status === "resolved" ? "Risolta" : bet.status === "cancelled" ? "Annullata e rimborsata" : closeReached ? "Chiusa · pronta per l'esito" : "In corso"} · {entries.length} puntate · montepremi {totalPool} pt</small>
-                        </div>
-                        <span className={`status-chip ${bet.status === "resolved" ? "graded-chip" : bet.status === "cancelled" ? "closed-chip" : closeReached ? "waiting-chip" : "open-chip"}`}>
-                          {bet.status === "resolved" ? "RISOLTA" : bet.status === "cancelled" ? "ANNULLATA" : closeReached ? "CHIUSA" : "APERTA"}
-                        </span>
-                      </div>
-                      {bet.status === "open" && (
-                        <>
-                          {bet.question_type === "choice" ? (
-                            <div className="bet-admin-resolution">
-                              <label>Esito corretto
-                                <select value={betResultDrafts[bet.id] || ""} onChange={(event) => setBetResultDrafts({ ...betResultDrafts, [bet.id]: event.target.value })}>
-                                  <option value="">Seleziona il risultato</option>
-                                  {(bet.options || []).map((option) => <option key={option} value={option}>{option}</option>)}
-                                </select>
-                              </label>
-                              <button className="primary" disabled={busy || !closeReached || !betResultDrafts[bet.id]} onClick={() => resolveChoiceBet(bet)}>Conferma esito e paga i vincitori</button>
-                            </div>
-                          ) : (
-                            <div className="bet-admin-resolution">
-                              <p className="muted">Seleziona tutte le risposte che ritieni vincenti. Il montepremi sarà ripartito in proporzione alle puntate.</p>
-                              <div className="bet-entry-review-list">
-                                {entries.filter((entry) => !entry.voided).map((entry) => (
-                                  <label className="bet-entry-review" key={entry.id}>
-                                    <input
-                                      type="checkbox"
-                                      checked={chosenWinners.includes(entry.id)}
-                                      disabled={!closeReached || busy}
-                                      onChange={(event) => setBetWinnerDrafts({
-                                        ...betWinnerDrafts,
-                                        [bet.id]: event.target.checked
-                                          ? [...chosenWinners, entry.id]
-                                          : chosenWinners.filter((id) => id !== entry.id)
-                                      })}
-                                    />
-                                    <span><strong>{entry.username}</strong><small>{entry.answer_text}</small></span>
-                                    <b>{entry.stake} pt</b>
-                                  </label>
-                                ))}
-                                {entries.length === 0 && <p className="muted">Nessuna puntata ricevuta.</p>}
-                              </div>
-                              <button className="primary" disabled={busy || !closeReached || chosenWinners.length === 0} onClick={() => resolveOpenBet(bet)}>Conferma vincitori e paga il montepremi</button>
-                            </div>
-                          )}
-                          <button className="danger ghost bet-cancel-button" disabled={busy} onClick={() => cancelBet(bet)}>Annulla e rimborsa tutti</button>
-                        </>
-                      )}
-                      {bet.status === "resolved" && (
-                        <div className="bet-settled-note">
-                          Esito: <strong>{bet.winning_option || "Valutazione manuale delle risposte"}</strong>
-                        </div>
-                      )}
-                      {entries.length > 0 && (
-                        <details className="bet-admin-entries">
-                          <summary>Mostra tutte le puntate</summary>
-                          {entries.map((entry) => (
-                            <div className="bet-admin-entry" key={entry.id}>
-                              <span>{entry.username} · {entry.answer_choice || entry.answer_text}</span>
-                              <strong>{entry.stake} pt</strong>
-                              <small>{entry.voided
-                                ? "Annullata da Smarmellata · rimborso effettuato"
-                                : entry.is_winner === true
-                                  ? `Vincita ${entry.payout} pt · coefficiente x${Number(entry.reward_multiplier ?? 2).toFixed(1)}`
-                                  : entry.is_winner === false
-                                    ? `Non vincente · coefficiente maturato x${Number(entry.reward_multiplier ?? getBetRewardMultiplier(entry.submitted_at)).toFixed(1)}`
-                                    : `In attesa · coefficiente attuale x${getBetRewardMultiplier(entry.submitted_at).toFixed(1)}`}</small>
-                            </div>
-                          ))}
-                        </details>
-                      )}
-                    </article>
-                  );
-                })}
-                {bettingQuestions.length === 0 && <p className="muted">Non hai ancora creato scommesse.</p>}
               </div>
-            </div>
+            </details>
+
+            <details className="panel admin-fold">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">NUOVA SFIDA</span>
+                  <strong>Crea una domanda</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <form className="stack" onSubmit={createQuestion}>
+                  <label>Domanda<input required value={questionForm.title} onChange={(e) => setQuestionForm({ ...questionForm, title: e.target.value })} placeholder="Es. Chi vincerà le prossime elezioni…?" /></label>
+                  <label>Dettagli (facoltativi)<textarea rows="2" value={questionForm.description} onChange={(e) => setQuestionForm({ ...questionForm, description: e.target.value })} /></label>
+                  <label>Tipo di risposta<select value={questionForm.question_type} onChange={(e) => setQuestionForm({ ...questionForm, question_type: e.target.value })}><option value="choice">Chiusa – scelta multipla</option><option value="open">Aperta – testo libero</option></select></label>
+                  {questionForm.question_type === "choice" && (
+                    <>
+                      <label>Opzioni (una per riga)<textarea required rows="4" value={questionForm.options} onChange={(e) => setQuestionForm({ ...questionForm, options: e.target.value })} placeholder={"Opzione A\nOpzione B\nOpzione C"} /></label>
+                      <p className="muted">Non devi indicare subito la risposta corretta: potrai registrare l'esito quando sarà noto.</p>
+                    </>
+                  )}
+                  <div className="two-cols">
+                    <label>Punti risposta corretta<input type="number" step="1" value={questionForm.points_correct} onChange={(e) => setQuestionForm({ ...questionForm, points_correct: e.target.value })} /></label>
+                    <label>Scadenza<input type="datetime-local" value={questionForm.closes_at} onChange={(e) => setQuestionForm({ ...questionForm, closes_at: e.target.value })} /></label>
+                  </div>
+                  <label className="check"><input type="checkbox" checked={questionForm.published} onChange={(e) => setQuestionForm({ ...questionForm, published: e.target.checked })} /> Pubblica subito</label>
+                  <button className="primary" disabled={busy}>Crea domanda</button>
+                </form>
+              </div>
+            </details>
+
+            <details className="panel admin-fold">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">PUNTEGGI MANUALI</span>
+                  <strong>Bonus e penalità</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <form className="bonus-form" onSubmit={addBonus}>
+                  <label>Giocatore<select required value={bonusForm.user_id} onChange={(e) => setBonusForm({ ...bonusForm, user_id: e.target.value })}><option value="">Seleziona giocatore</option>{profiles.map((p) => <option key={p.id} value={p.id}>{p.username}</option>)}</select></label>
+                  <label>Punti (anche negativi)<input required type="number" step="1" value={bonusForm.points} onChange={(e) => setBonusForm({ ...bonusForm, points: e.target.value })} /></label>
+                  <label>Motivazione<input required value={bonusForm.note} onChange={(e) => setBonusForm({ ...bonusForm, note: e.target.value })} placeholder="Es. Bonus previsione speciale" /></label>
+                  <button className="primary">Registra</button>
+                </form>
+              </div>
+            </details>
+
+            <details className="panel admin-fold">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">IL BANCO DEI TOPOLONI</span>
+                  <strong>Crea una scommessa</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <p className="muted">Ogni iscritto riceve 20 punti iniziali. Scegli se proporre una domanda a opzioni o una previsione libera.</p>
+                <form className="stack" onSubmit={createBet}>
+                  <label>Domanda<input required value={bettingForm.title} onChange={(event) => setBettingForm({ ...bettingForm, title: event.target.value })} placeholder="Es. Chi vincerà il prossimo derby?" /></label>
+                  <label>Descrizione (facoltativa)<textarea rows="2" value={bettingForm.description} onChange={(event) => setBettingForm({ ...bettingForm, description: event.target.value })} /></label>
+                  <label>Tipo di scommessa
+                    <select value={bettingForm.question_type} onChange={(event) => setBettingForm({ ...bettingForm, question_type: event.target.value, options: "" })}>
+                      <option value="choice">Chiusa – scegli tra opzioni</option>
+                      <option value="open">Aperta – risposta libera</option>
+                    </select>
+                  </label>
+                  {bettingForm.question_type === "choice" && (
+                    <label>Opzioni possibili (una per riga)
+                      <textarea required rows="4" value={bettingForm.options} onChange={(event) => setBettingForm({ ...bettingForm, options: event.target.value })} placeholder={"Squadra A\nPareggio\nSquadra B"} />
+                    </label>
+                  )}
+                  <label>Termine ultimo per puntare
+                    <input required type="datetime-local" value={bettingForm.closes_at} onChange={(event) => setBettingForm({ ...bettingForm, closes_at: event.target.value })} />
+                  </label>
+                  <button className="primary" disabled={busy}>Pubblica scommessa</button>
+                </form>
+              </div>
+            </details>
           </section>
         )}
       </main>
