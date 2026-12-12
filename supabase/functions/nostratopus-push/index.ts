@@ -1,6 +1,67 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateVapidKey, send, vapidPublicKey } from "jsr:@daaku/webpush@0.2.0";
 
+// Deno 2.1.4 does not yet expose the Uint8Array Base64 helpers used by
+// @daaku/webpush. Provide the small WHATWG-compatible subset it needs.
+// Newer runtimes keep their native implementations.
+type Base64CompatOptions = {
+  alphabet?: "base64" | "base64url";
+  omitPadding?: boolean;
+};
+
+const uint8ArrayConstructorCompat = Uint8Array as unknown as {
+  fromBase64?: (
+    input: string,
+    options?: Pick<Base64CompatOptions, "alphabet">,
+  ) => Uint8Array;
+};
+
+if (typeof uint8ArrayConstructorCompat.fromBase64 !== "function") {
+  Object.defineProperty(Uint8Array, "fromBase64", {
+    configurable: true,
+    writable: true,
+    value(input: string, _options?: Pick<Base64CompatOptions, "alphabet">) {
+      // The Web Push helper accepts both standard and URL-safe Base64.
+      const normalized = String(input)
+        .replace(/\s+/g, "")
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+      const decoded = atob(padded);
+      const bytes = new Uint8Array(decoded.length);
+      for (let i = 0; i < decoded.length; i++) {
+        bytes[i] = decoded.charCodeAt(i);
+      }
+      return bytes;
+    },
+  });
+}
+
+const uint8ArrayPrototypeCompat = Uint8Array.prototype as unknown as {
+  toBase64?: (this: Uint8Array, options?: Base64CompatOptions) => string;
+};
+
+if (typeof uint8ArrayPrototypeCompat.toBase64 !== "function") {
+  Object.defineProperty(Uint8Array.prototype, "toBase64", {
+    configurable: true,
+    writable: true,
+    value(this: Uint8Array, options: Base64CompatOptions = {}) {
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let offset = 0; offset < this.length; offset += chunkSize) {
+        const chunk = this.subarray(offset, Math.min(offset + chunkSize, this.length));
+        binary += String.fromCharCode(...chunk);
+      }
+      let encoded = btoa(binary);
+      if (options.alphabet === "base64url") {
+        encoded = encoded.replace(/\+/g, "-").replace(/\//g, "_");
+      }
+      if (options.omitPadding) encoded = encoded.replace(/=+$/g, "");
+      return encoded;
+    },
+  });
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
