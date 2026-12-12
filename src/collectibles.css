@@ -1301,3 +1301,245 @@
 @keyframes forbiddenCard{0%{opacity:0;transform:translateY(150px) rotateY(110deg) rotateZ(-9deg) scale(.12);filter:brightness(0) saturate(0)}22%{opacity:1;transform:translateY(-38px) rotateY(-26deg) rotateZ(4deg) scale(1.2);filter:brightness(3.5) saturate(2)}45%{transform:translateY(16px) rotateY(14deg) rotateZ(-2deg) scale(.94);filter:brightness(1.8) saturate(1.6)}70%{transform:translateY(-6px) rotateY(-3deg) rotateZ(1deg) scale(1.03);filter:brightness(1.3) saturate(1.2)}100%{opacity:1;transform:none;filter:brightness(1) saturate(1)}}
 @media(max-width:620px){.fx-forbidden-rift{width:30vw;height:52vh}.fx-forbidden-title{top:11%;letter-spacing:.16em}.fx-forbidden-subtitle{top:19%;letter-spacing:.12em}.fx-forbidden-shards i{width:7px;height:24px}}
 @media(prefers-reduced-motion:reduce){.fx-forbidden-scene,.fx-forbidden-scene:before,.fx-forbidden-scene:after,.fx-forbidden-scene *,.collectible-single-reveal.rarity-forbidden .collectible-card-reveal-wrap,.collectible-single-reveal.rarity-forbidden .collectible-single-card{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+
+/* One-time first official opening: Mary Holmes introduces the Forbidden secret. */
+.collectible-mary-scene {
+  display: grid;
+  grid-template-columns: minmax(220px, .78fr) minmax(0, 1.22fr);
+  align-items: center;
+  gap: clamp(16px, 3.8vw, 42px);
+  width: min(100%, 1040px);
+  min-height: 0;
+  flex: 1 1 auto;
+  margin: 0 auto;
+  padding: 4px 0 18px;
+}
+.collectible-mary-art-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  width: min(100%, 380px);
+  height: min(68vh, 610px);
+  min-height: 320px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid rgba(226, 218, 202, .32);
+  border-radius: 20px;
+  background: linear-gradient(145deg, #d6d3cd, #96969a 55%, #35353b);
+  box-shadow: 0 24px 60px rgba(0,0,0,.4), 0 0 36px rgba(202,177,142,.12);
+}
+.collectible-mary-art-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 42% 0 0;
+  pointer-events: none;
+  background: linear-gradient(transparent, rgba(8,10,20,.82));
+}
+.collectible-mary-art-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: grayscale(1) contrast(1.04);
+}
+.collectible-mary-nameplate {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  bottom: 13px;
+  left: 16px;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+.collectible-mary-nameplate strong {
+  color: #fff3e1;
+  font: 800 .85rem/1 Georgia,serif;
+  letter-spacing: .2em;
+}
+.collectible-mary-nameplate span {
+  color: #d3b88f;
+  font-size: .53rem;
+  font-weight: 900;
+  letter-spacing: .15em;
+}
+.collectible-mary-dialogue {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: clamp(15px, 2.7vh, 25px);
+  min-width: 0;
+  padding: 8px 0;
+}
+.collectible-mary-dialogue-kicker {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: #c1a8da;
+  font-size: .61rem;
+  font-weight: 900;
+  letter-spacing: .18em;
+}
+.collectible-mary-dialogue-kicker strong {
+  color: #e8c995;
+  font-variant-numeric: tabular-nums;
+}
+.collectible-mary-speech {
+  position: relative;
+  min-height: 190px;
+  padding: clamp(21px, 3.5vw, 36px);
+  border: 1px solid rgba(220,199,169,.36);
+  border-radius: 18px 18px 18px 5px;
+  background: linear-gradient(145deg, rgba(48,43,54,.96), rgba(17,21,36,.97));
+  box-shadow: 0 20px 50px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.07);
+  animation: collectibleMarySpeechIn .42s cubic-bezier(.16,.78,.22,1) both;
+}
+.collectible-mary-speech::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 19px;
+  bottom: 19px;
+  width: 3px;
+  border-radius: 4px;
+  background: linear-gradient(#e9c993, #9f82b9);
+  box-shadow: 0 0 16px rgba(226,190,132,.35);
+}
+.collectible-mary-speaker {
+  display: block;
+  margin-bottom: 15px;
+  color: #e8c995;
+  font-size: .59rem;
+  font-weight: 950;
+  letter-spacing: .2em;
+}
+.collectible-mary-speech p {
+  margin: 0;
+  color: #f4ede3;
+  font: 500 clamp(1.05rem, 2.6vw, 1.63rem)/1.45 Georgia, "Times New Roman", serif;
+  text-wrap: pretty;
+}
+.collectible-mary-speech.is-forbidden {
+  border-color: rgba(235,107,224,.48);
+  background: radial-gradient(ellipse at 86% 5%, rgba(181,48,175,.22), transparent 55%), linear-gradient(145deg, rgba(40,27,57,.97), rgba(13,17,35,.98));
+}
+.collectible-mary-speech.is-forbidden::before {
+  background: linear-gradient(#ff91ed, #65d8ff);
+  box-shadow: 0 0 19px rgba(234,84,219,.58);
+}
+.collectible-mary-speech.is-forbidden .collectible-mary-speaker {
+  color: #f19be9;
+}
+.collectible-mary-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.collectible-mary-progress span {
+  display: block;
+  height: 4px;
+  flex: 1 1 0;
+  border-radius: 10px;
+  background: rgba(207,195,225,.18);
+  transition: background .2s ease, box-shadow .2s ease;
+}
+.collectible-mary-progress span.is-active {
+  background: linear-gradient(90deg, #d6a86e, #f1d8a4);
+  box-shadow: 0 0 12px rgba(235,192,132,.38);
+}
+.collectible-mary-continue {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  min-height: 48px;
+  width: 100%;
+  padding: 0 22px;
+  border: 1px solid rgba(255,225,171,.72);
+  border-radius: 999px;
+  background: linear-gradient(112deg, #bd874d, #f0d39a 56%, #c99be8);
+  color: #241a2c;
+  box-shadow: 0 12px 30px rgba(196,143,194,.2);
+  font-size: .82rem;
+  font-weight: 950;
+  cursor: pointer;
+  transition: transform .18s ease, filter .18s ease;
+}
+.collectible-mary-continue:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+.collectible-mary-continue:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+.collectible-mary-continue span {
+  font-size: 1.25rem;
+}
+.collectible-mary-confidential {
+  color: #85849e;
+  font-size: .48rem;
+  font-weight: 900;
+  letter-spacing: .17em;
+  text-align: center;
+}
+.collectible-mary-error {
+  margin: -7px 0 0;
+  color: #ffb1b1;
+  font-size: .75rem;
+  line-height: 1.45;
+}
+@keyframes collectibleMarySpeechIn {
+  from { opacity: 0; transform: translateY(13px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 720px) {
+  .collectible-mary-scene {
+    grid-template-columns: minmax(104px, .48fr) minmax(0, 1.52fr);
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    padding: 0 0 12px;
+  }
+  .collectible-mary-art-wrap {
+    width: 100%;
+    height: min(52vh, 440px);
+    min-height: 235px;
+    border-radius: 14px;
+  }
+  .collectible-mary-nameplate {
+    right: 7px;
+    bottom: 9px;
+    left: 9px;
+    gap: 3px;
+  }
+  .collectible-mary-nameplate strong { font-size: .59rem; letter-spacing: .12em; }
+  .collectible-mary-nameplate span { font-size: .37rem; letter-spacing: .08em; }
+  .collectible-mary-dialogue { gap: 12px; padding: 0; }
+  .collectible-mary-dialogue-kicker { font-size: .48rem; letter-spacing: .09em; }
+  .collectible-mary-speech {
+    min-height: 175px;
+    padding: 16px 13px;
+    border-radius: 13px 13px 13px 4px;
+  }
+  .collectible-mary-speaker { margin-bottom: 10px; font-size: .49rem; letter-spacing: .13em; }
+  .collectible-mary-speech p { font-size: clamp(.88rem, 3.8vw, 1.08rem); line-height: 1.42; }
+  .collectible-mary-progress { gap: 4px; }
+  .collectible-mary-progress span { height: 3px; }
+  .collectible-mary-continue { min-height: 42px; padding: 0 10px; gap: 8px; font-size: .69rem; }
+  .collectible-mary-confidential { font-size: .39rem; letter-spacing: .09em; }
+}
+@media (max-width: 360px) {
+  .collectible-mary-scene { grid-template-columns: 90px minmax(0, 1fr); gap: 9px; }
+  .collectible-mary-art-wrap { min-height: 215px; }
+  .collectible-mary-speech { min-height: 168px; padding: 13px 10px; }
+  .collectible-mary-speech p { font-size: .82rem; }
+  .collectible-mary-dialogue-kicker { font-size: .43rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .collectible-mary-speech { animation: none !important; }
+}
