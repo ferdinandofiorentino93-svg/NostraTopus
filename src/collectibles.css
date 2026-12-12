@@ -1543,3 +1543,72 @@
 @media (prefers-reduced-motion: reduce) {
   .collectible-mary-speech { animation: none !important; }
 }
+
+
+/* Admin-only replay of the Mary Holmes onboarding scene. */
+.collectible-admin-story-preview {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 15px;
+  border: 1px solid rgba(198,166,224,.24);
+  border-radius: 13px;
+  background: linear-gradient(110deg, rgba(48,38,66,.75), rgba(18,25,45,.8));
+}
+.collectible-admin-story-preview > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.collectible-admin-story-preview strong {
+  color: #f0dfc0;
+  font: 700 .88rem/1.2 Georgia, serif;
+}
+.collectible-admin-story-preview span {
+  color: #aaa9bf;
+  font-size: .7rem;
+  line-height: 1.45;
+}
+.collectible-admin-story-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 17px;
+  border: 1px solid rgba(218,190,255,.4);
+  border-radius: 999px;
+  background: linear-gradient(110deg, rgba(86,65,112,.95), rgba(43,75,105,.95));
+  color: #f0e5ff;
+  font-size: .72rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.collectible-admin-story-button:hover:not(:disabled) {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+.collectible-admin-story-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.collectible-admin-story-button span { color: #f1d29a; font-size: 1.1rem; }
+.collectible-admin-story-safety {
+  grid-column: 1 / -1;
+  color: #a9a0bb;
+  font-size: .56rem;
+  font-weight: 850;
+  line-height: 1.5;
+  letter-spacing: .08em;
+}
+@media (max-width: 620px) {
+  .collectible-admin-story-preview {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 11px;
+  }
+  .collectible-admin-story-button { width: 100%; }
+}
