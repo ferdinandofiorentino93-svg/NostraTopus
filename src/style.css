@@ -3630,3 +3630,10 @@ footer.dashboard-footer span { color: #c2a575; }
   .christmas-spin-button:not(:disabled) { animation: none; }
   .christmas-wheel { transition: none; }
 }
+
+
+/* Daily wheel gift controls */
+.wheel-daily-extra { margin: 0; color: #b6c4b8; font-size: .73rem; line-height: 1.5; }
+.wheel-daily-extra b { color: #ead09a; }
+.wheel-gift-choice small { color: #b5c1b6; font-size: .68rem; }
+.wheel-gift-choice { margin-top: 12px; }
