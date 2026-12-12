@@ -743,7 +743,7 @@ function App() {
     }
 
     const confirmation = question.question_type === "choice"
-      ? "Confermare l'esito "" + correctAnswer + ""? I punti previsti saranno assegnati automaticamente a tutte le risposte."
+      ? `Confermare l'esito "${correctAnswer}"? I punti previsti saranno assegnati automaticamente a tutte le risposte.`
       : "Chiudere questa previsione e assegnare i punteggi manuali a tutte le risposte?";
     if (!window.confirm(confirmation)) return;
 
