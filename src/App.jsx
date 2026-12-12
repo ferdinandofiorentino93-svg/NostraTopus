@@ -808,8 +808,7 @@ function App() {
       ? entries.filter((entry) => entry.answer_choice === winningOption).length
       : winningEntryIds.length;
     if (!window.confirm(
-      "Chiudere "" + bet.title + "" con " + winnerCount +
-      " puntate vincenti? Il sistema calcolerà automaticamente vincite, montepremi e moltiplicatore di attesa."
+      `Chiudere "${bet.title}" con ${winnerCount} puntate vincenti? Il sistema calcolerà automaticamente vincite, montepremi e moltiplicatore di attesa.`
     )) return;
 
     setAdminReviewBusy(true);
@@ -839,7 +838,7 @@ function App() {
 
   async function cancelAdminBet(bet) {
     if (!window.confirm(
-      "Annullare "" + bet.title + ""? Tutte le puntate ancora attive saranno rimborsate ai rispettivi giocatori."
+      `Annullare "${bet.title}"? Tutte le puntate ancora attive saranno rimborsate ai rispettivi giocatori.`
     )) return;
 
     setAdminReviewBusy(true);
