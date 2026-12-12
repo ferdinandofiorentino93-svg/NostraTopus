@@ -6,19 +6,26 @@ const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
 function hasCompleteCardSet(cards) {
-  const numbered = (cards || []).filter((c) => Number(c.public_number) >= 1 && Number(c.public_number) <= 90);
-  const numbers = new Set(numbered.map((c) => Number(c.public_number)));
-  return numbered.length === 90 && numbers.size === 90 && Array.from({length:90},(_,i)=>numbers.has(i+1)).every(Boolean) && numbered.every((c)=>c.storage_path && c.storage_path.trim());
+  const numbered=(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=91);
+  const numbers=new Set(numbered.map(c=>Number(c.public_number)));
+  return numbered.length===91&&numbers.size===91&&Array.from({length:91},(_,i)=>numbers.has(i+1)).every(Boolean)&&numbered.every(c=>c.storage_path&&c.storage_path.trim());
 }
 
 const RARITIES = [
-  { id: "indegna", name: "Indegna", rate: 50, color: "#d18aa5", description: "La rarità più frequente, ma non più schiacciante." },
-  { id: "non-dignitosa", name: "Non dignitosa", rate: 28.5, color: "#a7adb9", description: "Una carta comune, ma meno frequente dell'Indegna." },
-  { id: "dignitosa", name: "Dignitosa", rate: 15, color: "#60b6e8", description: "Una pescata più interessante, ora decisamente più accessibile." },
-  { id: "cmp", name: "CMP", rate: 5, color: "#b28aff", description: "Una rarità speciale, con una possibilità concreta di uscire." },
-  { id: "profetica", name: "Profetica", rate: 1, color: "#f1c873", description: "Una carta molto rara: 1 possibilità su 100 per estrazione." },
-  { id: "omega", name: "Omega", rate: 0.5, color: "#f4dfa0", description: "La rarità massima: 0,5% per estrazione, una possibilità su 200." }
+  { id:"indegna",name:"Indegna",rate:47.499,color:"#d18aa5",description:"La rarità più frequente, ma non più schiacciante." },
+  { id:"non-dignitosa",name:"Non Dignitosa",rate:29.75,color:"#a7adb9",description:"Una carta comune, ma meno frequente dell'Indegna." },
+  { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
+  { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
+  { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
+  { id:"omega",name:"Omega",rate:0.25,color:"#f4dfa0",description:"Una carta rarissima: 0,25%, una possibilità su 400 per estrazione." },
+  { id:"forbidden",name:"Forbidden",rate:0.001,color:"#f06bdc",description:"La carta fuori dal catalogo: 0,001%, una possibilità su 100.000 per estrazione." }
 ];
+
+function cardEditionLabel(card) {
+  if(card.public_number==null)return "senza numero";
+  const editionSize=card.rarity_key==="forbidden"||Number(card.public_number)===91?91:90;
+  return `#${String(card.public_number).padStart(2,"0")}/${editionSize}`;
+}
 
 function getAudioContext(contextRef) {
   if (typeof window === "undefined") return null;
@@ -117,6 +124,20 @@ function playRaritySound(context, rarityId) {
     return;
   }
 
+  if(rarityId==="forbidden"){
+    playTone(context,27.5,0,4.6,"sine",.24);
+    playTone(context,41.2,.12,4.1,"sawtooth",.065);
+    playTone(context,55,.38,3.8,"triangle",.11);
+    playNoise(context,.02,4.25,.13,"lowpass",720,65);
+    playNoise(context,.48,3.5,.09,"highpass",14000,380);
+    [73.42,110,146.83,220,293.66,440,587.33,880].forEach((note,index)=>{
+      playTone(context,note,1.05+index*.16,2.45,index%2?"triangle":"sine",.085);
+      playTone(context,note*1.5,1.12+index*.16,1.55,"sine",.035);
+    });
+    [130.81,196,261.63,392,523.25,783.99,1046.5].forEach((note,index)=>playTone(context,note,3.02+index*.105,1.75,"sawtooth",.045));
+    playTone(context,2093,3.72,1.18,"sine",.055);
+    return;
+  }
   if (rarityId === "omega") {
     // OMEGA: a one-of-a-kind celestial arrival; long low impact, rising shimmer and a final chord.
     playTone(context, 41.2, 0, 1.65, "sine", 0.2);
@@ -140,12 +161,9 @@ function playRaritySound(context, rarityId) {
 }
 
 const RARITY_REVEAL_LABELS = {
-  "non-dignitosa": "NON DIGNITOSA",
-  dignitosa: "UNA CARTA DIGNITOSA!",
-  cmp: "CMP · RARITÀ SPECIALE",
-  profetica: "PROFETICA · VISIONE RARA",
-  indegna: "INDEGNA · NON NUMERATA",
-  omega: "OMEGA · RARITÀ MASSIMA"
+  "non-dignitosa":"NON DIGNITOSA",dignitosa:"UNA CARTA DIGNITOSA!",cmp:"CMP · RARITÀ SPECIALE",
+  profetica:"PROFETICA · VISIONE RARA",indegna:"INDEGNA · NON NUMERATA",
+  omega:"OMEGA · RARITÀ MASSIMA",forbidden:"FORBIDDEN · NON DOVEVA ESISTERE"
 };
 
 export default function CollectiblesPage() {
@@ -163,7 +181,7 @@ export default function CollectiblesPage() {
   const [packCollectionUnlocked, setPackCollectionUnlocked] = useState(false);
   const [trialStatus, setTrialStatus] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [adminPreviewRarity, setAdminPreviewRarity] = useState("omega");
+  const [adminPreviewRarity, setAdminPreviewRarity] = useState("forbidden");
   const [adminForcedPreview, setAdminForcedPreview] = useState(false);
   const [adminPreviewNotice, setAdminPreviewNotice] = useState("");
   const audioContextRef = useRef(null);
@@ -465,6 +483,7 @@ export default function CollectiblesPage() {
     displayedRate: rarity.rate,
     hasCards: catalogCards.some((card) => card.rarity_key === rarity.id)
   }));
+  const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=91).length;
   const trialLimitReached = !hasCompleteCardSet(catalogCards)
     && trialStatus
     && !trialStatus.is_admin
@@ -502,7 +521,7 @@ export default function CollectiblesPage() {
               {cardsLoading ? "Aggiornamento catalogo…" : showOpening ? "Sbusto in corso…" : trialLimitReached ? "Hai terminato le prove" : "Apri una bustina"} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
-              {catalogCards.length} carte con immagine · catalogo numerato da 1 a 90
+              {catalogCards.length} carte con immagine · catalogo numerato da 1 a 91
             </span>
             {!hasCompleteCardSet(catalogCards) && trialStatus && (
               <span className="collectible-demo-note">
@@ -519,8 +538,8 @@ export default function CollectiblesPage() {
             {!cardsLoading && (
               <p className="collectible-catalog-message" role="status">
                 {hasCompleteCardSet(catalogCards)
-                  ? "CATALOGO COMPLETO 90/90 · Lo sbusto può assegnare le carte all’album personale."
-                  : `MODALITÀ DI PROVA · ${catalogCards.length}/90 carte complete. Puoi provare lo sbusto, ma nessuna carta verrà assegnata all’album personale finché tutte le 90 carte non saranno inserite con immagine.`}
+                  ? "CATALOGO COMPLETO 91/91 · Lo sbusto può assegnare le carte all’album personale."
+                  : `MODALITÀ DI PROVA · ${numberedCardsWithImage}/91 carte numerate complete. Puoi provare lo sbusto, ma nessuna carta verrà assegnata all’album personale finché tutte le 91 carte numerate non saranno inserite con immagine.`}
               </p>
             )}
             {catalogError && <p className="collectible-catalog-message" role="alert">{catalogError}</p>}
@@ -684,6 +703,18 @@ export default function CollectiblesPage() {
                       <div className="fx-omega-subtitle">L'EVENTO CHE NON DOVEVA ACCADERE</div>
                     </div>
                   )}
+                  {currentCard.rarity.id==="forbidden"&&(
+                    <div className="fx-forbidden-scene">
+                      <div className="fx-forbidden-void"/>
+                      <div className="fx-forbidden-rings"><i/><i/><i/><i/><i/><i/></div>
+                      <div className="fx-forbidden-rift"><i/></div>
+                      <div className="fx-forbidden-lightning"><i/><i/><i/><i/><i/><i/></div>
+                      <div className="fx-forbidden-shards"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
+                      <div className="fx-forbidden-sigils"><i>◈</i><i>⟁</i><i>∞</i><i>⌘</i><i>✧</i><i>⛧</i></div>
+                      <div className="fx-forbidden-title">FORBIDDEN</div>
+                      <div className="fx-forbidden-subtitle">IL SIGILLO È STATO SPEZZATO</div>
+                    </div>
+                  )}
                 </div>
                 <div className="collectible-single-progress">
                   <div>
@@ -713,7 +744,7 @@ export default function CollectiblesPage() {
                     <img
                       className="collectible-single-card-image"
                       src={currentCard.imageUrl}
-                      alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + String(currentCard.public_number).padStart(2, "0") + "/90")}
+                      alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard)")}
                     />
                   </article>
                 </div>
@@ -747,7 +778,7 @@ export default function CollectiblesPage() {
                   <img
                     className="collectible-single-card-image"
                     src={currentCard.imageUrl}
-                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + String(currentCard.public_number).padStart(2, "0") + "/90"}
+                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)"}
                   />
                 </article>
                 <button type="button" className="collectible-card-detail-return" onClick={() => setShowCardFullscreen(false)}>
@@ -768,7 +799,7 @@ export default function CollectiblesPage() {
                 </div>
                 <p>
                   {packCollectionUnlocked
-                    ? "Il catalogo completo 90/90 è attivo: le cinque carte estratte sono state assegnate all’album personale."
+                    ? "Il catalogo completo 91/91 è attivo: le cinque carte estratte sono state assegnate all’album personale."
                     : "Hai visualizzato cinque carte reali del catalogo in modalità prova. Nessuna copia è stata assegnata all’album personale."}
                 </p>
                 <div className="collectible-fullscreen-summary-actions">
@@ -784,19 +815,19 @@ export default function CollectiblesPage() {
 
       <section className="collectible-rarity-section">
         <div className="collectible-section-heading">
-          <div><p className="section-kicker">LE SEI RARITÀ</p><h3>Quanto è dignitosa la tua pescata?</h3></div>
+          <div><p className="section-kicker">LE SETTE RARITÀ</p><h3>Quanto è dignitosa la tua pescata?</h3></div>
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
-          Il Pacchetto Base contiene cinque carte, tutte estratte in modo indipendente secondo i pull rate qui sotto. Non ci sono rarità o carte garantite: anche una bustina interamente composta da carte della stessa rarità è possibile. Se una rarità non ha ancora carte caricate, la sua quota passa a Indegna o Non Dignitosa e non aumenta CMP o Profetica.
+          Il Pacchetto Base contiene cinque carte, tutte estratte in modo indipendente secondo i pull rate qui sotto. Non ci sono rarità o carte garantite: anche una bustina interamente composta da carte della stessa rarità è possibile. Se una rarità non ha ancora un'immagine caricata, l'estrazione ripiega su Indegna e poi Non Dignitosa, senza aumentare le probabilità delle altre rarità speciali.
         </p>
         <div className="collectible-rarity-grid">
           {rarityDisplay.map((rarity, index) => (
             <article className={"collectible-rarity-card rarity-" + rarity.id} key={rarity.id} style={{ "--rarity-color": rarity.color }}>
               <span className="collectible-rarity-index">0{index + 1}</span>
-              <span className="collectible-rarity-glyph" aria-hidden="true">{["☠", "◇", "✧", "✷", "♛", "✦"][index]}</span>
+              <span className="collectible-rarity-glyph" aria-hidden="true">{["☠", "◇", "✧", "✷", "♛", "✦", "⛧"][index]}</span>
               <h4>{rarity.name}</h4>
-              <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`}</strong>
+              <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 3 })}%`}</strong>
               <p>{rarity.description}</p>
               <span className="collectible-rarity-meter"><i style={{ width: Math.min(100, rarity.displayedRate || 0) + "%" }} /></span>
               <small>{rarity.hasCards ? "PULL RATE CONFIGURATO" : "IN ATTESA DI CARTE · IL PESO PASSA A UNA RARITÀ PIÙ COMUNE"}</small>
@@ -810,8 +841,8 @@ export default function CollectiblesPage() {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          Ciascuna delle cinque carte viene estratta indipendentemente usando questi pull rate: 50% Indegna, 28,5% Non Dignitosa, 15% Dignitosa, 5% CMP, 1% Profetica e 0,5% Omega. Nessuna rarità è garantita.
-          Se una rarità non ha ancora carte con immagine caricata, il suo peso viene redistribuito proporzionalmente fra le rarità disponibili. Con tutte e quattro le rarità disponibili, ogni estrazione segue esattamente le percentuali indicate qui sopra.
+          Ogni carta viene estratta indipendentemente: 47,499% Indegna, 29,75% Non Dignitosa, 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,25% Omega e 0,001% Forbidden. Forbidden equivale a circa una possibilità su 100.000 per carta e a circa una su 20.000 bustine da cinque carte.
+          Nessuna rarità è garantita. Finché Forbidden non avrà la sua illustrazione caricata, la sua estrazione ripiegherà su Indegna e poi Non Dignitosa: le percentuali delle altre rarità speciali non aumentano.
         </p>
       </section>
 
@@ -844,9 +875,9 @@ export default function CollectiblesPage() {
         <div className="collectible-roadmap">
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Identità grafica della busta</strong><small>Before The K.O. · Mary Holmes · stile acquerellato</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Regole del Pacchetto Base</strong><small>5 carte · pull rate · doppioni ammessi</small></div></div>
-          <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 90 carte</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
+          <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 91 carte</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
           <div className="collectible-roadmap-step pending"><span>04</span><div><strong>Attivazione degli acquisti</strong><small>Negozio e pagamento con Punti Aura</small></div></div>
-          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>90 posizioni numerate · copie possedute e carte mancanti</small></div></div>
+          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>91 posizioni numerate · copie possedute e carte mancanti</small></div></div>
           <div className="collectible-roadmap-step pending"><span>06</span><div><strong>Attivazione del Bingo</strong><small>Estrazione futura basata sui numeri raccolti</small></div></div>
         </div>
       </section>
