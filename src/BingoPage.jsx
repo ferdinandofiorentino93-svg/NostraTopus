@@ -3,11 +3,11 @@ import { supabase } from "./lib/supabase";
 import "./bingo.css";
 
 const PRIZE_TIERS = [
-  { matches: 2, key: "ambo", label: "Ambo", share: 5 },
-  { matches: 3, key: "terna", label: "Terna", share: 10 },
-  { matches: 4, key: "quaterna", label: "Quaterna", share: 15 },
-  { matches: 5, key: "cinquina", label: "Cinquina", share: 20 },
-  { matches: 6, key: "tombola", label: "Tombola", share: 50 }
+  { matches: 2, key: "ambo", label: "Ambo", share: 2 },
+  { matches: 3, key: "terna", label: "Terna", share: 3 },
+  { matches: 4, key: "quaterna", label: "Quaterna", share: 5 },
+  { matches: 5, key: "cinquina", label: "Cinquina", share: 10 },
+  { matches: 6, key: "tombola", label: "Tombola", share: 80 }
 ];
 
 const RARITY_LABELS = {
