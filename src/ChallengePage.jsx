@@ -26,12 +26,12 @@ function statusLabel(status) {
   })[status] || status;
 }
 
-export default function ChallengePage({ session, profile, onWalletUpdate }) {
+export default function ChallengePage({ session, profile, onWalletUpdate, initialMode = "solo", initialRoomId = "" }) {
   const [lobby, setLobby] = useState({ topics: [], duels: [] });
   const [players, setPlayers] = useState([]);
   const [selectedTopic, setSelectedTopic] = useState("");
   const [selectedOpponent, setSelectedOpponent] = useState("");
-  const [mode, setMode] = useState("solo");
+  const [mode, setMode] = useState(initialRoomId || initialMode === "tokyo" ? "tokyo" : "solo");
   const [game, setGame] = useState(null);
   const [timeLeft, setTimeLeft] = useState(90);
   const [feedback, setFeedback] = useState(null);
@@ -48,6 +48,10 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
   const finishRef = useRef(null);
 
   const myId = session?.user?.id;
+
+  useEffect(() => {
+    if (initialRoomId || initialMode === "tokyo") setMode("tokyo");
+  }, [initialMode, initialRoomId]);
 
   const refreshLobby = useCallback(async (restoreRun = false) => {
     if (!myId) return;
@@ -384,7 +388,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
               </p>}
 
               {mode === "tokyo" ? (
-                <TokyoMode session={session} onWalletUpdate={onWalletUpdate} />
+                <TokyoMode session={session} onWalletUpdate={onWalletUpdate} targetGameId={initialRoomId} />
               ) : (
               <div className="challenge-start-panel">
                 <div>
