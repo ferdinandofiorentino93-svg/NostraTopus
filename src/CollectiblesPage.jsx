@@ -195,6 +195,7 @@ export default function CollectiblesPage() {
   const [adminForcedPreview, setAdminForcedPreview] = useState(false);
   const [adminPreviewNotice, setAdminPreviewNotice] = useState("");
   const [maryIntroIndex, setMaryIntroIndex] = useState(0);
+  const [adminMaryIntroPreview, setAdminMaryIntroPreview] = useState(false);
   const audioContextRef = useRef(null);
 
   async function fetchCatalogCards() {
@@ -327,6 +328,7 @@ export default function CollectiblesPage() {
     if (cardsLoading) return;
     setOpeningError("");
     setAdminForcedPreview(false);
+    setAdminMaryIntroPreview(false);
     setAdminPreviewNotice("");
     setCardsLoading(true);
     try {
@@ -381,6 +383,12 @@ export default function CollectiblesPage() {
       return;
     }
 
+    if (adminMaryIntroPreview) {
+      // End the local preview without opening a pack or marking the real intro as seen.
+      closeOpening();
+      return;
+    }
+
     setOpeningError("");
     setCardsLoading(true);
     try {
@@ -397,6 +405,21 @@ export default function CollectiblesPage() {
     } finally {
       setCardsLoading(false);
     }
+  }
+
+  function startAdminMaryIntroPreview() {
+    // Admin-only local preview: it deliberately does not call the claim RPC,
+    // open a pack, consume test openings, or write anything to the database.
+    if (!trialStatus?.is_admin || showOpening || cardsLoading) return;
+
+    setAdminForcedPreview(false);
+    setAdminPreviewNotice("");
+    setAdminMaryIntroPreview(true);
+    setMaryIntroIndex(0);
+    setOpeningError("");
+    setOpeningStage("mary-intro");
+    setShowOpening(true);
+    requestPackFullscreen();
   }
 
   function startAdminRarityPreview() {
@@ -449,6 +472,7 @@ export default function CollectiblesPage() {
 
     setPackCards(previewPack);
     setPackCollectionUnlocked(false);
+    setAdminMaryIntroPreview(false);
     setAdminForcedPreview(true);
     setAdminPreviewNotice(
       matchingCards.length
@@ -511,6 +535,7 @@ export default function CollectiblesPage() {
   function closeOpening() {
     setShowCardFullscreen(false);
     setShowOpening(false);
+    setAdminMaryIntroPreview(false);
     setOpeningStage("sealed");
     if (document.fullscreenElement && document.exitFullscreen) {
       const exit = document.exitFullscreen();
@@ -641,6 +666,21 @@ export default function CollectiblesPage() {
                 </small>
               </div>
               <p className="collectible-admin-preview-safety">ANTEPRIMA LOCALE · NON CONSUMA LE 3 PROVE · NON MODIFICA IL CATALOGO O L'ALBUM · NON CAMBIA I PULL RATE</p>
+              <div className="collectible-admin-story-preview">
+                <div>
+                  <strong>Introduzione di Mary Holmes</strong>
+                  <span>Rivedi i sei dialoghi quando vuoi, senza consumare il primo accesso reale.</span>
+                </div>
+                <button
+                  type="button"
+                  className="collectible-admin-story-button"
+                  onClick={startAdminMaryIntroPreview}
+                  disabled={showOpening || cardsLoading}
+                >
+                  Prova la scena <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <small className="collectible-admin-story-safety">SOLO ANTEPRIMA GRAFICA · NON SEGNA L'INTRODUZIONE COME GIÀ VISTA · NON ESTRAE CARTE · NON CONSUMA LE PROVE</small>
             </section>
           )}
           <div className="collectible-buy-status">
@@ -660,7 +700,7 @@ export default function CollectiblesPage() {
           <header className="collectible-fullscreen-topbar">
             <div className="collectible-fullscreen-brand">
               <strong>NOSTRATOPUS</strong>
-              <span>{adminForcedPreview ? "ANTEPRIMA FORZATA ADMIN · NON È UN'ESTRAZIONE" : openingStage === "mary-intro" ? "IL SEGRETO DI MARY HOLMES · RAPPORTO RISERVATO" : "BEFORE THE K.O. · SBUSTO DAL CATALOGO"}</span>
+              <span>{adminForcedPreview ? "ANTEPRIMA FORZATA ADMIN · NON È UN'ESTRAZIONE" : adminMaryIntroPreview ? "ANTEPRIMA MARY HOLMES · NESSUNO SBUSTO" : openingStage === "mary-intro" ? "IL SEGRETO DI MARY HOLMES · RAPPORTO RISERVATO" : "BEFORE THE K.O. · SBUSTO DAL CATALOGO"}</span>
             </div>
             <div className="collectible-fullscreen-controls">
               <button
@@ -734,7 +774,9 @@ export default function CollectiblesPage() {
                     {cardsLoading
                       ? "Preparo la bustina…"
                       : maryIntroIndex === MARY_HOLMES_DIALOGUE.length - 1
-                        ? openingError ? "Riprova l'apertura" : "Inizia lo sbusto"
+                        ? adminMaryIntroPreview
+                          ? "Termina anteprima"
+                          : openingError ? "Riprova l'apertura" : "Inizia lo sbusto"
                         : "Continua"}
                     <span aria-hidden="true">→</span>
                   </button>
