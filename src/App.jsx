@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import CollectiblesPage from "./CollectiblesPage.jsx";
 import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
@@ -146,6 +146,10 @@ function App() {
   const [notificationToast, setNotificationToast] = useState(null);
   const [challengeInitialMode, setChallengeInitialMode] = useState("solo");
   const [tokyoTargetGameId, setTokyoTargetGameId] = useState("");
+  const clearTokyoInvite = useCallback(() => {
+    setTokyoTargetGameId("");
+    setChallengeInitialMode("solo");
+  }, []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [vapidPublicKey, setVapidPublicKey] = useState("");
   const [pushSubscribed, setPushSubscribed] = useState(false);
@@ -1276,7 +1280,7 @@ function App() {
         {!loading && tab === "cards" && <CollectiblesPage />}
         {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "challenges" && (
-          <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} />
+          <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
         )}
 
         {!loading && tab === "home" && (
