@@ -1263,7 +1263,7 @@ function App() {
                 className="tokyo-notification-open"
                 onClick={() => markNotificationRead(notificationToast)}
               >
-                {notificationToast.title.includes("ANNULLATA") ? "Vedi Tokyo" : "Apri stanza"}
+                {notificationToast.title.includes("ANNULLATA") ? "Vedi Tokyo" : "Entra e versa"}
               </button>
               <button type="button" className="tokyo-notification-dismiss" onClick={() => setNotificationToast(null)} aria-label="Chiudi notifica">×</button>
             </div>
