@@ -466,6 +466,13 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                 <div><small>RISPOSTE</small><strong>{game.answered_count}/100</strong></div>
               </div>
               <div className="challenge-progress"><span style={{ width: progress + "%" }} /></div>
+              {game.macumba_applied && (
+                <p className="challenge-topic-description" role="status">
+                  Macumba attiva: {game.scoring_mode === "post_40"
+                    ? "ogni risposta corretta vale 0 punti e ogni risposta errata costa 3 punti."
+                    : "ogni risposta corretta vale 1 punto e ogni risposta errata costa 2 punti."}
+                </p>
+              )}
 
               {feedback ? (
                 <div className={feedback.is_correct ? "challenge-feedback correct" : "challenge-feedback wrong"}>
