@@ -3,6 +3,7 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import CollectiblesPage from "./CollectiblesPage.jsx";
 import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
 import PersonalCardCatalog from "./PersonalCardCatalog.jsx";
+import Bacheca from "./Bacheca.jsx";
 import ChallengePage from "./ChallengePage.jsx";
 
 const emptyQuestion = {
@@ -152,7 +153,7 @@ function App() {
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab");
-    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "cards", "collection", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "cards", "collection", "bacheca", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
   }, []);
@@ -1328,6 +1329,10 @@ function App() {
             </div>
           </details>
 
+          <button type="button" className={tab === "bacheca" ? "selected" : ""} aria-current={tab === "bacheca" ? "page" : undefined} onClick={() => setTab("bacheca")}>
+            <span className="nav-icon" aria-hidden="true">⚖</span><span>Bacheca</span>
+          </button>
+
           <details className={tab === "store" || tab === "lab" ? "nav-group has-active" : "nav-group"}>
             <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}><span className="nav-icon" aria-hidden="true">✦</span><span>Strumenti</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
             <div className="nav-group-menu">
@@ -1362,6 +1367,7 @@ function App() {
         {notice && <div className="notice banner"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
         {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
 
+        {!loading && tab === "bacheca" && <Bacheca session={session} onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "cards" && <CollectiblesPage />}
         {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "challenges" && (
