@@ -166,8 +166,18 @@ const RARITY_REVEAL_LABELS = {
   omega:"OMEGA · RARITÀ MASSIMA",forbidden:"FORBIDDEN · NON DOVEVA ESISTERE"
 };
 
+const MARY_HOLMES_DIALOGUE = [
+  "Complimenti per l'ottimo acquisto. Prima di iniziare, vorrei confidarti un segreto che ho scoperto.",
+  "Esiste una 91ª carta, al di fuori del catalogo standard, con una probabilità bassissima di essere trovata. Ho cercato di indagare, ma sono riuscita a scoprire una sola cosa…",
+  "La sua rarità è Forbidden e, a quanto pare…",
+  "Si dice che riveli chi sarà il vincitore di Topoloni K.O.",
+  "L'unico problema è che ne esiste un solo esemplare e il suo pull rate è quasi impossibile.",
+  "Ora che lo sai, che la tua caccia abbia inizio."
+];
+
 export default function CollectiblesPage() {
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
+  const maryHolmesImageUrl = import.meta.env.BASE_URL + "mary-holmes-intro.webp";
   const [packImageUrl, setPackImageUrl] = useState(fallbackPackImage);
   const [catalogCards, setCatalogCards] = useState([]);
   const [cardsLoading, setCardsLoading] = useState(true);
@@ -184,6 +194,7 @@ export default function CollectiblesPage() {
   const [adminPreviewRarity, setAdminPreviewRarity] = useState("forbidden");
   const [adminForcedPreview, setAdminForcedPreview] = useState(false);
   const [adminPreviewNotice, setAdminPreviewNotice] = useState("");
+  const [maryIntroIndex, setMaryIntroIndex] = useState(0);
   const audioContextRef = useRef(null);
 
   async function fetchCatalogCards() {
@@ -273,6 +284,45 @@ export default function CollectiblesPage() {
     };
   }, [showOpening]);
 
+  function requestPackFullscreen() {
+    try {
+      const root = document.documentElement;
+      if (!document.fullscreenElement && root.requestFullscreen) {
+        const request = root.requestFullscreen({ navigationUI: "hide" });
+        if (request && typeof request.catch === "function") request.catch(() => {});
+      }
+    } catch {
+      // The fixed overlay remains available when native fullscreen is unavailable.
+    }
+  }
+
+  function buildPackCards(drawnCards) {
+    if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
+      throw new Error("Il database non ha restituito le cinque carte della bustina.");
+    }
+    return drawnCards.map((card) => {
+      const rarity = RARITIES.find((item) => item.id === card.rarity_key);
+      if (!rarity || !card.storage_path) {
+        throw new Error("Una delle carte estratte non è completa nel catalogo.");
+      }
+      return {
+        ...card,
+        rarity,
+        imageUrl: supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl
+      };
+    });
+  }
+
+  async function prepareOfficialPack() {
+    const { data: drawnCards, error: drawError } = await supabase.rpc("open_collectible_pack");
+    if (drawError) throw drawError;
+    setPackCards(buildPackCards(drawnCards));
+    setRevealed(0);
+    setOpeningStage("sealed");
+    setShowOpening(true);
+    requestPackFullscreen();
+  }
+
   async function startPackOpening() {
     if (cardsLoading) return;
     setOpeningError("");
@@ -282,57 +332,68 @@ export default function CollectiblesPage() {
     try {
       const latestCards = await fetchCatalogCards();
       setCatalogCards(latestCards);
-      setPackCollectionUnlocked(hasCompleteCardSet(latestCards));
+      const isOfficialOpening = hasCompleteCardSet(latestCards);
+      setPackCollectionUnlocked(isOfficialOpening);
 
-      let drawnCards;
-      if (hasCompleteCardSet(latestCards)) {
-        const { data, error: drawError } = await supabase.rpc("open_collectible_pack");
-        if (drawError) throw drawError;
-        drawnCards = data;
-      } else {
-        // The server counts trial openings, enforces the three-pack limit,
-        // and returns preview cards without ever assigning them to the album.
-        const { data: previewResult, error: previewError } = await supabase.rpc("open_collectible_pack_preview");
-        if (previewError) throw previewError;
-        drawnCards = previewResult?.cards;
-        setTrialStatus({
-          is_admin: Boolean(previewResult?.is_admin),
-          limit: previewResult?.limit ?? 3,
-          used: previewResult?.used ?? 0,
-          remaining: previewResult?.is_admin ? null : (previewResult?.remaining ?? 0)
-        });
-      }
+      if (isOfficialOpening) {
+        // Claim the one-time story only for the first real opening by this account.
+        // Trial previews and local admin simulations never reach this RPC.
+        const { data: showMaryIntro, error: introError } = await supabase.rpc("claim_collectible_first_opening_intro");
+        if (introError) throw introError;
 
-      if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
-        throw new Error("Il database non ha restituito le cinque carte della bustina.");
-      }
-
-      const nextPack = drawnCards.map((card) => {
-        const rarity = RARITIES.find((item) => item.id === card.rarity_key);
-        if (!rarity || !card.storage_path) {
-          throw new Error("Una delle carte estratte non è completa nel catalogo.");
+        if (showMaryIntro) {
+          setMaryIntroIndex(0);
+          setOpeningStage("mary-intro");
+          setShowOpening(true);
+          requestPackFullscreen();
+          return;
         }
-        return {
-          ...card,
-          rarity,
-          imageUrl: supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl
-        };
+
+        await prepareOfficialPack();
+        return;
+      }
+
+      // Test previews remain unchanged: they never claim the intro and never assign cards.
+      const { data: previewResult, error: previewError } = await supabase.rpc("open_collectible_pack_preview");
+      if (previewError) throw previewError;
+      setTrialStatus({
+        is_admin: Boolean(previewResult?.is_admin),
+        limit: previewResult?.limit ?? 3,
+        used: previewResult?.used ?? 0,
+        remaining: previewResult?.is_admin ? null : (previewResult?.remaining ?? 0)
       });
-      setPackCards(nextPack);
+      setPackCards(buildPackCards(previewResult?.cards));
       setRevealed(0);
       setOpeningStage("sealed");
       setShowOpening(true);
-      try {
-        const root = document.documentElement;
-        if (!document.fullscreenElement && root.requestFullscreen) {
-          const request = root.requestFullscreen({ navigationUI: "hide" });
-          if (request && typeof request.catch === "function") request.catch(() => {});
-        }
-      } catch {
-        // The fixed overlay remains available when native fullscreen is unavailable.
-      }
+      requestPackFullscreen();
     } catch (error) {
       setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
+    } finally {
+      setCardsLoading(false);
+    }
+  }
+
+  async function continueMaryIntro() {
+    if (cardsLoading) return;
+    if (maryIntroIndex < MARY_HOLMES_DIALOGUE.length - 1) {
+      setMaryIntroIndex((index) => index + 1);
+      return;
+    }
+
+    setOpeningError("");
+    setCardsLoading(true);
+    try {
+      // Re-check the 90 standard cards before the first assignment.
+      const latestCards = await fetchCatalogCards();
+      if (!hasCompleteCardSet(latestCards)) {
+        throw new Error("Il catalogo standard non è più completo: lo sbusto ufficiale resta bloccato.");
+      }
+      setCatalogCards(latestCards);
+      setPackCollectionUnlocked(true);
+      await prepareOfficialPack();
+    } catch (error) {
+      setOpeningError(error.message || "Non è stato possibile preparare la bustina. Riprova.");
     } finally {
       setCardsLoading(false);
     }
@@ -599,7 +660,7 @@ export default function CollectiblesPage() {
           <header className="collectible-fullscreen-topbar">
             <div className="collectible-fullscreen-brand">
               <strong>NOSTRATOPUS</strong>
-              <span>{adminForcedPreview ? "ANTEPRIMA FORZATA ADMIN · NON È UN'ESTRAZIONE" : "BEFORE THE K.O. · SBUSTO DAL CATALOGO"}</span>
+              <span>{adminForcedPreview ? "ANTEPRIMA FORZATA ADMIN · NON È UN'ESTRAZIONE" : openingStage === "mary-intro" ? "IL SEGRETO DI MARY HOLMES · RAPPORTO RISERVATO" : "BEFORE THE K.O. · SBUSTO DAL CATALOGO"}</span>
             </div>
             <div className="collectible-fullscreen-controls">
               <button
@@ -612,7 +673,7 @@ export default function CollectiblesPage() {
                 <span aria-hidden="true">{soundEnabled ? "♫" : "♪̸"}</span>
                 {soundEnabled ? "AUDIO ON" : "AUDIO OFF"}
               </button>
-              {!isComplete && openingStage !== "sealed" && (
+              {!isComplete && openingStage !== "sealed" && openingStage !== "mary-intro" && (
                 <button type="button" className="collectible-skip-button" onClick={skipOpening}>Salta rivelazione <span>»</span></button>
               )}
               <button type="button" className="collectible-close-button" onClick={closeOpening} aria-label="Chiudi sbusto">×</button>
@@ -621,9 +682,67 @@ export default function CollectiblesPage() {
 
           <main className="collectible-fullscreen-main" aria-live="polite">
             <div className="collectible-fullscreen-heading">
-              <p>LA PRIMA ESPANSIONE</p>
-              <h2>Before <em>The</em> K.O.</h2>
+              {openingStage === "mary-intro" ? (
+                <>
+                  <p>UN SEGRETO DA SVELARE</p>
+                  <h2>Mary Holmes</h2>
+                </>
+              ) : (
+                <>
+                  <p>LA PRIMA ESPANSIONE</p>
+                  <h2>Before <em>The</em> K.O.</h2>
+                </>
+              )}
             </div>
+
+            {openingStage === "mary-intro" && (
+              <div className="collectible-mary-scene">
+                <div className="collectible-mary-art-wrap">
+                  <img src={maryHolmesImageUrl} alt="Mary Holmes, investigatrice di NostraTopus" />
+                  <div className="collectible-mary-nameplate">
+                    <strong>MARY HOLMES</strong>
+                    <span>INVESTIGATRICE · CASO N. 91</span>
+                  </div>
+                </div>
+                <section className="collectible-mary-dialogue" aria-label="Dialogo di Mary Holmes">
+                  <div className="collectible-mary-dialogue-kicker">
+                    <span>APPUNTO RISERVATO</span>
+                    <strong>{String(maryIntroIndex + 1).padStart(2, "0")} / 06</strong>
+                  </div>
+                  <div
+                    key={maryIntroIndex}
+                    className={
+                      maryIntroIndex === 2 || maryIntroIndex === 3
+                        ? "collectible-mary-speech is-forbidden"
+                        : "collectible-mary-speech"
+                    }
+                  >
+                    <span className="collectible-mary-speaker">MARY HOLMES</span>
+                    <p>{MARY_HOLMES_DIALOGUE[maryIntroIndex]}</p>
+                  </div>
+                  <div className="collectible-mary-progress" aria-label={`Dialogo ${maryIntroIndex + 1} di 6`}>
+                    {MARY_HOLMES_DIALOGUE.map((_, index) => (
+                      <span key={index} className={index <= maryIntroIndex ? "is-active" : ""} />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="collectible-mary-continue"
+                    onClick={continueMaryIntro}
+                    disabled={cardsLoading}
+                  >
+                    {cardsLoading
+                      ? "Preparo la bustina…"
+                      : maryIntroIndex === MARY_HOLMES_DIALOGUE.length - 1
+                        ? openingError ? "Riprova l'apertura" : "Inizia lo sbusto"
+                        : "Continua"}
+                    <span aria-hidden="true">→</span>
+                  </button>
+                  {openingError && <p className="collectible-mary-error" role="alert">{openingError}</p>}
+                  <small className="collectible-mary-confidential">LA 91ª CARTA NON DOVREBBE ESISTERE</small>
+                </section>
+              </div>
+            )}
 
             {openingStage === "sealed" && (
               <div className="collectible-fullscreen-sealed">
