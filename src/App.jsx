@@ -24,6 +24,14 @@ function formatDate(value) {
   });
 }
 
+function getBetRewardMultiplier(submittedAt, referenceTime = Date.now()) {
+  const submittedTime = new Date(submittedAt).getTime();
+  if (!Number.isFinite(submittedTime)) return 2;
+  const elapsedDays = Math.max(0, Math.floor((referenceTime - submittedTime) / 86400000));
+  const completePeriods = Math.min(12, Math.floor(elapsedDays / 30));
+  return 2 + completePeriods * 0.5;
+}
+
 function getAbilityNameFromNotification(body = "") {
   return ["Sbugbata finale", "Smarmellata", "Macumba", "Stalking"]
     .find((name) => body.includes(name)) || "EFFETTO MISTERIOSO";
