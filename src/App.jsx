@@ -1082,8 +1082,19 @@ function App() {
   const dashboardQuestions = sortedQuestions.filter((question) =>
     profile?.role === "admin" ? question.published : true
   );
-  const unansweredQuestions = dashboardQuestions.filter((question) => !myAnswers[question.id]);
-  const answeredQuestions = dashboardQuestions.filter((question) => Boolean(myAnswers[question.id]));
+  // La Home mostra solo le domande ancora aperte a nuovi pronostici.
+  const openDashboardQuestions = dashboardQuestions.filter((question) =>
+    !question.closes_at || new Date(question.closes_at).getTime() > Date.now()
+  );
+  const unansweredQuestions = openDashboardQuestions.filter((question) => !myAnswers[question.id]);
+  // I pronostici corretti restano nel conteggio storico, ma non nella Home:
+  // compaiono nell'Archivio tramite completed_prediction_archive.
+  const allAnsweredQuestions = dashboardQuestions.filter((question) => Boolean(myAnswers[question.id]));
+  const answeredQuestions = allAnsweredQuestions.filter((question) => {
+    const answer = myAnswers[question.id];
+    const graded = answer.graded_at != null || answer.awarded_points != null;
+    return !graded;
+  });
   const archiveGroups = archiveEntries.reduce((groups, entry) => {
     let group = groups.find((item) => item.context === entry.context);
     if (!group) {
@@ -1282,7 +1293,7 @@ function App() {
           </div>
           <div className="stat-tile">
             <span className="stat-icon">✓</span>
-            <div><small>Previsioni inviate</small><strong>{answeredQuestions.length}</strong></div>
+            <div><small>Previsioni inviate</small><strong>{allAnsweredQuestions.length}</strong></div>
           </div>
           <div className="stat-tile betting-wallet-stat">
             <span className="stat-icon">♙</span>
@@ -1432,8 +1443,8 @@ function App() {
               <div className="section-title-row">
                 <div>
                   <p className="section-kicker">IL TUO STORICO</p>
-                  <h2>Le tue previsioni <span className="section-count">{answeredQuestions.length}</span></h2>
-                  <p className="section-hint">Ecco cosa hai pronosticato finora.</p>
+                  <h2>In attesa di correzione <span className="section-count">{answeredQuestions.length}</span></h2>
+                  <p className="section-hint">Qui restano soltanto i pronostici non ancora valutati. Quelli corretti sono nell’Archivio.</p>
                 </div>
                 <span className="section-symbol answered-symbol">✓</span>
               </div>
@@ -1468,8 +1479,8 @@ function App() {
               ) : (
                 <div className="empty-state">
                   <span className="empty-icon">◌</span>
-                  <strong>Ancora nessun pronostico inviato</strong>
-                  <p>Scegli una sfida qui sopra e lascia il tuo segno.</p>
+                  <strong>Nessun pronostico in attesa di correzione</strong>
+                  <p>Le previsioni già valutate sono consultabili nell’Archivio.</p>
                 </div>
               )}
             </section>
