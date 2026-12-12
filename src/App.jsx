@@ -5,6 +5,7 @@ import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
 import PersonalCardCatalog from "./PersonalCardCatalog.jsx";
 import Bacheca from "./Bacheca.jsx";
 import ChallengePage from "./ChallengePage.jsx";
+import BingoPage from "./BingoPage.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -168,7 +169,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "cards", "collection", "bacheca", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -532,6 +533,7 @@ function App() {
         setTab("challenges");
       } else if (notification.reference_type === "bet") setTab("bets");
       else if (notification.reference_type === "wheel") setTab("wheel");
+      else if (notification.reference_type === "bingo") setTab("bingo");
       else if (notification.reference_type === "challenge") setTab("challenges");
       else if (notification.notification_type !== "ability_attack") setTab("home");
 
@@ -1420,6 +1422,13 @@ function App() {
             <span className="nav-icon" aria-hidden="true">◉</span><span>Ruota</span>
           </button>
 
+          <button type="button" className={tab === "bingo" ? "selected" : ""} aria-current={tab === "bingo" ? "page" : undefined} onClick={(event) => {
+            setTab("bingo");
+            event.currentTarget.closest(".dashboard-tabs")?.querySelectorAll("details.nav-group[open]").forEach((group) => group.removeAttribute("open"));
+          }}>
+            <span className="nav-icon" aria-hidden="true">🎱</span><span>Bingo</span>
+          </button>
+
           <details className={tab === "cards" || tab === "collection" ? "nav-group has-active" : "nav-group"}>
             <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}><span className="nav-icon" aria-hidden="true">▣</span><span>Collezione</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
             <div className="nav-group-menu">
@@ -1886,6 +1895,14 @@ function App() {
               </div>
             )}
           </section>
+        )}
+
+        {!loading && tab === "bingo" && (
+          <BingoPage
+            session={session}
+            profile={profile}
+            onWalletUpdate={() => loadData(true)}
+          />
         )}
 
         {!loading && tab === "bets" && (
