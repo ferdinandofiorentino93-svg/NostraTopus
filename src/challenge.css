@@ -138,3 +138,9 @@
 }
 
 /* Challenge mode styling loaded with the dashboard bundle. */
+
+/* Three challenge modes including Tokyo. Keep a single column on narrow screens. */
+.challenge-mode-grid { grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); }
+@media (max-width: 760px) {
+  .challenge-mode-grid { grid-template-columns: 1fr; }
+}

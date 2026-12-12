@@ -333,11 +333,11 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
     <section className="dashboard-section challenge-page">
       <div className="challenge-hero">
         <div>
-          <p className="section-kicker">NUOVA MODALITÀ · 90 SECONDI</p>
-          <h2>La Sfida</h2>
-          <p>Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca.</p>
+          <p className="section-kicker">{mode === "tokyo" ? "NUOVA MODALITÀ · DADI E BLUFF" : "NUOVA MODALITÀ · 90 SECONDI"}</p>
+          <h2>{mode === "tokyo" ? "La Sfida · Tokyo" : "La Sfida"}</h2>
+          <p>{mode === "tokyo" ? "Inganna gli avversari, smaschera i bluff e resta l'ultimo Topolone in gara." : "Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca."}</p>
         </div>
-        <div className="challenge-hero-stamp"><strong>90</strong><small>SECONDI</small></div>
+        <div className="challenge-hero-stamp"><strong>{mode === "tokyo" ? "21" : "90"}</strong><small>{mode === "tokyo" ? "TOKYO" : "SECONDI"}</small></div>
       </div>
 
       {notice && <div className="challenge-notice" role="status">{notice}</div>}
