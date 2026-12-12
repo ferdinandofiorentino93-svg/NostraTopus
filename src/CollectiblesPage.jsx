@@ -12,13 +12,13 @@ function hasCompleteCardSet(cards) {
 }
 
 const RARITIES = [
-  { id:"indegna",name:"Indegna",rate:47.499,color:"#d18aa5",description:"La rarità più frequente, ma non più schiacciante." },
+  { id:"indegna",name:"Indegna",rate:47.49,color:"#d18aa5",description:"La rarità più frequente, ma non più schiacciante." },
   { id:"non-dignitosa",name:"Non Dignitosa",rate:29.75,color:"#a7adb9",description:"Una carta comune, ma meno frequente dell'Indegna." },
   { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
   { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
   { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
   { id:"omega",name:"Omega",rate:0.25,color:"#f4dfa0",description:"Una carta rarissima: 0,25%, una possibilità su 400 per estrazione." },
-  { id:"forbidden",name:"Forbidden",rate:0.001,color:"#f06bdc",description:"La carta fuori dal catalogo: 0,001%, una possibilità su 100.000 per estrazione." }
+  { id:"forbidden",name:"Forbidden",rate:0.01,color:"#f06bdc",description:"La carta fuori dal catalogo: 0,001%, una possibilità su 10.000 per estrazione." }
 ];
 
 function cardEditionLabel(card) {
@@ -521,7 +521,7 @@ export default function CollectiblesPage() {
               {cardsLoading ? "Aggiornamento catalogo…" : showOpening ? "Sbusto in corso…" : trialLimitReached ? "Hai terminato le prove" : "Apri una bustina"} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
-              {catalogCards.length} carte con immagine · catalogo numerato da 1 a 91
+              {catalogCards.length} carte con immagine · catalogo standard 1–90 + Forbidden #91
             </span>
             {!hasCompleteCardSet(catalogCards) && trialStatus && (
               <span className="collectible-demo-note">
@@ -841,7 +841,7 @@ export default function CollectiblesPage() {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          Ogni carta viene estratta indipendentemente: 47,499% Indegna, 29,75% Non Dignitosa, 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,25% Omega e 0,001% Forbidden. Forbidden equivale a circa una possibilità su 100.000 per carta e a circa una su 20.000 bustine da cinque carte.
+          Ogni carta viene estratta indipendentemente: 47,499% Indegna, 29,75% Non Dignitosa, 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,25% Omega e 0,01% Forbidden. Forbidden equivale a circa una possibilità su 10.000 per carta e a circa una su 20.000 bustine da cinque carte.
           Nessuna rarità è garantita. Finché Forbidden non avrà la sua illustrazione caricata, la sua estrazione ripiegherà su Indegna e poi Non Dignitosa: le percentuali delle altre rarità speciali non aumentano.
         </p>
       </section>
@@ -875,9 +875,9 @@ export default function CollectiblesPage() {
         <div className="collectible-roadmap">
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Identità grafica della busta</strong><small>Before The K.O. · Mary Holmes · stile acquerellato</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Regole del Pacchetto Base</strong><small>5 carte · pull rate · doppioni ammessi</small></div></div>
-          <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 91 carte</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
+          <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 90 carte standard + Forbidden</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
           <div className="collectible-roadmap-step pending"><span>04</span><div><strong>Attivazione degli acquisti</strong><small>Negozio e pagamento con Punti Aura</small></div></div>
-          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>91 posizioni numerate · copie possedute e carte mancanti</small></div></div>
+          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>90 posizioni Bingo + Forbidden #91 separata</small></div></div>
           <div className="collectible-roadmap-step pending"><span>06</span><div><strong>Attivazione del Bingo</strong><small>Estrazione futura basata sui numeri raccolti</small></div></div>
         </div>
       </section>

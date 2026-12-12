@@ -1,6 +1,6 @@
 -- Reserve card #91 for the one-and-only Forbidden rarity.
--- Forbidden: 0.001% per card pull (about one in 100,000).
--- The real album and marketplace unlock only when all 91 numbered cards have images.
+-- Forbidden: 0.01% per card pull (about one in 10,000).
+-- The real album and marketplace unlock only when all 90 standard cards have images.
 -- Bingo remains on the original 1-90 number range.
 
 ALTER TABLE public.collectible_cards DROP CONSTRAINT IF EXISTS collectible_cards_public_number_check;
@@ -129,13 +129,13 @@ CREATE OR REPLACE FUNCTION public.collectible_catalog_is_complete()
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-  select count(*) = 91
-    and count(distinct c.public_number) = 91
+  select count(*) = 90
+    and count(distinct c.public_number) = 90
     and min(c.public_number) = 1
-    and max(c.public_number) = 91
+    and max(c.public_number) = 90
     and count(*) filter (where c.storage_path is null or btrim(c.storage_path) = '') = 0
   from public.collectible_cards c
-  where c.public_number between 1 and 91;
+  where c.public_number between 1 and 90;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.draw_collectible_card_by_pull_rate()
@@ -151,12 +151,12 @@ declare
   v_fallback_rarities text[];
   v_card_id uuid;
 begin
-  if v_roll < 0.001 then v_selected_rarity := 'forbidden';
-  elsif v_roll < 0.251 then v_selected_rarity := 'omega';
-  elsif v_roll < 0.751 then v_selected_rarity := 'profetica';
-  elsif v_roll < 6.126 then v_selected_rarity := 'cmp';
-  elsif v_roll < 22.751 then v_selected_rarity := 'dignitosa';
-  elsif v_roll < 52.501 then v_selected_rarity := 'non-dignitosa';
+  if v_roll < 0.01 then v_selected_rarity := 'forbidden';
+  elsif v_roll < 0.26 then v_selected_rarity := 'omega';
+  elsif v_roll < 0.76 then v_selected_rarity := 'profetica';
+  elsif v_roll < 6.135 then v_selected_rarity := 'cmp';
+  elsif v_roll < 22.76 then v_selected_rarity := 'dignitosa';
+  elsif v_roll < 52.51 then v_selected_rarity := 'non-dignitosa';
   else v_selected_rarity := 'indegna';
   end if;
 
@@ -211,20 +211,20 @@ begin
       using errcode = '42501';
   end if;
 
-  -- The real personal collection remains locked until all 91 numbered cards
+  -- The real personal collection remains locked until all 90 standard cards
   -- have an uploaded image, exactly as before.
   if (
     select count(*) from public.collectible_cards c
-    where c.public_number between 1 and 91
+    where c.public_number between 1 and 90
       and c.storage_path is not null and btrim(c.storage_path) <> ''
-  ) <> 91
+  ) <> 90
   or (
     select count(distinct c.public_number) from public.collectible_cards c
-    where c.public_number between 1 and 91
+    where c.public_number between 1 and 90
       and c.storage_path is not null and btrim(c.storage_path) <> ''
-  ) <> 91
+  ) <> 90
   or exists (
-    select 1 from generate_series(1,91) n
+    select 1 from generate_series(1,90) n
     where not exists (
       select 1 from public.collectible_cards c
       where c.public_number = n
@@ -232,7 +232,7 @@ begin
         and btrim(c.storage_path) <> ''
     )
   ) then
-    raise exception 'La collezione personale si attiva soltanto quando tutte le 91 carte numerate sono caricate.';
+    raise exception 'La collezione personale si attiva soltanto quando tutte le 90 carte standard sono caricate.';
   end if;
 
   -- Five independent pulls, using the same fixed odds as preview mode.
@@ -465,7 +465,7 @@ begin
     'collection_unlocked', v_unlocked,
     'catalog_numbered_cards', (
       select count(*) from public.collectible_cards c
-      where c.public_number between 1 and 91
+      where c.public_number between 1 and 90
         and c.storage_path is not null and btrim(c.storage_path) <> ''
     ),
     'settled_auctions', v_settled,
@@ -498,7 +498,7 @@ begin
     raise exception 'Durata non valida: scegli 1, 6, 12, 24, 72 o 168 ore.' using errcode = '22023';
   end if;
   if not public.collectible_catalog_is_complete() then
-    raise exception 'La Bacheca si attiverà quando tutte le 91 carte numerate saranno caricate.';
+    raise exception 'La Bacheca si attiverà quando tutte le 90 carte standard saranno caricate.';
   end if;
 
   perform pg_advisory_xact_lock(913202612, 1);
@@ -550,7 +550,7 @@ begin
   if p_card_id is null then raise exception 'Seleziona una carta da scambiare.'; end if;
   if char_length(coalesce(p_note,'')) > 240 then raise exception 'La nota può contenere al massimo 240 caratteri.'; end if;
   if not public.collectible_catalog_is_complete() then
-    raise exception 'Gli scambi si attiveranno quando tutte le 91 carte numerate saranno caricate.';
+    raise exception 'Gli scambi si attiveranno quando tutte le 90 carte standard saranno caricate.';
   end if;
 
   perform pg_advisory_xact_lock(913202612, 1);
