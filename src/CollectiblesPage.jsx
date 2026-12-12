@@ -163,6 +163,9 @@ export default function CollectiblesPage() {
   const [packCollectionUnlocked, setPackCollectionUnlocked] = useState(false);
   const [trialStatus, setTrialStatus] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [adminPreviewRarity, setAdminPreviewRarity] = useState("omega");
+  const [adminForcedPreview, setAdminForcedPreview] = useState(false);
+  const [adminPreviewNotice, setAdminPreviewNotice] = useState("");
   const audioContextRef = useRef(null);
 
   async function fetchCatalogCards() {
@@ -255,6 +258,8 @@ export default function CollectiblesPage() {
   async function startPackOpening() {
     if (cardsLoading) return;
     setOpeningError("");
+    setAdminForcedPreview(false);
+    setAdminPreviewNotice("");
     setCardsLoading(true);
     try {
       const latestCards = await fetchCatalogCards();
@@ -312,6 +317,77 @@ export default function CollectiblesPage() {
       setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
     } finally {
       setCardsLoading(false);
+    }
+  }
+
+  function startAdminRarityPreview() {
+    // This local-only simulator is visible to admins and never calls a draw RPC.
+    if (!trialStatus?.is_admin || showOpening) return;
+
+    const cardsWithImage = catalogCards.filter((card) => card.storage_path);
+    if (!cardsWithImage.length) {
+      setOpeningError("Carica almeno un'illustrazione nel catalogo per provare le animazioni.");
+      return;
+    }
+
+    const rarity = RARITIES.find((item) => item.id === adminPreviewRarity);
+    if (!rarity) return;
+
+    const matchingCards = cardsWithImage.filter((card) => card.rarity_key === rarity.id);
+    const pickRandom = (items) => items[Math.floor(Math.random() * items.length)];
+    const featuredBase = pickRandom(matchingCards.length ? matchingCards : cardsWithImage);
+    const imageUrlFor = (card) => supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl;
+    const featuredCard = {
+      ...featuredBase,
+      id: `${featuredBase.id}-admin-preview-${rarity.id}`,
+      rarity_key: rarity.id,
+      rarity,
+      imageUrl: imageUrlFor(featuredBase)
+    };
+
+    const otherCards = cardsWithImage
+      .filter((card) => card.id !== featuredBase.id)
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 4)
+      .map((card, index) => ({
+        ...card,
+        id: `${card.id}-admin-sample-${index}`,
+        rarity: RARITIES.find((item) => item.id === card.rarity_key) || RARITIES[1],
+        imageUrl: imageUrlFor(card)
+      }));
+
+    const previewPack = [featuredCard, ...otherCards];
+    while (previewPack.length < 5) {
+      const fallbackCard = pickRandom(cardsWithImage);
+      previewPack.push({
+        ...fallbackCard,
+        id: `${fallbackCard.id}-admin-sample-${previewPack.length}`,
+        rarity: RARITIES.find((item) => item.id === fallbackCard.rarity_key) || RARITIES[1],
+        imageUrl: imageUrlFor(fallbackCard)
+      });
+    }
+
+    setPackCards(previewPack);
+    setPackCollectionUnlocked(false);
+    setAdminForcedPreview(true);
+    setAdminPreviewNotice(
+      matchingCards.length
+        ? `Carta ${rarity.name} presente nel catalogo: anteprima non assegnata.`
+        : `Nessuna carta ${rarity.name} caricata: la prima carta usa un'illustrazione segnaposto con effetto e audio ${rarity.name}.`
+    );
+    setOpeningError("");
+    setRevealed(0);
+    setOpeningStage("sealed");
+    setShowOpening(true);
+
+    try {
+      const root = document.documentElement;
+      if (!document.fullscreenElement && root.requestFullscreen) {
+        const request = root.requestFullscreen({ navigationUI: "hide" });
+        if (request && typeof request.catch === "function") request.catch(() => {});
+      }
+    } catch {
+      // The fixed overlay remains available when native fullscreen is unavailable.
     }
   }
 
@@ -449,6 +525,43 @@ export default function CollectiblesPage() {
             {catalogError && <p className="collectible-catalog-message" role="alert">{catalogError}</p>}
             {openingError && <p className="collectible-catalog-message" role="alert">{openingError}</p>}
           </div>
+          {trialStatus?.is_admin && (
+            <section className="collectible-admin-preview" aria-label="Banco prova amministratore">
+              <div className="collectible-admin-preview-copy">
+                <span className="collectible-admin-preview-kicker">SOLO AMMINISTRATORE</span>
+                <h4>Banco prova delle rarità</h4>
+                <p>Forza la prima carta di una bustina dimostrativa per controllare animazione e audio. Le altre quattro carte sono campioni del catalogo.</p>
+              </div>
+              <label className="collectible-admin-preview-field">
+                <span>Rarità da provare</span>
+                <select
+                  value={adminPreviewRarity}
+                  onChange={(event) => setAdminPreviewRarity(event.target.value)}
+                  disabled={showOpening || cardsLoading}
+                >
+                  {RARITIES.map((rarity) => (
+                    <option key={rarity.id} value={rarity.id}>{rarity.name} · {rarity.rate}%</option>
+                  ))}
+                </select>
+              </label>
+              <div className="collectible-admin-preview-actions">
+                <button
+                  type="button"
+                  className="collectible-admin-preview-button"
+                  onClick={startAdminRarityPreview}
+                  disabled={showOpening || cardsLoading || catalogCards.length === 0}
+                >
+                  Prova questa animazione <span aria-hidden="true">✦</span>
+                </button>
+                <small>
+                  {catalogCards.some((card) => card.rarity_key === adminPreviewRarity)
+                    ? "È disponibile una carta reale di questa rarità."
+                    : "Nessuna carta di questa rarità è ancora caricata: userò un'immagine segnaposto solo per l'anteprima."}
+                </small>
+              </div>
+              <p className="collectible-admin-preview-safety">ANTEPRIMA LOCALE · NON CONSUMA LE 3 PROVE · NON MODIFICA IL CATALOGO O L'ALBUM · NON CAMBIA I PULL RATE</p>
+            </section>
+          )}
           <div className="collectible-buy-status">
             <span className="collectible-lock">◇</span>
             <div>
@@ -466,7 +579,7 @@ export default function CollectiblesPage() {
           <header className="collectible-fullscreen-topbar">
             <div className="collectible-fullscreen-brand">
               <strong>NOSTRATOPUS</strong>
-              <span>BEFORE THE K.O. · SBUSTO DAL CATALOGO</span>
+              <span>{adminForcedPreview ? "ANTEPRIMA FORZATA ADMIN · NON È UN'ESTRAZIONE" : "BEFORE THE K.O. · SBUSTO DAL CATALOGO"}</span>
             </div>
             <div className="collectible-fullscreen-controls">
               <button
@@ -498,11 +611,12 @@ export default function CollectiblesPage() {
                   <div className="collectible-pack-aura" />
                   <img src={packImageUrl} alt="Pacchetto Base Before The K.O." />
                 </div>
-                <p className="collectible-fullscreen-prompt">La bustina è sigillata. Il contenuto aspetta solo te.</p>
+                <p className="collectible-fullscreen-prompt">{adminForcedPreview ? "Questa è una simulazione: la prima carta mostrerà la rarità selezionata." : "La bustina è sigillata. Il contenuto aspetta solo te."}</p>
+                {adminForcedPreview && <small className="collectible-admin-preview-notice">{adminPreviewNotice}</small>}
                 <button type="button" className="collectible-tear-button" onClick={beginPackOpening}>
                   <span aria-hidden="true">✦</span> Apri la bustina
                 </button>
-                <small className="collectible-fullscreen-disclaimer">SBUSTO DAL CATALOGO · NESSUN PUNTO AURA VERRÀ UTILIZZATO</small>
+                <small className="collectible-fullscreen-disclaimer">{adminForcedPreview ? "SIMULAZIONE AMMINISTRATORE · NESSUNA CARTA VIENE ESTRATTA O ASSEGNATA" : "SBUSTO DAL CATALOGO · NESSUN PUNTO AURA VERRÀ UTILIZZATO"}</small>
               </div>
             )}
 
@@ -612,9 +726,11 @@ export default function CollectiblesPage() {
                   </button>
                 </div>
                 <small className="collectible-single-disclaimer">
-                  {packCollectionUnlocked
-                    ? "CARTA ASSEGNATA ALL’ALBUM PERSONALE"
-                    : "SBUSTO DI PROVA · NESSUNA ASSEGNAZIONE ALL’ALBUM PERSONALE"}
+                  {adminForcedPreview
+                    ? `ANTEPRIMA AMMINISTRATORE · ${adminPreviewNotice} NESSUNA ASSEGNAZIONE ALL'ALBUM.`
+                    : packCollectionUnlocked
+                      ? "CARTA ASSEGNATA ALL’ALBUM PERSONALE"
+                      : "SBUSTO DI PROVA · NESSUNA ASSEGNAZIONE ALL’ALBUM PERSONALE"}
                 </small>
               </div>
             )}
