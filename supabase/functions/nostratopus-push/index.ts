@@ -145,7 +145,7 @@ async function handlePushWebhook(req: Request) {
 
   const { data: notification, error: notificationError } = await admin
     .from("user_notifications")
-    .select("id,user_id,title,body,reference_type,push_sent_at")
+    .select("id,user_id,title,body,reference_type,reference_id,push_sent_at")
     .eq("id", notificationId)
     .maybeSingle();
 
@@ -179,15 +179,24 @@ async function handlePushWebhook(req: Request) {
     return response({ error: "Configurazione push non disponibile." }, 500);
   }
 
+  const isTokyoRoomNotification =
+    notification.reference_type === "challenge" &&
+    String(notification.title || "").toUpperCase().startsWith("TOKYO:") &&
+    Boolean(notification.reference_id);
   const targetTab = notification.reference_type === "bet"
     ? "bets"
     : notification.reference_type === "wheel"
       ? "wheel"
-      : "home";
+      : isTokyoRoomNotification
+        ? "challenges"
+        : "home";
+  const targetUrl = isTokyoRoomNotification
+    ? `${APP_URL}?tab=challenges&mode=tokyo&room=${encodeURIComponent(notification.reference_id)}`
+    : `${APP_URL}?tab=${targetTab}`;
   const pushPayload = JSON.stringify({
     title: notification.title,
     body: notification.body,
-    url: `${APP_URL}?tab=${targetTab}`,
+    url: targetUrl,
     image: notification.reference_type === "ability_attack"
       ? `${APP_URL}ability-rat-mascot.svg`
       : undefined,
