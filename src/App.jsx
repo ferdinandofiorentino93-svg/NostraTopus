@@ -399,6 +399,26 @@ function App() {
     }
   }
 
+  useEffect(() => {
+    if (tab !== "store" || !session?.user?.id) return undefined;
+
+    let cancelled = false;
+    const refreshStorePrices = async () => {
+      const { data, error } = await supabase.rpc("get_ability_store");
+      if (!cancelled && !error && data) {
+        setAbilityCatalog(data.items || []);
+        setAbilityEconomy(data);
+      }
+    };
+
+    refreshStorePrices();
+    const intervalId = window.setInterval(refreshStorePrices, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [tab, session?.user?.id]);
+
   async function handleAuth(event) {
     event.preventDefault();
     setBusy(true);
