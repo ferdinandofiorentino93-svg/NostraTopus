@@ -1894,6 +1894,7 @@ function App() {
                     {ability.status === "active" && !expired && ability.ability_code === "macumba" && (
                       <div className="ability-active-note">
                         Bersaglio: <strong>{targetPlayer?.username || "Topolone selezionato"}</strong>
+                        <small>Per un mese: nelle Sfide da 90 secondi le risposte corrette valgono un punto in meno e quelle errate costano un punto in più; a Tokyo il bersaglio parte con 4 vite invece di 5.</small>
                         <small>Termina il {formatDate(ability.expires_at)}.</small>
                       </div>
                     )}
