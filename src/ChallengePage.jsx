@@ -520,16 +520,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
                   <input type="file" accept=".json,application/json" onChange={loadJsonFile} />
                 </label>
                 <label>Oppure incolla il JSON
-                  <textarea rows={7} value={adminJson} onChange={(event) => setAdminJson(event.target.value)} placeholder={'[
-  {
-    "prompt": "La domanda?",
-    "options": ["A", "B", "C", "D"],
-    "answer_index": 0,
-    "difficulty": "medio",
-    "explanation": "Spiegazione breve",
-    "source_url": "https://..."
-  }
-]'} />
+                  <textarea rows={7} value={adminJson} onChange={(event) => setAdminJson(event.target.value)} placeholder={`[\n  {\n    "prompt": "La domanda?",\n    "options": ["A", "B", "C", "D"],\n    "answer_index": 0,\n    "difficulty": "medio",\n    "explanation": "Spiegazione breve",\n    "source_url": "https://..."\n  }\n]`} />
                 </label>
                 <button type="submit" className="primary full" disabled={uploadBusy || !adminTitle.trim() || !adminJson.trim()}>
                   {uploadBusy ? "Caricamento in corso…" : "Carica argomento · 100 domande"}
