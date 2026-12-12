@@ -1113,3 +1113,224 @@ input[type="radio"],input[type="checkbox"] { accent-color:#d65a99; }
   color: #f5dbe5;
   font-size: 1.05rem;
 }
+
+
+/* Compact mobile wheel: keep the wheel and the spin action in one view. */
+@media (max-width: 640px) {
+  .christmas-wheel-page {
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .christmas-wheel-page .wheel-hero {
+    align-items: center;
+    gap: 9px;
+    padding: 9px 11px;
+  }
+  .christmas-wheel-page .wheel-hero .section-kicker {
+    margin-bottom: 3px;
+    font-size: .43rem;
+    letter-spacing: .09em;
+  }
+  .christmas-wheel-page .wheel-hero h2 {
+    margin: 0;
+    font-size: 1.12rem;
+    line-height: 1.1;
+  }
+  .christmas-wheel-page .wheel-hero .section-hint {
+    display: none;
+  }
+  .christmas-wheel-page .wheel-hero-stamp {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+    font-size: .82rem;
+  }
+  .christmas-wheel-page .wheel-hero-stamp strong { font-size: 1rem; }
+  .christmas-wheel-page .wheel-hero-stamp small {
+    font-size: .39rem;
+    letter-spacing: .1em;
+  }
+  .christmas-wheel-page .wheel-status-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px;
+  }
+  .christmas-wheel-page .wheel-status-strip > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    padding: 6px 7px;
+  }
+  .christmas-wheel-page .wheel-status-strip small {
+    overflow: hidden;
+    font-size: .39rem;
+    letter-spacing: .04em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .christmas-wheel-page .wheel-status-strip strong {
+    overflow: hidden;
+    font-size: .67rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .christmas-wheel-page .christmas-wheel-layout {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr) !important;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+  }
+  .christmas-wheel-page .christmas-wheel-machine {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    justify-self: stretch;
+    padding: 0;
+  }
+  .christmas-wheel-page .wheel-machine-lights,
+  .christmas-wheel-page .wheel-machine-base {
+    display: none;
+  }
+  .christmas-wheel-page .christmas-wheel-pointer {
+    height: 17px;
+    font-size: 1.25rem;
+    transform: translateY(5px);
+  }
+  .christmas-wheel-page .christmas-wheel {
+    width: min(100%, 176px);
+    max-width: none;
+    border-width: 4px !important;
+    box-shadow: 0 0 0 2px #55365e, 0 0 0 4px rgba(239,196,140,.42), 0 7px 15px rgba(0,0,0,.28) !important;
+  }
+  .christmas-wheel-page .wheel-play-panel {
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+    align-content: center;
+  }
+  .christmas-wheel-page .wheel-play-panel > .section-kicker {
+    margin: 0;
+    font-size: .47rem;
+    letter-spacing: .1em;
+  }
+  .christmas-wheel-page .wheel-play-panel h3 {
+    font-size: .98rem;
+    line-height: 1.12;
+  }
+  .christmas-wheel-page .wheel-play-panel > p:not(.section-kicker) {
+    display: none;
+  }
+  .christmas-wheel-page .wheel-attempts {
+    gap: 4px;
+    padding: 0;
+  }
+  .christmas-wheel-page .wheel-attempt {
+    font-size: 1.14rem;
+    line-height: 1;
+  }
+  .christmas-wheel-page .wheel-daily-extra {
+    font-size: .55rem;
+    line-height: 1.25;
+  }
+  .christmas-wheel-page .christmas-spin-button {
+    min-height: 43px;
+    padding: 7px 6px;
+    font-size: .61rem;
+    letter-spacing: .045em;
+    line-height: 1.15;
+  }
+  .christmas-wheel-page .wheel-gift-details {
+    overflow: hidden;
+    border: 1px solid rgba(239,196,140,.18);
+    border-radius: 6px;
+    background: rgba(239,196,140,.045);
+  }
+  .christmas-wheel-page .wheel-gift-details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 34px;
+    padding: 6px 8px;
+    color: #f0d7b6;
+    cursor: pointer;
+    list-style: none;
+  }
+  .christmas-wheel-page .wheel-gift-details > summary::-webkit-details-marker { display: none; }
+  .christmas-wheel-page .wheel-gift-details > summary::marker { content: ""; }
+  .christmas-wheel-page .wheel-gift-details > summary > span:first-child {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .christmas-wheel-page .wheel-gift-details > summary strong {
+    font-size: .58rem;
+    line-height: 1.1;
+  }
+  .christmas-wheel-page .wheel-gift-details > summary small {
+    color: #bca4bd;
+    font-size: .48rem;
+  }
+  .christmas-wheel-page .wheel-gift-chevron {
+    color: #e7c68e;
+    font-size: .9rem;
+  }
+  .christmas-wheel-page .wheel-gift-details[open] .wheel-gift-chevron {
+    transform: rotate(180deg);
+  }
+  .christmas-wheel-page .wheel-gift-details .wheel-gift-choice {
+    gap: 7px;
+    margin: 0;
+    padding: 8px;
+    border: 0;
+    border-top: 1px solid rgba(239,196,140,.13);
+    border-radius: 0;
+  }
+  .christmas-wheel-page .wheel-gift-details .wheel-gift-choice > p:not(.section-kicker) {
+    display: block;
+    font-size: .62rem;
+    line-height: 1.4;
+  }
+  .christmas-wheel-page .wheel-gift-details .wheel-gift-choice select,
+  .christmas-wheel-page .wheel-gift-details .wheel-gift-choice button {
+    min-height: 36px;
+    font-size: .64rem;
+  }
+  .christmas-wheel-page .wheel-gift-details .wheel-gift-choice small {
+    font-size: .51rem;
+  }
+  .christmas-wheel-page .wheel-result-card,
+  .christmas-wheel-page .wheel-gift-choice:not(.wheel-gift-details .wheel-gift-choice) {
+    padding: 9px;
+  }
+  .christmas-wheel-page .wheel-prize-guide,
+  .christmas-wheel-page .wheel-history-section {
+    padding: 10px;
+  }
+  .christmas-wheel-page .wheel-prize-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .christmas-wheel-page .wheel-prize-item {
+    gap: 6px;
+    padding: 7px;
+  }
+  .christmas-wheel-page .wheel-prize-item strong { font-size: .61rem; }
+  .christmas-wheel-page .wheel-prize-item small { font-size: .54rem; }
+}
+
+/* Very narrow phones retain the same side-by-side wheel and turn controls. */
+@media (max-width: 390px) {
+  .christmas-wheel-page .wheel-status-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .christmas-wheel-page .wheel-status-strip > div {
+    display: grid;
+    align-items: initial;
+  }
+  .christmas-wheel-page .christmas-wheel-layout {
+    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr) !important;
+  }
+  .christmas-wheel-page .christmas-wheel { width: min(100%, 158px); }
+  .christmas-wheel-page .wheel-play-panel h3 { font-size: .91rem; }
+  .christmas-wheel-page .wheel-attempt { font-size: 1.02rem; }
+  .christmas-wheel-page .christmas-spin-button { font-size: .57rem; }
+}
+
+/* Reduce the sticky mobile navigation height when entering the wheel. */
