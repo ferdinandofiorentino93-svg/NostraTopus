@@ -15,7 +15,7 @@ const emptyLobby = {
   wallet_balance: 0, available_opponents: 0
 };
 
-export default function TokyoMode({ session, onWalletUpdate, targetGameId = "" }) {
+export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", onInviteHandled }) {
   const myId = session?.user?.id;
   const [lobby, setLobby] = useState(emptyLobby);
   const [currentGame, setCurrentGame] = useState(null);
@@ -159,13 +159,14 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "" }
         if (!cancelled) {
           setBusy(false);
           setNotificationRoomLoading(false);
+          onInviteHandled?.();
         }
       }
     };
 
     openAndJoinInvitedRoom();
     return () => { cancelled = true; };
-  }, [targetGameId, myId, refreshLobby, onWalletUpdate]);
+  }, [targetGameId, myId, refreshLobby, onWalletUpdate, onInviteHandled]);
 
   useEffect(() => {
     if (notificationRoom?.available && invitationRef.current) {
