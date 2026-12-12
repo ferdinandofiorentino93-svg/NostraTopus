@@ -124,6 +124,7 @@ function App() {
   const [betWinnerDrafts, setBetWinnerDrafts] = useState({});
   const [betResultDrafts, setBetResultDrafts] = useState({});
   const [abilityCatalog, setAbilityCatalog] = useState([]);
+  const [abilityEconomy, setAbilityEconomy] = useState(null);
   const [userAbilities, setUserAbilities] = useState([]);
   const [smarmellataTargets, setSmarmellataTargets] = useState([]);
   const [abilityTargets, setAbilityTargets] = useState({});
@@ -191,6 +192,7 @@ function App() {
       setBetTransactions([]);
       setAdminBetEntries([]);
       setAbilityCatalog([]);
+      setAbilityEconomy(null);
       setUserAbilities([]);
       setSmarmellataTargets([]);
       setStalkingResults(null);
@@ -290,7 +292,7 @@ function App() {
         supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }),
         supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
         supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
-        supabase.from("ability_catalog").select("*").order("sort_order"),
+        supabase.rpc("get_ability_store"),
         supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false }),
         supabase.rpc("get_smarmellata_targets"),
         supabase.from("user_notifications").select("*").order("created_at", { ascending: false }).limit(40),
@@ -326,7 +328,8 @@ function App() {
       setBetEntries(myBetEntriesRes.data || []);
       setBetWalletBalance(walletRes.data?.balance ?? 0);
       setBetTransactions(transactionsRes.data || []);
-      setAbilityCatalog(catalogRes.data || []);
+      setAbilityCatalog(catalogRes.data?.items || []);
+      setAbilityEconomy(catalogRes.data || null);
       setUserAbilities(abilitiesRes.data || []);
       setSmarmellataTargets(smarmellataTargetsRes.data || []);
       setWheelEvent(wheelEventRes.data || null);
@@ -1869,13 +1872,29 @@ function App() {
               <div>
                 <p className="section-kicker">IL MERCATO DEGLI ARCANI</p>
                 <h2>Strumentopoli da comprare</h2>
-                <p className="section-hint">Acquista abilità con i tuoi punti scommessa. Gli strumenti comprati ti aspettano nel Laboratorio dei Topoloni.</p>
+                <p className="section-hint">Acquista strumenti speciali con la tua Aura spendibile. Il listino cresce automaticamente insieme all’Aura generata da tutta la community.</p>
               </div>
               <span className="section-symbol betting-symbol">⚒</span>
             </div>
             <div className="ability-wallet">
-              <span>PORTAFOGLIO DISPONIBILE</span>
-              <strong>{betWalletBalance} pt</strong>
+              <span>AURA SPENDIBILE</span>
+              <strong>{betWalletBalance} Aura</strong>
+            </div>
+            <div className="ability-inflation-panel">
+              <div className="ability-inflation-heading">
+                <div>
+                  <span>INFLAZIONE DI STRUMENTOPOLI</span>
+                  <small>Aura complessiva generata: {Number(abilityEconomy?.community_aura_generated || 0).toLocaleString("it-IT")}</small>
+                </div>
+                <strong>+{Number(abilityEconomy?.inflation_percent || 0).toFixed(2)}%</strong>
+              </div>
+              <p>
+                Ogni {Number(abilityEconomy?.inflation_step_aura || 250).toLocaleString("it-IT")} Aura aggiuntive generate dalla community aumenta tutti i prezzi del {Number(abilityEconomy?.inflation_rate_per_step_percent || 5).toLocaleString("it-IT")}%.
+                L’aumento è cumulativo e non diminuisce quando gli utenti spendono o perdono Aura.
+              </p>
+              <small>
+                Prossimo aumento a {Number(abilityEconomy?.next_threshold_aura || 0).toLocaleString("it-IT")} Aura totali · ne mancano {Number(abilityEconomy?.aura_to_next_inflation || 0).toLocaleString("it-IT")}.
+              </small>
             </div>
             <div className="ability-grid">
               {abilityCatalog.map((item) => {
@@ -1884,13 +1903,16 @@ function App() {
                   <article className="ability-card" key={item.code}>
                     <div className="ability-card-top">
                       <span className="prediction-type">ABILITÀ SPECIALE</span>
-                      <strong className="ability-price">{item.price} pt</strong>
+                      <strong className="ability-price">{item.price} Aura</strong>
                     </div>
                     <h3>{item.name}</h3>
                     <p>{item.description}</p>
+                    {Number(item.base_price) !== Number(item.price) && (
+                      <small className="ability-base-price">Prezzo base: {item.base_price} Aura</small>
+                    )}
                     {owned > 0 && <span className="ability-owned">Nel tuo inventario: {owned}</span>}
                     <button className="primary prediction-submit" disabled={busy || betWalletBalance < item.price} onClick={() => buyAbility(item)}>
-                      {betWalletBalance < item.price ? "Punti insufficienti" : `Compra per ${item.price} pt`} <span>✦</span>
+                      {betWalletBalance < item.price ? "Aura insufficiente" : `Compra per ${item.price} Aura`} <span>✦</span>
                     </button>
                   </article>
                 );
@@ -1922,7 +1944,7 @@ function App() {
                       <span className={ability.status === "active" && !expired ? "status-chip open-chip" : ability.status === "used" ? "status-chip closed-chip" : expired ? "status-chip closed-chip" : "status-chip waiting-chip"}>
                         {ability.status === "purchased" ? "DISPONIBILE" : ability.status === "used" ? "UTILIZZATA" : expired ? "SCADUTA" : "ATTIVA"}
                       </span>
-                      {item && <strong className="ability-price">{item.price} pt</strong>}
+
                     </div>
                     <h3>{item?.name || ability.ability_code}</h3>
                     <p>{item?.description || "Strumento speciale."}</p>
