@@ -170,3 +170,39 @@
   .card-pack-admin-image-frame { width: min(100%, 210px); }
   .card-pack-admin-image-frame img { max-height: 250px; }
 }
+
+
+/* Safe card removal and replacement controls */
+.card-catalog-list-note {
+  margin: -5px 0 14px;
+  color: #aebbd3;
+  font-size: .75rem;
+  line-height: 1.5;
+}
+.card-catalog-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.card-catalog-delete-btn {
+  color: #ffc0ca !important;
+  border-color: rgba(207, 89, 109, .48) !important;
+}
+.card-catalog-delete-btn:hover:not(:disabled) {
+  background: rgba(156, 61, 76, .2) !important;
+  border-color: #b65b70 !important;
+}
+.card-catalog-item-actions button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+@media (max-width: 480px) {
+  .card-catalog-item-actions {
+    gap: 4px;
+  }
+  .card-catalog-item-actions button {
+    padding: 8px 8px;
+    font-size: .68rem;
+  }
+}
