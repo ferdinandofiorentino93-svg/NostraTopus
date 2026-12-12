@@ -32,6 +32,12 @@ function getBetRewardMultiplier(submittedAt, referenceTime = Date.now()) {
   return 2 + completePeriods * 0.5;
 }
 
+function isTokyoRoomNotification(notification) {
+  return notification?.reference_type === "challenge"
+    && String(notification?.title || "").toUpperCase().startsWith("TOKYO:")
+    && Boolean(notification?.reference_id);
+}
+
 function getAbilityNameFromNotification(body = "") {
   return ["Sbugbata finale", "Smarmellata", "Macumba", "Stalking"]
     .find((name) => body.includes(name)) || "EFFETTO MISTERIOSO";
@@ -137,6 +143,9 @@ function App() {
   const [wheelBusy, setWheelBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [notifications, setNotifications] = useState([]);
+  const [notificationToast, setNotificationToast] = useState(null);
+  const [challengeInitialMode, setChallengeInitialMode] = useState("solo");
+  const [tokyoTargetGameId, setTokyoTargetGameId] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [vapidPublicKey, setVapidPublicKey] = useState("");
   const [pushSubscribed, setPushSubscribed] = useState(false);
@@ -145,15 +154,23 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get("tab");
     if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "cards", "collection", "bacheca", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
+    }
+
+    const requestedMode = params.get("mode");
+    const requestedRoom = params.get("room") || "";
+    if (requestedMode === "tokyo" || requestedRoom) setChallengeInitialMode("tokyo");
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedRoom)) {
+      setTokyoTargetGameId(requestedRoom);
     }
   }, []);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261212-foil-redesign", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261213-tokyo-room-deeplink", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -224,7 +241,25 @@ function App() {
             ? current
             : [item, ...current].slice(0, 40)
         );
-        setNotice(item.title + ": " + item.body);
+        if (isTokyoRoomNotification(item)) {
+          setNotificationToast(item);
+        } else {
+          setNotice(item.title + ": " + item.body);
+        }
+      })
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "user_notifications",
+        filter: "user_id=eq." + userId
+      }, (payload) => {
+        const item = payload.new;
+        setNotifications((current) => current.map((notification) =>
+          notification.id === item.id ? { ...notification, ...item } : notification
+        ));
+        setNotificationToast((current) =>
+          current?.id === item.id ? { ...current, ...item } : current
+        );
       })
       .subscribe();
 
@@ -244,7 +279,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261212-foil-redesign",
+          import.meta.env.BASE_URL + "sw.js?v=20261213-tokyo-room-deeplink",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
@@ -431,11 +466,18 @@ function App() {
           item.id === notification.id ? { ...item, read_at: readAt } : item
         ));
       }
-      if (notification.reference_type === "bet") setTab("bets");
+
+      if (isTokyoRoomNotification(notification)) {
+        setChallengeInitialMode("tokyo");
+        setTokyoTargetGameId(notification.reference_id);
+        setTab("challenges");
+      } else if (notification.reference_type === "bet") setTab("bets");
       else if (notification.reference_type === "wheel") setTab("wheel");
       else if (notification.reference_type === "challenge") setTab("challenges");
       else if (notification.notification_type !== "ability_attack") setTab("home");
+
       setNotificationsOpen(false);
+      setNotificationToast(null);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile aggiornare la notifica.");
     }
@@ -1209,6 +1251,24 @@ function App() {
           )}
         </nav>
 
+        {notificationToast && (
+          <div className="notice banner tokyo-notification-banner" role="status">
+            <span className="tokyo-notification-copy">
+              <strong>{notificationToast.title}</strong>
+              {notificationToast.body}
+            </span>
+            <div className="tokyo-notification-actions">
+              <button
+                type="button"
+                className="tokyo-notification-open"
+                onClick={() => markNotificationRead(notificationToast)}
+              >
+                {notificationToast.title.includes("ANNULLATA") ? "Vedi Tokyo" : "Apri stanza"}
+              </button>
+              <button type="button" className="tokyo-notification-dismiss" onClick={() => setNotificationToast(null)} aria-label="Chiudi notifica">×</button>
+            </div>
+          </div>
+        )}
         {notice && <div className="notice banner"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
         {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
 
@@ -1216,7 +1276,7 @@ function App() {
         {!loading && tab === "cards" && <CollectiblesPage />}
         {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "challenges" && (
-          <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} />
+          <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} />
         )}
 
         {!loading && tab === "home" && (
