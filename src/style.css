@@ -3932,3 +3932,183 @@ footer.dashboard-footer span { color: #c2a575; }
     display: grid;
   }
 }
+
+
+/* Wheel layout: keep the wheel and its main action together on mobile. */
+.wheel-extras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.wheel-extras .wheel-gift-choice { margin-top: 0; }
+
+@media (max-width: 760px) {
+  .christmas-wheel-page {
+    gap: 12px;
+    margin-top: 14px;
+    margin-bottom: 24px;
+  }
+  .wheel-hero {
+    gap: 10px;
+    padding: 13px 14px;
+    border-radius: 10px;
+  }
+  .wheel-hero h2 {
+    margin-bottom: 4px;
+    font-size: clamp(1.35rem, 5vw, 1.75rem);
+  }
+  .wheel-hero .section-kicker {
+    margin-bottom: 4px;
+    font-size: .53rem;
+    letter-spacing: .12em;
+  }
+  .wheel-hero .section-hint {
+    margin-top: 3px;
+    font-size: .67rem;
+    line-height: 1.35;
+  }
+  .wheel-hero-stamp {
+    flex-basis: 62px;
+    width: 62px;
+    height: 62px;
+    font-size: .9rem;
+  }
+  .wheel-hero-stamp strong { font-size: 1.15rem; }
+  .wheel-hero-stamp small { font-size: .43rem; letter-spacing: .13em; }
+
+  .wheel-status-strip { gap: 6px; }
+  .wheel-status-strip > div {
+    min-width: 0;
+    gap: 4px;
+    padding: 8px 9px;
+  }
+  .wheel-status-strip small {
+    font-size: .46rem;
+    letter-spacing: .07em;
+  }
+  .wheel-status-strip strong {
+    overflow-wrap: anywhere;
+    font-size: .76rem;
+  }
+
+  .christmas-wheel-layout {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+    align-items: center;
+    gap: 9px;
+    padding: 11px 9px;
+    border-radius: 10px;
+  }
+  .christmas-wheel-machine {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: 7px 0 0;
+  }
+  .wheel-machine-lights {
+    margin-bottom: 1px;
+    font-size: .52rem;
+    letter-spacing: .12em;
+  }
+  .christmas-wheel-pointer {
+    height: 20px;
+    font-size: 1.45rem;
+    transform: translateY(6px);
+  }
+  .christmas-wheel {
+    width: 100%;
+    max-width: 245px;
+    border-width: 5px;
+    box-shadow:
+      0 0 0 2px #d8bd83,
+      0 0 0 5px rgba(20,29,30,.96),
+      0 8px 18px rgba(0,0,0,.42),
+      inset 0 0 0 2px rgba(255,255,255,.08);
+  }
+  .wheel-machine-base {
+    width: 94%;
+    margin-top: 10px;
+    padding: 7px 5px;
+    font-size: .42rem;
+    letter-spacing: .08em;
+  }
+
+  .wheel-play-panel {
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+    align-content: center;
+  }
+  .wheel-play-panel .section-kicker {
+    margin: 0;
+    font-size: .52rem;
+    letter-spacing: .1em;
+  }
+  .wheel-play-panel h3 {
+    font-size: clamp(.98rem, 3.8vw, 1.2rem);
+    line-height: 1.14;
+    overflow-wrap: anywhere;
+  }
+  .wheel-play-panel > p:not(.section-kicker):not(.wheel-daily-extra) {
+    display: none;
+  }
+  .wheel-attempts {
+    justify-content: space-between;
+    gap: 2px;
+    padding: 1px 0;
+  }
+  .wheel-attempt { font-size: clamp(1.05rem, 4vw, 1.35rem); }
+  .wheel-daily-extra {
+    font-size: .61rem;
+    line-height: 1.35;
+  }
+  .christmas-spin-button {
+    min-height: 44px;
+    padding: 8px 5px;
+    font-size: .62rem !important;
+    line-height: 1.2;
+    letter-spacing: .035em;
+    overflow-wrap: anywhere;
+  }
+  .wheel-result-card {
+    gap: 5px;
+    margin-top: 1px;
+    padding: 9px;
+  }
+  .wheel-result-card small {
+    font-size: .45rem;
+    letter-spacing: .08em;
+  }
+  .wheel-result-card strong { font-size: .88rem; }
+  .wheel-result-card p { font-size: .65rem; line-height: 1.35; }
+
+  .wheel-extras {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .wheel-extras .wheel-gift-choice {
+    gap: 7px;
+    padding: 12px;
+  }
+  .wheel-extras .wheel-gift-choice h4 { font-size: 1rem; }
+  .wheel-extras .wheel-gift-choice p:not(.section-kicker) {
+    font-size: .72rem;
+    line-height: 1.42;
+  }
+}
+
+@media (max-width: 390px) {
+  .christmas-wheel-layout {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+    gap: 7px;
+    padding: 9px 7px;
+  }
+  .wheel-play-panel { gap: 7px; }
+  .wheel-play-panel h3 { font-size: .96rem; }
+  .wheel-daily-extra { font-size: .57rem; }
+  .christmas-spin-button { min-height: 42px; font-size: .57rem !important; }
+  .wheel-machine-base { font-size: .38rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-wheel { will-change: auto; }
+}
