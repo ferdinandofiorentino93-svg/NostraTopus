@@ -171,7 +171,11 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
 
     openAndJoinInvitedRoom();
     return () => { cancelled = true; };
-  }, [targetGameId, myId, refreshLobby, onWalletUpdate, onInviteHandled]);
+  // Run once for each invited room/user. App passes refresh callbacks that
+  // are recreated by parent renders; they are used from the render that opened
+  // this invitation, not as a reason to retry a paid join.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetGameId, myId]);
 
   useEffect(() => {
     if (notificationRoom?.available && invitationRef.current) {
