@@ -108,6 +108,28 @@ function playRaritySound(context, rarityId) {
     return;
   }
 
+  if (rarityId === "indegna") {
+    // INDEGNA: deliberately ugly, disappointing descending "game over" sting.
+    playTone(context, 246.94, 0, 0.24, "square", 0.065);
+    playTone(context, 164.81, 0.12, 0.28, "square", 0.055);
+    playTone(context, 82.41, 0.27, 0.42, "sawtooth", 0.045);
+    playNoise(context, 0.23, 0.24, 0.025, "lowpass", 520, 110);
+    return;
+  }
+
+  if (rarityId === "omega") {
+    // OMEGA: a one-of-a-kind celestial arrival; long low impact, rising shimmer and a final chord.
+    playTone(context, 41.2, 0, 1.65, "sine", 0.2);
+    playTone(context, 55, 0.08, 1.35, "triangle", 0.12);
+    playNoise(context, 0.08, 1.25, 0.09, "highpass", 12000, 1800);
+    [130.81, 196, 261.63, 392, 523.25, 783.99, 1046.5, 1567.98].forEach((note, index) => {
+      playTone(context, note, 0.42 + index * 0.115, 1.55 - index * 0.055, "sine", 0.1);
+      if (index > 2) playTone(context, note * 2, 0.48 + index * 0.115, 0.8, "triangle", 0.025);
+    });
+    playTone(context, 2093, 1.42, 1.15, "sine", 0.045);
+    return;
+  }
+
   // Profetica: a deep impact followed by a bright, ascending celestial chord.
   playTone(context, 65.41, 0, 0.82, "sine", 0.17);
   [261.63, 329.63, 392, 523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((note, index) => {
@@ -526,6 +548,23 @@ export default function CollectiblesPage() {
                       <div className="fx-prophetic-stars"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
                       <div className="fx-prophecy-word">LA PROFEZIA SI È AVVERATA</div>
                     </>
+                  )}
+                  {currentCard.rarity.id === "indegna" && (
+                    <div className="fx-indegna-scene">
+                      <div className="fx-indegna-stamp">SCARTO</div>
+                      <div className="fx-indegna-caption">MA CHE ROBA È QUESTA?</div>
+                      <div className="fx-indegna-scratches"><i /><i /><i /><i /><i /></div>
+                    </div>
+                  )}
+                  {currentCard.rarity.id === "omega" && (
+                    <div className="fx-omega-scene">
+                      <div className="fx-omega-eclipse" />
+                      <div className="fx-omega-rings"><i /><i /><i /><i /></div>
+                      <div className="fx-omega-rays"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
+                      <div className="fx-omega-particles"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
+                      <div className="fx-omega-title">È ARRIVATA OMEGA</div>
+                      <div className="fx-omega-subtitle">L'EVENTO CHE NON DOVEVA ACCADERE</div>
+                    </div>
                   )}
                 </div>
                 <div className="collectible-single-progress">
