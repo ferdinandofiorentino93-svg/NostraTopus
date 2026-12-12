@@ -20,7 +20,7 @@
 .challenge-hero-stamp strong { font: 700 2rem Georgia,serif; line-height: 1; }
 .challenge-hero-stamp small { margin-top: 5px; font-size: .55rem; letter-spacing: .16em; }
 .challenge-notice { padding: 12px 15px; border: 1px solid rgba(198,166,111,.35); border-radius: 7px; color: #e8d6b1; background: rgba(166,127,72,.1); font-size: .82rem; }
-.challenge-rules { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.challenge-rules { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
 .challenge-rules > div { display: grid; gap: 5px; padding: 15px 17px; border: 1px solid rgba(181,157,111,.2); border-radius: 8px; background: rgba(20,34,32,.72); }
 .challenge-rules strong { color: #e4c990; font: 700 1.45rem Georgia,serif; }
 .challenge-rules span { color: #aeb9af; font-size: .72rem; line-height: 1.4; }
@@ -118,6 +118,7 @@
 .challenge-admin textarea { resize: vertical; font:  .72rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
 .challenge-admin > small { color: #899a8e; font-size: .68rem; line-height: 1.45; }
 @media (max-width: 760px) {
+  .challenge-rules { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .challenge-hero { padding: 21px 19px; }
   .challenge-mode-grid { grid-template-columns: 1fr; }
   .challenge-options { grid-template-columns: 1fr; }
