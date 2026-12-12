@@ -1317,7 +1317,7 @@ function App() {
                       key={item.id}
                       onClick={() => markNotificationRead(item)}
                     >
-                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.reference_type === "wheel" ? "🎡" : item.reference_type === "bet" ? "♙" : item.reference_type === "challenge" ? "⚔" : "✧"}</span>
+                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.reference_type === "wheel" ? "🎡" : item.reference_type === "bet" ? "♙" : item.reference_type === "bingo" ? "🎱" : item.reference_type === "challenge" ? "⚔" : "✧"}</span>
                       <span className="notification-item-copy">
                         <strong>{item.title}</strong>
                         <span>{item.body}</span>
