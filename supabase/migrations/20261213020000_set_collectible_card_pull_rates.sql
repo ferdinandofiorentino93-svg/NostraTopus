@@ -205,11 +205,13 @@ begin
   -- have an uploaded image, exactly as before.
   if (
     select count(*) from public.collectible_cards c
-    where c.storage_path is not null and btrim(c.storage_path) <> ''
+    where c.public_number between 1 and 90
+      and c.storage_path is not null and btrim(c.storage_path) <> ''
   ) <> 90
   or (
     select count(distinct c.public_number) from public.collectible_cards c
-    where c.storage_path is not null and btrim(c.storage_path) <> ''
+    where c.public_number between 1 and 90
+      and c.storage_path is not null and btrim(c.storage_path) <> ''
   ) <> 90
   or exists (
     select 1 from generate_series(1,90) n
