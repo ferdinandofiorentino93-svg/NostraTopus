@@ -1,19 +1,3 @@
-update public.ability_catalog
-set price = case code
-  when 'macumba' then 60
-  when 'stalking' then 80
-  when 'dignita' then 100
-  when 'sbugbata_finale' then 250
-  when 'non_e_dignitoso' then 150
-  when 'dentro_il_prepuzio' then 180
-  when 'smarmellata' then 60
-  else price
-end
-where code in (
-  'macumba','stalking','dignita','sbugbata_finale',
-  'non_e_dignitoso','dentro_il_prepuzio','smarmellata'
-);
-
 
 create or replace function private.buy_ability(p_ability_code text)
 returns uuid
