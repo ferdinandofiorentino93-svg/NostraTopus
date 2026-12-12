@@ -1066,3 +1066,50 @@ input[type="radio"],input[type="checkbox"] { accent-color:#d65a99; }
   html { scroll-behavior:auto; }
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }
+
+
+/* Actionable Tokyo room notifications. */
+.tokyo-notification-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.tokyo-notification-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 220px;
+  line-height: 1.4;
+}
+.tokyo-notification-copy strong {
+  color: #f5d6a0;
+  font-size: .73rem;
+  letter-spacing: .04em;
+}
+.tokyo-notification-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.tokyo-notification-open {
+  min-height: 35px;
+  padding: 7px 13px;
+  border: 1px solid rgba(241,207,151,.55);
+  border-radius: 999px;
+  background: linear-gradient(110deg, #f1d9a7, #c28a55);
+  color: #2a1a31;
+  font-size: .68rem;
+  font-weight: 900;
+}
+.tokyo-notification-dismiss {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(245,218,232,.16);
+  border-radius: 50%;
+  background: rgba(15,9,24,.25);
+  color: #f5dbe5;
+  font-size: 1.05rem;
+}
