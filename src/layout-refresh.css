@@ -781,3 +781,91 @@ textarea { min-height: 72px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Brand assets: use the actual NostraTopus detective artwork across the interface. */
+.dashboard-mark,
+.auth-sigil,
+.setup-brand-mark {
+  overflow: hidden;
+  padding: 0;
+  background: #21142c;
+}
+.dashboard-mark {
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.24);
+}
+.dashboard-mark::after,
+.auth-sigil::after,
+.setup-brand-mark::after { display: none !important; }
+.dashboard-mark img,
+.auth-sigil img,
+.setup-brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.auth-sigil { border-radius: 14px !important; }
+.setup-brand-mark { border-radius: 14px; }
+
+/* On phones, a grouped menu expands inside the navigation instead of floating
+   over the page content. Only one group can stay open at a time. */
+@media (max-width: 640px) {
+  .dashboard-tabs .nav-group[open] {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    min-width: 0;
+    padding: 3px 0 5px;
+    border-top: 1px solid rgba(190,166,119,.14);
+  }
+  .dashboard-tabs .nav-group[open] > summary {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    justify-content: flex-start;
+    flex-direction: row;
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: .64rem;
+    white-space: nowrap;
+  }
+  .dashboard-tabs .nav-group[open] > .nav-group-menu {
+    position: static;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: none;
+    gap: 5px;
+    padding: 5px 2px 2px;
+    border: 0;
+    border-top: 1px solid rgba(190,166,119,.12);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .dashboard-tabs .nav-group-menu button {
+    min-height: 42px;
+    padding: 8px 9px;
+    border-color: rgba(190,166,119,.13);
+    background: rgba(190,166,119,.035);
+    font-size: .66rem;
+  }
+  .dashboard-tabs .nav-group-menu button small { font-size: .55rem; }
+  .dashboard-tabs .nav-group:not([open]) > .nav-group-menu { display: none; }
+  .dashboard-tabs .nav-group:nth-last-child(-n+2) .nav-group-menu {
+    left: auto;
+    right: auto;
+  }
+}
+
+/* Slightly smaller mobile header so the content starts higher. */
+@media (max-width: 640px) {
+  .dashboard-topbar { min-height: 54px; }
+  .dashboard-mark { width: 36px; height: 36px; flex-basis: 36px; }
+  .dashboard-brand { gap: 8px; }
+}

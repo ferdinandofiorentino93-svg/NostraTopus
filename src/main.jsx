@@ -28,7 +28,7 @@ class AppErrorBoundary extends React.Component {
       return (
         <main className="auth-page">
           <section className="auth-card setup-card" role="alert">
-            <div className="brand-mark auth-sigil">☾</div>
+            <div className="brand-mark auth-sigil"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></div>
             <p className="eyebrow">QUALCOSA NON HA FUNZIONATO</p>
             <h1>NostraTopus</h1>
             <p className="muted">L'interfaccia ha incontrato un errore durante l'avvio. I tuoi dati non sono stati modificati.</p>

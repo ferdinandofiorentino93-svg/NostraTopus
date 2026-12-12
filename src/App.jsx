@@ -159,7 +159,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261212-icon2", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261212-brandnav3", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -252,7 +252,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261212-icon2",
+          import.meta.env.BASE_URL + "sw.js?v=20261212-brandnav3",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
@@ -1050,7 +1050,7 @@ function App() {
     return (
       <main className="auth-page">
         <div className="auth-card">
-          <div className="brand-mark auth-sigil">☾</div>
+          <div className="brand-mark auth-sigil"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></div>
           <p className="eyebrow">IL LIBRO DELLE PREVISIONI</p>
           <h1>NostraTopus</h1>
           <p className="muted">Misura la tua aura, sfida i topoloni. Le stelle sono il campo da gioco.</p>
@@ -1162,7 +1162,7 @@ function App() {
     <div className="app-shell">
       <header className="topbar dashboard-topbar">
         <a className="brand dashboard-brand" href="#home" onClick={() => setTab("home")}>
-          <span className="brand-mark dashboard-mark">☾</span>
+          <span className="brand-mark dashboard-mark"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></span>
           <span><strong>NostraTopus</strong><small>Il Circolo delle previsioni</small></span>
         </a>
         <div className="user-area">
@@ -1246,7 +1246,7 @@ function App() {
         </div>
       </header>
 
-      <main className="content dashboard-content">
+      <main className="content dashboard-content" onClick={(event) => { if (!event.target.closest(".dashboard-tabs")) { event.currentTarget.querySelectorAll(".dashboard-tabs details.nav-group[open]").forEach((group) => group.removeAttribute("open")); } }}>
         <section className="dashboard-hero">
           <div className="hero-glow hero-glow-one" />
           <div className="hero-glow hero-glow-two" />
@@ -1305,7 +1305,7 @@ function App() {
           </button>
 
           <details className={tab === "cards" || tab === "collection" ? "nav-group has-active" : "nav-group"}>
-            <summary><span className="nav-icon" aria-hidden="true">▣</span><span>Collezione</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}><span className="nav-icon" aria-hidden="true">▣</span><span>Collezione</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
             <div className="nav-group-menu">
               <button type="button" className={tab === "cards" ? "selected" : ""} aria-current={tab === "cards" ? "page" : undefined} onClick={(event) => { setTab("cards"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
                 <span>Carte collezionabili</span><small>Before The K.O.</small>
@@ -1317,7 +1317,7 @@ function App() {
           </details>
 
           <details className={tab === "store" || tab === "lab" ? "nav-group has-active" : "nav-group"}>
-            <summary><span className="nav-icon" aria-hidden="true">✦</span><span>Strumenti</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}><span className="nav-icon" aria-hidden="true">✦</span><span>Strumenti</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
             <div className="nav-group-menu">
               <button type="button" className={tab === "store" ? "selected" : ""} aria-current={tab === "store" ? "page" : undefined} onClick={(event) => { setTab("store"); refreshAbilityStore(); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
                 <span>Strumentopoli</span><small>Negozio e prezzi</small>
@@ -1329,7 +1329,7 @@ function App() {
           </details>
 
           <details className={tab === "ranking" || tab === "archive" ? "nav-group has-active" : "nav-group"}>
-            <summary><span className="nav-icon" aria-hidden="true">⌁</span><span>Dati</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}><span className="nav-icon" aria-hidden="true">⌁</span><span>Dati</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
             <div className="nav-group-menu">
               <button type="button" className={tab === "ranking" ? "selected" : ""} aria-current={tab === "ranking" ? "page" : undefined} onClick={(event) => { setTab("ranking"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
                 <span>Classifica</span><small>Posizioni e punteggi</small>
@@ -2412,7 +2412,7 @@ function SetupScreen() {
   return (
     <main className="auth-page">
       <section className="auth-card setup-card">
-        <div className="brand-mark">N</div>
+        <div className="brand-mark setup-brand-mark"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></div>
         <p className="eyebrow">PROGETTO PRONTO PER LA CONFIGURAZIONE</p>
         <h1>NostraTopus</h1>
         <p className="muted">L'interfaccia è stata pubblicata nel repository. Per attivare account, domande e classifica, collega un progetto Supabase.</p>
