@@ -520,7 +520,12 @@ export default function ChallengePage({ session, profile, onWalletUpdate }) {
               <h3>{result.status === "waiting" ? "Sfida inviata!" : result.status === "tie" ? "È un pareggio" : result.winner_user_id === myId ? "Hai vinto!" : result.winner_user_id ? "La sfida è persa" : "Prova conclusa"}</h3>
               <div className="challenge-result-score">{formatScore(result.score)}</div>
               <p>{result.correct_count || 0} risposte corrette · {result.wrong_count || 0} errate · {result.answered_count || 0} risposte date</p>
-              {result.mode === "solo" && result.scoring_mode === "post_40" && (
+              {result.macumba_applied && (
+                <p>Macumba era attiva: {result.scoring_mode === "post_40"
+                  ? "0 punti per una risposta corretta e −3 per una errata."
+                  : "+1 punto per una risposta corretta e −2 per una errata."}</p>
+              )}
+              {result.mode === "solo" && result.scoring_mode === "post_40" && !result.macumba_applied && (
                 <p>Hai giocato con la regola successiva ai 40 punti: +1 per ogni risposta corretta e −2 per ogni risposta errata.</p>
               )}
               {result.mode === "solo" && (
