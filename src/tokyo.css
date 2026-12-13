@@ -130,3 +130,11 @@
   }
   .tokyo-invitation-panel button { width: 100%; }
 }
+
+/* Denser spacing when Tokyo is opened from La Sfida. */
+.tokyo-shell { gap: 10px; }
+.tokyo-create-panel,.tokyo-open-section,.tokyo-game-panel { gap: 10px; padding: 14px; }
+.tokyo-phase-card { gap: 8px; padding: 13px; }
+.tokyo-wallet-strip { gap: 7px; }
+.tokyo-wallet-strip > div { padding: 9px 11px; }
+.tokyo-rules { padding: 10px 12px; }
