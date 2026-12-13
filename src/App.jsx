@@ -190,7 +190,8 @@ function App() {
 
     const requestedMode = params.get("mode");
     const requestedRoom = params.get("room") || "";
-    if (requestedMode === "tokyo" || requestedRoom) setChallengeInitialMode("tokyo");
+    if (requestedRoom) setChallengeInitialMode("tokyo");
+    else if (requestedMode === "tokyo" || requestedMode === "uno") setChallengeInitialMode(requestedMode);
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedRoom)) {
       setTokyoTargetGameId(requestedRoom);
     }
