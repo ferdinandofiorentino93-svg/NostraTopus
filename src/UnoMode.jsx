@@ -203,6 +203,14 @@ export default function UnoMode({ session, onWalletUpdate }) {
     [myHand, currentGame]
   );
 
+  const turnOrder = useMemo(() => {
+    const players = [...(currentGame?.players || [])].sort((a, b) => Number(a.seat) - Number(b.seat));
+    if (!players.length) return [];
+    const currentIndex = Math.max(0, players.findIndex((player) => Number(player.seat) === Number(currentGame?.current_seat)));
+    const direction = Number(currentGame?.direction) === -1 ? -1 : 1;
+    return players.map((_, offset) => players[(currentIndex + direction * offset + players.length) % players.length]);
+  }, [currentGame?.players, currentGame?.current_seat, currentGame?.direction]);
+
   return (
     <div className="uno-shell">
       <div className="uno-wallet-strip">
@@ -261,91 +269,121 @@ export default function UnoMode({ session, onWalletUpdate }) {
             </div>
           ) : currentGame.status === "active" ? (
             <>
-              <div className="uno-game-stats">
-                <span>Turno {currentGame.turn_number}</span>
-                <span>{currentGame.player_count} giocatori</span>
-                <span>{currentGame.direction === 1 ? "Giro orario ↻" : "Giro antiorario ↺"}</span>
-                <span>{currentGame.draw_pile_count} carte nel mazzo</span>
-              </div>
-
-              <div className="uno-table">
-                <div className="uno-opponents">
-                  {currentGame.players.filter((player) => player.user_id !== myId).map((player) => (
-                    <div className={"uno-opponent" + (player.seat === currentGame.current_seat ? " turn" : "")} key={player.player_id}>
-                      <strong>{player.username}</strong>
-                      <span>{player.card_count} carte</span>
-                      {player.uno_called && player.card_count === 1 && <small>UNO!</small>}
+              <section className="uno-tabletop" aria-label="Tavolo della partita UNO">
+                <div className="uno-turn-order-panel">
+                  <div className="uno-tabletop-heading">
+                    <div>
+                      <p className="section-kicker">GIRO DEI TURNI</p>
+                      <strong>{currentGame.direction === 1 ? "Senso orario" : "Senso antiorario"} <span aria-hidden="true">{currentGame.direction === 1 ? "↻" : "↺"}</span></strong>
                     </div>
-                  ))}
+                    <span className="uno-round-number">TURNO {currentGame.turn_number}</span>
+                  </div>
+                  <div className="uno-turn-order-track" aria-label="Ordine dei turni, a partire dal giocatore attuale">
+                    {turnOrder.map((player, index) => (
+                      <div className="uno-turn-step" key={player.player_id}>
+                        <div className={"uno-turn-player" + (index === 0 ? " current" : "") + (player.user_id === myId ? " mine" : "")}>
+                          <span className="uno-turn-index">{index + 1}</span>
+                          <span className="uno-turn-avatar">{player.is_bot ? "CPU" : (player.username || "T").slice(0, 1).toUpperCase()}</span>
+                          <span className="uno-turn-player-copy">
+                            <strong>{player.username}{player.user_id === myId ? " · Tu" : ""}</strong>
+                            <small>{player.card_count} carte</small>
+                          </span>
+                          {index < 2 && <span className={"uno-turn-status" + (index === 0 ? " now" : "")}>{index === 0 ? "ORA" : "DOPO"}</span>}
+                          {player.uno_called && player.card_count === 1 && <span className="uno-turn-uno">UNO!</span>}
+                        </div>
+                        {index < turnOrder.length - 1 && <span className="uno-turn-arrow" aria-hidden="true">→</span>}
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="uno-center">
-                  <div className="uno-draw-pile" aria-label="Mazzo da cui pescare">
-                    <span>UNO</span>
-                    <small>MAZZO</small>
+                <div className="uno-board-felt">
+                  <div className="uno-board-felt-heading">
+                    <span>AREA DI GIOCO</span>
+                    <span>{currentGame.draw_pile_count} carte nel mazzo</span>
                   </div>
-                  <div className={"uno-card uno-card-top uno-" + (currentGame.top_card?.color || "wild")}>
-                    <small>{currentGame.top_card?.color ? currentGame.top_card.color.toUpperCase() : "JOLLY"}</small>
-                    <strong>{cardLabel(currentGame.top_card)}</strong>
-                    <small>{cardLabel(currentGame.top_card)}</small>
+                  <div className="uno-center">
+                    <div className="uno-pile-slot">
+                      <span className="uno-pile-label">PESCA</span>
+                      <div className="uno-draw-pile" aria-label="Mazzo da cui pescare">
+                        <span>UNO</span>
+                        <small>MAZZO</small>
+                      </div>
+                      <small className="uno-pile-count">{currentGame.draw_pile_count} carte</small>
+                    </div>
+                    <div className="uno-pile-slot uno-discard-slot">
+                      <span className="uno-pile-label">SCARTO</span>
+                      <div className={"uno-card uno-card-top uno-" + (currentGame.top_card?.color || "wild")}>
+                        <small>{currentGame.top_card?.color ? currentGame.top_card.color.toUpperCase() : "JOLLY"}</small>
+                        <strong>{cardLabel(currentGame.top_card)}</strong>
+                        <small>{cardLabel(currentGame.top_card)}</small>
+                      </div>
+                      <small className="uno-pile-count">Carta in gioco</small>
+                    </div>
                   </div>
-                  <div className="uno-active-color">
-                    <span className={"uno-color-dot " + currentGame.current_color} />
-                    Colore attivo: {UNO_COLORS.find((color) => color.id === currentGame.current_color)?.label || currentGame.current_color}
+                  <div className="uno-board-footer">
+                    <div className="uno-active-color">
+                      <span className={"uno-color-dot " + currentGame.current_color} />
+                      Colore attivo: <strong>{UNO_COLORS.find((color) => color.id === currentGame.current_color)?.label || currentGame.current_color}</strong>
+                    </div>
+                    <span className="uno-board-direction">{currentGame.direction === 1 ? "↻ Giro orario" : "↺ Giro antiorario"}</span>
                   </div>
                 </div>
 
-                <div className="uno-my-seat">
-                  <strong>{currentGame.players.find((player) => player.user_id === myId)?.username || "Tu"}</strong>
-                  <span>{myHand.length} carte in mano</span>
-                  {myHand.length === 1 && <small>{currentGame.players.find((player) => player.user_id === myId)?.uno_called ? "UNO dichiarato" : "UNO!"}</small>}
+                <div className={"uno-turn-banner" + (isMyTurn ? " is-mine" : "")}>
+                  <small>{isMyTurn ? "È IL TUO TURNO" : "TURNO IN CORSO"}</small>
+                  <strong>{isMyTurn
+                    ? currentGame.phase === "drawn" ? "Hai pescato una carta" : "Tocca a te giocare"
+                    : "Tocca a " + currentGame.current_turn_name}</strong>
+                  <span>{isMyTurn
+                    ? currentGame.phase === "drawn" ? "Gioca la carta appena pescata oppure passa il turno." : "Scegli una carta valida dalla tua mano oppure pesca."
+                    : "Puoi seguire il giro qui sopra. Le tue carte restano visibili, ma inattive fino al tuo turno."}</span>
                 </div>
-              </div>
 
-              <div className="uno-turn-banner">
-                {isMyTurn
-                  ? currentGame.phase === "drawn" ? "Hai pescato: gioca la carta appena pescata oppure passa." : "Tocca a te: gioca una carta o pescane una."
-                  : "Tocca a " + currentGame.current_turn_name + ". Attendi il tuo turno."}
-              </div>
-
-              {isMyTurn && (
-                <div className="uno-phase-card">
+                <section className={"uno-hand-zone" + (isMyTurn ? " active" : " waiting")}>
                   <div className="uno-hand-heading">
                     <div>
                       <p className="section-kicker">LA TUA MANO</p>
-                      <h4>{myHand.length} carte · {playableCount} giocabili</h4>
+                      <h4>{myHand.length} carte <span>·</span> {playableCount} giocabili</h4>
                     </div>
-                    {myHand.length === 2 && (
-                      <label className="uno-call-label">
-                        <input type="checkbox" checked={callUno} onChange={(event) => setCallUno(event.target.checked)} disabled={busy} />
-                        <span>Dichiaro UNO!</span>
-                      </label>
-                    )}
+                    <div className="uno-hand-side-info">
+                      <span className={"uno-hand-turn-state" + (isMyTurn ? " active" : "")}>{isMyTurn ? "IL TUO TURNO" : "IN ATTESA"}</span>
+                      {myHand.length === 2 && isMyTurn && (
+                        <label className="uno-call-label">
+                          <input type="checkbox" checked={callUno} onChange={(event) => setCallUno(event.target.checked)} disabled={busy} />
+                          <span>Dichiaro UNO!</span>
+                        </label>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="uno-hand">
-                    {myHand.map((card) => {
-                      const playable = isPlayable(card, currentGame, myHand);
-                      const isDrawn = card.id === currentGame.drawn_card_id;
-                      return (
-                        <button
-                          type="button"
-                          key={card.id}
-                          className={"uno-card uno-hand-card uno-" + (card.color || "wild") + (playable ? " playable" : " unplayable") + (isDrawn ? " just-drawn" : "")}
-                          disabled={busy || !playable}
-                          onClick={() => chooseCard(card)}
-                          aria-label={cardName(card)}
-                          title={cardName(card)}
-                        >
-                          <small>{card.color ? card.color.toUpperCase() : "JOLLY"}</small>
-                          <strong>{cardLabel(card)}</strong>
-                          <small>{cardLabel(card)}</small>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {myHand.length > 0 ? (
+                    <div className="uno-hand">
+                      {myHand.map((card) => {
+                        const playable = isPlayable(card, currentGame, myHand);
+                        const isDrawn = card.id === currentGame.drawn_card_id;
+                        return (
+                          <button
+                            type="button"
+                            key={card.id}
+                            className={"uno-card uno-hand-card uno-" + (card.color || "wild") + (playable ? " playable" : " unplayable") + (isDrawn ? " just-drawn" : "")}
+                            disabled={busy || !isMyTurn || !playable}
+                            onClick={() => chooseCard(card)}
+                            aria-label={cardName(card)}
+                            title={cardName(card)}
+                          >
+                            <small>{card.color ? card.color.toUpperCase() : "JOLLY"}</small>
+                            <strong>{cardLabel(card)}</strong>
+                            <small>{cardLabel(card)}</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="uno-no-hand">La tua mano è vuota.</p>
+                  )}
 
-                  {pendingWildCard && (
+                  {isMyTurn && pendingWildCard && (
                     <div className="uno-color-picker">
                       <strong>Scegli il colore da giocare</strong>
                       <div>
@@ -365,28 +403,23 @@ export default function UnoMode({ session, onWalletUpdate }) {
                     </div>
                   )}
 
-                  {!pendingWildCard && currentGame.phase === "play" && (
-                    <button type="button" className="primary" disabled={busy} onClick={() => runGameAction("uno_draw_card")}>
-                      {busy ? "Pesca…" : "Pesca una carta"}
-                    </button>
-                  )}
-                  {!pendingWildCard && currentGame.phase === "drawn" && (
-                    <button type="button" className="primary" disabled={busy} onClick={() => runGameAction("uno_pass_turn")}>
-                      {busy ? "Passaggio…" : "Passa il turno"}
-                    </button>
-                  )}
-                </div>
-              )}
+                  <div className="uno-hand-controls">
+                    {isMyTurn && !pendingWildCard && currentGame.phase === "play" && (
+                      <button type="button" className="primary" disabled={busy} onClick={() => runGameAction("uno_draw_card")}>
+                        {busy ? "Pesca…" : "Pesca una carta"}
+                      </button>
+                    )}
+                    {isMyTurn && !pendingWildCard && currentGame.phase === "drawn" && (
+                      <button type="button" className="primary" disabled={busy} onClick={() => runGameAction("uno_pass_turn")}>
+                        {busy ? "Passaggio…" : "Passa il turno"}
+                      </button>
+                    )}
+                    {!isMyTurn && <small>Il tavolo si aggiorna automaticamente: il tuo turno arriverà seguendo l'ordine indicato sopra.</small>}
+                  </div>
+                </section>
 
-              {!isMyTurn && (
-                <div className="uno-phase-card">
-                  <p className="section-kicker">TURNO IN CORSO</p>
-                  <h4>Gioca {currentGame.current_turn_name}</h4>
-                  <p>Le carte degli altri partecipanti restano coperte: puoi vedere soltanto quante carte hanno in mano.</p>
-                </div>
-              )}
-
-              {currentGame.last_message && <p className="uno-last-message">{currentGame.last_message}</p>}
+                {currentGame.last_message && <p className="uno-last-message">{currentGame.last_message}</p>}
+              </section>
             </>
           ) : (
             <div className="uno-phase-card">
