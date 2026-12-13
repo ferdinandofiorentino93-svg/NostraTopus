@@ -1638,10 +1638,92 @@ function App() {
 
         {!loading && tab === "home" && (
           <>
-            <section className="dashboard-section">
-              <div className="section-title-row">
+            <section className="home-hub dashboard-section" aria-label="Collegamenti rapidi alle sezioni">
+              <div className="home-hub-heading">
                 <div>
-                  <p className="section-kicker">LA PROSSIMA MOSSA</p>
+                  <p className="section-kicker">IL TUO CIRCOLO</p>
+                  <h2>Dove vuoi andare?</h2>
+                  <p>Apri direttamente una sezione di NostraTopus.</p>
+                </div>
+                <div className="home-hub-counter">
+                  <strong>{unansweredQuestions.length}</strong>
+                  <small>pronostici aperti</small>
+                </div>
+              </div>
+
+              <div className="home-hub-group">
+                <div className="home-hub-group-heading"><h3>Gioca</h3><span>4 sezioni</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => setTab("bets")}>
+                    <span className="home-hub-icon">♙</span><span className="home-hub-copy"><strong>Scommesse</strong><small>Pronostici e puntate</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("challenges")}>
+                    <span className="home-hub-icon">⚔</span><span className="home-hub-copy"><strong>La Sfida</strong><small>Giochi e duelli</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("wheel")}>
+                    <span className="home-hub-icon">◉</span><span className="home-hub-copy"><strong>La Ruota</strong><small>Gira e conquista premi</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("bingo")}>
+                    <span className="home-hub-icon">🎱</span><span className="home-hub-copy"><strong>Bingo</strong><small>Partecipa alle estrazioni</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="home-hub-group">
+                <div className="home-hub-group-heading"><h3>Colleziona e condividi</h3><span>3 sezioni</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => setTab("cards")}>
+                    <span className="home-hub-icon">▣</span><span className="home-hub-copy"><strong>Carte collezionabili</strong><small>Esplora le carte NostraTopus</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("collection")}>
+                    <span className="home-hub-icon">▤</span><span className="home-hub-copy"><strong>Catalogo personale</strong><small>La tua raccolta</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("bacheca")}>
+                    <span className="home-hub-icon">⚖</span><span className="home-hub-copy"><strong>Bacheca</strong><small>Scambi e comunicazioni</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="home-hub-group">
+                <div className="home-hub-group-heading"><h3>Strumenti e risultati</h3><span>4 sezioni</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => { setTab("store"); refreshAbilityStore(); }}>
+                    <span className="home-hub-icon">✦</span><span className="home-hub-copy"><strong>Strumentopoli</strong><small>Negozio delle abilità</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("lab")}>
+                    <span className="home-hub-icon">⚗</span><span className="home-hub-copy"><strong>Laboratorio</strong><small>Le tue abilità</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("ranking")}>
+                    <span className="home-hub-icon">♛</span><span className="home-hub-copy"><strong>Classifica</strong><small>Posizioni e punteggi</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("archive")}>
+                    <span className="home-hub-icon">▧</span><span className="home-hub-copy"><strong>Archivio</strong><small>Previsioni concluse</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              {profile?.role === "admin" && (
+                <div className="home-hub-group home-hub-admin">
+                  <div className="home-hub-group-heading"><h3>Amministrazione</h3><span>Riservato</span></div>
+                  <div className="home-hub-grid">
+                    <button type="button" className="home-hub-card" onClick={() => setTab("admin")}>
+                      <span className="home-hub-icon">⚙</span><span className="home-hub-copy"><strong>Pannello Admin</strong><small>Gestione di NostraTopus</small></span><span className="home-hub-arrow">↗</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <div className="home-activity-heading">
+              <div><p className="section-kicker">PANORAMICA</p><h2>La tua attività</h2></div>
+              <span>Dettagli e andamento</span>
+            </div>
+
+          <>
+            <details className="dashboard-section home-fold home-predictions-fold">
+              <summary className="section-title-row home-fold-summary">
+                <div>
+                  <p className="section-kicker">PRONTI DA GIOCARE</p>
                   <h2>Da pronosticare <span className="section-count">{unansweredQuestions.length}</span></h2>
                   <p className="section-hint">Le sfide ancora aperte aspettano il tuo intuito.</p>
                 </div>
@@ -1706,7 +1788,7 @@ function App() {
                   <p>Quando arriveranno nuove sfide, le troverai qui.</p>
                 </div>
               )}
-            </section>
+            </details>
 
             <details className="dashboard-section answered-section home-fold">
               <summary className="section-title-row home-fold-summary">
