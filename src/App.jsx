@@ -125,6 +125,10 @@ function App() {
   const [drafts, setDrafts] = useState({});
   const [authMode, setAuthMode] = useState("login");
   const [auth, setAuth] = useState({ username: "", email: "", password: "" });
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
+  const [passwordRecoveryComplete, setPasswordRecoveryComplete] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState("");
   const [questionForm, setQuestionForm] = useState(emptyQuestion);
   const [bonusForm, setBonusForm] = useState({ user_id: "", points: 1, note: "" });
   const [bettingQuestions, setBettingQuestions] = useState([]);
@@ -207,7 +211,14 @@ function App() {
       return;
     }
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setPasswordRecoveryMode(true);
+        setPasswordRecoveryComplete(false);
+        setRecoveryPassword("");
+        setRecoveryPasswordConfirm("");
+        setNotice("");
+      }
       setSession(nextSession);
     });
     return () => data.subscription.unsubscribe();
@@ -493,7 +504,14 @@ function App() {
     setBusy(true);
     setNotice("");
     try {
-      if (authMode === "signup") {
+      if (authMode === "recover") {
+        const redirectTo = window.location.origin + window.location.pathname;
+        const { error } = await supabase.auth.resetPasswordForEmail(auth.email.trim(), {
+          redirectTo
+        });
+        if (error) throw error;
+        setNotice("Se l'indirizzo è associato a un account NostraTopus, riceverai un'email con il link per reimpostare la password. Controlla anche la cartella spam.");
+      } else if (authMode === "signup") {
         const { error } = await supabase.auth.signUp({
           email: auth.email,
           password: auth.password,
@@ -513,7 +531,37 @@ function App() {
         if (error) throw error;
       }
     } catch (error) {
-      setNotice(error.message || "Accesso non riuscito.");
+      setNotice(error.message || (authMode === "recover"
+        ? "Non è stato possibile inviare l'email di recupero."
+        : "Accesso non riuscito."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePasswordRecovery(event) {
+    event.preventDefault();
+    setNotice("");
+
+    if (recoveryPassword.length < 6) {
+      setNotice("La nuova password deve contenere almeno 6 caratteri.");
+      return;
+    }
+    if (recoveryPassword !== recoveryPasswordConfirm) {
+      setNotice("Le due password non coincidono.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+      if (error) throw error;
+      setRecoveryPassword("");
+      setRecoveryPasswordConfirm("");
+      setPasswordRecoveryComplete(true);
+      setNotice("");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile aggiornare la password. Richiedi un nuovo link di recupero.");
     } finally {
       setBusy(false);
     }
@@ -1150,6 +1198,61 @@ function App() {
     return <SetupScreen />;
   }
 
+  if (passwordRecoveryMode) {
+    return (
+      <main className="auth-page">
+        <div className="auth-card">
+          <div className="brand-mark auth-sigil"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></div>
+          <p className="eyebrow">RECUPERO ACCOUNT</p>
+          <h1>{passwordRecoveryComplete ? "Password aggiornata" : "Crea una nuova password"}</h1>
+          <p className="muted">
+            {passwordRecoveryComplete
+              ? "La password del tuo account NostraTopus è stata modificata correttamente."
+              : "Scegli una nuova password per tornare a giocare su NostraTopus."}
+          </p>
+          {passwordRecoveryComplete ? (
+            <button type="button" className="primary full" onClick={() => {
+              setPasswordRecoveryMode(false);
+              setPasswordRecoveryComplete(false);
+              setNotice("");
+            }}>
+              Continua su NostraTopus
+            </button>
+          ) : (
+            <form onSubmit={handlePasswordRecovery} className="stack">
+              <label>Nuova password
+                <input
+                  required
+                  type="password"
+                  minLength="6"
+                  autoComplete="new-password"
+                  value={recoveryPassword}
+                  onChange={(e) => setRecoveryPassword(e.target.value)}
+                  placeholder="Almeno 6 caratteri"
+                />
+              </label>
+              <label>Conferma nuova password
+                <input
+                  required
+                  type="password"
+                  minLength="6"
+                  autoComplete="new-password"
+                  value={recoveryPasswordConfirm}
+                  onChange={(e) => setRecoveryPasswordConfirm(e.target.value)}
+                  placeholder="Ripeti la nuova password"
+                />
+              </label>
+              <button className="primary full" disabled={busy}>
+                {busy ? "Aggiornamento..." : "Salva nuova password"}
+              </button>
+            </form>
+          )}
+          {notice && <p className="notice" role="alert">{notice}</p>}
+        </div>
+      </main>
+    );
+  }
+
   if (!session) {
     return (
       <main className="auth-page">
@@ -1159,9 +1262,12 @@ function App() {
           <h1>NostraTopus</h1>
           <p className="muted">Misura la tua aura, sfida i topoloni. Le stelle sono il campo da gioco.</p>
           <div className="auth-tabs">
-            <button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>Accedi</button>
-            <button className={authMode === "signup" ? "active" : ""} onClick={() => setAuthMode("signup")}>Registrati</button>
+            <button className={authMode === "login" || authMode === "recover" ? "active" : ""} type="button" onClick={() => { setAuthMode("login"); setNotice(""); }}>Accedi</button>
+            <button className={authMode === "signup" ? "active" : ""} type="button" onClick={() => { setAuthMode("signup"); setNotice(""); }}>Registrati</button>
           </div>
+          {authMode === "recover" && (
+            <p className="auth-recovery-help">Inserisci l'indirizzo email usato per registrarti. Ti invieremo un link per creare una nuova password.</p>
+          )}
           <form onSubmit={handleAuth} className="stack">
             {authMode === "signup" && (
               <label>Nome visualizzato
@@ -1169,14 +1275,28 @@ function App() {
               </label>
             )}
             <label>Email
-              <input required type="email" value={auth.email} onChange={(e) => setAuth({ ...auth, email: e.target.value })} placeholder="nome@email.com" />
+              <input required type="email" autoComplete="email" value={auth.email} onChange={(e) => setAuth({ ...auth, email: e.target.value })} placeholder="nome@email.com" />
             </label>
-            <label>Password
-              <input required type="password" minLength="6" value={auth.password} onChange={(e) => setAuth({ ...auth, password: e.target.value })} placeholder="Almeno 6 caratteri" />
-            </label>
-            <button className="primary full" disabled={busy}>{busy ? "Attendi..." : authMode === "login" ? "Entra nel gioco" : "Crea account"}</button>
+            {authMode !== "recover" && (
+              <label>Password
+                <input required type="password" minLength="6" autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={auth.password} onChange={(e) => setAuth({ ...auth, password: e.target.value })} placeholder="Almeno 6 caratteri" />
+              </label>
+            )}
+            <button className="primary full" disabled={busy}>
+              {busy ? "Attendi..." : authMode === "recover" ? "Invia link di recupero" : authMode === "login" ? "Entra nel gioco" : "Crea account"}
+            </button>
           </form>
-          {notice && <p className="notice">{notice}</p>}
+          {authMode === "login" && (
+            <button type="button" className="auth-link" disabled={busy} onClick={() => { setAuthMode("recover"); setNotice(""); }}>
+              Password dimenticata?
+            </button>
+          )}
+          {authMode === "recover" && (
+            <button type="button" className="auth-link" disabled={busy} onClick={() => { setAuthMode("login"); setNotice(""); }}>
+              Torna all'accesso
+            </button>
+          )}
+          {notice && <p className="notice" role="status">{notice}</p>}
         </div>
       </main>
     );
