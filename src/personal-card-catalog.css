@@ -123,3 +123,358 @@
  .personal-card-viewer-hint{text-align:left}
 }
 @media(prefers-reduced-motion:reduce){.personal-card-viewer-nav{transition:none}}
+
+/* Personal catalogue: put the artwork first, keep album data secondary. */
+.personal-card-catalog {
+  display: grid;
+  gap: 17px;
+  margin-top: 20px;
+}
+.personal-card-catalog-heading {
+  align-items: center;
+  margin-bottom: 0;
+  padding: 0 2px 14px;
+  border-bottom: 1px solid rgba(211, 183, 132, .2);
+}
+.personal-card-catalog-heading .section-kicker {
+  color: #c9ab7d;
+  letter-spacing: .17em;
+}
+.personal-card-catalog-heading h2 {
+  color: #f0e5d6;
+  font: 600 clamp(1.55rem, 3.2vw, 2rem)/1.12 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
+}
+.personal-card-catalog-heading .section-hint {
+  max-width: 550px;
+  color: #b6a9bc;
+  font-size: .75rem;
+  line-height: 1.45;
+}
+.personal-catalog-refresh {
+  min-height: 36px;
+  padding: 0 13px;
+  border-color: rgba(209, 178, 126, .28);
+  border-radius: 9px;
+  background: linear-gradient(145deg, rgba(91, 61, 83, .55), rgba(38, 27, 44, .9));
+  color: #ead9bd;
+  font-size: .66rem;
+  letter-spacing: .015em;
+  transition: border-color .16s ease, background .16s ease;
+}
+.personal-catalog-refresh:hover:not(:disabled) {
+  border-color: rgba(229, 197, 145, .55);
+  background: rgba(104, 70, 91, .55);
+}
+.personal-catalog-progress {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 13px 15px 11px;
+  border: 1px solid rgba(205, 174, 122, .22);
+  border-radius: 12px;
+  background:
+    linear-gradient(115deg, rgba(74, 46, 69, .42), rgba(30, 23, 39, .87)),
+    #201827;
+  box-shadow: inset 0 1px rgba(255,255,255,.025);
+}
+.personal-catalog-progress-copy {
+  align-items: center;
+  margin: 0;
+}
+.personal-catalog-progress-copy > div {
+  display: grid;
+  gap: 3px;
+}
+.personal-catalog-progress-copy > div small {
+  color: #b9a2ad;
+  font-size: .53rem;
+  font-weight: 850;
+  letter-spacing: .15em;
+}
+.personal-catalog-progress-copy > div strong {
+  color: #f0dfc3;
+  font: 600 1.18rem/1.1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+}
+.personal-catalog-progress-copy > div strong em {
+  color: #b5a8b8;
+  font-size: .78rem;
+  font-style: normal;
+}
+.personal-catalog-progress-copy > span {
+  color: #e4c78e;
+  font-size: .8rem;
+  font-weight: 900;
+}
+.personal-catalog-progress-track {
+  height: 6px;
+  background: rgba(224, 214, 231, .12);
+}
+.personal-catalog-progress-track > span {
+  background: linear-gradient(90deg, #8b699c 0%, #bd966c 62%, #ead29a 100%);
+  box-shadow: 0 0 13px rgba(211, 177, 115, .24);
+}
+.personal-catalog-quick-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 21px;
+}
+.personal-catalog-quick-stats > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.personal-catalog-quick-stats strong {
+  color: #e4d1ac;
+  font: 700 .83rem/1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+}
+.personal-catalog-quick-stats small {
+  color: #a99caf;
+  font-size: .59rem;
+}
+.personal-catalog-protection-note {
+  margin: 0;
+  color: #95899d;
+  font-size: .55rem;
+  line-height: 1.35;
+}
+.personal-catalog-gallery-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 1px;
+}
+.personal-catalog-gallery-heading .section-kicker {
+  margin-bottom: 4px;
+  color: #c3a477;
+  font-size: .55rem;
+  letter-spacing: .16em;
+}
+.personal-catalog-gallery-heading h3 {
+  margin: 0;
+  color: #f0e5d6;
+  font: 600 1.3rem/1.1 Georgia, "Times New Roman", serif;
+}
+.personal-catalog-gallery-heading > span {
+  color: #aa9cad;
+  font-size: .64rem;
+  font-variant-numeric: tabular-nums;
+}
+.personal-catalog-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 0 2px;
+  scrollbar-width: none;
+}
+.personal-catalog-filters::-webkit-scrollbar { display: none; }
+.personal-catalog-filters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(205, 174, 122, .17);
+  border-radius: 8px;
+  background: rgba(38, 27, 45, .72);
+  color: #bcaec0;
+  font-size: .65rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .16s ease, color .16s ease, background .16s ease;
+}
+.personal-catalog-filters button span {
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: rgba(255,255,255,.07);
+  color: inherit;
+  font-size: .55rem;
+  font-variant-numeric: tabular-nums;
+}
+.personal-catalog-filters button.active {
+  border-color: rgba(222, 190, 137, .52);
+  background: linear-gradient(145deg, rgba(112, 76, 101, .62), rgba(57, 39, 61, .85));
+  color: #f2dfbd;
+  box-shadow: inset 0 1px rgba(255,255,255,.05), 0 3px 12px rgba(0,0,0,.12);
+}
+.personal-catalog-filters button:focus-visible {
+  outline: 2px solid #d5b77f;
+  outline-offset: 2px;
+}
+.personal-catalog-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
+  gap: 13px;
+}
+.personal-catalog-card-slot {
+  border-color: rgba(204, 177, 133, .2);
+  border-radius: 11px;
+  background: linear-gradient(155deg, rgba(47, 32, 54, .98), rgba(20, 17, 30, .99));
+  box-shadow: 0 9px 23px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.025);
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.personal-catalog-card-slot.owned {
+  border-color: rgba(220, 190, 132, .48);
+  box-shadow: 0 0 0 1px rgba(220,190,132,.07), 0 12px 26px rgba(0,0,0,.23);
+}
+.personal-catalog-card-slot.owned:hover {
+  border-color: rgba(239, 211, 157, .76);
+  box-shadow: 0 0 0 1px rgba(220,190,132,.16), 0 16px 31px rgba(0,0,0,.29), 0 0 19px rgba(211,177,115,.09);
+}
+.personal-catalog-art {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(116, 79, 120, .25), transparent 66%),
+    #100c19;
+}
+.personal-catalog-art img {
+  object-fit: cover;
+  transition: transform .28s ease;
+}
+.personal-catalog-card-slot.owned:hover .personal-catalog-art img {
+  transform: scale(1.025);
+}
+.personal-catalog-card-slot.missing .personal-catalog-art,
+.personal-catalog-card-slot.upcoming .personal-catalog-art {
+  background: radial-gradient(ellipse at 50% 40%, rgba(97, 72, 117, .16), transparent 65%), #15101f;
+}
+.personal-catalog-empty-art {
+  border: 1px dashed rgba(190, 164, 207, .19);
+  color: rgba(193, 169, 205, .42);
+}
+.personal-catalog-card-info {
+  gap: 5px;
+  min-height: 78px;
+  padding: 9px 9px 8px;
+  background: linear-gradient(180deg, rgba(54, 35, 57, .22), rgba(17, 14, 25, .08));
+}
+.personal-catalog-card-info > strong {
+  color: #f0e8dc;
+  font-size: .72rem;
+  line-height: 1.25;
+}
+.personal-catalog-rarity {
+  font-size: .55rem;
+  letter-spacing: .045em;
+}
+.personal-catalog-state {
+  color: #a99aab;
+  font-size: .53rem;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.personal-catalog-state.state-owned { color: #e3c58a; }
+.personal-catalog-state.state-missing { color: #c4a8d7; }
+.personal-catalog-copy-count {
+  position: absolute;
+  z-index: 4;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid rgba(242, 219, 170, .52);
+  border-radius: 7px;
+  background: rgba(10, 8, 17, .84);
+  color: #f0d7a1;
+  font-size: .64rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(7px);
+}
+.personal-catalog-number {
+  top: 7px;
+  left: 7px;
+  min-width: 29px;
+  height: 23px;
+  border-color: rgba(242, 219, 170, .48);
+  border-radius: 7px;
+  background: rgba(10, 8, 17, .84);
+  font-size: .64rem;
+  backdrop-filter: blur(7px);
+}
+.personal-catalog-specials,
+.personal-catalog-burn {
+  margin-top: 8px;
+  padding: 16px;
+  border-color: rgba(205, 174, 122, .2);
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(42, 27, 48, .82), rgba(20, 16, 29, .92));
+}
+.personal-catalog-specials h3,
+.personal-catalog-burn h3 {
+  margin-top: 3px;
+  color: #f0e3d3;
+  font: 600 1.2rem/1.2 Georgia, "Times New Roman", serif;
+}
+.personal-catalog-special-art {
+  border-radius: 8px;
+  background: rgba(12, 9, 20, .8);
+}
+@media (max-width: 1050px) {
+  .personal-catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+}
+@media (max-width: 600px) {
+  .personal-card-catalog { gap: 13px; margin-top: 14px; }
+  .personal-card-catalog-heading {
+    align-items: flex-start;
+    flex-direction: row;
+    gap: 10px;
+    padding-bottom: 11px;
+  }
+  .personal-card-catalog-heading h2 { font-size: 1.48rem; }
+  .personal-card-catalog-heading .section-hint {
+    max-width: 255px;
+    font-size: .65rem;
+    line-height: 1.4;
+  }
+  .personal-catalog-refresh {
+    min-height: 33px;
+    padding: 0 9px;
+    font-size: .58rem;
+  }
+  .personal-catalog-progress { gap: 8px; padding: 11px 12px 10px; }
+  .personal-catalog-progress-copy > div strong { font-size: 1.05rem; }
+  .personal-catalog-quick-stats { gap: 7px 14px; }
+  .personal-catalog-quick-stats small { font-size: .54rem; }
+  .personal-catalog-protection-note { font-size: .51rem; }
+  .personal-catalog-gallery-heading h3 { font-size: 1.15rem; }
+  .personal-catalog-filters button { min-height: 32px; padding: 0 10px; font-size: .61rem; }
+  .personal-catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .personal-catalog-card-info { min-height: 73px; padding: 8px 7px; }
+  .personal-catalog-card-info > strong { font-size: .66rem; }
+  .personal-catalog-rarity { font-size: .51rem; }
+  .personal-catalog-state { font-size: .48rem; }
+  .personal-catalog-copy-count { top: 6px; right: 6px; min-width: 23px; height: 20px; font-size: .58rem; }
+  .personal-catalog-number { top: 6px; left: 6px; min-width: 25px; height: 21px; font-size: .58rem; }
+  .personal-catalog-specials,
+  .personal-catalog-burn { padding: 12px; }
+}
+@media (max-width: 370px) {
+  .personal-card-catalog-heading .section-hint { display: none; }
+  .personal-catalog-refresh { padding: 0 8px; }
+  .personal-catalog-grid { gap: 7px; }
+  .personal-catalog-card-info { min-height: 68px; }
+  .personal-catalog-card-info > strong { font-size: .61rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .personal-catalog-card-slot,
+  .personal-catalog-art img { transition: none; }
+  .personal-catalog-card-slot:hover { transform: none; }
+}
+
