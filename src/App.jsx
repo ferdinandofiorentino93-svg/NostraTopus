@@ -2170,6 +2170,7 @@ function App() {
                   <small>LA TUA INATTIVITÀ</small>
                   <strong>{Number(abilityEconomy?.inactivity_days || 0)} giorni</strong>
                   <span>Prossimo calo tra {Number(abilityEconomy?.days_until_next_decay || 0)} giorni</span>
+                  <span>Gradini già rimossi: {Number(abilityEconomy?.persisted_inflation_decay_steps || 0)}</span>
                 </div>
               </div>
               <p>
@@ -2177,7 +2178,7 @@ function App() {
                 Quella personale cresce dell’{Number(abilityEconomy?.personal_inflation_rate_per_step_percent || 1).toLocaleString("it-IT")}% ogni {Number(abilityEconomy?.personal_inflation_step_aura || 100).toLocaleString("it-IT")} Aura guadagnate da te.
               </p>
               <p>
-                Se non guadagni e non spendi Aura per {Number(abilityEconomy?.inflation_decay_days || 7)} giorni consecutivi, viene tolto un gradino a entrambe le componenti del tuo prezzo. Il calo si ripete ogni {Number(abilityEconomy?.inflation_decay_days || 7)} giorni di inattività, fino al ritorno al prezzo base. Qualsiasi movimento del tuo portafoglio fa ripartire il conteggio.
+                Per ogni periodo completo di {Number(abilityEconomy?.inflation_decay_days || 7)} giorni consecutivi senza guadagni né spese, viene rimosso un gradino da entrambe le componenti. I gradini già rimossi restano acquisiti anche quando torni attivo: un nuovo incasso o una spesa riavvia soltanto il timer della decrescita.
               </p>
               <small>
                 Prossimo aumento comunitario: tra {Number(abilityEconomy?.aura_to_next_inflation || 0).toLocaleString("it-IT")} Aura generate.
