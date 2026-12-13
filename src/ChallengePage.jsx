@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import TokyoMode from "./TokyoMode.jsx";
 import UnoMode from "./UnoMode.jsx";
+import RiskMode from "./RiskMode.jsx";
 import "./challenge.css";
 
 const formatScore = (value) => (Number(value) > 0 ? "+" : "") + Number(value || 0);
@@ -32,7 +33,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
   const [players, setPlayers] = useState([]);
   const [selectedTopic, setSelectedTopic] = useState("");
   const [selectedOpponent, setSelectedOpponent] = useState("");
-  const [mode, setMode] = useState(initialRoomId ? "tokyo" : (["tokyo", "uno"].includes(initialMode) ? initialMode : "solo"));
+  const [mode, setMode] = useState(initialRoomId ? "tokyo" : (["tokyo", "uno", "risk"].includes(initialMode) ? initialMode : "solo"));
   const [game, setGame] = useState(null);
   const [timeLeft, setTimeLeft] = useState(90);
   const [feedback, setFeedback] = useState(null);
@@ -52,7 +53,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
 
   useEffect(() => {
     if (initialRoomId) setMode("tokyo");
-    else if (["tokyo", "uno"].includes(initialMode)) setMode(initialMode);
+    else if (["tokyo", "uno", "risk"].includes(initialMode)) setMode(initialMode);
   }, [initialMode, initialRoomId]);
 
   useEffect(() => {
@@ -347,11 +348,11 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
     <section className="dashboard-section challenge-page">
       <div className="challenge-hero">
         <div>
-          <p className="section-kicker">{mode === "tokyo" ? "NUOVA MODALITÀ · DADI E BLUFF" : mode === "uno" ? "NUOVA MODALITÀ · CARTE E STRATEGIA" : "NUOVA MODALITÀ · 90 SECONDI"}</p>
-          <h2>{mode === "tokyo" ? "La Sfida · Tokyo" : mode === "uno" ? "La Sfida · UNO" : "La Sfida"}</h2>
-          <p>{mode === "tokyo" ? "Inganna gli avversari, smaschera i bluff e resta l'ultimo Topolone in gara." : mode === "uno" ? "Gioca le tue carte, cambia il colore e libera la mano prima degli avversari." : "Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca."}</p>
+          <p className="section-kicker">{mode === "tokyo" ? "NUOVA MODALITÀ · DADI E BLUFF" : mode === "uno" ? "NUOVA MODALITÀ · CARTE E STRATEGIA" : mode === "risk" ? "NUOVA MODALITÀ · CONQUISTA TERRITORIALE" : "NUOVA MODALITÀ · 90 SECONDI"}</p>
+          <h2>{mode === "tokyo" ? "La Sfida · Tokyo" : mode === "uno" ? "La Sfida · UNO" : mode === "risk" ? "La Sfida · Risiko" : "La Sfida"}</h2>
+          <p>{mode === "tokyo" ? "Inganna gli avversari, smaschera i bluff e resta l'ultimo Topolone in gara." : mode === "uno" ? "Gioca le tue carte, cambia il colore e libera la mano prima degli avversari." : mode === "risk" ? "Conquista territori, rinforza le frontiere e affronta gli altri Topoloni a colpi di dadi." : "Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca."}</p>
         </div>
-        <div className="challenge-hero-stamp"><strong>{mode === "tokyo" ? "21" : mode === "uno" ? "UNO" : "90"}</strong><small>{mode === "tokyo" ? "TOKYO" : mode === "uno" ? "CARTE" : "SECONDI"}</small></div>
+        <div className="challenge-hero-stamp"><strong>{mode === "tokyo" ? "21" : mode === "uno" ? "UNO" : mode === "risk" ? "24" : "90"}</strong><small>{mode === "tokyo" ? "TOKYO" : mode === "uno" ? "CARTE" : mode === "risk" ? "TERRITORI" : "SECONDI"}</small></div>
       </div>
 
       {notice && <div className="challenge-notice" role="status">{notice}</div>}
@@ -361,7 +362,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
         <>
           {!game && (
             <>
-              {mode !== "tokyo" && mode !== "uno" && <div className="challenge-rules">
+              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && <div className="challenge-rules">
                 <div><strong>+2</strong><span>Risposta corretta nelle prove standard</span></div>
                 <div><strong>−1</strong><span>Risposta errata nelle prove standard</span></div>
                 <div><strong>30 pt</strong><span>Una sola sfida premiata al giorno tra gli stessi Topoloni</span></div>
@@ -393,8 +394,14 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                   <span>Gioca con gli altri Topoloni a un tavolo da 2 a 10 persone oppure affronta tre avversari controllati dal computer. Puntate in Aura e piatto al vincitore.</span>
                   <small>{mode === "uno" ? "Modalità selezionata" : "Seleziona modalità"}</small>
                 </button>
+                <button type="button" className={mode === "risk" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("risk")}>
+                  <span className="challenge-mode-icon">⚔️</span>
+                  <strong>Risiko</strong>
+                  <span>Conquista 24 territori in quattro regioni: rinforzi, attacchi con dadi e fortificazione. Da 2 a 6 giocatori o contro tre CPU, con puntate in Aura.</span>
+                  <small>{mode === "risk" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                </button>
               </div>
-              {mode !== "tokyo" && mode !== "uno" && <p className="challenge-topic-description">
+              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && <p className="challenge-topic-description">
                 Prove personali di oggi: <strong>{soloRunsToday}/{soloRunsLimit}</strong>
                 {soloRunsRemaining > 0 ? ` · Te ne restano ${soloRunsRemaining}.` : " · Hai raggiunto il limite giornaliero."}
               </p>}
@@ -403,6 +410,8 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                 <TokyoMode session={session} onWalletUpdate={onWalletUpdate} targetGameId={initialRoomId} onInviteHandled={onTokyoInviteHandled} />
               ) : mode === "uno" ? (
                 <UnoMode session={session} onWalletUpdate={onWalletUpdate} />
+              ) : mode === "risk" ? (
+                <RiskMode session={session} onWalletUpdate={onWalletUpdate} />
               ) : (
               <div className="challenge-start-panel">
                 <div>
@@ -574,7 +583,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
             </div>
           )}
 
-          {!game && mode !== "tokyo" && mode !== "uno" && incomingCount > 0 && (
+          {!game && mode !== "tokyo" && mode !== "uno" && mode !== "risk" && incomingCount > 0 && (
             <section className="challenge-duel-section">
               <div className="section-title-row">
                 <div><p className="section-kicker">INVITI RICEVUTI</p><h3>Ti hanno sfidato</h3></div>
