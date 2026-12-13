@@ -121,17 +121,24 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
 
   useEffect(() => {
     const nextRoundId = currentRound?.id || null;
-    if (activeRoundIdRef.current !== nextRoundId) {
+    const roundChanged = activeRoundIdRef.current !== nextRoundId;
+    const ownedNumbers = new Set(
+      (currentRound?.my_available_numbers || []).map(Number)
+    );
+
+    if (roundChanged) {
       activeRoundIdRef.current = nextRoundId;
-      const ownedNumbers = new Set(
-        (currentRound?.my_available_numbers || []).map(Number)
-      );
       setSelectedNumbers(
         Array.isArray(myEntry?.selected_numbers)
           ? myEntry.selected_numbers.map(Number).filter((number) => ownedNumbers.has(number))
           : []
       );
+      return;
     }
+
+    setSelectedNumbers((current) =>
+      current.filter((number) => ownedNumbers.has(Number(number)))
+    );
   }, [currentRound?.id, myEntry?.id, myAvailableNumbersKey]);
 
   function toggleNumber(number) {
