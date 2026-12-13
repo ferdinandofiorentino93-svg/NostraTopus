@@ -97,3 +97,10 @@
   .risk-territory { min-height: 72px; padding: 8px 6px; }
   .risk-territory strong { font-size: .61rem; }
 }
+/* Denser spacing when Risiko is opened from La Sfida. */
+.risk-shell { gap: 10px; }
+.risk-create-panel,.risk-open-section,.risk-game-panel { gap: 10px; padding: 14px; }
+.risk-phase-card { gap: 8px; padding: 13px; }
+.risk-wallet-strip { gap: 7px; }
+.risk-wallet-strip > div { padding: 9px 11px; }
+.risk-rules { padding: 10px 12px; }
