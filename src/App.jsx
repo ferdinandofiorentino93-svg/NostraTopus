@@ -2168,17 +2168,16 @@ function App() {
                 </div>
                 <div>
                   <small>LA TUA INATTIVITÀ</small>
-                  <strong>{Number(abilityEconomy?.inactivity_days || 0)} giorni</strong>
-                  <span>Prossimo calo tra {Number(abilityEconomy?.days_until_next_decay || 0)} giorni</span>
+                  <strong>{Number(abilityEconomy?.inactivity_hours || 0)}h {Number(abilityEconomy?.inactivity_minutes || 0)}m</strong>
+                  <span>Prossimo calo tra {Number(abilityEconomy?.hours_until_next_decay || 0)}h {Number(abilityEconomy?.minutes_until_next_decay || 0)}m</span>
                   <span>Gradini già rimossi: {Number(abilityEconomy?.persisted_inflation_decay_steps || 0)}</span>
                 </div>
               </div>
               <p>
-                La componente comunitaria cresce dell’{Number(abilityEconomy?.inflation_rate_per_step_percent || 1).toLocaleString("it-IT")}% ogni {Number(abilityEconomy?.inflation_step_aura || 250).toLocaleString("it-IT")} Aura generate da tutti.
-                Quella personale cresce dell’{Number(abilityEconomy?.personal_inflation_rate_per_step_percent || 1).toLocaleString("it-IT")}% ogni {Number(abilityEconomy?.personal_inflation_step_aura || 100).toLocaleString("it-IT")} Aura guadagnate da te.
+                La componente comunitaria cresce dell’{Number(abilityEconomy?.inflation_rate_per_step_percent || 1).toLocaleString("it-IT")}% al primo traguardo di {Number(abilityEconomy?.inflation_step_aura || 250).toLocaleString("it-IT")} Aura generate. Ogni gradino successivo richiede 250 Aura in più: 500, 750, 1.000 e così via. La componente personale segue la stessa progressione sui tuoi guadagni individuali.
               </p>
               <p>
-                Per ogni periodo completo di {Number(abilityEconomy?.inflation_decay_days || 7)} giorni consecutivi senza guadagni né spese, viene rimosso un gradino da entrambe le componenti. I gradini già rimossi restano acquisiti anche quando torni attivo: un nuovo incasso o una spesa riavvia soltanto il timer della decrescita.
+                Per ogni periodo completo di {Number(abilityEconomy?.inflation_decay_hours || 12)} ore consecutive senza guadagni né spese, viene rimosso un gradino da entrambe le componenti. Il timer è mostrato in ore e minuti. I gradini già rimossi restano acquisiti anche quando torni attivo: un nuovo incasso o una spesa riavvia soltanto il timer.
               </p>
               <small>
                 Prossimo aumento comunitario: tra {Number(abilityEconomy?.aura_to_next_inflation || 0).toLocaleString("it-IT")} Aura generate.
