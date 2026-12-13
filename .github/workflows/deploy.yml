@@ -53,31 +53,33 @@ jobs:
               owner,
               repo,
               environment: "github-pages",
-              per_page: 100
+              per_page: 20
             });
 
-            let released = 0;
-            for (const deployment of deployments) {
-              if (deployment.sha === currentSha) continue;
+            const previousDeployments = deployments.filter((deployment) => deployment.sha !== currentSha);
+            const recentStatuses = await Promise.all(previousDeployments.map(async (deployment) => {
               const { data: statuses } = await github.rest.repos.listDeploymentStatuses({
                 owner,
                 repo,
                 deployment_id: deployment.id,
                 per_page: 1
               });
-              const state = statuses[0]?.state;
-              if (state === "in_progress" || state === "queued" || state === "pending") {
-                await github.rest.repos.createDeploymentStatus({
-                  owner,
-                  repo,
-                  deployment_id: deployment.id,
-                  state: "inactive",
-                  description: "Released an abandoned Pages deployment before the new NostraTopus build."
-                });
-                released += 1;
-              }
-            }
-            core.info(`Released ${released} abandoned GitHub Pages deployment(s).`);
+              return { deployment, state: statuses[0]?.state };
+            }));
+
+            const abandoned = recentStatuses.filter(({ state }) =>
+              state === "in_progress" || state === "queued" || state === "pending"
+            );
+            await Promise.all(abandoned.map(({ deployment }) =>
+              github.rest.repos.createDeploymentStatus({
+                owner,
+                repo,
+                deployment_id: deployment.id,
+                state: "inactive",
+                description: "Released an abandoned Pages deployment before the new NostraTopus build."
+              })
+            ));
+            core.info(`Released ${abandoned.length} abandoned GitHub Pages deployment(s).`);
 
       - name: Deploy to GitHub Pages
         id: deployment
