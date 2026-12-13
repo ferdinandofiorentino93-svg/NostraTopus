@@ -191,7 +191,7 @@ function App() {
     const requestedMode = params.get("mode");
     const requestedRoom = params.get("room") || "";
     if (requestedRoom) setChallengeInitialMode("tokyo");
-    else if (requestedMode === "tokyo" || requestedMode === "uno") setChallengeInitialMode(requestedMode);
+    else if (["tokyo", "uno", "risk"].includes(requestedMode)) setChallengeInitialMode(requestedMode);
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedRoom)) {
       setTokyoTargetGameId(requestedRoom);
     }
@@ -199,7 +199,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261213-tokyo-room-deeplink", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-risk-mode", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -315,7 +315,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261213-tokyo-room-deeplink",
+          import.meta.env.BASE_URL + "sw.js?v=20261214-risk-mode",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
