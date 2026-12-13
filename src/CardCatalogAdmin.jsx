@@ -256,6 +256,15 @@ export default function CardCatalogAdmin() {
     const internalId = draft.internal_id.trim();
     const isIndegna = draft.rarity_key === "indegna";
     const isForbidden = draft.rarity_key === "forbidden";
+    // The database reserves one #91 Forbidden row in advance. When the form
+    // starts in "new card" mode, complete that row instead of inserting a duplicate.
+    const existingForbidden = isForbidden
+      ? cards.find((card) => card.rarity_key === "forbidden" || Number(card.public_number) === 91)
+      : null;
+    const cardIdToSave = draft.id || (isForbidden ? existingForbidden?.id || null : null);
+    const previousStoragePath = draft.id
+      ? draft.storage_path
+      : existingForbidden?.storage_path || "";
     const publicNumber = isIndegna ? null : Number(draft.public_number);
     if (!name) {
       setError("Inserisci il nome della carta.");
@@ -277,7 +286,7 @@ export default function CardCatalogAdmin() {
       setError("Seleziona una rarità valida.");
       return;
     }
-    if (!draft.id && !selectedFile) {
+    if (!draft.id && !selectedFile && !(isForbidden && existingForbidden?.storage_path)) {
       setError("Per registrare una nuova carta devi selezionare la sua immagine.");
       return;
     }
@@ -298,7 +307,7 @@ export default function CardCatalogAdmin() {
     setSuccess("");
     let uploadedPath = "";
     try {
-      let nextPath = draft.storage_path || null;
+      let nextPath = draft.storage_path || existingForbidden?.storage_path || null;
       if (selectedFile) {
         const contentType = imageContentType(selectedFile);
         const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
@@ -318,7 +327,7 @@ export default function CardCatalogAdmin() {
       }
 
       const { data: savedCardId, error: saveError } = await supabase.rpc("save_collectible_card", {
-        p_card_id: draft.id || null,
+        p_card_id: cardIdToSave,
         p_internal_id: internalId,
         p_name: name,
         p_public_number: publicNumber,
@@ -328,12 +337,14 @@ export default function CardCatalogAdmin() {
       if (saveError) throw saveError;
       if (!savedCardId) throw new Error("Il catalogo non ha restituito l'identificativo della carta.");
 
-      if (uploadedPath && draft.storage_path && draft.storage_path !== uploadedPath) {
-        await supabase.storage.from(BUCKET).remove([draft.storage_path]);
+      if (uploadedPath && previousStoragePath && previousStoragePath !== uploadedPath) {
+        await supabase.storage.from(BUCKET).remove([previousStoragePath]);
       }
 
       await loadCards();
-      setSuccess(draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo.");
+      setSuccess(isForbidden
+        ? "Carta Forbidden #91 caricata correttamente."
+        : draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo.");
       setDraft(EMPTY_DRAFT);
       setSelectedFile(null);
       setPreviewUrl("");
@@ -496,8 +507,11 @@ export default function CardCatalogAdmin() {
                 value={draft.rarity_key}
                 onChange={(event) => setDraft((current) => ({ ...current, rarity_key: event.target.value, public_number: event.target.value === "indegna" ? "" : event.target.value === "forbidden" ? "91" : current.rarity_key === "forbidden" ? "" : current.public_number }))}
               >
-                {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value} disabled={rarity.value === "forbidden" && !draft.id}>{rarity.label}</option>)}
+                {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value}>{rarity.label}</option>)}
               </select>
+              {draft.rarity_key === "forbidden" && (
+                <small>La posizione unica #91 è già riservata: il salvataggio completerà la carta Forbidden esistente, senza crearne una seconda.</small>
+              )}
             </label>
           </div>
 
