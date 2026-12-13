@@ -125,3 +125,11 @@
   .uno-actions button { flex: 1 1 100%; }
   .uno-hand-heading { align-items: flex-start; flex-direction: column; }
 }
+
+/* Denser spacing when UNO is opened from La Sfida. */
+.uno-shell { gap: 10px; }
+.uno-create-panel,.uno-open-section,.uno-game-panel { gap: 10px; padding: 14px; }
+.uno-phase-card { gap: 8px; padding: 13px; }
+.uno-wallet-strip { gap: 7px; }
+.uno-wallet-strip > div { padding: 9px 11px; }
+.uno-rules { padding: 10px 12px; }
