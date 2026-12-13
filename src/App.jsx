@@ -199,7 +199,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-compact-challenges", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-home-refined", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -315,7 +315,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261214-compact-challenges",
+          import.meta.env.BASE_URL + "sw.js?v=20261214-home-refined",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
@@ -1493,6 +1493,8 @@ function App() {
       </header>
 
       <main className="content dashboard-content" onClick={(event) => { if (!event.target.closest(".dashboard-tabs")) { event.currentTarget.querySelectorAll(".dashboard-tabs details.nav-group[open]").forEach((group) => group.removeAttribute("open")); } }}>
+        {tab !== "home" && (
+          <>
         <section className="dashboard-hero">
           <img className="hero-art" src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="" aria-hidden="true" />
           <div className="hero-glow hero-glow-one" />
@@ -1607,6 +1609,8 @@ function App() {
             </button>
           )}
         </nav>
+          </>
+        )}
 
         {notificationToast && (
           <div className="notice banner tokyo-notification-banner" role="status">
