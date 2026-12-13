@@ -2136,7 +2136,7 @@ function App() {
               <div>
                 <p className="section-kicker">IL MERCATO DEGLI ARCANI</p>
                 <h2>Strumentopoli da comprare</h2>
-                <p className="section-hint">Acquista strumenti speciali con la tua Aura spendibile. Il listino cresce automaticamente insieme all’Aura generata da tutta la community.</p>
+                <p className="section-hint">Acquista strumenti con la tua Aura. Il prezzo dipende dall’Aura generata dalla community e da quella che guadagni personalmente; se resti inattivo, l’inflazione si riduce gradualmente.</p>
               </div>
               <span className="section-symbol betting-symbol">⚒</span>
             </div>
