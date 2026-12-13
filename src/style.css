@@ -1839,6 +1839,42 @@ input:focus, textarea:focus, select:focus {
   font-size: .78rem;
   line-height: 1.55;
 }
+
+.ability-inflation-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ability-inflation-breakdown > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(214,184,117,.18);
+  border-radius: 10px;
+  background: rgba(15,14,27,.42);
+}
+.ability-inflation-breakdown small {
+  color: #a9a0b8;
+  font-size: .59rem;
+  font-weight: 850;
+  letter-spacing: .08em;
+}
+.ability-inflation-breakdown strong {
+  color: var(--nt-gold-bright);
+  font: 700 1.05rem Georgia,serif;
+}
+.ability-inflation-breakdown span {
+  color: #a9a0b8;
+  font-size: .66rem;
+  line-height: 1.35;
+}
+@media (max-width: 560px) {
+  .ability-inflation-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ability-inflation-breakdown > div:last-child { grid-column: 1 / -1; }
+}
+
 .ability-base-price {
   display: block;
   margin: -7px 0 12px;
