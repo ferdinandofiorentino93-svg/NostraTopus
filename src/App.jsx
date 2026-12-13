@@ -199,7 +199,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-catalog-gallery-v1", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-shared-nav-v1", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -315,7 +315,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261214-catalog-gallery-v1",
+          import.meta.env.BASE_URL + "sw.js?v=20261214-shared-nav-v1",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
@@ -1539,48 +1539,51 @@ function App() {
           </div>
         </section>
 
-        <nav className="tabs dashboard-tabs" aria-label="Navigazione principale">
+        <nav className="tabs dashboard-tabs home-nav-menu" aria-label="Navigazione principale">
           <button type="button" className={tab === "home" ? "selected" : ""} aria-current={tab === "home" ? "page" : undefined} onClick={() => setTab("home")}>
-            <span className="nav-icon" aria-hidden="true">⌂</span><span>Area</span>
+            <span className="nav-icon" aria-hidden="true">⌂</span><span className="nav-copy"><strong>Area</strong><small>Riepilogo del circolo</small></span>
           </button>
           <button type="button" className={tab === "bets" ? "selected" : ""} aria-current={tab === "bets" ? "page" : undefined} onClick={() => setTab("bets")}>
-            <span className="nav-icon" aria-hidden="true">♙</span><span>Scommesse</span>
+            <span className="nav-icon" aria-hidden="true">♙</span><span className="nav-copy"><strong>Scommesse</strong><small>Pronostici e puntate</small></span>
           </button>
           <button type="button" className={tab === "challenges" ? "selected" : ""} aria-current={tab === "challenges" ? "page" : undefined} onClick={() => setTab("challenges")}>
-            <span className="nav-icon" aria-hidden="true">⚔</span><span>Sfida</span>
+            <span className="nav-icon" aria-hidden="true">⚔</span><span className="nav-copy"><strong>Sfida</strong><small>Giochi e duelli</small></span>
           </button>
           <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={(event) => {
             setTab("wheel");
             event.currentTarget.closest(".dashboard-tabs")?.querySelectorAll("details.nav-group[open]").forEach((group) => group.removeAttribute("open"));
           }}>
-            <span className="nav-icon" aria-hidden="true">◉</span><span>Ruota</span>
+            <span className="nav-icon" aria-hidden="true">◉</span><span className="nav-copy"><strong>Ruota</strong><small>Gira e conquista premi</small></span>
           </button>
-
           <button type="button" className={tab === "bingo" ? "selected" : ""} aria-current={tab === "bingo" ? "page" : undefined} onClick={(event) => {
             setTab("bingo");
             event.currentTarget.closest(".dashboard-tabs")?.querySelectorAll("details.nav-group[open]").forEach((group) => group.removeAttribute("open"));
           }}>
-            <span className="nav-icon" aria-hidden="true">🎱</span><span>Bingo</span>
+            <span className="nav-icon" aria-hidden="true">🎱</span><span className="nav-copy"><strong>Bingo</strong><small>Estrazioni e premi</small></span>
           </button>
 
           <details className={tab === "cards" || tab === "collection" ? "nav-group has-active" : "nav-group"}>
-            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}><span className="nav-icon" aria-hidden="true">▣</span><span>Collezione</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
+              <span className="nav-icon" aria-hidden="true">▣</span><span className="nav-copy"><strong>Collezione</strong><small>Carte e album personale</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
+            </summary>
             <div className="nav-group-menu">
               <button type="button" className={tab === "cards" ? "selected" : ""} aria-current={tab === "cards" ? "page" : undefined} onClick={(event) => { setTab("cards"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Carte collezionabili</span><small>Before The K.O.</small>
+                <span>Carte collezionabili</span><small>Esplora le carte NostraTopus</small>
               </button>
               <button type="button" className={tab === "collection" ? "selected" : ""} aria-current={tab === "collection" ? "page" : undefined} onClick={(event) => { setTab("collection"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Catalogo personale</span><small>Le tue 91 posizioni</small>
+                <span>Catalogo personale</span><small>La tua raccolta</small>
               </button>
             </div>
           </details>
 
           <button type="button" className={tab === "bacheca" ? "selected" : ""} aria-current={tab === "bacheca" ? "page" : undefined} onClick={() => setTab("bacheca")}>
-            <span className="nav-icon" aria-hidden="true">⚖</span><span>Bacheca</span>
+            <span className="nav-icon" aria-hidden="true">⚖</span><span className="nav-copy"><strong>Bacheca</strong><small>Scambi e comunicazioni</small></span>
           </button>
 
           <details className={tab === "store" || tab === "lab" ? "nav-group has-active" : "nav-group"}>
-            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}><span className="nav-icon" aria-hidden="true">✦</span><span>Strumenti</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
+              <span className="nav-icon" aria-hidden="true">✦</span><span className="nav-copy"><strong>Strumenti</strong><small>Negozio e abilità</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
+            </summary>
             <div className="nav-group-menu">
               <button type="button" className={tab === "store" ? "selected" : ""} aria-current={tab === "store" ? "page" : undefined} onClick={(event) => { setTab("store"); refreshAbilityStore(); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
                 <span>Strumentopoli</span><small>Negozio e prezzi</small>
@@ -1592,7 +1595,9 @@ function App() {
           </details>
 
           <details className={tab === "ranking" || tab === "archive" ? "nav-group has-active" : "nav-group"}>
-            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}><span className="nav-icon" aria-hidden="true">⌁</span><span>Dati</span><span className="nav-caret" aria-hidden="true">⌄</span></summary>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
+              <span className="nav-icon" aria-hidden="true">⌁</span><span className="nav-copy"><strong>Dati</strong><small>Classifica e archivio</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
+            </summary>
             <div className="nav-group-menu">
               <button type="button" className={tab === "ranking" ? "selected" : ""} aria-current={tab === "ranking" ? "page" : undefined} onClick={(event) => { setTab("ranking"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
                 <span>Classifica</span><small>Posizioni e punteggi</small>
@@ -1605,7 +1610,7 @@ function App() {
 
           {profile?.role === "admin" && (
             <button type="button" className={tab === "admin" ? "selected admin-nav-button" : "admin-nav-button"} aria-current={tab === "admin" ? "page" : undefined} onClick={() => setTab("admin")}>
-              <span className="nav-icon" aria-hidden="true">⚙</span><span>Admin</span>
+              <span className="nav-icon" aria-hidden="true">⚙</span><span className="nav-copy"><strong>Admin</strong><small>Gestione di NostraTopus</small></span>
             </button>
           )}
         </nav>
