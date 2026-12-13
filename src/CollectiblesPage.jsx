@@ -11,7 +11,7 @@ const RARITIES = [
   { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
   { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
   { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
-  { id:"omega",name:"Omega",rate:0.25,color:"#f4dfa0",description:"Una carta rarissima: 0,25%, una possibilità su 400 per estrazione." },
+  { id:"omega",name:"Omega",rate:0.05,color:"#f4dfa0",description:"Una carta rarissima: 0,05%, una possibilità su 2.000 per estrazione." },
   { id:"forbidden",name:"Forbidden",rate:0.000005,color:"#f06bdc",description:"Una probabilità quasi impossibile: 0,000005%, circa una su 20 milioni per carta. Ne esiste un solo esemplare globale." }
 ];
 
@@ -1005,7 +1005,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          Ogni carta viene estratta indipendentemente: 77,249995% Non Dignitosa (include temporaneamente la quota Indegna), 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,25% Omega e 0,000005% Forbidden. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
+          Ogni carta viene estratta indipendentemente: 77,449995% Non Dignitosa (include temporaneamente la quota Indegna e la quota Omega ridotta), 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,05% Omega e 0,000005% Forbidden. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
           Esiste un solo esemplare globale: la prima estrazione ufficiale valida lo assegna a un giocatore e registra definitivamente il ritrovamento. Da quel momento la Forbidden viene esclusa da tutte le estrazioni successive. La quota Forbidden viene trasferita alla Non Dignitosa se la carta è già stata trovata o non ha ancora un'immagine caricata.
         </p>
       </section>
