@@ -7,7 +7,8 @@ const REWARD={"non-dignitosa":2,dignitosa:20,cmp:50,profetica:100};
 const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
 const img=(p)=>p&&supabase?supabase.storage.from(BUCKET).getPublicUrl(p).data.publicUrl:"";
 export default function PersonalCardCatalog({onWalletUpdate}){
- const[cards,setCards]=useState([]),[copies,setCopies]=useState([]),[qty,setQty]=useState({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[viewerIndex,setViewerIndex]=useState(null);\n const touchStartX=useRef(null);
+ const[cards,setCards]=useState([]),[copies,setCopies]=useState([]),[qty,setQty]=useState({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[viewerIndex,setViewerIndex]=useState(null);
+ const touchStartX=useRef(null);
  async function load(){if(!supabase){setError("Connessione al catalogo non disponibile.");setLoading(false);return;}setLoading(true);setError("");try{const[a,b]=await Promise.all([supabase.from("collectible_cards").select("id,name,public_number,rarity_key,storage_path").order("public_number"),supabase.from("user_collectible_cards").select("card_id,quantity")]);if(a.error)throw a.error;if(b.error)throw b.error;setCards(a.data||[]);setCopies(b.data||[]);}catch(e){setError(e.message||"Errore caricamento collezione.");}finally{setLoading(false);}}
  useEffect(()=>{load();},[]);
  const nums=useMemo(()=>numbered(cards),[cards]),owned=useMemo(()=>new Map((copies||[]).map(x=>[x.card_id,Number(x.quantity)||0])),[copies]),byNum=useMemo(()=>new Map(nums.map(c=>[Number(c.public_number),c])),[nums]);
