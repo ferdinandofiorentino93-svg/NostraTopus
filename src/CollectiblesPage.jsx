@@ -12,8 +12,8 @@ function hasCompleteCardSet(cards) {
 }
 
 const RARITIES = [
-  { id:"indegna",name:"Indegna",rate:47.499995,color:"#d18aa5",description:"La rarità più frequente, con il peso residuo del sistema." },
-  { id:"non-dignitosa",name:"Non Dignitosa",rate:29.75,color:"#a7adb9",description:"Una carta comune, ma meno frequente dell'Indegna." },
+  { id:"indegna",name:"Indegna",rate:0,color:"#d18aa5",description:"Temporaneamente sospesa: la sua quota è trasferita alla Non Dignitosa." },
+  { id:"non-dignitosa",name:"Non Dignitosa",rate:77.249995,color:"#a7adb9",description:"Rarità comune: include temporaneamente anche tutta la quota Indegna." },
   { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
   { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
   { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
@@ -175,7 +175,7 @@ const MARY_HOLMES_DIALOGUE = [
   "Ora che lo sai, che la tua caccia abbia inizio."
 ];
 
-export default function CollectiblesPage() {
+export default function CollectiblesPage({ onWalletUpdate }) {
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
   const maryHolmesImageUrl = import.meta.env.BASE_URL + "mary-holmes-intro.webp";
   const [packImageUrl, setPackImageUrl] = useState(fallbackPackImage);
@@ -189,7 +189,8 @@ export default function CollectiblesPage() {
   const [openingStage, setOpeningStage] = useState("sealed");
   const [showCardFullscreen, setShowCardFullscreen] = useState(false);
   const [packCollectionUnlocked, setPackCollectionUnlocked] = useState(false);
-  const [trialStatus, setTrialStatus] = useState(null);
+  const [packStatus, setPackStatus] = useState(null);
+  const [packReceipt, setPackReceipt] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [adminPreviewRarity, setAdminPreviewRarity] = useState("forbidden");
   const [adminForcedPreview, setAdminForcedPreview] = useState(false);
@@ -227,15 +228,15 @@ export default function CollectiblesPage() {
     }
   }
 
-  async function loadTrialStatus() {
+  async function loadPackStatus() {
     if (!supabase) return;
     try {
-      const { data, error } = await supabase.rpc("get_collectible_pack_test_status");
+      const { data, error } = await supabase.rpc("get_collectible_pack_status");
       if (error) throw error;
-      setTrialStatus(data);
+      setPackStatus(data);
     } catch (error) {
-      console.warn("Non è stato possibile leggere il limite delle sbustate di prova.", error.message);
-      setTrialStatus(null);
+      console.warn("Non è stato possibile leggere le bustine disponibili.", error.message);
+      setPackStatus(null);
     }
   }
 
@@ -255,7 +256,7 @@ export default function CollectiblesPage() {
   useEffect(() => {
     loadCatalog();
     loadPackImage();
-    loadTrialStatus();
+    loadPackStatus();
   }, []);
 
   useEffect(() => {
@@ -315,9 +316,16 @@ export default function CollectiblesPage() {
   }
 
   async function prepareOfficialPack() {
-    const { data: drawnCards, error: drawError } = await supabase.rpc("open_collectible_pack");
+    const { data: result, error: drawError } = await supabase.rpc("open_collectible_pack");
     if (drawError) throw drawError;
-    setPackCards(buildPackCards(drawnCards));
+    if (!Array.isArray(result?.cards)) {
+      throw new Error("Il database non ha restituito le cinque carte della bustina.");
+    }
+    setPackCards(buildPackCards(result.cards));
+    setPackReceipt(result);
+    setPackStatus(result);
+    setPackCollectionUnlocked(true);
+    onWalletUpdate?.();
     setRevealed(0);
     setOpeningStage("sealed");
     setShowOpening(true);
@@ -327,6 +335,7 @@ export default function CollectiblesPage() {
   async function startPackOpening() {
     if (cardsLoading) return;
     setOpeningError("");
+    setPackReceipt(null);
     setAdminForcedPreview(false);
     setAdminMaryIntroPreview(false);
     setAdminPreviewNotice("");
@@ -334,41 +343,22 @@ export default function CollectiblesPage() {
     try {
       const latestCards = await fetchCatalogCards();
       setCatalogCards(latestCards);
-      const isOfficialOpening = hasCompleteCardSet(latestCards);
-      setPackCollectionUnlocked(isOfficialOpening);
+      setPackCollectionUnlocked(true);
 
-      if (isOfficialOpening) {
-        // Claim the one-time story only for the first real opening by this account.
-        // Trial previews and local admin simulations never reach this RPC.
-        const { data: showMaryIntro, error: introError } = await supabase.rpc("claim_collectible_first_opening_intro");
-        if (introError) throw introError;
+      // Every first official opening gets the story, even while the 90-card
+      // standard catalogue is still being completed.
+      const { data: showMaryIntro, error: introError } = await supabase.rpc("claim_collectible_first_opening_intro");
+      if (introError) throw introError;
 
-        if (showMaryIntro) {
-          setMaryIntroIndex(0);
-          setOpeningStage("mary-intro");
-          setShowOpening(true);
-          requestPackFullscreen();
-          return;
-        }
-
-        await prepareOfficialPack();
+      if (showMaryIntro) {
+        setMaryIntroIndex(0);
+        setOpeningStage("mary-intro");
+        setShowOpening(true);
+        requestPackFullscreen();
         return;
       }
 
-      // Test previews remain unchanged: they never claim the intro and never assign cards.
-      const { data: previewResult, error: previewError } = await supabase.rpc("open_collectible_pack_preview");
-      if (previewError) throw previewError;
-      setTrialStatus({
-        is_admin: Boolean(previewResult?.is_admin),
-        limit: previewResult?.limit ?? 3,
-        used: previewResult?.used ?? 0,
-        remaining: previewResult?.is_admin ? null : (previewResult?.remaining ?? 0)
-      });
-      setPackCards(buildPackCards(previewResult?.cards));
-      setRevealed(0);
-      setOpeningStage("sealed");
-      setShowOpening(true);
-      requestPackFullscreen();
+      await prepareOfficialPack();
     } catch (error) {
       setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
     } finally {
@@ -392,11 +382,7 @@ export default function CollectiblesPage() {
     setOpeningError("");
     setCardsLoading(true);
     try {
-      // Re-check the 90 standard cards before the first assignment.
       const latestCards = await fetchCatalogCards();
-      if (!hasCompleteCardSet(latestCards)) {
-        throw new Error("Il catalogo standard non è più completo: lo sbusto ufficiale resta bloccato.");
-      }
       setCatalogCards(latestCards);
       setPackCollectionUnlocked(true);
       await prepareOfficialPack();
@@ -410,8 +396,9 @@ export default function CollectiblesPage() {
   function startAdminMaryIntroPreview() {
     // Admin-only local preview: it deliberately does not call the claim RPC,
     // open a pack, consume test openings, or write anything to the database.
-    if (!trialStatus?.is_admin || showOpening || cardsLoading) return;
+    if (!packStatus?.is_admin || showOpening || cardsLoading) return;
 
+    setPackReceipt(null);
     setAdminForcedPreview(false);
     setAdminPreviewNotice("");
     setAdminMaryIntroPreview(true);
@@ -424,7 +411,7 @@ export default function CollectiblesPage() {
 
   function startAdminRarityPreview() {
     // This local-only simulator is visible to admins and never calls a draw RPC.
-    if (!trialStatus?.is_admin || showOpening) return;
+    if (!packStatus?.is_admin || showOpening) return;
 
     const cardsWithImage = catalogCards.filter((card) => card.storage_path);
     if (!cardsWithImage.length) {
@@ -471,6 +458,7 @@ export default function CollectiblesPage() {
     }
 
     setPackCards(previewPack);
+    setPackReceipt(null);
     setPackCollectionUnlocked(false);
     setAdminMaryIntroPreview(false);
     setAdminForcedPreview(true);
@@ -570,10 +558,10 @@ export default function CollectiblesPage() {
     hasCards: catalogCards.some((card) => card.rarity_key === rarity.id)
   }));
   const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=90).length;
-  const trialLimitReached = !hasCompleteCardSet(catalogCards)
-    && trialStatus
-    && !trialStatus.is_admin
-    && Number(trialStatus.remaining) <= 0;
+  const freePacksRemaining = Number(packStatus?.free_packs_remaining ?? 5);
+  const currentPackPrice = Number(packStatus?.current_price ?? 10);
+  const walletBalance = Number(packStatus?.wallet_balance ?? 0);
+  const cannotAffordPack = Boolean(packStatus && freePacksRemaining <= 0 && walletBalance < currentPackPrice);
 
   return (
     <section className="dashboard-section collectible-page">
@@ -603,35 +591,37 @@ export default function CollectiblesPage() {
             <div><strong>1–90</strong><span>NUMERI PER IL BINGO</span></div>
           </div>
           <div className="collectible-actions">
-            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading || Boolean(trialLimitReached)}>
-              {cardsLoading ? "Aggiornamento catalogo…" : showOpening ? "Sbusto in corso…" : trialLimitReached ? "Hai terminato le prove" : "Apri una bustina"} <span aria-hidden="true">✦</span>
+            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading || cannotAffordPack}>
+              {cardsLoading
+                ? "Aggiornamento catalogo…"
+                : showOpening
+                  ? "Sbusto in corso…"
+                  : freePacksRemaining > 0
+                    ? `Apri gratis · ${freePacksRemaining} rimaste`
+                    : cannotAffordPack
+                      ? "Aura insufficiente"
+                      : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
               {catalogCards.length} carte con immagine · catalogo standard 1–90 + Forbidden #91
             </span>
-            {!hasCompleteCardSet(catalogCards) && trialStatus && (
-              <span className="collectible-demo-note">
-                {trialStatus.is_admin
-                  ? "SBUSTATE DI PROVA ILLIMITATE · ACCESSO AMMINISTRATORE"
-                  : `SBUSTATE DI PROVA RIMASTE: ${trialStatus.remaining} / 3`}
-              </span>
-            )}
-            {trialLimitReached && (
-              <p className="collectible-catalog-message" role="status">
-                Hai utilizzato tutte e tre le sbustate di prova. Il limite si applica a ogni giocatore; l’amministratore non ha limiti.
-              </p>
-            )}
+            <span className="collectible-demo-note">
+              {freePacksRemaining > 0
+                ? `PACCHETTI GRATUITI OGGI: ${freePacksRemaining} / 5`
+                : `PREZZO ATTUALE: ${currentPackPrice} AURA`}
+              {packStatus?.paid_packs_to_next_inflation != null
+                ? ` · ${packStatus.paid_packs_to_next_inflation} acquisti al prossimo aumento`
+                : ""}
+            </span>
             {!cardsLoading && (
               <p className="collectible-catalog-message" role="status">
-                {hasCompleteCardSet(catalogCards)
-                  ? "CATALOGO STANDARD COMPLETO 90/90 · Lo sbusto può assegnare le carte all’album personale."
-                  : `MODALITÀ DI PROVA · ${numberedCardsWithImage}/90 carte standard complete. Puoi provare lo sbusto, ma nessuna carta verrà assegnata all’album personale finché tutte le 90 carte standard non saranno inserite con immagine.`}
+                SBUSTO UFFICIALE ATTIVO · {numberedCardsWithImage}/90 carte standard caricate. Ogni bustina assegna subito cinque carte all’album, anche con il catalogo incompleto.
               </p>
             )}
             {catalogError && <p className="collectible-catalog-message" role="alert">{catalogError}</p>}
             {openingError && <p className="collectible-catalog-message" role="alert">{openingError}</p>}
           </div>
-          {trialStatus?.is_admin && (
+          {packStatus?.is_admin && (
             <section className="collectible-admin-preview" aria-label="Banco prova amministratore">
               <div className="collectible-admin-preview-copy">
                 <span className="collectible-admin-preview-kicker">SOLO AMMINISTRATORE</span>
@@ -665,7 +655,7 @@ export default function CollectiblesPage() {
                     : "Nessuna carta di questa rarità è ancora caricata: userò un'immagine segnaposto solo per l'anteprima."}
                 </small>
               </div>
-              <p className="collectible-admin-preview-safety">ANTEPRIMA LOCALE · NON CONSUMA LE 3 PROVE · NON MODIFICA IL CATALOGO O L'ALBUM · NON CAMBIA I PULL RATE</p>
+              <p className="collectible-admin-preview-safety">ANTEPRIMA LOCALE · NON CONSUMA BUSTINE GRATUITE · NON MODIFICA IL CATALOGO O L'ALBUM · NON CAMBIA I PULL RATE</p>
               <div className="collectible-admin-story-preview">
                 <div>
                   <strong>Introduzione di Mary Holmes</strong>
@@ -684,12 +674,12 @@ export default function CollectiblesPage() {
             </section>
           )}
           <div className="collectible-buy-status">
-            <span className="collectible-lock">◇</span>
+            <span className="collectible-lock">✦</span>
             <div>
-              <strong>Acquisti con Punti Aura non ancora attivi</strong>
-              <p>Il negozio si aprirà quando il catalogo completo sarà stato caricato e verificato.</p>
+              <strong>5 bustine gratuite ogni giorno · poi {currentPackPrice} Aura</strong>
+              <p>Ogni 100 bustine pagate dalla community il prezzo aumenta del 5%. Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
             </div>
-            <span className="collectible-coming-soon">IN PREPARAZIONE</span>
+            <span className="collectible-coming-soon">SBUSTO UFFICIALE</span>
           </div>
         </div>
       </div>
@@ -959,9 +949,11 @@ export default function CollectiblesPage() {
                   ))}
                 </div>
                 <p>
-                  {packCollectionUnlocked
-                    ? "Il catalogo standard 90/90 è attivo: le cinque carte estratte sono state assegnate all’album personale."
-                    : "Hai visualizzato cinque carte reali del catalogo in modalità prova. Nessuna copia è stata assegnata all’album personale."}
+                  {adminForcedPreview
+                    ? "Anteprima amministratore: nessuna carta è stata assegnata all’album personale."
+                    : packCollectionUnlocked
+                      ? `Le cinque carte estratte sono state assegnate al tuo album personale.${packReceipt?.is_free ? " Questa bustina era gratuita." : ` ${packReceipt?.pack_cost ?? 0} Aura sono confluite nel montepremi del Bingo.`}`
+                      : "Nessuna carta è stata assegnata all’album personale."}
                 </p>
                 <div className="collectible-fullscreen-summary-actions">
                   <button type="button" className="collectible-replay-button" onClick={restartOpening}>Rivedi lo sbusto</button>
@@ -980,7 +972,7 @@ export default function CollectiblesPage() {
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
-          Il Pacchetto Base contiene cinque carte, tutte estratte in modo indipendente secondo i pull rate qui sotto. Non ci sono rarità o carte garantite: anche una bustina interamente composta da carte della stessa rarità è possibile. Se una rarità non ha ancora un'immagine caricata, l'estrazione ripiega su Indegna e poi Non Dignitosa, senza aumentare le probabilità delle altre rarità speciali.
+          Il Pacchetto Base contiene cinque carte, tutte estratte in modo indipendente secondo i pull rate qui sotto. Non ci sono rarità o carte garantite: anche una bustina interamente composta da carte della stessa rarità è possibile. Finché Indegna resta sospesa e non ha immagini disponibili, tutta la sua quota è trasferita alla Non Dignitosa. Se una rarità speciale non ha ancora un'immagine caricata, l'estrazione ripiega sulla rarità comune.
         </p>
         <div className="collectible-rarity-grid">
           {rarityDisplay.map((rarity, index) => (
@@ -1002,8 +994,8 @@ export default function CollectiblesPage() {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          Ogni carta viene estratta indipendentemente: 47,499995% Indegna, 29,75% Non Dignitosa, 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,25% Omega e 0,000005% Forbidden. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
-          Esiste un solo esemplare globale: la prima estrazione ufficiale valida lo assegna a un giocatore e registra definitivamente il ritrovamento. Da quel momento la Forbidden viene esclusa da tutte le estrazioni successive. Le sbustate di prova non possono generarla. Finché non avrà la sua illustrazione caricata, il suo peso ripiegherà su Indegna e poi Non Dignitosa: le altre rarità speciali non aumentano.
+          Ogni carta viene estratta indipendentemente: 77,249995% Non Dignitosa (include temporaneamente la quota Indegna), 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,25% Omega e 0,000005% Forbidden. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
+          Esiste un solo esemplare globale: la prima estrazione ufficiale valida lo assegna a un giocatore e registra definitivamente il ritrovamento. Da quel momento la Forbidden viene esclusa da tutte le estrazioni successive. La quota Forbidden viene trasferita alla Non Dignitosa se la carta è già stata trovata o non ha ancora un'immagine caricata.
         </p>
       </section>
 
@@ -1014,7 +1006,7 @@ export default function CollectiblesPage() {
         </div>
         <div className="collectible-bingo-layout">
           <div className="collectible-bingo-number">
-            <span>IL CATALOGO</span><strong>1—90</strong><small>90 numeri · 90 carte uniche</small>
+            <span>IL MONTEPREMI</span><strong>+AURA</strong><small>Le bustine pagate alimentano il Bingo</small>
           </div>
           <div className="collectible-bingo-copy">
             <p>Ogni carta del catalogo avrà un numero identificativo fisso, da 1 a 90. Lo stesso personaggio conserverà sempre lo stesso numero per tutti i giocatori e per ogni sua copia.</p>
@@ -1023,7 +1015,7 @@ export default function CollectiblesPage() {
               <li>La futura estrazione del Bingo userà i numeri da 1 a 90.</li>
               <li>La collezione permetterà di verificare quali numeri sono in possesso di ciascun giocatore.</li>
             </ul>
-            <p className="collectible-bingo-note">Il Bingo non è ancora attivo: per ora prepariamo il catalogo e il collegamento tra carte, numeri e collezioni.</p>
+            <p className="collectible-bingo-note">Il montepremi si accumula già con ogni bustina acquistata: viene conservato per la prossima estrazione e si aggiunge alla manche aperta, se presente.</p>
           </div>
         </div>
       </section>
@@ -1037,9 +1029,9 @@ export default function CollectiblesPage() {
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Identità grafica della busta</strong><small>Before The K.O. · Mary Holmes · stile acquerellato</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Regole del Pacchetto Base</strong><small>5 carte · pull rate · doppioni ammessi</small></div></div>
           <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 90 carte standard + Forbidden</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
-          <div className="collectible-roadmap-step pending"><span>04</span><div><strong>Attivazione degli acquisti</strong><small>Negozio e pagamento con Punti Aura</small></div></div>
+          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Sbusto ufficiale e acquisti Aura</strong><small>5 bustine gratuite al giorno · poi 10 Aura, con inflazione community</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>90 posizioni Bingo + Forbidden #91 separata</small></div></div>
-          <div className="collectible-roadmap-step pending"><span>06</span><div><strong>Attivazione del Bingo</strong><small>Estrazione futura basata sui numeri raccolti</small></div></div>
+          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Montepremi Bingo collegato</strong><small>Tutta l’Aura delle bustine acquistate confluisce nel montepremi o nel riporto</small></div></div>
         </div>
       </section>
     </section>
