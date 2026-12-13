@@ -144,3 +144,119 @@
 @media (max-width: 760px) {
   .challenge-mode-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Compact challenge dashboard: keep the five games visible without a tall card stack. */
+.challenge-page { gap: 12px; }
+.challenge-hero { padding: 15px 19px; gap: 12px; border-radius: 10px; }
+.challenge-hero::after { right: 88px; top: -48px; font-size: 8rem; }
+.challenge-hero h2 { margin: 2px 0 4px; font-size: clamp(1.35rem,3vw,1.8rem); }
+.challenge-hero p:not(.section-kicker) { font-size: .76rem; line-height: 1.4; }
+.challenge-hero .section-kicker { margin-bottom: 3px; font-size: .57rem; }
+.challenge-hero-stamp { flex-basis: 62px; width: 62px; height: 62px; }
+.challenge-hero-stamp strong { font-size: 1.4rem; }
+.challenge-hero-stamp small { font-size: .47rem; }
+.challenge-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 8px;
+  margin: 0;
+}
+.challenge-mode-card {
+  min-width: 0;
+  min-height: 62px;
+  display: grid;
+  grid-template-columns: 29px minmax(0,1fr);
+  align-items: center;
+  justify-content: stretch;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 8px;
+}
+.challenge-mode-icon { display: grid; place-items: center; font-size: 1.2rem; }
+.challenge-mode-card strong { min-width: 0; font-size: .82rem; line-height: 1.2; }
+.challenge-mode-card > span:not(.challenge-mode-icon),
+.challenge-mode-card small { display: none; }
+.challenge-mode-card.selected { box-shadow: inset 0 0 0 1px rgba(185,152,99,.13); }
+.challenge-rules {
+  padding: 9px 12px;
+  border-radius: 7px;
+  font-size: .7rem;
+}
+.challenge-rules summary { font-size: .72rem; }
+.challenge-rules-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; padding-top: 9px; }
+.challenge-rules-grid > div { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 6px; background: rgba(20,34,32,.55); }
+.challenge-rules-grid strong { flex: 0 0 auto; color: #e4c990; font: 700 .95rem Georgia,serif; }
+.challenge-rules-grid span { color: #aeb9af; font-size: .64rem; line-height: 1.25; }
+.challenge-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: -3px 0 0;
+  color: #9eada2;
+  font-size: .68rem;
+}
+.challenge-meta-line strong { color: #e4c990; }
+.challenge-meta-line span { opacity: .8; }
+.challenge-start-panel {
+  gap: 10px;
+  padding: 14px 15px;
+  border-radius: 8px;
+}
+.challenge-start-panel > div { gap: 6px; }
+.challenge-start-panel select { padding: 9px 10px; }
+.challenge-start-button { min-width: 180px; }
+.challenge-topic-description { font-size: .69rem; line-height: 1.4; }
+.challenge-duel-section,.challenge-admin { gap: 9px; padding: 13px 14px; border-radius: 8px; }
+.challenge-duel-card { padding: 10px 11px; gap: 10px; }
+.challenge-duel-card strong { font-size: .76rem; }
+.challenge-duel-card p { margin-top: 3px; font-size: .69rem; }
+.challenge-duel-list { gap: 6px; }
+.challenge-history > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+.challenge-history > summary::-webkit-details-marker { display: none; }
+.challenge-history > summary > span { display: grid; gap: 2px; }
+.challenge-history > summary small { color: #bca577; font-size: .55rem; letter-spacing: .12em; }
+.challenge-history > summary strong { color: #e8d7b5; font: 600 1rem Georgia,serif; }
+.challenge-history > summary b {
+  display: grid;
+  place-items: center;
+  min-width: 25px;
+  height: 25px;
+  padding: 0 7px;
+  border: 1px solid rgba(193,170,125,.22);
+  border-radius: 99px;
+  color: #dfc58f;
+  font-size: .67rem;
+}
+.challenge-history[open] > summary { padding-bottom: 9px; border-bottom: 1px solid rgba(175,164,133,.14); }
+.challenge-notice { padding: 9px 12px; font-size: .75rem; }
+@media (max-width: 760px) {
+  .challenge-hero { padding: 13px 14px; }
+  .challenge-mode-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  .challenge-mode-card { min-height: 58px; grid-template-columns: 24px minmax(0,1fr); gap: 6px; padding: 9px 8px; }
+  .challenge-mode-icon { font-size: 1.05rem; }
+  .challenge-mode-card strong { font-size: .74rem; }
+  .challenge-options { grid-template-columns: 1fr; }
+  .challenge-duel-card { align-items: flex-start; flex-direction: column; }
+  .challenge-duel-actions { width: 100%; }
+  .challenge-duel-actions button { flex: 1; }
+  .challenge-rules-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 540px) {
+  .challenge-hero-stamp { flex-basis: 54px; width: 54px; height: 54px; }
+  .challenge-hero-stamp strong { font-size: 1.2rem; }
+  .challenge-hero p:not(.section-kicker) { font-size: .7rem; }
+  .challenge-mode-card strong { font-size: .7rem; }
+  .challenge-score-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 360px) {
+  .challenge-mode-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
