@@ -317,7 +317,7 @@ export default function UnoMode({ session, onWalletUpdate }) {
                     </div>
                     {myHand.length === 2 && (
                       <label className="uno-call-label">
-                        <input type="checkbox" checked={callUno} onChange={(event) => setCallUno(event.target.checked)} disabled={busy || currentGame.phase === "drawn" && currentGame.drawn_card_id === myHand.find((card) => card.id === currentGame.drawn_card_id)?.id} />
+                        <input type="checkbox" checked={callUno} onChange={(event) => setCallUno(event.target.checked)} disabled={busy} />
                         <span>Dichiaro UNO!</span>
                       </label>
                     )}
