@@ -217,6 +217,7 @@ export default function RiskMode({ session, onWalletUpdate }) {
 
   const getTerritoryDisabled = (territory) => {
     if (!isMyTurn || busy || currentGame?.status !== "active") return true;
+    if (currentGame.phase === "fortify" && currentGame.fortified) return true;
     if (currentGame.phase === "reinforce") return territory.owner_seat !== mySeat;
     if (currentGame.phase === "attack") {
       if (selectedTerritory) {
