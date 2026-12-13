@@ -1719,7 +1719,6 @@ function App() {
               <span>Dettagli e andamento</span>
             </div>
 
-          <>
             <details className="dashboard-section home-fold home-predictions-fold">
               <summary className="section-title-row home-fold-summary">
                 <div>
@@ -1728,7 +1727,7 @@ function App() {
                   <p className="section-hint">Le sfide ancora aperte aspettano il tuo intuito.</p>
                 </div>
                 <span className="section-symbol pending-symbol">◎</span>
-              </div>
+              </summary>
 
               {unansweredQuestions.length > 0 ? (
                 <div className="prediction-grid">
