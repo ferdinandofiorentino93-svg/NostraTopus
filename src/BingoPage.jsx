@@ -14,14 +14,16 @@ const RARITY_LABELS = {
   omega: "Omega",
   profetica: "Profetica",
   cmp: "CMP",
-  dignitosa: "Dignitosa"
+  dignitosa: "Dignitosa",
+  "non-dignitosa": "Non Dignitosa"
 };
 
 const RARITY_WEIGHTS = [
-  { key: "omega", label: "Omega", weight: 50 },
-  { key: "profetica", label: "Profetica", weight: 25 },
-  { key: "cmp", label: "CMP", weight: 15 },
-  { key: "dignitosa", label: "Dignitosa", weight: 10 }
+  { key: "omega", label: "Omega", weight: 49.95 },
+  { key: "profetica", label: "Profetica", weight: 24.975 },
+  { key: "cmp", label: "CMP", weight: 14.985 },
+  { key: "dignitosa", label: "Dignitosa", weight: 9.99 },
+  { key: "non-dignitosa", label: "Non Dignitosa", weight: 0.10 }
 ];
 
 function formatDate(value) {
@@ -287,12 +289,12 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                 <div className="bingo-weight-explainer">
                   <div>
                     <strong>Estrazione pesata per rarità</strong>
-                    <span>Sei numeri distinti, senza reinserimento. Indegne, Non Dignitose e Forbidden sono escluse.</span>
+                    <span>Sei numeri distinti, senza reinserimento. Le Non Dignitose sono rarissime; Indegne e Forbidden sono escluse.</span>
                   </div>
                   <div className="bingo-weight-list">
                     {raritySummary.map((rarity) => (
                       <span key={rarity.key} className={rarityClass(rarity.key)}>
-                        {rarity.label} <b>{rarity.available ? `${rarity.effective.toFixed(1)}%` : "non presenti"}</b>
+                        {rarity.label} <b>{rarity.available ? `${rarity.effective.toFixed(2)}%` : "non presenti"}</b>
                       </span>
                     ))}
                   </div>
@@ -445,7 +447,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                     <div>
                       <strong>Probabilità per rarità</strong>
                       {RARITY_WEIGHTS.map((rarity) => (
-                        <span key={rarity.key}>{rarity.label}<b>{rarity.weight}%</b></span>
+                        <span key={rarity.key}>{rarity.label}<b>{rarity.weight.toFixed(2)}%</b></span>
                       ))}
                       <small>Se una rarità non ha numeri nel catalogo, il suo peso viene redistribuito.</small>
                     </div>
