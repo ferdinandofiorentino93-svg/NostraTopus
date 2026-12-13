@@ -7,7 +7,7 @@ const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
 const RARITIES = [
   { id:"indegna",name:"Indegna",rate:0,color:"#d18aa5",description:"Temporaneamente sospesa: la sua quota è trasferita alla Non Dignitosa." },
-  { id:"non-dignitosa",name:"Non Dignitosa",rate:77.249995,color:"#a7adb9",description:"Rarità comune: include temporaneamente anche tutta la quota Indegna." },
+  { id:"non-dignitosa",name:"Non Dignitosa",rate:77.449995,color:"#a7adb9",description:"Rarità comune: include temporaneamente la quota Indegna e la quota Omega ridotta." },
   { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
   { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
   { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
