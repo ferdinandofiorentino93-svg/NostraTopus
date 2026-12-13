@@ -3593,6 +3593,7 @@ footer.dashboard-footer span { color: #c2a575; }
 .wheel-prize-item.positive { border-left: 3px solid #5b9c7d; }
 .wheel-prize-item.negative { border-left: 3px solid #b66f68; }
 .wheel-prize-item.rare { border-left: 3px solid #e1bd73; background: rgba(199,159,81,.08); }
+.wheel-prize-item.omega { border-left: 3px solid #bca2df; background: rgba(188,162,223,.10); }
 .wheel-prize-number {
   display: grid;
   place-items: center;
