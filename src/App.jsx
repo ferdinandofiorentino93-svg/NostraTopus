@@ -2147,17 +2147,41 @@ function App() {
             <div className="ability-inflation-panel">
               <div className="ability-inflation-heading">
                 <div>
-                  <span>INFLAZIONE DI STRUMENTOPOLI</span>
-                  <small>Aura complessiva generata: {Number(abilityEconomy?.community_aura_generated || 0).toLocaleString("it-IT")}</small>
+                  <span>INFLAZIONE APPLICATA AL TUO LISTINO</span>
+                  <small>
+                    Aura community generate: {Number(abilityEconomy?.community_aura_generated || 0).toLocaleString("it-IT")}
+                    · Aura personali guadagnate: {Number(abilityEconomy?.personal_aura_generated || 0).toLocaleString("it-IT")}
+                  </small>
                 </div>
                 <strong>+{Number(abilityEconomy?.inflation_percent || 0).toFixed(2)}%</strong>
               </div>
+              <div className="ability-inflation-breakdown">
+                <div>
+                  <small>COMPONENTE COMUNITARIA</small>
+                  <strong>+{Number(abilityEconomy?.community_inflation_percent || 0).toFixed(2)}%</strong>
+                  <span>{Number(abilityEconomy?.community_inflation_steps || 0)} gradini attivi</span>
+                </div>
+                <div>
+                  <small>COMPONENTE PERSONALE</small>
+                  <strong>+{Number(abilityEconomy?.personal_inflation_percent || 0).toFixed(2)}%</strong>
+                  <span>{Number(abilityEconomy?.personal_inflation_steps || 0)} gradini attivi</span>
+                </div>
+                <div>
+                  <small>LA TUA INATTIVITÀ</small>
+                  <strong>{Number(abilityEconomy?.inactivity_days || 0)} giorni</strong>
+                  <span>Prossimo calo tra {Number(abilityEconomy?.days_until_next_decay || 0)} giorni</span>
+                </div>
+              </div>
               <p>
-                Ogni {Number(abilityEconomy?.inflation_step_aura || 250).toLocaleString("it-IT")} Aura aggiuntive generate dalla community aumenta tutti i prezzi del {Number(abilityEconomy?.inflation_rate_per_step_percent || 5).toLocaleString("it-IT")}%.
-                L’aumento è cumulativo e non diminuisce quando gli utenti spendono o perdono Aura.
+                La componente comunitaria cresce dell’{Number(abilityEconomy?.inflation_rate_per_step_percent || 1).toLocaleString("it-IT")}% ogni {Number(abilityEconomy?.inflation_step_aura || 250).toLocaleString("it-IT")} Aura generate da tutti.
+                Quella personale cresce dell’{Number(abilityEconomy?.personal_inflation_rate_per_step_percent || 1).toLocaleString("it-IT")}% ogni {Number(abilityEconomy?.personal_inflation_step_aura || 100).toLocaleString("it-IT")} Aura guadagnate da te.
+              </p>
+              <p>
+                Se non guadagni e non spendi Aura per {Number(abilityEconomy?.inflation_decay_days || 7)} giorni consecutivi, viene tolto un gradino a entrambe le componenti del tuo prezzo. Il calo si ripete ogni {Number(abilityEconomy?.inflation_decay_days || 7)} giorni di inattività, fino al ritorno al prezzo base. Qualsiasi movimento del tuo portafoglio fa ripartire il conteggio.
               </p>
               <small>
-                Prossimo aumento a {Number(abilityEconomy?.next_threshold_aura || 0).toLocaleString("it-IT")} Aura totali · ne mancano {Number(abilityEconomy?.aura_to_next_inflation || 0).toLocaleString("it-IT")}.
+                Prossimo aumento comunitario: tra {Number(abilityEconomy?.aura_to_next_inflation || 0).toLocaleString("it-IT")} Aura generate.
+                · Prossimo aumento personale: tra {Number(abilityEconomy?.personal_aura_to_next_inflation || 0).toLocaleString("it-IT")} Aura guadagnate.
               </small>
             </div>
             <div className="ability-grid">
