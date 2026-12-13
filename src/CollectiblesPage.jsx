@@ -254,6 +254,20 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }, []);
 
   useEffect(() => {
+    const refreshPackStatus = () => {
+      if (document.visibilityState === "visible") loadPackStatus();
+    };
+    const timer = window.setInterval(refreshPackStatus, 5 * 60 * 1000);
+    window.addEventListener("focus", refreshPackStatus);
+    document.addEventListener("visibilitychange", refreshPackStatus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshPackStatus);
+      document.removeEventListener("visibilitychange", refreshPackStatus);
+    };
+  }, []);
+
+  useEffect(() => {
     if (openingStage === "tearing") {
       const timer = window.setTimeout(() => setOpeningStage("card"), 1420);
       return () => window.clearTimeout(timer);
@@ -603,8 +617,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
               {freePacksRemaining > 0
                 ? `PACCHETTI GRATUITI OGGI: ${freePacksRemaining} / 5`
                 : `PREZZO ATTUALE: ${currentPackPrice} AURA`}
-              {packStatus?.paid_packs_to_next_inflation != null
-                ? ` · ${packStatus.paid_packs_to_next_inflation} acquisti al prossimo aumento`
+              {packStatus?.recent_paid_packs_7d != null
+                ? ` · ${packStatus.recent_paid_packs_7d} bustine pagate negli ultimi 7 giorni`
+                : ""}
+              {packStatus?.current_price < packStatus?.max_price && packStatus?.paid_packs_to_next_inflation != null
+                ? ` · ${packStatus.paid_packs_to_next_inflation} acquisti alla prossima salita`
                 : ""}
             </span>
             {!cardsLoading && (
@@ -671,7 +688,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             <span className="collectible-lock">✦</span>
             <div>
               <strong>5 bustine gratuite ogni giorno · poi {currentPackPrice} Aura</strong>
-              <p>Ogni 100 bustine pagate dalla community il prezzo aumenta del 5%. Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
+              <p>Il prezzo segue la domanda degli ultimi 7 giorni: +5% ogni 100 bustine pagate, con discesa automatica quando gli acquisti rallentano. Minimo 10 Aura, massimo 50 Aura. Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
             </div>
             <span className="collectible-coming-soon">SBUSTO UFFICIALE</span>
           </div>
@@ -1023,7 +1040,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Identità grafica della busta</strong><small>Before The K.O. · Mary Holmes · stile acquerellato</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Regole del Pacchetto Base</strong><small>5 carte · pull rate · doppioni ammessi</small></div></div>
           <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 90 carte standard + Forbidden</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
-          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Sbusto ufficiale e acquisti Aura</strong><small>5 bustine gratuite al giorno · poi 10 Aura, con inflazione community</small></div></div>
+          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Sbusto ufficiale e acquisti Aura</strong><small>5 bustine gratuite al giorno · prezzo dinamico da 10 a 50 Aura, legato alla domanda settimanale</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>90 posizioni Bingo + Forbidden #91 separata</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Montepremi Bingo collegato</strong><small>Tutta l’Aura delle bustine acquistate confluisce nel montepremi o nel riporto</small></div></div>
         </div>
