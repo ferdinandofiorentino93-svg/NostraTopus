@@ -5,12 +5,6 @@ import "./collectibles.css";
 const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
-function hasCompleteCardSet(cards) {
-  const numbered=(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
-  const numbers=new Set(numbered.map(c=>Number(c.public_number)));
-  return numbered.length===90&&numbers.size===90&&Array.from({length:90},(_,i)=>numbers.has(i+1)).every(Boolean)&&numbered.every(c=>c.storage_path&&c.storage_path.trim());
-}
-
 const RARITIES = [
   { id:"indegna",name:"Indegna",rate:0,color:"#d18aa5",description:"Temporaneamente sospesa: la sua quota è trasferita alla Non Dignitosa." },
   { id:"non-dignitosa",name:"Non Dignitosa",rate:77.249995,color:"#a7adb9",description:"Rarità comune: include temporaneamente anche tutta la quota Indegna." },
@@ -395,7 +389,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   function startAdminMaryIntroPreview() {
     // Admin-only local preview: it deliberately does not call the claim RPC,
-    // open a pack, consume test openings, or write anything to the database.
+    // open a pack, consume the daily free allowance, or write anything to the database.
     if (!packStatus?.is_admin || showOpening || cardsLoading) return;
 
     setPackReceipt(null);
@@ -913,7 +907,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     ? `ANTEPRIMA AMMINISTRATORE · ${adminPreviewNotice} NESSUNA ASSEGNAZIONE ALL'ALBUM.`
                     : packCollectionUnlocked
                       ? "CARTA ASSEGNATA ALL’ALBUM PERSONALE"
-                      : "SBUSTO DI PROVA · NESSUNA ASSEGNAZIONE ALL’ALBUM PERSONALE"}
+                      : "SBUSTO UFFICIALE · NESSUNA ASSEGNAZIONE NON PREVISTA"}
                 </small>
               </div>
             )}
@@ -1001,7 +995,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
       <section className="collectible-bingo-section">
         <div className="collectible-section-heading">
-          <div><p className="section-kicker">IL PROGETTO SUCCESSIVO</p><h3>Le carte preparano il Bingo</h3></div>
+          <div><p className="section-kicker">MONTEPREMI COMUNITARIO</p><h3>Ogni bustina alimenta il Bingo</h3></div>
           <span className="collectible-section-index">02 / 03</span>
         </div>
         <div className="collectible-bingo-layout">
@@ -1012,7 +1006,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             <p>Ogni carta del catalogo avrà un numero identificativo fisso, da 1 a 90. Lo stesso personaggio conserverà sempre lo stesso numero per tutti i giocatori e per ogni sua copia.</p>
             <ul>
               <li>Le copie doppie aumentano il numero di esemplari posseduti, non i numeri distinti.</li>
-              <li>La futura estrazione del Bingo userà i numeri da 1 a 90.</li>
+              <li>Il Bingo usa i numeri da 1 a 90; Forbidden #91 resta fuori dall’estrazione.</li>
               <li>La collezione permetterà di verificare quali numeri sono in possesso di ciascun giocatore.</li>
             </ul>
             <p className="collectible-bingo-note">Il montepremi si accumula già con ogni bustina acquistata: viene conservato per la prossima estrazione e si aggiunge alla manche aperta, se presente.</p>
