@@ -362,49 +362,41 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
         <>
           {!game && (
             <>
-              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && <div className="challenge-rules">
-                <div><strong>+2</strong><span>Risposta corretta nelle prove standard</span></div>
-                <div><strong>−1</strong><span>Risposta errata nelle prove standard</span></div>
-                <div><strong>30 pt</strong><span>Una sola sfida premiata al giorno tra gli stessi Topoloni</span></div>
-                <div><strong>40+</strong><span>Dopo una prova oltre 40 punti: altre 3 prove su quell'argomento, con +1 e −2</span></div>
-              </div>}
+              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && (
+                <details className="challenge-rules">
+                  <summary>Regole dei punteggi e dei premi</summary>
+                  <div className="challenge-rules-grid">
+                    <div><strong>+2</strong><span>Risposta corretta</span></div>
+                    <div><strong>−1</strong><span>Risposta errata</span></div>
+                    <div><strong>30 pt</strong><span>Premio per il duello giornaliero</span></div>
+                    <div><strong>40+</strong><span>Sblocca 3 prove extra con +1/−2</span></div>
+                  </div>
+                </details>
+              )}
 
-              <div className="challenge-mode-grid">
-                <button type="button" className={mode === "solo" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("solo")}>
-                  <span className="challenge-mode-icon">◈</span>
-                  <strong>Sfida te stesso</strong>
-                  <span>90 secondi per rispondere a più domande possibili. Ogni risposta corretta vale 2 punti, ogni errore ne costa 1.</span>
-                  <small>{soloRunsToday >= soloRunsLimit ? "Limite giornaliero raggiunto" : mode === "solo" && topicSoloLocked ? "Prove esaurite per questo argomento" : mode === "solo" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+              <nav className="challenge-mode-grid" aria-label="Seleziona una modalità di gioco">
+                <button type="button" aria-pressed={mode === "solo"} aria-label="Sfida personale" title="Sfida personale" className={mode === "solo" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("solo")}>
+                  <span className="challenge-mode-icon">◈</span><strong>Personale</strong>
                 </button>
-                <button type="button" className={mode === "duel" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("duel")}>
-                  <span className="challenge-mode-icon">⚔</span>
-                  <strong>Sfida un altro Topolone</strong>
-                  <span>Fai il tuo punteggio e invia la sfida. L'avversario avrà 90 secondi per superarti. Il vincitore riceve 30 punti.</span>
-                  <small>{mode === "duel" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                <button type="button" aria-pressed={mode === "duel"} aria-label="Sfida un altro Topolone" title="Sfida un altro Topolone" className={mode === "duel" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("duel")}>
+                  <span className="challenge-mode-icon">⚔</span><strong>Duello</strong>
                 </button>
-                <button type="button" className={mode === "tokyo" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("tokyo")}>
-                  <span className="challenge-mode-icon">🎲</span>
-                  <strong>Tokyo</strong>
-                  <span>Bluff con due dadi, cinque vite a testa e puntate in Aura. Crea una sala e sfida da un avversario a tutti gli altri.</span>
-                  <small>{mode === "tokyo" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                <button type="button" aria-pressed={mode === "tokyo"} aria-label="Tokyo" title="Tokyo" className={mode === "tokyo" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("tokyo")}>
+                  <span className="challenge-mode-icon">🎲</span><strong>Tokyo</strong>
                 </button>
-                <button type="button" className={mode === "uno" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("uno")}>
-                  <span className="challenge-mode-icon">🃏</span>
-                  <strong>UNO</strong>
-                  <span>Gioca con gli altri Topoloni a un tavolo da 2 a 10 persone oppure affronta tre avversari controllati dal computer. Puntate in Aura e piatto al vincitore.</span>
-                  <small>{mode === "uno" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                <button type="button" aria-pressed={mode === "uno"} aria-label="UNO" title="UNO" className={mode === "uno" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("uno")}>
+                  <span className="challenge-mode-icon">🃏</span><strong>UNO</strong>
                 </button>
-                <button type="button" className={mode === "risk" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("risk")}>
-                  <span className="challenge-mode-icon">⚔️</span>
-                  <strong>Risiko</strong>
-                  <span>Conquista 24 territori in quattro regioni: rinforzi, attacchi con dadi e fortificazione. Da 2 a 6 giocatori o contro tre CPU, con puntate in Aura.</span>
-                  <small>{mode === "risk" ? "Modalità selezionata" : "Seleziona modalità"}</small>
+                <button type="button" aria-pressed={mode === "risk"} aria-label="Risiko" title="Risiko" className={mode === "risk" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("risk")}>
+                  <span className="challenge-mode-icon">⚔️</span><strong>Risiko</strong>
                 </button>
-              </div>
-              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && <p className="challenge-topic-description">
-                Prove personali di oggi: <strong>{soloRunsToday}/{soloRunsLimit}</strong>
-                {soloRunsRemaining > 0 ? ` · Te ne restano ${soloRunsRemaining}.` : " · Hai raggiunto il limite giornaliero."}
-              </p>}
+              </nav>
+              {mode === "solo" && (
+                <p className="challenge-meta-line">
+                  Prove personali oggi <strong>{soloRunsToday}/{soloRunsLimit}</strong>
+                  <span>{soloRunsRemaining > 0 ? soloRunsRemaining + " disponibili" : "limite giornaliero raggiunto"}</span>
+                </p>
+              )}
 
               {mode === "tokyo" ? (
                 <TokyoMode session={session} onWalletUpdate={onWalletUpdate} targetGameId={initialRoomId} onInviteHandled={onTokyoInviteHandled} />
@@ -607,11 +599,12 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
             </section>
           )}
 
-          {!game && mode !== "tokyo" && sentDuels.length > 0 && (
-            <section className="challenge-duel-section">
-              <div className="section-title-row">
-                <div><p className="section-kicker">LE TUE SFIDE</p><h3>Duelli inviati e risultati</h3></div>
-              </div>
+          {!game && mode !== "tokyo" && mode !== "uno" && mode !== "risk" && sentDuels.length > 0 && (
+            <details className="challenge-duel-section challenge-history">
+              <summary>
+                <span><small>LE TUE SFIDE</small><strong>Duelli inviati e risultati</strong></span>
+                <b>{sentDuels.length}</b>
+              </summary>
               <div className="challenge-duel-list">
                 {sentDuels.slice(0, 12).map((duel) => (
                   <article className="challenge-duel-card" key={duel.id}>
@@ -638,10 +631,10 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                   </article>
                 ))}
               </div>
-            </section>
+            </details>
           )}
 
-          {!game && mode !== "uno" && mode !== "tokyo" && profile?.role === "admin" && (
+          {!game && mode !== "uno" && mode !== "tokyo" && mode !== "risk" && profile?.role === "admin" && (
             <section className="challenge-admin">
               <div className="section-title-row">
                 <div><p className="section-kicker">PANNELLO AMMINISTRATORE</p><h3>Carica un nuovo argomento</h3></div>
