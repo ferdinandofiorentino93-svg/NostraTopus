@@ -450,3 +450,26 @@
   .bingo-number-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .bingo-number-tile { min-height: 48px; }
 }
+
+
+.bingo-owned-number-note {
+  max-width: 620px;
+  margin: 6px 0 0;
+  color: #b7adbf;
+  font-size: .68rem;
+  line-height: 1.45;
+}
+.bingo-owned-number-note strong {
+  color: #e8cf9d;
+  font-variant-numeric: tabular-nums;
+}
+.bingo-owned-number-warning {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(218, 179, 112, .34);
+  border-radius: 9px;
+  background: rgba(91, 62, 31, .18);
+  color: #e6c997;
+  font-size: .7rem;
+  line-height: 1.45;
+}
