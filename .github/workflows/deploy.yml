@@ -12,7 +12,7 @@ permissions:
   deployments: write
 
 concurrency:
-  group: pages
+  group: pages-home-redesign
   cancel-in-progress: true
 
 jobs:
