@@ -153,6 +153,7 @@
 .bingo-weight-list .bingo-rarity-profetica { border-color: rgba(194, 147, 231, .42); }
 .bingo-weight-list .bingo-rarity-cmp { border-color: rgba(114, 173, 226, .4); }
 .bingo-weight-list .bingo-rarity-dignitosa { border-color: rgba(149, 192, 162, .4); }
+.bingo-weight-list .bingo-rarity-non-dignitosa { border-color: rgba(225, 133, 154, .48); }
 .bingo-ticket-heading {
   display: flex;
   align-items: flex-end;
@@ -203,6 +204,7 @@
 .bingo-number-tile.bingo-rarity-profetica { border-color: rgba(194, 147, 231, .38); }
 .bingo-number-tile.bingo-rarity-cmp { border-color: rgba(114, 173, 226, .36); }
 .bingo-number-tile.bingo-rarity-dignitosa { border-color: rgba(149, 192, 162, .36); }
+.bingo-number-tile.bingo-rarity-non-dignitosa { border-color: rgba(225, 133, 154, .44); }
 .bingo-number-tile.selected {
   border-color: #f2d39e;
   background: linear-gradient(145deg, rgba(153, 85, 130, .76), rgba(99, 51, 98, .9));
