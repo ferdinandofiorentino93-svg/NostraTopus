@@ -81,6 +81,8 @@
 .market-bid-form label { display:grid; flex:1 1 auto; gap:5px; color:#c5d0e7; font-size:.68rem; font-weight:750; }
 .market-bid-form button { min-height:42px; white-space:nowrap; }
 .market-cancel-button { justify-self:start; }
+.market-auction-cancel-wrap { display:grid; justify-items:start; gap:6px; }
+.market-cancel-refund-note { color:#9eabc4; font-size:.66rem; line-height:1.45; }
 .market-bid-history { border-top:1px solid rgba(153,170,204,.12); padding-top:9px; }
 .market-bid-history summary,.market-history summary { color:#b4c0d8; cursor:pointer; font-size:.7rem; font-weight:800; }
 .market-bid-history ol { display:grid; gap:7px; margin:11px 0 0; padding:0; list-style:none; }
