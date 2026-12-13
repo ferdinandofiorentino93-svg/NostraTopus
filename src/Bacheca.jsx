@@ -329,10 +329,10 @@ export default function Bacheca({ session, onWalletUpdate }) {
         <div className="market-locked">
           <span className="market-locked-symbol">▣</span>
           <div>
-            <strong>La Bacheca si sbloccherà con la collezione completa.</strong>
-            <p>Per proteggere le sbustate di prova e permettere trasferimenti reali, aste e scambi si attiveranno quando tutte le 91 carte numerate saranno caricate e l'album personale sarà operativo.</p>
+            <strong>La Bacheca è aperta a tutti i Topoloni.</strong>
+            <p>Puoi mettere all’asta o scambiare i doppioni già ottenuti, anche mentre il catalogo è in costruzione.</p>
           </div>
-          <span className="market-progress-count">{Math.min(91, Number(board?.catalog_numbered_cards || 0))}/91</span>
+          <span className="market-progress-count">{Math.min(90, Number(board?.catalog_numbered_cards || 0))}/90</span>
         </div>
       )}
 
