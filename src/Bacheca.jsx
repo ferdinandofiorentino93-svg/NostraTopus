@@ -214,11 +214,14 @@ export default function Bacheca({ session, onWalletUpdate }) {
   }
 
   async function cancelAuction(auction) {
+    const hasLeadingBid = Boolean(auction.current_bidder_id && Number(auction.current_bid) > 0);
     await runAction(
       `cancel-auction-${auction.id}`,
       "cancel_collectible_auction",
       { p_auction_id: auction.id },
-      "Asta ritirata. La copia è di nuovo disponibile."
+      hasLeadingBid
+        ? "Asta annullata. L'offerta più alta è stata rimborsata automaticamente e la carta è di nuovo disponibile."
+        : "Asta ritirata. La copia è di nuovo disponibile."
     );
   }
 
@@ -448,10 +451,17 @@ export default function Bacheca({ session, onWalletUpdate }) {
                           </button>
                         </form>
                       )}
-                      {mine && !auction.current_bidder_id && (
-                        <button type="button" className="ghost market-cancel-button" disabled={busyAction !== ""} onClick={() => cancelAuction(auction)}>
-                          Ritira asta
-                        </button>
+                      {mine && (
+                        <div className="market-auction-cancel-wrap">
+                          <button type="button" className="ghost market-cancel-button" disabled={busyAction !== ""} onClick={() => cancelAuction(auction)}>
+                            Annulla asta
+                          </button>
+                          {auction.current_bidder_id && (
+                            <small className="market-cancel-refund-note">
+                              L'offerta attualmente in testa verrà rimborsata automaticamente.
+                            </small>
+                          )}
+                        </div>
                       )}
                       <details className="market-bid-history">
                         <summary>Rilanci visibili a tutti · {bids.length}</summary>
