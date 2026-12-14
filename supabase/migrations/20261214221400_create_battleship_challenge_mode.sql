@@ -713,7 +713,7 @@ begin
   if not found then raise exception 'Non partecipi a questa partita.'; end if;
   if v_player.is_ready then raise exception 'Hai già schierato la tua flotta.'; end if;
   if not private.battleship_validate_fleet(p_fleet) then
-    raise exception 'Flotta non valida: posiziona una portaerei da 5, una corazzata da 4, due incrociatori da 3 e un cacciatorpediniere da 2, senza sovrapposizioni.'
+    raise exception 'Flotta non valida: posiziona una portaerei da 5, una corazzata da 4, due incrociatori da 3 e un cacciatorpediniere da 2, senza sovrapposizioni.';
   end if;
 
   update public.battleship_game_players
