@@ -417,7 +417,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                   <select value={selectedTopic} onChange={(event) => setSelectedTopic(event.target.value)} disabled={busy || lobby.topics.length === 0}>
                     {lobby.topics.length === 0 && <option value="">Nessun argomento disponibile</option>}
                     {lobby.topics.map((topic) => (
-                      <option key={topic.id} value={topic.id}>{topic.title} · {topic.question_count} domande</option>
+                      <option key={topic.id} value={topic.id}>{topic.title} · {topic.question_count} {topic.slug === "trivia" ? "domande nel mix" : "domande"}</option>
                     ))}
                   </select>
                   {chosenTopic && <p className="challenge-topic-description">{chosenTopic.description}</p>}
