@@ -292,7 +292,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                 <div className="bingo-weight-explainer">
                   <div>
                     <strong>Estrazione pesata per rarità</strong>
-                    <span>Tutti i 90 numeri vengono estratti uno alla volta in ordine pesato per rarità, senza reinserimento. La sequenza si ferma quando un partecipante completa la Tombola (6 numeri).</span>
+                    <span>Vengono estratti esattamente sei numeri, uno alla volta in ordine pesato per rarità e senza reinserimento. Al sesto numero l'estrazione termina sempre: ambo, terna, quaterna e cinquina vengono premiati anche se nessuno completa la Tombola.</span>
                   </div>
                   <div className="bingo-weight-list">
                     {raritySummary.map((rarity) => (
