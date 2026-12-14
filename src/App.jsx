@@ -7,6 +7,7 @@ import Bacheca from "./Bacheca.jsx";
 import ChallengePage from "./ChallengePage.jsx";
 import BingoPage from "./BingoPage.jsx";
 import MovieCorner from "./MovieCorner.jsx";
+import LoungeChat from "./LoungeChat.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -1738,6 +1739,8 @@ function App() {
                 </div>
               )}
             </section>
+
+            <LoungeChat session={session} profile={profile} />
 
             <div className="home-activity-heading">
               <div><p className="section-kicker">PANORAMICA</p><h2>La tua attività</h2></div>
