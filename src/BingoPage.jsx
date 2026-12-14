@@ -26,6 +26,98 @@ const RARITY_WEIGHTS = [
   { key: "non-dignitosa", label: "Non Dignitosa", weight: 0.10 }
 ];
 
+const CARD_IMAGE_BUCKET = "collectible-cards";
+const DRAW_REVEAL_INTERVAL_MS = 10_000;
+const DRAW_REVEAL_DURATION_MS = DRAW_REVEAL_INTERVAL_MS * 6;
+
+function getCardImageUrl(storagePath) {
+  if (!storagePath || !supabase) return "";
+  return supabase.storage.from(CARD_IMAGE_BUCKET).getPublicUrl(storagePath).data.publicUrl;
+}
+
+function BingoDrawCards({
+  round,
+  isLive,
+  revealedCount,
+  secondsToNextCard,
+  revealElapsedMs
+}) {
+  const cards = Array.isArray(round?.drawn_cards) && round.drawn_cards.length > 0
+    ? round.drawn_cards
+    : (round?.drawn_numbers || []).map((number) => ({ number, name: `Carta n. ${number}` }));
+
+  if (cards.length === 0) return null;
+
+  const visibleCards = cards.slice(0, isLive ? revealedCount : cards.length);
+  const progress = Math.min(100, (revealElapsedMs / DRAW_REVEAL_DURATION_MS) * 100);
+
+  return (
+    <div className="bingo-card-reveal-area">
+      {isLive && (
+        <div className="bingo-live-countdown" aria-live="polite">
+          <div className="bingo-live-countdown-copy">
+            <span className="bingo-live-kicker"><i /> ESTRAZIONE LIVE</span>
+            <strong>{revealedCount} / {cards.length} CARTE ESTRATTE</strong>
+            <small>
+              {revealedCount === 0
+                ? `La prima carta esce tra ${secondsToNextCard} secondi`
+                : `La prossima carta esce tra ${secondsToNextCard} secondi`}
+            </small>
+          </div>
+          <div className="bingo-live-countdown-clock" aria-label={`Prossima carta tra ${secondsToNextCard} secondi`}>
+            00:{String(secondsToNextCard).padStart(2, "0")}
+          </div>
+          <div className="bingo-live-progress" aria-hidden="true">
+            <span style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+      )}
+
+      <div className="bingo-drawn-card-grid">
+        {visibleCards.map((card, index) => {
+          const imageUrl = getCardImageUrl(card.storage_path);
+          const number = Number(card.number);
+          return (
+            <article
+              className="bingo-drawn-card"
+              key={`${round.id}-${number}`}
+              style={{ "--reveal-delay": `${Math.min(index, 5) * 45}ms` }}
+            >
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt={`Carta ${number}: ${card.name || `Carta n. ${number}`}`}
+                  loading="lazy"
+                />
+              ) : (
+                <div className="bingo-drawn-card-placeholder">
+                  <strong>{number}</strong>
+                  <span>NOSTRATOPUS</span>
+                </div>
+              )}
+              <div className="bingo-drawn-card-info">
+                <small>NUMERO {number}</small>
+                <strong>{card.name || `Carta n. ${number}`}</strong>
+                <span>{RARITY_LABELS[card.rarity_key] || card.rarity_key || "Carta estratta"}</span>
+              </div>
+            </article>
+          );
+        })}
+
+        {isLive && Array.from(
+          { length: Math.max(0, cards.length - revealedCount) },
+          (_, index) => (
+            <div className="bingo-drawn-card-pending" key={`${round.id}-pending-${index}`}>
+              <strong>?</strong>
+              <span>IN ARRIVO</span>
+            </div>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
 function formatDate(value) {
   if (!value) return "—";
   return new Date(value).toLocaleString("it-IT", {
@@ -67,6 +159,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
   const [roundTitle, setRoundTitle] = useState("Bingo NostraTopus");
   const [drawAt, setDrawAt] = useState(() => toLocalDateTimeValue(Date.now() + 2 * 60 * 60 * 1000));
   const [ticketCost, setTicketCost] = useState("5");
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const activeRoundIdRef = useRef(null);
 
   const isAdmin = profile?.role === "admin";
@@ -86,7 +179,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
   );
   const myEntry = currentRound?.my_entry || null;
   const drawAtMs = currentRound?.draw_at ? new Date(currentRound.draw_at).getTime() : 0;
-  const registrationClosed = Boolean(currentRound && drawAtMs <= Date.now());
+  const registrationClosed = Boolean(currentRound && drawAtMs <= clockNow);
   const selectedSorted = useMemo(
     () => [...selectedNumbers].map(Number).sort((a, b) => a - b),
     [selectedNumbers]
@@ -98,6 +191,37 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
   const numberPoolMap = useMemo(
     () => new Map(selectableNumberPool.map((item) => [Number(item.number), item])),
     [selectableNumberPool]
+  );
+  const latestDraw = useMemo(
+    () => (state?.history || []).find((round) =>
+      round.status === "drawn" &&
+      round.drawn_at &&
+      Array.isArray(round.drawn_cards) &&
+      round.drawn_cards.length > 0
+    ) || null,
+    [state?.history]
+  );
+  const latestDrawElapsedMs = latestDraw?.drawn_at
+    ? Math.max(0, clockNow - new Date(latestDraw.drawn_at).getTime())
+    : 0;
+  const isLatestDrawLive = Boolean(
+    latestDraw && latestDrawElapsedMs < DRAW_REVEAL_DURATION_MS
+  );
+  const visibleLatestDrawCount = latestDraw
+    ? (isLatestDrawLive
+      ? Math.min(latestDraw.drawn_cards.length, Math.floor(latestDrawElapsedMs / DRAW_REVEAL_INTERVAL_MS))
+      : latestDraw.drawn_cards.length)
+    : 0;
+  const secondsToNextCard = isLatestDrawLive && visibleLatestDrawCount < (latestDraw?.drawn_cards?.length || 0)
+    ? Math.max(1, Math.ceil((DRAW_REVEAL_INTERVAL_MS - (latestDrawElapsedMs % DRAW_REVEAL_INTERVAL_MS)) / 1000))
+    : 0;
+  const awaitingScheduledDraw = Boolean(
+    currentRound &&
+    registrationClosed &&
+    clockNow - drawAtMs < 120_000
+  );
+  const needsFastBingoUpdates = awaitingScheduledDraw || (
+    isLatestDrawLive && latestDrawElapsedMs < DRAW_REVEAL_DURATION_MS
   );
 
   const loadBingoState = useCallback(async (silent = false) => {
@@ -119,10 +243,16 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
   }, [session?.user?.id]);
 
   useEffect(() => {
+    const clockInterval = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(clockInterval);
+  }, []);
+
+  useEffect(() => {
     loadBingoState(false);
-    const interval = window.setInterval(() => loadBingoState(true), 20000);
+    const pollingIntervalMs = needsFastBingoUpdates ? 2000 : 20000;
+    const interval = window.setInterval(() => loadBingoState(true), pollingIntervalMs);
     return () => window.clearInterval(interval);
-  }, [loadBingoState]);
+  }, [loadBingoState, needsFastBingoUpdates]);
 
   useEffect(() => {
     const nextRoundId = currentRound?.id || null;
@@ -370,7 +500,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
 
                 {registrationClosed && (
                   <p className="bingo-deadline-note">
-                    Il termine è scaduto. L'estrazione automatica verrà registrata dal sistema.
+                    Il termine è scaduto. Il sistema sta avviando l'estrazione: le sei carte appariranno in sequenza, una ogni 10 secondi.
                   </p>
                 )}
 
@@ -493,11 +623,20 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                       <b>{Number(round.pool_total || 0)} pt</b>
                     </div>
                     {Array.isArray(round.drawn_numbers) && round.drawn_numbers.length > 0 ? (
-                      <div className="bingo-drawn-numbers">
-                        {round.drawn_numbers.map((number) => (
-                          <span key={number}>{number}</span>
-                        ))}
-                      </div>
+                      <>
+                        <div className="bingo-drawn-numbers">
+                          {round.drawn_numbers.map((number) => (
+                            <span key={number}>{number}</span>
+                          ))}
+                        </div>
+                        <BingoDrawCards
+                          round={round}
+                          isLive={latestDraw?.id === round.id && isLatestDrawLive}
+                          revealedCount={latestDraw?.id === round.id ? visibleLatestDrawCount : (round.drawn_cards || []).length}
+                          secondsToNextCard={latestDraw?.id === round.id ? secondsToNextCard : 0}
+                          revealElapsedMs={latestDraw?.id === round.id ? latestDrawElapsedMs : DRAW_REVEAL_DURATION_MS}
+                        />
+                      </>
                     ) : (
                       <p className="muted">Round annullato.</p>
                     )}
