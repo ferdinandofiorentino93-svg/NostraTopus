@@ -202,7 +202,6 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
     if (game?.id) {
       setGameSnapshot(game);
       activeGameIdRef.current = null;
-      await onWalletUpdate?.();
     }
   }
 
@@ -258,7 +257,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
     [currentGame?.action_log]
   );
 
-  const showTable = Boolean(currentGame && ["open", "active"].includes(currentGame.status));
+  const showTable = Boolean(currentGame && ["open", "active", "completed", "cancelled"].includes(currentGame.status));
 
   return (
     <div className="poker-shell">
@@ -457,6 +456,15 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                 )}
               </section>
             </>
+          )}
+
+          {currentGame.status === "cancelled" && (
+            <div className="poker-result-panel">
+              <p className="section-kicker">TAVOLO ANNULLATO</p>
+              <h4>Buy-in restituiti</h4>
+              <p>{currentGame.last_message}</p>
+              <button type="button" className="primary" onClick={() => setGameSnapshot(null)}>Torna alla lobby</button>
+            </div>
           )}
 
           {currentGame.status === "completed" && (
