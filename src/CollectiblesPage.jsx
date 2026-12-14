@@ -6,8 +6,8 @@ const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
 const RARITIES = [
-  { id:"indegna",name:"Indegna",rate:0,color:"#d18aa5",description:"Temporaneamente sospesa: la sua quota è trasferita alla Non Dignitosa." },
-  { id:"non-dignitosa",name:"Non Dignitosa",rate:77.449995,color:"#a7adb9",description:"Rarità comune: include temporaneamente la quota Indegna e la quota Omega ridotta." },
+  { id:"indegna",name:"Indegna",rate:47.5,color:"#d18aa5",description:"47,5% per estrazione; massimo una carta Indegna per pacchetto." },
+  { id:"non-dignitosa",name:"Non Dignitosa",rate:29.949995,color:"#a7adb9",description:"29,949995% per estrazione; il peso Indegna residuo si riversa qui dopo la prima Indegna della bustina." },
   { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
   { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
   { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
@@ -987,7 +987,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
-          Il Pacchetto Base contiene cinque carte, tutte estratte in modo indipendente secondo i pull rate qui sotto. Non ci sono rarità o carte garantite: anche una bustina interamente composta da carte della stessa rarità è possibile. Finché Indegna resta sospesa e non ha immagini disponibili, tutta la sua quota è trasferita alla Non Dignitosa. Se una rarità speciale non ha ancora un'immagine caricata, l'estrazione ripiega sulla rarità comune.
+          Il Pacchetto Base contiene cinque carte. Le rarità seguono i pull rate qui sotto: Indegna ha il 47,5% per estrazione, ma può comparire al massimo una volta per pacchetto. Dopo la prima Indegna, il suo peso residuo viene trasferito alla Non Dignitosa per le carte restanti. Nessuna rarità è garantita; se una rarità non ha un'immagine caricata, l'estrazione ripiega su una rarità disponibile.
         </p>
         <div className="collectible-rarity-grid">
           {rarityDisplay.map((rarity, index) => (
@@ -1005,11 +1005,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         <div className="collectible-rules-strip">
           <div><strong>5 carte</strong><span>Tutte estratte con i pull rate</span></div>
           <div><strong>Zero</strong><span>Rarità garantite</span></div>
-          <div><strong>Indipendenti</strong><span>Ogni estrazione riparte da zero</span></div>
+          <div><strong>Max 1</strong><span>Una sola Indegna per pacchetto</span></div>
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          Ogni carta viene estratta indipendentemente: 77,449995% Non Dignitosa (include temporaneamente la quota Indegna e la quota Omega ridotta), 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,05% Omega e 0,000005% Forbidden. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
+          A ogni estrazione: 47,5% Indegna (al massimo una per pacchetto), 29,949995% Non Dignitosa, 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,05% Omega e 0,000005% Forbidden. Quando una Indegna è già uscita, il suo 47,5% viene trasferito alla Non Dignitosa nelle estrazioni restanti. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
           Esiste un solo esemplare globale: la prima estrazione ufficiale valida lo assegna a un giocatore e registra definitivamente il ritrovamento. Da quel momento la Forbidden viene esclusa da tutte le estrazioni successive. La quota Forbidden viene trasferita alla Non Dignitosa se la carta è già stata trovata o non ha ancora un'immagine caricata.
         </p>
       </section>
