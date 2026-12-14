@@ -64,7 +64,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
     setCurrentGame(game);
   }, []);
 
-  const refreshLobby = useCallback(async () => {
+  const refreshLobby = useCallback(async (allowAutomation = false) => {
     if (!myId) return null;
     const { data, error } = await supabase.rpc("get_poker_lobby");
     if (error) throw error;
@@ -79,7 +79,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
       if (gameError) throw gameError;
 
       let game = fetchedGame;
-      if (game.status === "active" && (game.current_player_is_bot || game.runout_pending)) {
+      if (allowAutomation && game.status === "active" && (game.current_player_is_bot || game.runout_pending)) {
         const { data: advancedGame, error: advanceError } = await supabase.rpc("poker_advance_round", {
           p_game_id: game.id
         });
@@ -110,20 +110,20 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
     const poll = async () => {
       if (pollInFlightRef.current) {
         if (!cancelled) {
-          timer = window.setTimeout(poll, currentGameRef.current?.status === "active" ? 900 : 2600);
+          timer = window.setTimeout(poll, currentGameRef.current?.status === "active" ? 1200 : 2800);
         }
         return;
       }
       pollInFlightRef.current = true;
       try {
-        await refreshLobby();
+        await refreshLobby(true);
       } catch (error) {
         if (!cancelled) setNotice(error.message || "Non è stato possibile aggiornare i tavoli di Poker.");
       } finally {
         pollInFlightRef.current = false;
         if (!cancelled) {
           setLoading(false);
-          timer = window.setTimeout(poll, currentGameRef.current?.status === "active" ? 900 : 2600);
+          timer = window.setTimeout(poll, currentGameRef.current?.status === "active" ? 1200 : 2800);
         }
       }
     };
@@ -271,10 +271,13 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
   }, [currentGame?.players, myId]);
 
   const recentActions = useMemo(
-    () => [...(currentGame?.action_log || [])].slice(-5).reverse(),
+    () => [...(currentGame?.action_log || [])].slice(-8).reverse(),
     [currentGame?.action_log]
   );
 
+  const handHistory = Array.isArray(currentGame?.hand_history) ? currentGame.hand_history : [];
+  const recentHands = [...handHistory].slice(-6).reverse();
+  const latestHand = recentHands[0] || null;
   const showTable = Boolean(currentGame && ["open", "active", "completed", "cancelled"].includes(currentGame.status));
 
   return (
@@ -336,6 +339,57 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
             </div>
           )}
 
+          {latestHand && (
+            <section className="poker-hand-result">
+              <div className="poker-hand-result-heading">
+                <div>
+                  <p className="section-kicker">ULTIMA MANO COMPLETATA</p>
+                  <h4>Mano #{latestHand.hand_number}</h4>
+                </div>
+                <strong>Piatto: {formatAura(latestHand.pot_total)} Aura</strong>
+              </div>
+              <div className="poker-hand-layers">
+                {(latestHand.layers || []).map((layer, index) => (
+                  <div className="poker-hand-layer" key={index}>
+                    <span>{layer.kind}</span>
+                    <strong>{layer.summary} · {formatAura(layer.amount)} Aura</strong>
+                  </div>
+                ))}
+              </div>
+              <details className="poker-hand-stacks" open>
+                <summary>Esito e fiches di ogni giocatore</summary>
+                <div className="poker-hand-player-list">
+                  {(latestHand.players || []).map((player) => (
+                    <article className={"poker-hand-player" + (player.eliminated ? " eliminated" : "")} key={player.seat}>
+                      <div>
+                        <strong>{player.username}</strong>
+                        <small>{player.folded ? "Ha passato" : player.best_hand || (player.eliminated ? "Eliminato" : "Mano non vincente")}</small>
+                      </div>
+                      <span>Stack {formatAura(player.starting_stack)} → {formatAura(player.ending_stack)}</span>
+                      <span>Puntato {formatAura(player.contribution)}</span>
+                      <b>{Number(player.payout || 0) > 0
+                        ? `Incassato / restituito: ${formatAura(player.payout)}`
+                        : player.eliminated ? "Eliminato · 0 fiches" : "Nessun incasso"}</b>
+                    </article>
+                  ))}
+                </div>
+              </details>
+              {recentHands.length > 1 && (
+                <details className="poker-previous-hands">
+                  <summary>Storico delle ultime {recentHands.length} mani</summary>
+                  <div>
+                    {recentHands.slice(1).map((hand) => (
+                      <article key={hand.hand_number}>
+                        <strong>Mano #{hand.hand_number}</strong>
+                        <span>{(hand.layers || []).map((layer) => `${layer.kind}: ${layer.summary} (${formatAura(layer.amount)})`).join(" · ")}</span>
+                      </article>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </section>
+          )}
+
           <div className={"poker-table-stage" + (currentGame.status === "open" ? " waiting" : "")}>
             <div className="poker-felt-table">
               <div className="poker-table-center">
@@ -368,7 +422,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
               const isCurrent = currentGame.status === "active" && Number(player.seat) === Number(currentGame.current_seat);
               const isDealer = Number(player.seat) === Number(currentGame.dealer_seat);
               const playerCards = Array.isArray(player.hole_cards) ? player.hole_cards : [];
-              const status = player.folded ? "HA PASSATO" : player.all_in ? "ALL-IN" : isCurrent ? "STA GIOCANDO" : player.is_bot ? "CPU" : "AL TAVOLO";
+              const status = Number(player.chips || 0) <= 0 ? "ELIMINATO" : player.folded ? "HA PASSATO" : player.all_in ? "ALL-IN" : isCurrent ? "STA GIOCANDO" : player.is_bot ? "CPU" : "AL TAVOLO";
               return (
                 <article
                   className={"poker-seat" + (isMe ? " is-me" : "") + (isCurrent ? " is-current" : "") + (player.folded ? " is-folded" : "") + (player.all_in ? " is-all-in" : "")}
@@ -425,6 +479,13 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                 </div>
               )}
               {!isCreator && <small>Il tavolo partirà quando il creatore avrà avviato la partita.</small>}
+            </div>
+          )}
+
+          {currentGame.status === "active" && currentGame.my_eliminated && (
+            <div className="poker-eliminated-notice" role="status">
+              <strong>SEI ELIMINATO · 0 FICHES</strong>
+              <span>Non ricevi nuove fiches e non rientri nelle mani successive. Il torneo prosegue senza di te fino alla vittoria finale.</span>
             </div>
           )}
 
@@ -485,7 +546,9 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                   </>
                 ) : (
                   <p className="poker-turn-wait">
-                    {currentGame.runout_pending
+                    {currentGame.my_eliminated
+                      ? "Sei fuori dal torneo: il tuo stack è a zero e non verrà ricreato. Puoi seguire il risultato delle mani successive."
+                      : currentGame.runout_pending
                       ? "Nessun altro rilancio possibile: il flop, il turn e il river vengono mostrati in sequenza."
                       : currentGame.current_player_is_bot
                         ? "La CPU sta valutando la propria mossa. Il tavolo avanzerà un'azione alla volta."
@@ -532,6 +595,11 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
               <h4>{currentGame.winner_name ? "Vince " + currentGame.winner_name : "Partita conclusa"}</h4>
               {currentGame.winner_hand && <strong>{currentGame.winner_hand}</strong>}
               <p>{currentGame.last_message}</p>
+              {Number(currentGame.cashout_amount || 0) > 0 && currentGame.cashout_user_id === myId ? (
+                <p className="poker-cashout-note">Incasso unico dello stack finale: <strong>{formatAura(currentGame.cashout_amount)} Aura</strong>, già accreditati al tuo portafoglio.</p>
+              ) : currentGame.my_eliminated ? (
+                <p className="poker-eliminated-note">Il tuo stack è arrivato a zero: sei stato eliminato e non è stato effettuato alcun riaccredito del buy-in.</p>
+              ) : null}
               <button type="button" className="primary" onClick={() => { setGameSnapshot(null); setNotice("Puoi aprire un nuovo tavolo Texas Hold’em."); }}>
                 Torna alla lobby
               </button>
