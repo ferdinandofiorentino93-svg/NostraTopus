@@ -175,6 +175,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [packImageUrl, setPackImageUrl] = useState(fallbackPackImage);
   const [catalogCards, setCatalogCards] = useState([]);
   const [cardsLoading, setCardsLoading] = useState(true);
+  const [packBusy, setPackBusy] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [openingError, setOpeningError] = useState("");
   const [packCards, setPackCards] = useState([]);
@@ -306,18 +307,19 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
   }
 
-  function buildPackCards(drawnCards, previouslyOwnedCardIds = []) {
+  function buildPackCards(drawnCards, newCardIds = []) {
     if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
-    const seenCardIds = new Set((previouslyOwnedCardIds || []).map((id) => String(id)));
+    const newIds = new Set((newCardIds || []).map((id) => String(id)));
+    const seenCardIds = new Set();
     return drawnCards.map((card) => {
       const rarity = RARITIES.find((item) => item.id === card.rarity_key);
       if (!rarity || !card.storage_path) {
         throw new Error("Una delle carte estratte non è completa nel catalogo.");
       }
       const cardId = String(card.id);
-      const isNew = !seenCardIds.has(cardId);
+      const isNew = newIds.has(cardId) && !seenCardIds.has(cardId);
       seenCardIds.add(cardId);
       return {
         ...card,
@@ -329,74 +331,52 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   async function prepareOfficialPack() {
-    // Read the player's album BEFORE the pack RPC grants its five cards.
-    // This lets the reveal distinguish a first copy from a duplicate,
-    // including two copies of the same card inside one pack.
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError) throw userError;
-    if (!userData?.user?.id) throw new Error("Devi accedere per consultare il tuo album.");
-
-    const { data: ownedCards, error: ownedCardsError } = await supabase
-      .from("user_collectible_cards")
-      .select("card_id")
-      .eq("user_id", userData.user.id);
-    if (ownedCardsError) {
-      throw new Error("Non è stato possibile verificare le carte già presenti nel tuo album: " + ownedCardsError.message);
-    }
-    const previouslyOwnedCardIds = (ownedCards || []).map((entry) => entry.card_id);
-
-    const { data: result, error: drawError } = await supabase.rpc("open_collectible_pack");
-    if (drawError) throw drawError;
+    // One transactional RPC claims the first-opening story (when needed),
+    // snapshots the album before granting cards, and opens the pack.
+    const { data: result, error } = await supabase.rpc("open_collectible_pack_with_intro");
+    if (error) throw error;
+    if (result?.show_intro) return { showIntro: true };
     if (!Array.isArray(result?.cards)) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
-    setPackCards(buildPackCards(result.cards, previouslyOwnedCardIds));
+    setPackCards(buildPackCards(result.cards, result.new_card_ids || []));
     setPackReceipt(result);
     setPackStatus(result);
     setPackCollectionUnlocked(true);
-    onWalletUpdate?.();
+    onWalletUpdate?.(result.wallet_balance);
     setRevealed(0);
     setOpeningStage("sealed");
     setShowOpening(true);
     requestPackFullscreen();
+    return { showIntro: false };
   }
 
   async function startPackOpening() {
-    if (cardsLoading) return;
+    if (cardsLoading || packBusy || showOpening) return;
     setOpeningError("");
     setPackReceipt(null);
     setAdminForcedPreview(false);
     setAdminMaryIntroPreview(false);
     setAdminPreviewNotice("");
-    setCardsLoading(true);
+    setPackBusy(true);
     try {
-      const latestCards = await fetchCatalogCards();
-      setCatalogCards(latestCards);
       setPackCollectionUnlocked(true);
-
-      // Every first official opening gets the story, even while the 90-card
-      // standard catalogue is still being completed.
-      const { data: showMaryIntro, error: introError } = await supabase.rpc("claim_collectible_first_opening_intro");
-      if (introError) throw introError;
-
-      if (showMaryIntro) {
+      const result = await prepareOfficialPack();
+      if (result.showIntro) {
         setMaryIntroIndex(0);
         setOpeningStage("mary-intro");
         setShowOpening(true);
         requestPackFullscreen();
-        return;
       }
-
-      await prepareOfficialPack();
     } catch (error) {
       setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
     } finally {
-      setCardsLoading(false);
+      setPackBusy(false);
     }
   }
 
   async function continueMaryIntro() {
-    if (cardsLoading) return;
+    if (packBusy) return;
     if (maryIntroIndex < MARY_HOLMES_DIALOGUE.length - 1) {
       setMaryIntroIndex((index) => index + 1);
       return;
@@ -409,23 +389,20 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
 
     setOpeningError("");
-    setCardsLoading(true);
+    setPackBusy(true);
     try {
-      const latestCards = await fetchCatalogCards();
-      setCatalogCards(latestCards);
-      setPackCollectionUnlocked(true);
       await prepareOfficialPack();
     } catch (error) {
       setOpeningError(error.message || "Non è stato possibile preparare la bustina. Riprova.");
     } finally {
-      setCardsLoading(false);
+      setPackBusy(false);
     }
   }
 
   function startAdminMaryIntroPreview() {
     // Admin-only local preview: it deliberately does not call the claim RPC,
     // open a pack, consume the daily free allowance, or write anything to the database.
-    if (!packStatus?.is_admin || showOpening || cardsLoading) return;
+    if (!packStatus?.is_admin || showOpening || cardsLoading || packBusy) return;
 
     setPackReceipt(null);
     setAdminForcedPreview(false);
@@ -440,7 +417,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   function startAdminRarityPreview() {
     // This local-only simulator is visible to admins and never calls a draw RPC.
-    if (!packStatus?.is_admin || showOpening) return;
+    if (!packStatus?.is_admin || showOpening || packBusy) return;
 
     const cardsWithImage = catalogCards.filter((card) => card.storage_path);
     if (!cardsWithImage.length) {
@@ -627,10 +604,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             <div><strong>1–90</strong><span>NUMERI PER IL BINGO</span></div>
           </div>
           <div className="collectible-actions">
-            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading || cannotAffordPack}>
+            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading || packBusy || cannotAffordPack}>
               {cardsLoading
-                ? "Aggiornamento catalogo…"
-                : showOpening
+                ? "Caricamento catalogo…"
+                : packBusy
+                  ? "Preparo la bustina…"
+                  : showOpening
                   ? "Sbusto in corso…"
                   : freePacksRemaining > 0
                     ? `Apri gratis · ${freePacksRemaining} rimaste`
@@ -677,7 +656,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <select
                   value={adminPreviewRarity}
                   onChange={(event) => setAdminPreviewRarity(event.target.value)}
-                  disabled={showOpening || cardsLoading}
+                  disabled={showOpening || cardsLoading || packBusy}
                 >
                   {RARITIES.map((rarity) => (
                     <option key={rarity.id} value={rarity.id}>{rarity.name} · {rarity.rate}%</option>
@@ -689,7 +668,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   type="button"
                   className="collectible-admin-preview-button"
                   onClick={startAdminRarityPreview}
-                  disabled={showOpening || cardsLoading || catalogCards.length === 0}
+                  disabled={showOpening || cardsLoading || packBusy || catalogCards.length === 0}
                 >
                   Prova questa animazione <span aria-hidden="true">✦</span>
                 </button>
@@ -709,7 +688,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   type="button"
                   className="collectible-admin-story-button"
                   onClick={startAdminMaryIntroPreview}
-                  disabled={showOpening || cardsLoading}
+                  disabled={showOpening || cardsLoading || packBusy}
                 >
                   Prova la scena <span aria-hidden="true">→</span>
                 </button>
@@ -807,9 +786,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     type="button"
                     className="collectible-mary-continue"
                     onClick={continueMaryIntro}
-                    disabled={cardsLoading}
+                    disabled={packBusy}
                   >
-                    {cardsLoading
+                    {packBusy
                       ? "Preparo la bustina…"
                       : maryIntroIndex === MARY_HOLMES_DIALOGUE.length - 1
                         ? adminMaryIntroPreview
