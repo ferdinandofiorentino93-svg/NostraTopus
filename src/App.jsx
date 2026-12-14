@@ -2423,7 +2423,12 @@ function App() {
             </div>
             <div className="ability-grid">
               {abilityCatalog.map((item) => {
-                const owned = userAbilities.filter((ability) => ability.ability_code === item.code && ability.status === "purchased").length;
+                const owned = userAbilities.filter((ability) =>
+                  ability.ability_code === item.code &&
+                  (ability.status === "purchased" ||
+                    (ability.status === "active" &&
+                      (!ability.expires_at || new Date(ability.expires_at) > new Date())))
+                ).length;
                 return (
                   <article className="ability-card" key={item.code}>
                     <div className="ability-card-top">
