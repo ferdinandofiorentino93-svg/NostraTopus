@@ -4,6 +4,7 @@ import TokyoMode from "./TokyoMode.jsx";
 import UnoMode from "./UnoMode.jsx";
 import RiskMode from "./RiskMode.jsx";
 import TexasHoldemMode from "./TexasHoldemMode.jsx";
+import BattleshipMode from "./BattleshipMode.jsx";
 import "./challenge.css";
 
 const formatScore = (value) => (Number(value) > 0 ? "+" : "") + Number(value || 0);
@@ -34,7 +35,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
   const [players, setPlayers] = useState([]);
   const [selectedTopic, setSelectedTopic] = useState("");
   const [selectedOpponent, setSelectedOpponent] = useState("");
-  const [mode, setMode] = useState(initialRoomId ? "tokyo" : (["tokyo", "uno", "risk", "poker"].includes(initialMode) ? initialMode : "solo"));
+  const [mode, setMode] = useState(initialRoomId ? "tokyo" : (["tokyo", "uno", "risk", "poker", "battleship"].includes(initialMode) ? initialMode : "solo"));
   const [game, setGame] = useState(null);
   const [timeLeft, setTimeLeft] = useState(90);
   const [feedback, setFeedback] = useState(null);
@@ -54,7 +55,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
 
   useEffect(() => {
     if (initialRoomId) setMode("tokyo");
-    else if (["tokyo", "uno", "risk", "poker"].includes(initialMode)) setMode(initialMode);
+    else if (["tokyo", "uno", "risk", "poker", "battleship"].includes(initialMode)) setMode(initialMode);
   }, [initialMode, initialRoomId]);
 
   useEffect(() => {
@@ -350,11 +351,11 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
     <section className="dashboard-section challenge-page">
       <div className="challenge-hero">
         <div>
-          <p className="section-kicker">{mode === "tokyo" ? "NUOVA MODALITÀ · DADI E BLUFF" : mode === "uno" ? "NUOVA MODALITÀ · CARTE E STRATEGIA" : mode === "risk" ? "NUOVA MODALITÀ · CONQUISTA TERRITORIALE" : mode === "poker" ? "NUOVA MODALITÀ · TEXAS HOLD’EM" : "NUOVA MODALITÀ · 90 SECONDI"}</p>
-          <h2>{mode === "tokyo" ? "La Sfida · Tokyo" : mode === "uno" ? "La Sfida · UNO" : mode === "risk" ? "La Sfida · Risiko" : mode === "poker" ? "La Sfida · Poker" : "La Sfida"}</h2>
-          <p>{mode === "tokyo" ? "Inganna gli avversari, smaschera i bluff e resta l'ultimo Topolone in gara." : mode === "uno" ? "Gioca le tue carte, cambia il colore e libera la mano prima degli avversari." : mode === "risk" ? "Conquista territori, rinforza le frontiere e affronta gli altri Topoloni a colpi di dadi." : mode === "poker" ? "Siediti al tavolo, leggi le puntate e gioca la tua mano di Texas Hold’em contro CPU o Topoloni." : "Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca."}</p>
+          <p className="section-kicker">{mode === "tokyo" ? "NUOVA MODALITÀ · DADI E BLUFF" : mode === "uno" ? "NUOVA MODALITÀ · CARTE E STRATEGIA" : mode === "risk" ? "NUOVA MODALITÀ · CONQUISTA TERRITORIALE" : mode === "poker" ? "NUOVA MODALITÀ · TEXAS HOLD’EM" : mode === "battleship" ? "NUOVA MODALITÀ · GUERRA NAVALE" : "NUOVA MODALITÀ · 90 SECONDI"}</p>
+          <h2>{mode === "tokyo" ? "La Sfida · Tokyo" : mode === "uno" ? "La Sfida · UNO" : mode === "risk" ? "La Sfida · Risiko" : mode === "poker" ? "La Sfida · Poker" : mode === "battleship" ? "La Sfida · Battaglia Navale" : "La Sfida"}</h2>
+          <p>{mode === "tokyo" ? "Inganna gli avversari, smaschera i bluff e resta l'ultimo Topolone in gara." : mode === "uno" ? "Gioca le tue carte, cambia il colore e libera la mano prima degli avversari." : mode === "risk" ? "Conquista territori, rinforza le frontiere e affronta gli altri Topoloni a colpi di dadi." : mode === "poker" ? "Siediti al tavolo, leggi le puntate e gioca la tua mano di Texas Hold’em contro CPU o Topoloni." : mode === "battleship" ? "Schiera la tua flotta, individua le navi nemiche e affonda la flotta avversaria contro CPU o Topoloni." : "Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca."}</p>
         </div>
-        <div className="challenge-hero-stamp"><strong>{mode === "tokyo" ? "21" : mode === "uno" ? "UNO" : mode === "risk" ? "24" : mode === "poker" ? "♠" : "90"}</strong><small>{mode === "tokyo" ? "TOKYO" : mode === "uno" ? "CARTE" : mode === "risk" ? "TERRITORI" : mode === "poker" ? "CARTE" : "SECONDI"}</small></div>
+        <div className="challenge-hero-stamp"><strong>{mode === "tokyo" ? "21" : mode === "uno" ? "UNO" : mode === "risk" ? "24" : mode === "poker" ? "♠" : mode === "battleship" ? "⚓" : "90"}</strong><small>{mode === "tokyo" ? "TOKYO" : mode === "uno" ? "CARTE" : mode === "risk" ? "TERRITORI" : mode === "poker" ? "CARTE" : mode === "battleship" ? "NAVi" : "SECONDI"}</small></div>
       </div>
 
       {notice && <div className="challenge-notice" role="status">{notice}</div>}
@@ -364,7 +365,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
         <>
           {!game && (
             <>
-              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && mode !== "poker" && (
+              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && mode !== "poker" && mode !== "battleship" && (
                 <details className="challenge-rules">
                   <summary>Regole dei punteggi e dei premi</summary>
                   <div className="challenge-rules-grid">
@@ -395,6 +396,9 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                 <button type="button" aria-pressed={mode === "poker"} aria-label="Poker Texas Hold'em" title="Poker Texas Hold'em" className={mode === "poker" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("poker")}>
                   <span className="challenge-mode-icon">♠</span><strong>Poker</strong>
                 </button>
+                <button type="button" aria-pressed={mode === "battleship"} aria-label="Battaglia Navale" title="Battaglia Navale" className={mode === "battleship" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("battleship")}>
+                  <span className="challenge-mode-icon">⚓</span><strong>Battaglia Navale</strong>
+                </button>
               </nav>
               {mode === "solo" && (
                 <p className="challenge-meta-line">
@@ -416,6 +420,8 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                 <RiskMode session={session} onWalletUpdate={onWalletUpdate} />
               ) : mode === "poker" ? (
                 <TexasHoldemMode session={session} onWalletUpdate={onWalletUpdate} />
+              ) : mode === "battleship" ? (
+                <BattleshipMode session={session} onWalletUpdate={onWalletUpdate} />
               ) : (
               <div className="challenge-start-panel">
                 <div>
@@ -592,7 +598,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
             </div>
           )}
 
-          {!game && mode !== "tokyo" && mode !== "uno" && mode !== "risk" && incomingCount > 0 && (
+          {!game && mode !== "tokyo" && mode !== "uno" && mode !== "risk" && mode !== "battleship" && incomingCount > 0 && (
             <section className="challenge-duel-section">
               <div className="section-title-row">
                 <div><p className="section-kicker">INVITI RICEVUTI</p><h3>Ti hanno sfidato</h3></div>
@@ -616,7 +622,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
             </section>
           )}
 
-          {!game && mode !== "tokyo" && mode !== "uno" && mode !== "risk" && sentDuels.length > 0 && (
+          {!game && mode !== "tokyo" && mode !== "uno" && mode !== "risk" && mode !== "battleship" && sentDuels.length > 0 && (
             <details className="challenge-duel-section challenge-history">
               <summary>
                 <span><small>LE TUE SFIDE</small><strong>Duelli inviati e risultati</strong></span>
@@ -651,7 +657,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
             </details>
           )}
 
-          {!game && mode !== "uno" && mode !== "tokyo" && mode !== "risk" && profile?.role === "admin" && (
+          {!game && mode !== "uno" && mode !== "tokyo" && mode !== "risk" && mode !== "battleship" && profile?.role === "admin" && (
             <section className="challenge-admin">
               <div className="section-title-row">
                 <div><p className="section-kicker">PANNELLO AMMINISTRATORE</p><h3>Carica un nuovo argomento</h3></div>
