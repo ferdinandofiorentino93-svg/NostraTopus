@@ -271,3 +271,9 @@
 .challenge-rules-grid > div { display: flex; padding: 6px 8px; border: 0; }
 .challenge-mode-grid { width: 100%; }
 .challenge-mode-card:focus-visible { outline: 2px solid #e4c990; outline-offset: 2px; }
+
+
+/* Six compact game modes, including Texas Hold'em. */
+.challenge-mode-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+@media (max-width: 760px) { .challenge-mode-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 360px) { .challenge-mode-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
