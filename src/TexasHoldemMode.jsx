@@ -73,10 +73,20 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
 
     const targetGameId = nextLobby.current_game_id || activeGameIdRef.current;
     if (targetGameId) {
-      const { data: game, error: gameError } = await supabase.rpc("get_poker_game_state", {
+      const { data: fetchedGame, error: gameError } = await supabase.rpc("get_poker_game_state", {
         p_game_id: targetGameId
       });
       if (gameError) throw gameError;
+
+      let game = fetchedGame;
+      if (game.status === "active" && (game.current_player_is_bot || game.runout_pending)) {
+        const { data: advancedGame, error: advanceError } = await supabase.rpc("poker_advance_round", {
+          p_game_id: game.id
+        });
+        if (advanceError) throw advanceError;
+        if (advancedGame) game = advancedGame;
+      }
+
       setGameSnapshot(game);
       if (["open", "active"].includes(game.status)) {
         activeGameIdRef.current = game.id;
@@ -96,8 +106,14 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
 
   useEffect(() => {
     let cancelled = false;
+    let timer = null;
     const poll = async () => {
-      if (pollInFlightRef.current) return;
+      if (pollInFlightRef.current) {
+        if (!cancelled) {
+          timer = window.setTimeout(poll, currentGameRef.current?.status === "active" ? 900 : 2600);
+        }
+        return;
+      }
       pollInFlightRef.current = true;
       try {
         await refreshLobby();
@@ -105,14 +121,16 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
         if (!cancelled) setNotice(error.message || "Non è stato possibile aggiornare i tavoli di Poker.");
       } finally {
         pollInFlightRef.current = false;
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          timer = window.setTimeout(poll, currentGameRef.current?.status === "active" ? 900 : 2600);
+        }
       }
     };
     poll();
-    const timer = window.setInterval(poll, 2800);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer) window.clearTimeout(timer);
     };
   }, [refreshLobby]);
 
@@ -277,7 +295,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
             <div>
               <p className="section-kicker">{currentGame.mode === "computer" ? "SFIDA CONTRO IL COMPUTER" : "TAVOLO MULTIPLAYER"}</p>
               <h3>Texas Hold’em</h3>
-              <p>{currentGame.player_count}/{currentGame.target_players} partecipanti · Buy-in {formatAura(currentGame.stake)} Aura a testa</p>
+              <p>{currentGame.player_count}/{currentGame.target_players} partecipanti · Buy-in {formatAura(currentGame.stake)} Aura a testa · {currentGame.status === "active" ? "Torneo in corso" : "Tavolo in attesa"}</p>
             </div>
             <div className="poker-pot-box">
               <small>PIATTO ATTUALE</small>
@@ -291,11 +309,32 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
               <span className="poker-waiting-status">In attesa dei giocatori</span>
             ) : (
               <>
+                <span className="poker-hand-counter">MANO #{currentGame.hand_number || 1}</span>
                 <span>Puntata del giro: <strong>{formatAura(currentGame.current_bet)} Aura</strong></span>
                 <span>Da pareggiare per te: <strong>{formatAura(callAmount)} Aura</strong></span>
+                <span>In gara: <strong>{currentGame.remaining_players ?? currentGame.player_count}</strong></span>
               </>
             )}
           </div>
+          {currentGame.status === "active" && (
+            <div className="poker-round-track" aria-label="Fasi della mano">
+              {[
+                { id: "preflop", label: "Pre-flop", detail: "2 carte" },
+                { id: "flop", label: "Flop", detail: "3 carte" },
+                { id: "turn", label: "Turn", detail: "4 carte" },
+                { id: "river", label: "River", detail: "5 carte" }
+              ].map((stage, index) => {
+                const stageIndex = ({ preflop: 0, flop: 1, turn: 2, river: 3, showdown: 4 })[currentGame.street] ?? 0;
+                return (
+                  <div key={stage.id} className={"poker-round-step" + (index === stageIndex ? " current" : index < stageIndex ? " complete" : "")}>
+                    <span>{index < stageIndex ? "✓" : index + 1}</span>
+                    <strong>{stage.label}</strong>
+                    <small>{stage.detail}</small>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <div className={"poker-table-stage" + (currentGame.status === "open" ? " waiting" : "")}>
             <div className="poker-felt-table">
@@ -445,7 +484,13 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                     {!currentGame.my_can_raise && <small className="poker-muted-note">Un all-in corto precedente non ha riaperto il rilancio: puoi chiamare o passare.</small>}
                   </>
                 ) : (
-                  <p className="poker-turn-wait">Il tavolo si aggiorna automaticamente. La tua mano e le tue puntate restano visibili.</p>
+                  <p className="poker-turn-wait">
+                    {currentGame.runout_pending
+                      ? "Nessun altro rilancio possibile: il flop, il turn e il river vengono mostrati in sequenza."
+                      : currentGame.current_player_is_bot
+                        ? "La CPU sta valutando la propria mossa. Il tavolo avanzerà un'azione alla volta."
+                        : "Il tavolo si aggiorna automaticamente. La tua mano e le tue puntate restano visibili."}
+                  </p>
                 )}
               </section>
 
@@ -483,7 +528,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
 
           {currentGame.status === "completed" && (
             <div className="poker-result-panel">
-              <p className="section-kicker">MANO CONCLUSA</p>
+              <p className="section-kicker">TORNEO CONCLUSO</p>
               <h4>{currentGame.winner_name ? "Vince " + currentGame.winner_name : "Partita conclusa"}</h4>
               {currentGame.winner_hand && <strong>{currentGame.winner_hand}</strong>}
               <p>{currentGame.last_message}</p>
