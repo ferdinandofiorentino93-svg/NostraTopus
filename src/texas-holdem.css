@@ -220,3 +220,63 @@
   .poker-round-step strong{font-size:.59rem}
   .poker-round-step small{font-size:.5rem}
 }
+
+
+/* Hand-by-hand settlement and explicit elimination feedback */
+.poker-hand-result{
+  display:grid;gap:12px;padding:14px;border:1px solid rgba(201,173,119,.4);
+  border-radius:10px;background:linear-gradient(145deg,rgba(60,49,32,.34),rgba(8,19,19,.78))
+}
+.poker-hand-result-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding-bottom:9px;border-bottom:1px solid rgba(201,173,119,.18)
+}
+.poker-hand-result-heading h4{margin:2px 0 0;color:#f0d7a5;font:600 1.05rem Georgia,serif}
+.poker-hand-result-heading>strong{color:#e8c98c;font-size:.75rem;white-space:nowrap}
+.poker-hand-layers{display:grid;gap:6px}
+.poker-hand-layer{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+  padding:8px 10px;border-radius:6px;background:rgba(9,20,19,.62)
+}
+.poker-hand-layer>span{color:#a7b7aa;font-size:.68rem}
+.poker-hand-layer>strong{color:#e8d6b3;font-size:.68rem;text-align:right}
+.poker-hand-stacks,.poker-previous-hands{
+  padding:9px 10px;border:1px solid rgba(159,178,160,.17);border-radius:7px;background:rgba(7,17,17,.42)
+}
+.poker-hand-stacks>summary,.poker-previous-hands>summary{
+  color:#d5c29f;font-size:.69rem;font-weight:700;cursor:pointer
+}
+.poker-hand-player-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.poker-hand-player{
+  display:grid;gap:4px;padding:9px;border:1px solid rgba(159,178,160,.14);
+  border-radius:6px;background:rgba(15,29,27,.56);min-width:0
+}
+.poker-hand-player>div{display:flex;justify-content:space-between;align-items:baseline;gap:7px}
+.poker-hand-player strong{color:#e7d2a8;font-size:.7rem;overflow-wrap:anywhere}
+.poker-hand-player small{color:#99aa9e;font-size:.58rem;text-align:right}
+.poker-hand-player>span{color:#aebeb1;font-size:.62rem}
+.poker-hand-player>b{color:#d8bf8c;font-size:.62rem}
+.poker-hand-player.eliminated{border-color:rgba(190,100,91,.38);background:rgba(96,36,32,.17)}
+.poker-previous-hands>div{display:grid;gap:7px;margin-top:9px}
+.poker-previous-hands article{display:grid;gap:3px;padding:7px 0;border-top:1px solid rgba(159,178,160,.12)}
+.poker-previous-hands article strong{color:#e5d0a6;font-size:.66rem}
+.poker-previous-hands article span{color:#a4b4a8;font-size:.61rem;line-height:1.45}
+.poker-eliminated-notice{
+  display:grid;gap:5px;padding:12px 14px;border:1px solid rgba(197,103,91,.42);
+  border-radius:8px;background:rgba(100,37,32,.2)
+}
+.poker-eliminated-notice strong{color:#f0a49b;font-size:.72rem;letter-spacing:.1em}
+.poker-eliminated-notice span,.poker-eliminated-note{color:#c6a9a2;font-size:.68rem;line-height:1.5}
+.poker-cashout-note{
+  padding:9px 11px;border:1px solid rgba(140,173,128,.34);border-radius:6px;
+  color:#bcd3ad;font-size:.72rem;line-height:1.5;background:rgba(61,99,54,.13)
+}
+.poker-cashout-note strong{color:#dce9c7}
+@media(max-width:560px){
+  .poker-hand-result{padding:10px;gap:9px}
+  .poker-hand-result-heading{align-items:flex-start}
+  .poker-hand-result-heading>strong{font-size:.66rem}
+  .poker-hand-player-list{grid-template-columns:1fr}
+  .poker-hand-layer{align-items:flex-start;gap:7px}
+  .poker-hand-layer>span,.poker-hand-layer>strong{font-size:.62rem}
+}
