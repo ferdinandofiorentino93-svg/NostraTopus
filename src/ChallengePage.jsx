@@ -174,7 +174,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
       setNotice("Hai superato i 40 punti in questo argomento e hai già utilizzato le 3 prove individuali aggiuntive disponibili.");
       return;
     }
-    if (mode === "solo" && Number(lobby.daily_solo_runs || 0) >= Number(lobby.daily_solo_limit || 3)) {
+    if (mode === "solo" && chosenTopic?.slug !== "trivia" && Number(lobby.daily_solo_runs || 0) >= Number(lobby.daily_solo_limit || 3)) {
       setNotice("Hai già utilizzato le 3 prove personali disponibili per oggi. Torna domani per giocare ancora.");
       return;
     }
@@ -193,7 +193,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
       });
       if (error) throw error;
       finishingRef.current = false;
-      if (mode === "solo") {
+      if (mode === "solo" && chosenTopic?.slug !== "trivia") {
         setLobby((current) => ({ ...current, daily_solo_runs: Number(current.daily_solo_runs || 0) + 1 }));
       }
       setGame({ ...data, run_mode: mode === "solo" ? "solo" : "duel_challenger", answered_count: 0, score: 0, correct_count: 0, wrong_count: 0 });
