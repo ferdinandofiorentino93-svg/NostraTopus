@@ -2463,17 +2463,31 @@ function App() {
                 const targetId = abilityTargets[ability.id] || "";
                 const targetPlayer = leaderboard.find((player) => player.user_id === ability.target_user_id);
                 const expired = ability.status === "active" && ability.expires_at && new Date(ability.expires_at) <= new Date();
+                const activeMacumba = userAbilities.find((ownedAbility) =>
+                  ownedAbility.ability_code === "macumba" &&
+                  ownedAbility.status === "active" &&
+                  ownedAbility.expires_at &&
+                  new Date(ownedAbility.expires_at) > new Date()
+                );
+                const macumbaWaitingForExpiration = ability.ability_code === "macumba" &&
+                  ability.status === "purchased" &&
+                  Boolean(activeMacumba);
                 return (
                   <article className="ability-card lab-ability-card" key={ability.id}>
                     <div className="ability-card-top">
                       <span className={ability.status === "active" && !expired ? "status-chip open-chip" : ability.status === "used" ? "status-chip closed-chip" : expired ? "status-chip closed-chip" : "status-chip waiting-chip"}>
-                        {ability.status === "purchased" ? "DISPONIBILE" : ability.status === "used" ? "UTILIZZATA" : expired ? "SCADUTA" : "ATTIVA"}
+                        {ability.status === "purchased" ? (macumbaWaitingForExpiration ? "IN ATTESA" : "DISPONIBILE") : ability.status === "used" ? "UTILIZZATA" : expired ? "SCADUTA" : "ATTIVA"}
                       </span>
 
                     </div>
                     <h3>{item?.name || ability.ability_code}</h3>
                     <p>{item?.description || "Strumento speciale."}</p>
 
+                    {macumbaWaitingForExpiration && (
+                      <div className="ability-active-note">
+                        <small>Hai già una Macumba attiva. Questa copia resta nel Laboratorio e potrai attivarla quando scadrà quella in corso ({formatDate(activeMacumba.expires_at)}).</small>
+                      </div>
+                    )}
                     {ability.status === "active" && !expired && ability.ability_code === "macumba" && (
                       <div className="ability-active-note">
                         Bersaglio: <strong>{targetPlayer?.username || "Topolone selezionato"}</strong>
@@ -2491,7 +2505,7 @@ function App() {
 
                     {ability.status === "purchased" && ["macumba", "stalking"].includes(ability.ability_code) && (
                       <label className="ability-target-select">Scegli il Topolone
-                        <select value={targetId} disabled={busy || leaderboard.filter((player) => player.user_id !== session.user.id).length === 0} onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}>
+                        <select value={targetId} disabled={busy || macumbaWaitingForExpiration || leaderboard.filter((player) => player.user_id !== session.user.id).length === 0} onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}>
                           <option value="">Seleziona un giocatore</option>
                           {leaderboard.filter((player) => player.user_id !== session.user.id).map((player) => (
                             <option key={player.user_id} value={player.user_id}>{player.username}</option>
@@ -2524,6 +2538,7 @@ function App() {
                       <button
                         className="primary prediction-submit"
                         disabled={busy ||
+                          macumbaWaitingForExpiration ||
                           (["macumba", "stalking"].includes(ability.ability_code) && !targetId) ||
                           (ability.ability_code === "smarmellata" && !(abilityTargets[ability.id] || ""))}
                         onClick={() => activateAbility(
@@ -2532,7 +2547,8 @@ function App() {
                           ability.ability_code === "smarmellata" ? abilityTargets[ability.id] || null : null
                         )}
                       >
-                        {ability.ability_code === "stalking" ? "Attiva e visualizza le risposte"
+                        {macumbaWaitingForExpiration ? "In attesa della scadenza"
+                          : ability.ability_code === "stalking" ? "Attiva e visualizza le risposte"
                           : ability.ability_code === "macumba" ? "Attiva Macumba"
                           : ability.ability_code === "dignita" ? "Attiva Dignità"
                           : ability.ability_code === "non_e_dignitoso" ? "Attiva protezione"
