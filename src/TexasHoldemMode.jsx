@@ -402,7 +402,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                           Chiama {formatAura(Math.min(callAmount, myStack))} Aura
                         </button>
                       )}
-                      {myStack > 0 && maxRaiseTo > currentGame.current_bet && (
+                      {currentGame.my_can_raise && myStack > 0 && maxRaiseTo > currentGame.current_bet && (
                         <button type="button" className="poker-allin-button" disabled={busy} onClick={() => playerAction("all_in")}>
                           ALL-IN · {formatAura(myStack)} Aura
                         </button>
