@@ -198,7 +198,7 @@ export default function LoungeChat({ session, profile }) {
         <div className="lounge-chat-room">
           <div className="lounge-chat-room-top">
             <div><span className="lounge-chat-room-icon">✦</span><strong>Chat del Circolo</strong></div>
-            <span className="lounge-chat-online-counter"><i /> {onlineCount} {onlineCount === 1 ? "online" : "online"}</span>
+            <span className="lounge-chat-online-counter"><i /> {onlineCount} {onlineCount === 1 ? "utente online" : "utenti online"}</span>
           </div>
           <div
             className="lounge-chat-messages"
