@@ -199,7 +199,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-macumba-all-challenges-v1", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-low-aura-bonus-v1", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -1095,7 +1095,7 @@ function App() {
         p_theme: wheelThemeDraft.trim() || "Speciale"
       });
       if (error) throw error;
-      setNotice("Nuova edizione attivata: 5 giri gratuiti al giorno per ogni Topolone.");
+      setNotice("Nuova edizione attivata: 5 giri gratuiti base, 10 per chi ha meno di 60 Aura.");
       setTab("wheel");
       await loadData(true);
     } catch (error) {
@@ -1345,7 +1345,9 @@ function App() {
   const ownWheelSpins = wheelSpins.filter((spin) => spin.user_id === session.user.id);
   const wheelSpinsUsed = ownWheelSpins.length;
   const wheelFreeUsed = Number(wheelDailyStatus?.free_spins_used || 0);
-  const wheelFreeRemaining = Number(wheelDailyStatus?.free_spins_remaining ?? 5);
+  const wheelFreeLimit = Number(wheelDailyStatus?.free_spins_limit ?? 5);
+  const wheelLowAuraBonus = Boolean(wheelDailyStatus?.low_balance_bonus_active);
+  const wheelFreeRemaining = Number(wheelDailyStatus?.free_spins_remaining ?? wheelFreeLimit);
   const wheelExtraRemaining = Number(wheelDailyStatus?.extra_spins_available || 0);
   const wheelSpinsRemaining = wheelFreeRemaining + wheelExtraRemaining;
   const pendingWheelGift = ownWheelSpins.find((spin) =>
@@ -1936,16 +1938,18 @@ function App() {
               <div>
                 <p className="section-kicker">EDIZIONE SPECIALE · LA FORTUNA DEI TOPOLONI</p>
                 <h2>La Ruota dei Topoloni</h2>
-                <p className="section-hint">Cinque giri gratuiti ogni giorno. E la generosità degli altri Topoloni può regalarti qualche tentativo in più.</p>
+                <p className="section-hint">{wheelLowAuraBonus
+                  ? "Bonus attivo: con meno di 60 Aura hai 10 giri gratuiti al giorno. A 60 Aura o più torni a 5."
+                  : "Hai 5 giri gratuiti al giorno. Se il saldo scende sotto 60 Aura, diventano 10; i giri extra ricevuti in dono restano disponibili."}</p>
               </div>
-              <div className="wheel-hero-stamp" aria-hidden="true">🎡<strong>5</strong><small>AL GIORNO</small></div>
+              <div className="wheel-hero-stamp" aria-hidden="true">🎡<strong>{wheelFreeLimit}</strong><small>AL GIORNO</small></div>
             </div>
 
             {wheelEvent ? (
               <>
                 <div className="wheel-status-strip">
                   <div><small>EDIZIONE ATTIVA</small><strong>{wheelEvent.title}</strong></div>
-                  <div><small>GRATUITI OGGI</small><strong>{wheelFreeUsed} / 5</strong></div>
+                  <div><small>GRATUITI OGGI</small><strong>{wheelFreeUsed} / {wheelFreeLimit}</strong></div>
                   <div><small>GIRI EXTRA</small><strong>{wheelExtraRemaining}</strong></div>
                 </div>
 
@@ -1993,10 +1997,10 @@ function App() {
                     <p className="section-kicker">IL TUO TURNO</p>
                     <h3>{wheelSpinsRemaining > 0 ? "La ruota ti aspetta" : "Hai esaurito i giri di oggi"}</h3>
                     <p>{wheelSpinsRemaining > 0
-                      ? "Ogni giorno hai 5 giri gratuiti. Se ne hai ricevuti in dono, puoi usarli dopo aver consumato quelli gratuiti."
-                      : "Hai usato i 5 giri gratuiti e tutti gli eventuali giri extra. Domani i 5 gratuiti si ricaricheranno."}</p>
-                    <div className="wheel-attempts" aria-label={`${wheelFreeUsed} giri gratuiti utilizzati su 5`}>
-                      {Array.from({ length: 5 }).map((_, index) => (
+                      ? `Oggi hai ${wheelFreeLimit} giri gratuiti. Sotto i 60 Aura il limite sale a 10; a 60 o più torna a 5. Gli eventuali giri ricevuti in dono si usano dopo quelli gratuiti.`
+                      : `Hai usato i ${wheelFreeLimit} giri gratuiti e tutti gli eventuali giri extra. Domani la quota si ricarica in base al tuo saldo Aura.`}</p>
+                    <div className="wheel-attempts" aria-label={`${wheelFreeUsed} giri gratuiti utilizzati su ${wheelFreeLimit}`}>
+                      {Array.from({ length: wheelFreeLimit }).map((_, index) => (
                         <span className={index < wheelFreeUsed ? "wheel-attempt used" : "wheel-attempt"} key={index}>
                           {index < wheelFreeUsed ? "★" : "☆"}
                         </span>
@@ -2122,7 +2126,7 @@ function App() {
               <div className="wheel-closed-state">
                 <div className="wheel-closed-icon">🎡</div>
                 <h3>La ruota è a riposo</h3>
-                <p>Le ruote vengono attivate periodicamente dall’Admin. Quando una nuova edizione sarà aperta, qui troverai i tuoi 5 giri gratuiti giornalieri e gli eventuali giri extra ricevuti in dono.</p>
+                <p>Le ruote vengono attivate periodicamente dall’Admin. Quando una nuova edizione sarà aperta avrai 5 giri gratuiti al giorno, che diventano 10 se il tuo saldo Aura è inferiore a 60; restano disponibili anche gli eventuali giri extra ricevuti in dono.</p>
               </div>
             )}
           </section>
@@ -2844,7 +2848,7 @@ function App() {
                       <span className="wheel-admin-icon">🎄</span>
                       <div>
                         <strong>{wheelEvent.title}</strong>
-                        <small>{wheelEvent.theme} · {wheelEvent.spins_per_user} giri per giocatore · attiva dal {formatDate(wheelEvent.activated_at)}</small>
+                        <small>{wheelEvent.theme} · 5 giri base (10 sotto 60 Aura) · attiva dal {formatDate(wheelEvent.activated_at)}</small>
                       </div>
                       <span className="status-chip open-chip">ATTIVA</span>
                     </div>
@@ -2853,12 +2857,12 @@ function App() {
                       <div><small>Giocatori coinvolti</small><strong>{new Set(wheelSpins.map((spin) => spin.user_id)).size} / {wheelPlayers.length}</strong></div>
                       <div><small>Premi rari vinti</small><strong>{wheelSpins.filter((spin) => spin.prize_key === "rare_tool").length}</strong></div>
                     </div>
-                    <p className="muted">Ogni giocatore riceve 5 giri gratuiti al giorno. I giri extra arrivano dalle donazioni: 1 punto donato equivale a 1 giro, con un tetto di 10 punti allo stesso destinatario e 20 punti ricevuti al giorno.</p>
+                    <p className="muted">Ogni giocatore riceve 5 giri gratuiti al giorno, che diventano 10 se il saldo Aura è inferiore a 60. I giri extra arrivano dalle donazioni: 1 punto donato equivale a 1 giro, con un tetto di 10 punti allo stesso destinatario e 20 punti ricevuti al giorno.</p>
                     <button className="danger ghost" disabled={wheelBusy} onClick={closeWheelEvent}>Chiudi questa edizione</button>
                   </>
                 ) : (
                   <>
-                    <p className="muted">Attiva una nuova edizione a tema. Tutti gli utenti avranno 5 giri gratuiti al giorno, indipendentemente dall’edizione; gli esiti e i limiti sono gestiti dal database.</p>
+                    <p className="muted">Attiva una nuova edizione a tema. La quota è di 5 giri gratuiti al giorno, estesa a 10 per chi ha meno di 60 Aura; gli esiti e i limiti sono gestiti dal database.</p>
                     <form className="stack" onSubmit={startWheelEvent}>
                       <label>Nome dell’edizione
                         <input required value={wheelTitleDraft} onChange={(event) => setWheelTitleDraft(event.target.value)} placeholder="Es. Ruota di Carnevale" />
@@ -2866,7 +2870,7 @@ function App() {
                       <label>Tema
                         <input required value={wheelThemeDraft} onChange={(event) => setWheelThemeDraft(event.target.value)} placeholder="Es. Carnevale" />
                       </label>
-                      <div className="wheel-admin-rules"><strong>Regole fisse</strong><span>5 giri gratuiti al giorno · 1 punto donato = 1 giro extra · massimo 10 punti donati allo stesso utente al giorno · massimo 20 punti ricevuti al giorno.</span></div>
+                      <div className="wheel-admin-rules"><strong>Regole fisse</strong><span>5 giri gratuiti base · 10 sotto 60 Aura · 1 punto donato = 1 giro extra · massimo 10 punti donati allo stesso utente al giorno · massimo 20 punti ricevuti al giorno.</span></div>
                       <button className="primary" disabled={wheelBusy}>Attiva una nuova edizione</button>
                     </form>
                   </>
