@@ -572,9 +572,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const packInflationActive = Boolean(packStatus?.inflation_active);
   const currentPackPrice = Number(packStatus?.current_price ?? 10);
   const walletBalance = Number(packStatus?.wallet_balance ?? 0);
-  const lowBalancePaidPackLimit = Number(packStatus?.low_balance_paid_pack_limit ?? 5);
+  const lowBalancePaidPackLimit = Number(packStatus?.low_balance_paid_pack_limit ?? 12);
   const lowBalancePaidPacksRemaining = Number(packStatus?.low_balance_paid_packs_remaining ?? lowBalancePaidPackLimit);
-  const lowBalancePaidLimitReached = lowAuraBonusActive && freePacksRemaining <= 0 && lowBalancePaidPacksRemaining <= 0;
   const cannotAffordPack = Boolean(packStatus && freePacksRemaining <= 0 && walletBalance < currentPackPrice);
 
   return (
@@ -605,18 +604,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             <div><strong>1–90</strong><span>NUMERI PER IL BINGO</span></div>
           </div>
           <div className="collectible-actions">
-            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading || cannotAffordPack || lowBalancePaidLimitReached}>
+            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading || cannotAffordPack}>
               {cardsLoading
                 ? "Aggiornamento catalogo…"
                 : showOpening
                   ? "Sbusto in corso…"
                   : freePacksRemaining > 0
                     ? `Apri gratis · ${freePacksRemaining} rimaste`
-                    : lowBalancePaidLimitReached
-                      ? "Limite acquisti raggiunto"
-                      : cannotAffordPack
-                        ? "Aura insufficiente"
-                        : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
+                    : cannotAffordPack
+                      ? "Aura insufficiente"
+                      : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
               {catalogCards.length} carte con immagine · catalogo standard 1–90 + Forbidden #91
@@ -626,12 +623,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 ? `PACCHETTI GRATUITI OGGI: ${freePacksRemaining} / ${freePackLimit}`
                 : `PREZZO ATTUALE: ${currentPackPrice} AURA`}
               {lowAuraBonusActive
-                ? ` · ACQUISTI DA 1 AURA: ${lowBalancePaidPacksRemaining}/${lowBalancePaidPackLimit} RIMASTI OGGI`
+                ? lowBalancePaidPacksRemaining > 0
+                  ? ` · BUSTINE DA 1 AURA: ${lowBalancePaidPacksRemaining}/${lowBalancePaidPackLimit} RIMASTE OGGI`
+                  : ` · SOGLIA DA 1 AURA ESAURITA · DALLA PROSSIMA BUSTINA: ${currentPackPrice} AURA`
                 : ""}
               {packStatus?.recent_paid_packs_7d != null
                 ? ` · ${packStatus.recent_paid_packs_7d} bustine pagate negli ultimi 7 giorni`
                 : ""}
-              {packInflationActive && !lowAuraBonusActive && packStatus?.current_price < packStatus?.max_price && packStatus?.paid_packs_to_next_inflation != null
+              {packInflationActive && packStatus?.current_price < packStatus?.max_price && packStatus?.paid_packs_to_next_inflation != null
                 ? ` · ${packStatus.paid_packs_to_next_inflation} acquisti alla prossima salita`
                 : ""}
             </span>
@@ -700,10 +699,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             <div>
               <strong>{freePackLimit} bustine gratuite ogni giorno · poi {currentPackPrice} Aura</strong>
               <p>{lowAuraBonusActive
-                ? `Bonus per saldo inferiore a 60 Aura: hai 10 bustine gratuite al giorno e, finite quelle, puoi acquistare al massimo ${lowBalancePaidPackLimit} bustine aggiuntive da 1 Aura al giorno. Il contatore si azzera a mezzanotte (ora italiana). Sotto i 91 Aura non si applica inflazione.`
+                ? `Bonus per saldo inferiore a 60 Aura: hai 10 bustine gratuite al giorno e, finite quelle, le prime ${lowBalancePaidPackLimit} bustine aggiuntive costano 1 Aura ciascuna. Dalla tredicesima puoi continuare senza limiti: il prezzo parte da 5 Aura e aumenta del 5% ogni 100 acquisti pagati negli ultimi 7 giorni, fino a 50 Aura. Il contatore delle 12 bustine da 1 Aura si azzera a mezzanotte (ora italiana).`
                 : walletBalance <= 90
-                  ? `Con un saldo fino a 90 Aura (inclusi) hai 5 bustine gratuite al giorno e, finite quelle, paghi il prezzo base senza inflazione. Da 91 Aura torna il rincaro legato alla domanda degli ultimi 7 giorni. Se scendi sotto 60 Aura, si attiva il bonus da 10 bustine gratuite e il tetto di ${lowBalancePaidPackLimit} acquisti da 1 Aura al giorno.`
-                  : `Con un saldo superiore a 90 Aura hai 5 bustine gratuite al giorno; finite quelle, si applica il prezzo influenzato dalla domanda degli ultimi 7 giorni, da 10 a 50 Aura. Scendendo a 90 Aura o meno, l'inflazione si sospende; sotto 60 Aura si attiva anche il bonus da 10 bustine gratuite e il tetto di ${lowBalancePaidPackLimit} acquisti da 1 Aura al giorno.`} Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
+                  ? `Con un saldo fino a 90 Aura (inclusi) hai 5 bustine gratuite al giorno e, finite quelle, paghi il prezzo base senza inflazione. Da 91 Aura torna il rincaro legato alla domanda degli ultimi 7 giorni. Se scendi sotto 60 Aura, si attiva il bonus da 10 bustine gratuite e le prime ${lowBalancePaidPackLimit} bustine aggiuntive da 1 Aura; dalla tredicesima il prezzo parte da 5 Aura e sale progressivamente fino a 50 Aura.`
+                  : `Con un saldo superiore a 90 Aura hai 5 bustine gratuite al giorno; finite quelle, si applica il prezzo influenzato dalla domanda degli ultimi 7 giorni, da 10 a 50 Aura. Scendendo a 90 Aura o meno, l'inflazione standard si sospende; sotto 60 Aura si attiva anche il bonus da 10 bustine gratuite e le prime ${lowBalancePaidPackLimit} bustine aggiuntive da 1 Aura, poi il prezzo dinamico parte da 5 Aura.`} Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
             </div>
             <span className="collectible-coming-soon">SBUSTO UFFICIALE</span>
           </div>
@@ -1055,7 +1054,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Identità grafica della busta</strong><small>Before The K.O. · Mary Holmes · stile acquerellato</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Regole del Pacchetto Base</strong><small>5 carte · pull rate · doppioni ammessi</small></div></div>
           <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 90 carte standard + Forbidden</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
-          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Sbusto ufficiale e acquisti Aura</strong><small>5 bustine gratuite base · 10 se il saldo è sotto 60 Aura; dopo le gratuite, 1 Aura per bustina sotto soglia</small></div></div>
+          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Sbusto ufficiale e acquisti Aura</strong><small>5 bustine gratuite base · 10 se il saldo è sotto 60 Aura; dopo le gratuite, 12 bustine a 1 Aura sotto soglia, poi prezzo dinamico da 5 Aura</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>90 posizioni Bingo + Forbidden #91 separata</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Montepremi Bingo collegato</strong><small>Tutta l’Aura delle bustine acquistate confluisce nel montepremi o nel riporto</small></div></div>
         </div>
