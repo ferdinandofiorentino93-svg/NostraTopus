@@ -160,15 +160,16 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
   const progress = game
     ? Math.min(100, (Number(game.answered_count || 0) / (game.questions?.length || 100)) * 100)
     : 0;
+  const isTriviaTopic = chosenTopic?.slug === "trivia";
   const topicExtraRunsUsed = Number(chosenTopic?.post_40_solo_runs_used || 0);
   const topicExtraRunsRemaining = chosenTopic?.over_40_unlocked
     ? Number(chosenTopic?.post_40_solo_runs_remaining || 0)
     : null;
-  const topicSoloLocked = Boolean(chosenTopic?.post_40_solo_runs_exhausted);
+  const topicSoloLocked = !isTriviaTopic && Boolean(chosenTopic?.post_40_solo_runs_exhausted);
 
   async function startGame() {
     if (!selectedTopic || busy || game) return;
-    if (mode === "solo" && chosenTopic?.post_40_solo_runs_exhausted) {
+    if (mode === "solo" && chosenTopic?.slug !== "trivia" && chosenTopic?.post_40_solo_runs_exhausted) {
       setNotice("Hai superato i 40 punti in questo argomento e hai già utilizzato le 3 prove individuali aggiuntive disponibili.");
       return;
     }
@@ -397,8 +398,13 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
               </nav>
               {mode === "solo" && (
                 <p className="challenge-meta-line">
-                  Prove personali oggi <strong>{soloRunsToday}/{soloRunsLimit}</strong>
-                  <span>{soloRunsRemaining > 0 ? soloRunsRemaining + " disponibili" : "limite giornaliero raggiunto"}</span>
+                  {isTriviaTopic ? (
+                    <>Partite Trivia <strong>illimitate</strong><span>Nessun limite giornaliero</span></>
+                  ) : (
+                    <>Prove personali oggi <strong>{soloRunsToday}/{soloRunsLimit}</strong>
+                      <span>{soloRunsRemaining > 0 ? soloRunsRemaining + " disponibili" : "limite giornaliero raggiunto"}</span>
+                    </>
+                  )}
                 </p>
               )}
 
@@ -423,11 +429,13 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                   {chosenTopic && <p className="challenge-topic-description">{chosenTopic.description}</p>}
                   {chosenTopic && (
                     <p className="challenge-topic-description">
-                      {chosenTopic.over_40_unlocked
-                        ? topicSoloLocked
-                          ? "Hai superato i 40 punti in questo argomento e hai esaurito le 3 prove individuali aggiuntive: non puoi più giocare in solitaria su questo argomento."
-                          : `Hai superato i 40 punti: ti restano ${topicExtraRunsRemaining} prove individuali su questo argomento (usate ${topicExtraRunsUsed}/3). In queste prove ottieni +1 per risposta corretta e perdi 2 punti per risposta errata.`
-                        : "Quando concludi una prova individuale con più di 40 punti, sblocchi altre 3 prove su questo argomento. In quelle prove ottieni +1 per risposta corretta e perdi 2 punti per risposta errata."}
+                      {isTriviaTopic
+                        ? "Trivia non ha limiti di partite: puoi giocare tutte le volte che vuoi. Le regole standard dei punteggi restano attive."
+                        : chosenTopic.over_40_unlocked
+                          ? topicSoloLocked
+                            ? "Hai superato i 40 punti in questo argomento e hai esaurito le 3 prove individuali aggiuntive: non puoi più giocare in solitaria su questo argomento."
+                            : `Hai superato i 40 punti: ti restano ${topicExtraRunsRemaining} prove individuali su questo argomento (usate ${topicExtraRunsUsed}/3). In queste prove ottieni +1 per risposta corretta e perdi 2 punti per risposta errata.`
+                          : "Quando concludi una prova individuale con più di 40 punti, sblocchi altre 3 prove su questo argomento. In quelle prove ottieni +1 per risposta corretta e perdi 2 punti per risposta errata."}
                     </p>
                   )}
                 </div>
@@ -447,7 +455,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                     )}
                   </div>
                 )}
-                <button type="button" className="primary challenge-start-button" onClick={startGame} disabled={busy || !selectedTopic || (mode === "solo" && (soloRunsToday >= soloRunsLimit || topicSoloLocked)) || (mode === "duel" && !selectedOpponent)}>
+                <button type="button" className="primary challenge-start-button" onClick={startGame} disabled={busy || !selectedTopic || (mode === "solo" && !isTriviaTopic && (soloRunsToday >= soloRunsLimit || topicSoloLocked)) || (mode === "duel" && !selectedOpponent)}>
                   {busy
                     ? "Preparazione…"
                     : mode === "solo" && topicSoloLocked
