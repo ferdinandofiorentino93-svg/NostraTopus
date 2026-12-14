@@ -187,3 +187,36 @@
 .poker-my-hand-panel small{color:#9eada2;font-size:.57rem;line-height:1.35}
 .poker-my-hand-cards{display:flex;gap:7px;flex:0 0 auto}
 @media(max-width:460px){.poker-my-hand-panel{padding:8px 9px}.poker-my-hand-cards{gap:4px}.poker-my-hand-panel strong{font-size:.82rem}}
+
+
+.poker-hand-counter{
+  display:inline-flex;align-items:center;padding:5px 8px;border:1px solid rgba(198,166,107,.32);
+  border-radius:6px;color:#e3c88f;font-size:.62rem;font-weight:700;letter-spacing:.1em;
+  background:rgba(177,139,73,.09);white-space:nowrap
+}
+.poker-round-track{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:2px 0 4px
+}
+.poker-round-step{
+  min-width:0;display:grid;grid-template-columns:25px 1fr;grid-template-rows:auto auto;
+  align-items:center;gap:2px 7px;padding:8px 9px;border:1px solid rgba(158,178,160,.14);
+  border-radius:7px;background:rgba(8,19,18,.4);opacity:.56
+}
+.poker-round-step>span{
+  grid-row:1/3;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;
+  border:1px solid rgba(157,178,160,.25);color:#9baea0;font-size:.68rem;font-weight:700
+}
+.poker-round-step strong{min-width:0;color:#aab8ad;font-size:.68rem;line-height:1.15}
+.poker-round-step small{color:#84978a;font-size:.56rem}
+.poker-round-step.complete{opacity:.86;border-color:rgba(118,166,125,.3);background:rgba(57,92,62,.1)}
+.poker-round-step.complete>span{border-color:rgba(123,179,128,.5);color:#a7d1a7}
+.poker-round-step.current{opacity:1;border-color:rgba(205,174,113,.65);background:rgba(154,119,61,.15);box-shadow:inset 0 0 0 1px rgba(205,174,113,.12)}
+.poker-round-step.current>span{border-color:#d0ad70;background:rgba(190,151,82,.18);color:#f2d8a5}
+.poker-round-step.current strong{color:#f0d7a5}
+@media(max-width:520px){
+  .poker-round-track{gap:4px}
+  .poker-round-step{grid-template-columns:20px 1fr;gap:2px 5px;padding:7px 5px}
+  .poker-round-step>span{width:20px;height:20px;font-size:.6rem}
+  .poker-round-step strong{font-size:.59rem}
+  .poker-round-step small{font-size:.5rem}
+}
