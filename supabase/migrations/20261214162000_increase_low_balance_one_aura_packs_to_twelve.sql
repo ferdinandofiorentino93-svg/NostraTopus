@@ -140,7 +140,7 @@ $new$
   if v_low_balance_bonus then
     v_next_pack_price := 1;
   elsif v_wallet_balance <= 90 then
-$new$,
+$old$,
     $new$
   if v_low_balance_bonus and v_low_balance_paid_used < 12 then
     v_next_pack_price := 1;
