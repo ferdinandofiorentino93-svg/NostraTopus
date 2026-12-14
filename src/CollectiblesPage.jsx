@@ -616,7 +616,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
-              {catalogCards.length} carte con immagine · catalogo standard 1–90 + Forbidden #91
+              {catalogCards.length} carte con immagine · catalogo numerato 1–90 + Forbidden #91 · Special fuori numerazione e non estraibili
             </span>
             <span className="collectible-demo-note">
               {freePacksRemaining > 0
