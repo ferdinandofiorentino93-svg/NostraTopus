@@ -9,8 +9,8 @@ const RARITIES = [
   { id:"indegna",name:"Indegna",rate:47.5,color:"#d18aa5",description:"47,5% per estrazione; massimo una carta Indegna per pacchetto." },
   { id:"non-dignitosa",name:"Non Dignitosa",rate:29.949995,color:"#a7adb9",description:"29,949995% per estrazione; il peso Indegna residuo si riversa qui dopo la prima Indegna della bustina." },
   { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
-  { id:"cmp",name:"CMP",rate:5.375,color:"#b28aff",description:"Una rarità speciale, con una possibilità concreta di uscire." },
-  { id:"profetica",name:"Profetica",rate:0.5,color:"#f1c873",description:"Una carta molto rara: 0,5%, una possibilità su 200 per estrazione." },
+  { id:"cmp",name:"CMP",rate:4.375,color:"#b28aff",description:"4,375% per estrazione dopo il riequilibrio delle Profetiche." },
+  { id:"profetica",name:"Profetica",rate:1.5,color:"#f1c873",description:"1,5% per estrazione, circa una possibilità su 67." },
   { id:"omega",name:"Omega",rate:0.05,color:"#f4dfa0",description:"Una carta rarissima: 0,05%, una possibilità su 2.000 per estrazione." },
   { id:"forbidden",name:"Forbidden",rate:0.000005,color:"#f06bdc",description:"Una probabilità quasi impossibile: 0,000005%, circa una su 20 milioni per carta. Ne esiste un solo esemplare globale." }
 ];
@@ -1020,7 +1020,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          A ogni estrazione: 47,5% Indegna (al massimo una per pacchetto), 29,949995% Non Dignitosa, 16,625% Dignitosa, 5,375% CMP, 0,5% Profetica, 0,05% Omega e 0,000005% Forbidden. Quando una Indegna è già uscita, il suo 47,5% viene trasferito alla Non Dignitosa nelle estrazioni restanti. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
+          A ogni estrazione: 47,5% Indegna (al massimo una per pacchetto), 29,949995% Non Dignitosa, 16,625% Dignitosa, 4,375% CMP, 1,5% Profetica, 0,05% Omega e 0,000005% Forbidden. Quando una Indegna è già uscita, il suo 47,5% viene trasferito alla Non Dignitosa nelle estrazioni restanti. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
           Esiste un solo esemplare globale: la prima estrazione ufficiale valida lo assegna a un giocatore e registra definitivamente il ritrovamento. Da quel momento la Forbidden viene esclusa da tutte le estrazioni successive. La quota Forbidden viene trasferita alla Non Dignitosa se la carta è già stata trovata o non ha ancora un'immagine caricata.
         </p>
       </section>
