@@ -569,6 +569,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const freePacksRemaining = Number(packStatus?.free_packs_remaining ?? 5);
   const freePackLimit = Number(packStatus?.free_pack_limit ?? 5);
   const lowAuraBonusActive = Boolean(packStatus?.low_balance_bonus_active);
+  const packInflationActive = Boolean(packStatus?.inflation_active);
   const currentPackPrice = Number(packStatus?.current_price ?? 10);
   const walletBalance = Number(packStatus?.wallet_balance ?? 0);
   const lowBalancePaidPackLimit = Number(packStatus?.low_balance_paid_pack_limit ?? 5);
@@ -630,7 +631,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
               {packStatus?.recent_paid_packs_7d != null
                 ? ` · ${packStatus.recent_paid_packs_7d} bustine pagate negli ultimi 7 giorni`
                 : ""}
-              {!lowAuraBonusActive && packStatus?.current_price < packStatus?.max_price && packStatus?.paid_packs_to_next_inflation != null
+              {packInflationActive && !lowAuraBonusActive && packStatus?.current_price < packStatus?.max_price && packStatus?.paid_packs_to_next_inflation != null
                 ? ` · ${packStatus.paid_packs_to_next_inflation} acquisti alla prossima salita`
                 : ""}
             </span>
@@ -699,8 +700,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             <div>
               <strong>{freePackLimit} bustine gratuite ogni giorno · poi {currentPackPrice} Aura</strong>
               <p>{lowAuraBonusActive
-                ? `Bonus per saldo inferiore a 60 Aura: hai 10 bustine gratuite al giorno e, finite quelle, puoi acquistare al massimo ${lowBalancePaidPackLimit} bustine aggiuntive da 1 Aura al giorno. Il contatore si azzera a mezzanotte (ora italiana). Da 60 Aura in su il bonus termina.`
-                : `Regola standard: hai 5 bustine gratuite al giorno; finite quelle, il prezzo segue la domanda degli ultimi 7 giorni, da 10 a 50 Aura. Se il saldo scende sotto 60 Aura, si attiva il bonus da 10 bustine gratuite e un tetto di ${lowBalancePaidPackLimit} acquisti da 1 Aura al giorno.`} Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
+                ? `Bonus per saldo inferiore a 60 Aura: hai 10 bustine gratuite al giorno e, finite quelle, puoi acquistare al massimo ${lowBalancePaidPackLimit} bustine aggiuntive da 1 Aura al giorno. Il contatore si azzera a mezzanotte (ora italiana). Sotto i 91 Aura non si applica inflazione.`
+                : walletBalance <= 90
+                  ? `Con un saldo fino a 90 Aura (inclusi) hai 5 bustine gratuite al giorno e, finite quelle, paghi il prezzo base senza inflazione. Da 91 Aura torna il rincaro legato alla domanda degli ultimi 7 giorni. Se scendi sotto 60 Aura, si attiva il bonus da 10 bustine gratuite e il tetto di ${lowBalancePaidPackLimit} acquisti da 1 Aura al giorno.`
+                  : `Con un saldo superiore a 90 Aura hai 5 bustine gratuite al giorno; finite quelle, si applica il prezzo influenzato dalla domanda degli ultimi 7 giorni, da 10 a 50 Aura. Scendendo a 90 Aura o meno, l'inflazione si sospende; sotto 60 Aura si attiva anche il bonus da 10 bustine gratuite e il tetto di ${lowBalancePaidPackLimit} acquisti da 1 Aura al giorno.`} Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
             </div>
             <span className="collectible-coming-soon">SBUSTO UFFICIALE</span>
           </div>
