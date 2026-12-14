@@ -2351,7 +2351,7 @@ function App() {
               <div>
                 <p className="section-kicker">IL MERCATO DEGLI ARCANI</p>
                 <h2>Strumentopoli da comprare</h2>
-                <p className="section-hint">Acquista strumenti con la tua Aura. Il prezzo dipende dall’Aura generata dalla community e da quella che guadagni personalmente; se resti inattivo, l’inflazione si riduce gradualmente.</p>
+                <p className="section-hint">Con un saldo fino a 90 Aura (inclusi), gli strumenti costano il loro prezzo base: nessuna inflazione. Da 91 Aura si attivano l’inflazione comunitaria e quella personale; se resti inattivo, l’inflazione si riduce gradualmente.</p>
               </div>
               <span className="section-symbol betting-symbol">⚒</span>
             </div>
@@ -2370,6 +2370,11 @@ function App() {
                 </div>
                 <strong>+{Number(abilityEconomy?.inflation_percent || 0).toFixed(2)}%</strong>
               </div>
+              <p className="ability-inflation-threshold">
+                {abilityEconomy?.inflation_active
+                  ? `Saldo di ${Number(abilityEconomy?.wallet_balance ?? betWalletBalance).toLocaleString("it-IT")} Aura: inflazione attiva. Scendendo a 90 Aura o meno, i rincari vengono sospesi.`
+                  : `Inflazione sospesa: con un saldo fino a 90 Aura paghi il prezzo base degli strumenti. Il rincaro si attiva quando raggiungi 91 Aura.`}
+              </p>
               <div className="ability-inflation-breakdown">
                 <div>
                   <small>COMPONENTE COMUNITARIA</small>
