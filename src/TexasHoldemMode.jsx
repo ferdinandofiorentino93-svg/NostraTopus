@@ -245,8 +245,8 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
       return {
         ...player,
         seatStyle: {
-          left: `${50 + Math.cos(angle) * 42}%`,
-          top: `${50 + Math.sin(angle) * 42}%`
+          left: `${50 + Math.cos(angle) * 36}%`,
+          top: `${50 + Math.sin(angle) * 34}%`
         }
       };
     });
@@ -327,6 +327,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
             {tablePlayers.map((player) => {
               const isMe = player.user_id === myId;
               const isCurrent = currentGame.status === "active" && Number(player.seat) === Number(currentGame.current_seat);
+              const isDealer = Number(player.seat) === Number(currentGame.dealer_seat);
               const playerCards = Array.isArray(player.hole_cards) ? player.hole_cards : [];
               const status = player.folded ? "HA PASSATO" : player.all_in ? "ALL-IN" : isCurrent ? "STA GIOCANDO" : player.is_bot ? "CPU" : "AL TAVOLO";
               return (
@@ -339,7 +340,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                     <span className="poker-seat-avatar">{player.is_bot ? "🤖" : (player.username || "?").slice(0, 1).toUpperCase()}</span>
                     <span className="poker-seat-name">{player.username}{isMe ? " · TU" : ""}</span>
                   </div>
-                  <span className={"poker-seat-state" + (isCurrent ? " active" : "")}>{status}</span>
+                  <span className={"poker-seat-state" + (isCurrent ? " active" : "")}>{status}{isDealer ? " · DEALER" : ""}</span>
                   <div className="poker-seat-stats">
                     <span><small>STACK</small><strong>{formatAura(player.chips)}</strong></span>
                     <span><small>IN MANO</small><strong>{formatAura(player.hand_commitment)}</strong></span>
@@ -348,7 +349,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                   <div className="poker-seat-cards">
                     {playerCards.length > 0
                       ? playerCards.map((card, index) => <PlayingCard key={index} card={card} compact />)
-                      : currentGame.status === "active" && !player.folded && !player.all_in
+                      : currentGame.status === "active" && !player.folded
                         ? <><PlayingCard hidden compact /><PlayingCard hidden compact /></>
                         : <small>{player.folded ? "Fuori dalla mano" : "Carte non distribuite"}</small>}
                   </div>
