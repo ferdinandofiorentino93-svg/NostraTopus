@@ -413,7 +413,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                         <button type="button" className="primary" disabled={busy} onClick={() => playerAction("check")}>Check</button>
                       ) : (
                         <button type="button" className="primary" disabled={busy || myStack <= 0} onClick={() => playerAction("call")}>
-                          Chiama {formatAura(Math.min(callAmount, myStack))} Aura
+                          {myStack < callAmount ? `All-in · chiama ${formatAura(myStack)} Aura` : `Chiama ${formatAura(callAmount)} Aura`}
                         </button>
                       )}
                       {currentGame.my_can_raise && myStack > 0 && maxRaiseTo > currentGame.current_bet && (
