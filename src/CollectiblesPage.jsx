@@ -306,30 +306,51 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
   }
 
-  function buildPackCards(drawnCards) {
+  function buildPackCards(drawnCards, previouslyOwnedCardIds = []) {
     if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
+    const seenCardIds = new Set((previouslyOwnedCardIds || []).map((id) => String(id)));
     return drawnCards.map((card) => {
       const rarity = RARITIES.find((item) => item.id === card.rarity_key);
       if (!rarity || !card.storage_path) {
         throw new Error("Una delle carte estratte non è completa nel catalogo.");
       }
+      const cardId = String(card.id);
+      const isNew = !seenCardIds.has(cardId);
+      seenCardIds.add(cardId);
       return {
         ...card,
         rarity,
+        isNew,
         imageUrl: supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl
       };
     });
   }
 
   async function prepareOfficialPack() {
+    // Read the player's album BEFORE the pack RPC grants its five cards.
+    // This lets the reveal distinguish a first copy from a duplicate,
+    // including two copies of the same card inside one pack.
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError) throw userError;
+    if (!userData?.user?.id) throw new Error("Devi accedere per consultare il tuo album.");
+
+    const { data: ownedCards, error: ownedCardsError } = await supabase
+      .from("user_collectible_cards")
+      .select("card_id")
+      .eq("user_id", userData.user.id);
+    if (ownedCardsError) {
+      throw new Error("Non è stato possibile verificare le carte già presenti nel tuo album: " + ownedCardsError.message);
+    }
+    const previouslyOwnedCardIds = (ownedCards || []).map((entry) => entry.card_id);
+
     const { data: result, error: drawError } = await supabase.rpc("open_collectible_pack");
     if (drawError) throw drawError;
     if (!Array.isArray(result?.cards)) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
-    setPackCards(buildPackCards(result.cards));
+    setPackCards(buildPackCards(result.cards, previouslyOwnedCardIds));
     setPackReceipt(result);
     setPackStatus(result);
     setPackCollectionUnlocked(true);
@@ -541,6 +562,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   const isComplete = openingStage === "complete";
   const currentCard = packCards[revealed];
+  const newPackCards = packCards.filter((card) => card.isNew);
+  const newPackCardsCount = newPackCards.length;
 
   useEffect(() => {
     if (openingStage !== "card" || !currentCard || !soundEnabled) return;
@@ -916,6 +939,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <div className="collectible-rarity-announcement">
                     <span>{RARITY_REVEAL_LABELS[currentCard.rarity.id] || currentCard.rarity.name}</span>
                   </div>
+                  {currentCard.isNew && !adminForcedPreview && (
+                    <div className="collectible-new-card-banner" role="status">
+                      <span aria-hidden="true">✦</span>
+                      <strong>NUOVA CARTA!</strong>
+                      <small>Prima copia aggiunta alla tua collezione</small>
+                      <span aria-hidden="true">✦</span>
+                    </div>
+                  )}
                   <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
                     <img
                       className="collectible-single-card-image"
@@ -948,7 +979,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <div className="collectible-card-detail-backdrop" />
                 <div className="collectible-card-detail-top">
                   <span>BEFORE THE K.O. · CARTA {revealed + 1}/5</span>
-                  <button type="button" onClick={() => setShowCardFullscreen(false)} aria-label="Torna allo sbusto">×</button>
+                  <div className="collectible-card-detail-top-actions">
+                    {currentCard.isNew && !adminForcedPreview && <strong className="collectible-new-card-mini-badge">✦ NUOVA</strong>}
+                    <button type="button" onClick={() => setShowCardFullscreen(false)} aria-label="Torna allo sbusto">×</button>
+                  </div>
                 </div>
                 <article className={"collectible-single-card collectible-single-card-expanded has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
                   <img
@@ -973,6 +1007,22 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     </div>
                   ))}
                 </div>
+                {!adminForcedPreview && packCollectionUnlocked && (
+                  <div className={newPackCardsCount > 0 ? "collectible-new-cards-summary" : "collectible-no-new-cards-summary"}>
+                    {newPackCardsCount > 0 ? (
+                      <>
+                        <strong>✦ {newPackCardsCount} {newPackCardsCount === 1 ? "NUOVA CARTA" : "NUOVE CARTE"} TROVATE!</strong>
+                        <span>{newPackCards.map((card) => card.name).join(" · ")}</span>
+                        <small>{newPackCardsCount === 1 ? "La prima copia è stata aggiunta al tuo album." : "Tutte le prime copie sono state aggiunte al tuo album."}</small>
+                      </>
+                    ) : (
+                      <>
+                        <strong>Questa volta niente carte nuove</strong>
+                        <span>Hai trovato soltanto carte che erano già presenti nel tuo album.</span>
+                      </>
+                    )}
+                  </div>
+                )}
                 <p>
                   {adminForcedPreview
                     ? "Anteprima amministratore: nessuna carta è stata assegnata all’album personale."
