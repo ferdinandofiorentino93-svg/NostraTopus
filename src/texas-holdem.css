@@ -180,3 +180,10 @@
  .poker-action-entry>strong{grid-column:1}
  .poker-action-entry>small{grid-column:1/-1}
 }
+
+.poker-my-hand-panel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid rgba(201,173,119,.24);border-radius:8px;background:linear-gradient(120deg,rgba(90,72,45,.18),rgba(8,19,19,.58))}
+.poker-my-hand-panel>div:first-child{display:grid;gap:3px}
+.poker-my-hand-panel strong{color:#ead9b5;font:600 .92rem Georgia,serif}
+.poker-my-hand-panel small{color:#9eada2;font-size:.57rem;line-height:1.35}
+.poker-my-hand-cards{display:flex;gap:7px;flex:0 0 auto}
+@media(max-width:460px){.poker-my-hand-panel{padding:8px 9px}.poker-my-hand-cards{gap:4px}.poker-my-hand-panel strong{font-size:.82rem}}
