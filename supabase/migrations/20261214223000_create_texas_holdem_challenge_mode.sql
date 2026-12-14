@@ -650,7 +650,6 @@ declare
   v_next_seat integer;
   v_winner_seat integer;
   v_loop integer;
-  v_street_before text;
 begin
   for v_loop in 1..6 loop
     select * into v_game from public.poker_games where id=p_game_id for update;
@@ -693,13 +692,14 @@ begin
       and (not acted or street_commitment<v_game.current_bet);
 
     if v_pending>0 then
-      v_next_seat:=public.poker_next_eligible(p_game_id,p_last_actor_seat);
-      if v_next_seat is null then
-        select min(seat) into v_next_seat
-        from public.poker_game_players
-        where game_id=p_game_id and not folded and not all_in
-          and (not acted or street_commitment<v_game.current_bet);
-      end if;
+      -- Select only players who still owe action, not anyone who already called.
+      select p.seat into v_next_seat
+      from public.poker_game_players p
+      where p.game_id=p_game_id
+        and not p.folded and not p.all_in
+        and (not p.acted or p.street_commitment<v_game.current_bet)
+      order by mod(p.seat-p_last_actor_seat+v_game.target_players,v_game.target_players)
+      limit 1;
       update public.poker_games set current_seat=v_next_seat where id=p_game_id;
       return;
     end if;
@@ -709,7 +709,6 @@ begin
       return;
     end if;
 
-    v_street_before:=v_game.street;
     perform public.poker_deal_next_street(p_game_id);
     update public.poker_game_players
     set street_commitment=0,acted=false,can_raise=true
