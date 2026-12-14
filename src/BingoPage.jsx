@@ -72,7 +72,14 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
   const isAdmin = profile?.role === "admin";
   const currentRound = state?.current_round || null;
   const numberPool = currentRound?.number_pool || [];
-  const selectableNumberPool = numberPool;
+  const ownedNumberSet = useMemo(
+    () => new Set((currentRound?.my_available_numbers || []).map(Number)),
+    [currentRound?.my_available_numbers]
+  );
+  const selectableNumberPool = useMemo(
+    () => numberPool.filter((item) => ownedNumberSet.has(Number(item.number))),
+    [numberPool, ownedNumberSet]
+  );
   const selectableNumberPoolKey = useMemo(
     () => selectableNumberPool.map((item) => Number(item.number)).sort((a, b) => a - b).join(","),
     [selectableNumberPool]
@@ -153,7 +160,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
   async function saveParticipation() {
     if (!currentRound || selectedSorted.length !== 6 || busy || registrationClosed) return;
     if (selectedSorted.some((number) => !numberPoolMap.has(number))) {
-      setError("Scegli sei numeri compresi tra 1 e 90 e presenti nell'estrazione.");
+      setError("Scegli sei numeri corrispondenti a carte numerate che possiedi.");
       return;
     }
     setBusy(true);
@@ -302,12 +309,17 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                     <h3>{myEntry ? "I tuoi numeri" : "Scegli i tuoi sei numeri"}</h3>
                     <p>Selezionati: <strong>{selectedNumbers.length} / 6</strong></p>
                     <p className="bingo-owned-number-note">
-                      Puoi scegliere liberamente qualsiasi numero da 1 a 90: non è necessario possedere la carta corrispondente. <strong>{selectableNumberPool.length} numeri disponibili.</strong>
+                      Puoi selezionare soltanto i numeri delle carte numerate che possiedi. Tutti i 90 numeri restano comunque estraibili. <strong>{selectableNumberPool.length} numeri disponibili nel tuo catalogo.</strong>
                     </p>
                   </div>
                   {myEntry && <span className="bingo-paid-chip">Quota versata · {Number(myEntry.ticket_cost)} pt</span>}
                 </div>
 
+                {selectableNumberPool.length === 0 ? (
+                  <p className="bingo-deadline-note">
+                    Non possiedi ancora carte numerate disponibili per questa partita.
+                  </p>
+                ) : (
                 <div className="bingo-number-grid">
                   {selectableNumberPool.map((item) => {
                     const number = Number(item.number);
@@ -327,6 +339,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                     );
                   })}
                 </div>
+                )}
 
                 <div className="bingo-ticket-footer">
                   <div className="bingo-selected-list">
