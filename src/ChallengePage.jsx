@@ -489,7 +489,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                 <p className="challenge-topic-description" role="status">
                   Macumba attiva: {game.scoring_mode === "post_40"
                     ? "ogni risposta corretta vale 0 punti e ogni risposta errata costa 3 punti."
-                    : "ogni risposta corretta vale 1 punto e ogni risposta errata costa 2 punti."}
+                    : "ogni risposta corretta vale 1 punto e ogni risposta errata costa 2 punti."} Ogni punto sottratto viene accreditato al mittente come punto classifica.
                 </p>
               )}
 
