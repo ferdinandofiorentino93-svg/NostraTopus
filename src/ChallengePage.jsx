@@ -3,6 +3,7 @@ import { supabase } from "./lib/supabase";
 import TokyoMode from "./TokyoMode.jsx";
 import UnoMode from "./UnoMode.jsx";
 import RiskMode from "./RiskMode.jsx";
+import TexasHoldemMode from "./TexasHoldemMode.jsx";
 import "./challenge.css";
 
 const formatScore = (value) => (Number(value) > 0 ? "+" : "") + Number(value || 0);
@@ -33,7 +34,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
   const [players, setPlayers] = useState([]);
   const [selectedTopic, setSelectedTopic] = useState("");
   const [selectedOpponent, setSelectedOpponent] = useState("");
-  const [mode, setMode] = useState(initialRoomId ? "tokyo" : (["tokyo", "uno", "risk"].includes(initialMode) ? initialMode : "solo"));
+  const [mode, setMode] = useState(initialRoomId ? "tokyo" : (["tokyo", "uno", "risk", "poker"].includes(initialMode) ? initialMode : "solo"));
   const [game, setGame] = useState(null);
   const [timeLeft, setTimeLeft] = useState(90);
   const [feedback, setFeedback] = useState(null);
@@ -362,7 +363,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
         <>
           {!game && (
             <>
-              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && (
+              {mode !== "tokyo" && mode !== "uno" && mode !== "risk" && mode !== "poker" && (
                 <details className="challenge-rules">
                   <summary>Regole dei punteggi e dei premi</summary>
                   <div className="challenge-rules-grid">
@@ -390,6 +391,9 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                 <button type="button" aria-pressed={mode === "risk"} aria-label="Risiko" title="Risiko" className={mode === "risk" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("risk")}>
                   <span className="challenge-mode-icon">⚔️</span><strong>Risiko</strong>
                 </button>
+                <button type="button" aria-pressed={mode === "poker"} aria-label="Poker Texas Hold'em" title="Poker Texas Hold'em" className={mode === "poker" ? "challenge-mode-card selected" : "challenge-mode-card"} onClick={() => setMode("poker")}>
+                  <span className="challenge-mode-icon">♠</span><strong>Poker</strong>
+                </button>
               </nav>
               {mode === "solo" && (
                 <p className="challenge-meta-line">
@@ -404,6 +408,8 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                 <UnoMode session={session} onWalletUpdate={onWalletUpdate} />
               ) : mode === "risk" ? (
                 <RiskMode session={session} onWalletUpdate={onWalletUpdate} />
+              ) : mode === "poker" ? (
+                <TexasHoldemMode session={session} onWalletUpdate={onWalletUpdate} />
               ) : (
               <div className="challenge-start-panel">
                 <div>
