@@ -122,6 +122,7 @@ function App() {
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
   const [archiveEntries, setArchiveEntries] = useState([]);
+  const [archiveLoading, setArchiveLoading] = useState(false);
   const [leaderboard, setLeaderboard] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [drafts, setDrafts] = useState({});
@@ -156,6 +157,7 @@ function App() {
   const [abilityTargets, setAbilityTargets] = useState({});
   const [stalkingResults, setStalkingResults] = useState(null);
   const [wheelEvent, setWheelEvent] = useState(null);
+  const [wheelDataLoading, setWheelDataLoading] = useState(false);
   const [wheelSpins, setWheelSpins] = useState([]);
   const [wheelDailyStatus, setWheelDailyStatus] = useState(null);
   const [wheelGiftRecipient, setWheelGiftRecipient] = useState("");
@@ -233,6 +235,7 @@ function App() {
       setQuestions([]);
       setAnswers([]);
       setArchiveEntries([]);
+      setArchiveLoading(false);
       setLeaderboard([]);
       setProfiles([]);
       setBettingQuestions([]);
@@ -245,6 +248,7 @@ function App() {
       setSmarmellataTargets([]);
       setStalkingResults(null);
       setWheelEvent(null);
+      setWheelDataLoading(false);
       setWheelSpins([]);
       setWheelDailyStatus(null);
       setWheelGiftRecipient("");
@@ -350,7 +354,9 @@ function App() {
       if (profileError) throw profileError;
       setProfile(userProfile);
 
-      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, catalogRes, abilitiesRes, smarmellataTargetsRes, notificationsRes, pushConfigRes, archiveRes, wheelEventRes, wheelPlayersRes, wheelStatusRes] = await Promise.all([
+      // Load only data needed by the shared dashboard shell. Heavy or
+      // section-specific datasets are fetched when the player opens that section.
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, abilitiesRes, notificationsRes, pushConfigRes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
         supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
@@ -358,15 +364,9 @@ function App() {
         supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }),
         supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
         supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
-        supabase.rpc("get_ability_store"),
         supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false }),
-        supabase.rpc("get_smarmellata_targets"),
         supabase.from("user_notifications").select("*").order("created_at", { ascending: false }).limit(40),
-        supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle(),
-        supabase.from("completed_prediction_archive").select("*").order("context").order("question_title").order("username"),
-        supabase.from("wheel_events").select("*").eq("status", "active").maybeSingle(),
-        supabase.from("profiles").select("id,username").order("username"),
-        supabase.rpc("get_wheel_daily_status")
+        supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
       ]);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
@@ -375,49 +375,19 @@ function App() {
       if (myBetEntriesRes.error) throw myBetEntriesRes.error;
       if (walletRes.error) throw walletRes.error;
       if (transactionsRes.error) throw transactionsRes.error;
-      if (catalogRes.error) throw catalogRes.error;
       if (abilitiesRes.error) throw abilitiesRes.error;
-      if (smarmellataTargetsRes.error) throw smarmellataTargetsRes.error;
       if (notificationsRes.error) throw notificationsRes.error;
       if (pushConfigRes.error) throw pushConfigRes.error;
-      if (archiveRes.error) throw archiveRes.error;
-      if (wheelEventRes.error) throw wheelEventRes.error;
-      if (wheelPlayersRes.error) throw wheelPlayersRes.error;
-      if (wheelStatusRes.error) throw wheelStatusRes.error;
       setNotifications(notificationsRes.data || []);
       setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
       setQuestions(qRes.data || []);
       setAnswers(aRes.data || []);
-      setArchiveEntries(archiveRes.data || []);
       setLeaderboard(boardRes.data || []);
       setBettingQuestions(betsRes.data || []);
       setBetEntries(myBetEntriesRes.data || []);
       setBetWalletBalance(walletRes.data?.balance ?? 0);
       setBetTransactions(transactionsRes.data || []);
-      setAbilityCatalog(catalogRes.data?.items || []);
-      setAbilityEconomy(catalogRes.data || null);
       setUserAbilities(abilitiesRes.data || []);
-      setSmarmellataTargets(smarmellataTargetsRes.data || []);
-      setWheelEvent(wheelEventRes.data || null);
-      setWheelPlayers(wheelPlayersRes.data || []);
-      setWheelDailyStatus(wheelStatusRes.data || null);
-
-      if (wheelEventRes.data?.id) {
-        const { data: spinRows, error: spinError } = await supabase
-          .from("wheel_spins").select("*")
-          .eq("event_id", wheelEventRes.data.id)
-          .order("created_at", { ascending: true });
-        if (spinError) throw spinError;
-        setWheelSpins(spinRows || []);
-        const ownLatest = (spinRows || [])
-          .filter((spin) => spin.user_id === userId)
-          .slice(-1)[0] || null;
-        setWheelLastSpin(ownLatest);
-      } else {
-        setWheelSpins([]);
-        setWheelLastSpin(null);
-      }
-
       if (userProfile?.role === "admin") {
         const { data: people, error: peopleError } = await supabase
           .from("profiles")
@@ -432,6 +402,81 @@ function App() {
       setNotice(error.message || "Errore durante il caricamento dei dati.");
     } finally {
       if (!quiet) setLoading(false);
+    }
+  }
+
+  async function loadArchiveData() {
+    setArchiveLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("completed_prediction_archive")
+        .select("*")
+        .order("context")
+        .order("question_title")
+        .order("username");
+      if (error) throw error;
+      setArchiveEntries(data || []);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare l'archivio.");
+    } finally {
+      setArchiveLoading(false);
+    }
+  }
+
+  async function loadWheelData(quiet = false) {
+    if (!session?.user?.id) return;
+    if (!quiet) setWheelDataLoading(true);
+    try {
+      const [eventRes, playersRes, statusRes] = await Promise.all([
+        supabase.from("wheel_events").select("*").eq("status", "active").maybeSingle(),
+        supabase.from("profiles").select("id,username").order("username"),
+        supabase.rpc("get_wheel_daily_status")
+      ]);
+      for (const result of [eventRes, playersRes, statusRes]) {
+        if (result.error) throw result.error;
+      }
+      setWheelEvent(eventRes.data || null);
+      setWheelPlayers(playersRes.data || []);
+      setWheelDailyStatus(statusRes.data || null);
+      if (statusRes.data?.points_balance != null) {
+        setBetWalletBalance(Number(statusRes.data.points_balance));
+      }
+
+      if (eventRes.data?.id) {
+        const { data: spinRows, error: spinError } = await supabase
+          .from("wheel_spins")
+          .select("*")
+          .eq("event_id", eventRes.data.id)
+          .order("created_at", { ascending: true });
+        if (spinError) throw spinError;
+        setWheelSpins(spinRows || []);
+        setWheelLastSpin((spinRows || [])
+          .filter((spin) => spin.user_id === session.user.id)
+          .slice(-1)[0] || null);
+      } else {
+        setWheelSpins([]);
+        setWheelLastSpin(null);
+      }
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare la Ruota.");
+    } finally {
+      if (!quiet) setWheelDataLoading(false);
+    }
+  }
+
+  async function loadLabData() {
+    try {
+      const [storeRes, targetsRes] = await Promise.all([
+        supabase.rpc("get_ability_store"),
+        supabase.rpc("get_smarmellata_targets")
+      ]);
+      if (storeRes.error) throw storeRes.error;
+      if (targetsRes.error) throw targetsRes.error;
+      setAbilityCatalog(storeRes.data?.items || []);
+      setAbilityEconomy(storeRes.data || null);
+      setSmarmellataTargets(targetsRes.data || []);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare il Laboratorio.");
     }
   }
 
@@ -500,6 +545,25 @@ function App() {
       cancelled = true;
       window.clearInterval(intervalId);
     };
+  }, [tab, session?.user?.id]);
+
+  useEffect(() => {
+    if (tab !== "wheel" || !session?.user?.id) return;
+    loadWheelData();
+    refreshAbilityStore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, session?.user?.id]);
+
+  useEffect(() => {
+    if (tab !== "lab" || !session?.user?.id) return;
+    loadLabData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, session?.user?.id]);
+
+  useEffect(() => {
+    if (tab !== "archive" || !session?.user?.id) return;
+    loadArchiveData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, session?.user?.id]);
 
   async function handleAuth(event) {
@@ -1099,7 +1163,6 @@ function App() {
       if (error) throw error;
       setNotice("Nuova edizione attivata: 5 giri gratuiti base, 10 per chi ha meno di 60 Aura.");
       setTab("wheel");
-      await loadData(true);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile attivare la ruota.");
     } finally {
@@ -1115,7 +1178,7 @@ function App() {
       const { error } = await supabase.rpc("close_wheel_event", { p_event_id: wheelEvent.id });
       if (error) throw error;
       setNotice("Edizione della Ruota chiusa.");
-      await loadData(true);
+      await loadWheelData(true);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile chiudere la ruota.");
     } finally {
@@ -1145,7 +1208,7 @@ function App() {
       setWheelRotation((current) => getWheelRotationTarget(current, segments, data.slice_index));
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       setWheelSpinning(!reducedMotion);
-      await loadData(true);
+      await loadWheelData(true);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile girare la ruota.");
     } finally {
@@ -1162,7 +1225,7 @@ function App() {
       if (error) throw error;
       setNotice(data?.message || "Punto donato: un giro extra è stato aggiunto.");
       setWheelGiftRecipient("");
-      await loadData(true);
+      await loadWheelData(true);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile donare il punto.");
     } finally {
@@ -1185,7 +1248,7 @@ function App() {
       if (error) throw error;
       setNotice(data?.message || "Il regalo è stato consegnato.");
       setWheelGiftRecipient("");
-      await loadData(true);
+      await loadWheelData(true);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile consegnare il regalo.");
     } finally {
@@ -1647,7 +1710,12 @@ function App() {
 
         {!loading && tab === "bacheca" && <Bacheca session={session} onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "watch" && <MovieCorner session={session} onWalletUpdate={() => loadData(true)} />}
-        {!loading && tab === "cards" && <CollectiblesPage onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "cards" && (
+          <CollectiblesPage onWalletUpdate={(walletBalance) => {
+            const nextBalance = Number(walletBalance);
+            if (Number.isFinite(nextBalance)) setBetWalletBalance(nextBalance);
+          }} />
+        )}
         {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "challenges" && (
           <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
@@ -1889,7 +1957,9 @@ function App() {
               <span className="section-symbol answered-symbol">▤</span>
             </div>
 
-            {archiveGroups.length > 0 ? archiveGroups.map((group) => (
+            {archiveLoading ? (
+              <p className="muted">Sto caricando l’archivio…</p>
+            ) : archiveGroups.length > 0 ? archiveGroups.map((group) => (
               <section className="archive-context" key={group.context}>
                 <div className="archive-context-heading">
                   <div>
@@ -1962,7 +2032,9 @@ function App() {
               <div className="wheel-hero-stamp" aria-hidden="true">🎡<strong>{wheelFreeLimit}</strong><small>AL GIORNO</small></div>
             </div>
 
-            {wheelEvent ? (
+            {wheelDataLoading ? (
+              <p className="muted">Sto caricando la Ruota e i tuoi giri…</p>
+            ) : wheelEvent ? (
               <>
                 <div className="wheel-status-strip">
                   <div><small>EDIZIONE ATTIVA</small><strong>{wheelEvent.title}</strong></div>
@@ -1976,10 +2048,7 @@ function App() {
                     <div className="christmas-wheel-pointer" aria-hidden="true">▼</div>
                     <div className="christmas-wheel" style={{ transform: `rotate(${wheelRotation}deg)` }}
                       onTransitionEnd={() => {
-                        if (wheelSpinning) {
-                          setWheelSpinning(false);
-                          loadData(true);
-                        }
+                        if (wheelSpinning) setWheelSpinning(false);
                       }}>
                       <svg viewBox="0 0 400 400" role="img" aria-label="Ruota della fortuna natalizia con spicchi positivi e negativi">
                         <circle cx="200" cy="200" r="196" fill="#192b2a" stroke="#d3b47e" strokeWidth="7" />
