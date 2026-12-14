@@ -567,6 +567,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }));
   const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=90).length;
   const freePacksRemaining = Number(packStatus?.free_packs_remaining ?? 5);
+  const freePackLimit = Number(packStatus?.free_pack_limit ?? 5);
+  const lowAuraBonusActive = Boolean(packStatus?.low_balance_bonus_active);
   const currentPackPrice = Number(packStatus?.current_price ?? 10);
   const walletBalance = Number(packStatus?.wallet_balance ?? 0);
   const cannotAffordPack = Boolean(packStatus && freePacksRemaining <= 0 && walletBalance < currentPackPrice);
@@ -615,12 +617,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             </span>
             <span className="collectible-demo-note">
               {freePacksRemaining > 0
-                ? `PACCHETTI GRATUITI OGGI: ${freePacksRemaining} / 5`
+                ? `PACCHETTI GRATUITI OGGI: ${freePacksRemaining} / ${freePackLimit}`
                 : `PREZZO ATTUALE: ${currentPackPrice} AURA`}
               {packStatus?.recent_paid_packs_7d != null
                 ? ` · ${packStatus.recent_paid_packs_7d} bustine pagate negli ultimi 7 giorni`
                 : ""}
-              {packStatus?.current_price < packStatus?.max_price && packStatus?.paid_packs_to_next_inflation != null
+              {!lowAuraBonusActive && packStatus?.current_price < packStatus?.max_price && packStatus?.paid_packs_to_next_inflation != null
                 ? ` · ${packStatus.paid_packs_to_next_inflation} acquisti alla prossima salita`
                 : ""}
             </span>
@@ -687,8 +689,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <div className="collectible-buy-status">
             <span className="collectible-lock">✦</span>
             <div>
-              <strong>5 bustine gratuite ogni giorno · poi {currentPackPrice} Aura</strong>
-              <p>Il prezzo segue la domanda degli ultimi 7 giorni: +5% ogni 100 bustine pagate, con discesa automatica quando gli acquisti rallentano. Minimo 10 Aura, massimo 50 Aura. Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
+              <strong>{freePackLimit} bustine gratuite ogni giorno · poi {currentPackPrice} Aura</strong>
+              <p>{lowAuraBonusActive
+                ? "Bonus per saldo inferiore a 60 Aura: hai 10 bustine gratuite al giorno e, finite quelle, paghi 1 Aura per bustina. Da 60 Aura in su il bonus termina."
+                : "Regola standard: hai 5 bustine gratuite al giorno; finite quelle, il prezzo segue la domanda degli ultimi 7 giorni, da 10 a 50 Aura. Se il saldo scende sotto 60 Aura, si attiva il bonus da 10 bustine gratuite e 1 Aura per le successive."} Tutta l’Aura spesa confluisce nel montepremi del Bingo.</p>
             </div>
             <span className="collectible-coming-soon">SBUSTO UFFICIALE</span>
           </div>
@@ -1040,7 +1044,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Identità grafica della busta</strong><small>Before The K.O. · Mary Holmes · stile acquerellato</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Regole del Pacchetto Base</strong><small>5 carte · pull rate · doppioni ammessi</small></div></div>
           <div className="collectible-roadmap-step pending"><span>03</span><div><strong>Caricamento delle 90 carte standard + Forbidden</strong><small>Illustrazioni, nomi, rarità e numeri del catalogo</small></div></div>
-          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Sbusto ufficiale e acquisti Aura</strong><small>5 bustine gratuite al giorno · prezzo dinamico da 10 a 50 Aura, legato alla domanda settimanale</small></div></div>
+          <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Sbusto ufficiale e acquisti Aura</strong><small>5 bustine gratuite base · 10 se il saldo è sotto 60 Aura; dopo le gratuite, 1 Aura per bustina sotto soglia</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Catalogo personale</strong><small>90 posizioni Bingo + Forbidden #91 separata</small></div></div>
           <div className="collectible-roadmap-step complete"><span>✓</span><div><strong>Montepremi Bingo collegato</strong><small>Tutta l’Aura delle bustine acquistate confluisce nel montepremi o nel riporto</small></div></div>
         </div>
