@@ -358,6 +358,19 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
             })}
           </div>
 
+          {currentGame.status === "active" && Array.isArray(myPlayer?.hole_cards) && myPlayer.hole_cards.length === 2 && (
+            <div className="poker-my-hand-panel">
+              <div>
+                <p className="section-kicker">LE TUE CARTE PRIVATE</p>
+                <strong>La tua mano</strong>
+                <small>Gli avversari non possono vedere queste carte.</small>
+              </div>
+              <div className="poker-my-hand-cards">
+                {myPlayer.hole_cards.map((card, index) => <PlayingCard key={index} card={card} />)}
+              </div>
+            </div>
+          )}
+
           {currentGame.status === "open" && (
             <div className="poker-waiting-panel">
               <div>
