@@ -1612,3 +1612,51 @@
   }
   .collectible-admin-story-button { width: 100%; }
 }
+
+
+/* First-time collectible discovery feedback */
+.collectible-new-card-banner{
+  position:relative;z-index:4;display:flex;align-items:center;justify-content:center;gap:9px;
+  width:max-content;max-width:100%;margin:12px auto 10px;padding:9px 16px;
+  border:1px solid rgba(255,221,139,.82);border-radius:999px;
+  background:linear-gradient(110deg,rgba(102,68,25,.96),rgba(47,54,39,.96),rgba(102,68,25,.96));
+  color:#ffe7a7;box-shadow:0 0 24px rgba(238,190,92,.3),inset 0 1px 0 rgba(255,255,255,.14);
+  animation:collectibleNewCardPop .55s cubic-bezier(.2,.8,.2,1) both;
+}
+.collectible-new-card-banner>span{color:#fff0c1;font-size:.95rem;text-shadow:0 0 10px rgba(255,224,148,.7)}
+.collectible-new-card-banner strong{font-size:.77rem;font-weight:1000;letter-spacing:.14em;white-space:nowrap}
+.collectible-new-card-banner small{color:#f4dfb2;font-size:.62rem;font-weight:700}
+@keyframes collectibleNewCardPop{
+  0%{opacity:0;transform:translateY(10px) scale(.9)}
+  65%{opacity:1;transform:translateY(-2px) scale(1.025)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+.collectible-card-detail-top-actions{display:flex;align-items:center;gap:9px}
+.collectible-new-card-mini-badge{
+  display:inline-flex;align-items:center;padding:6px 9px;border:1px solid rgba(255,221,139,.78);
+  border-radius:999px;background:rgba(112,76,31,.72);color:#ffe7a7;
+  font-size:.62rem;letter-spacing:.1em;white-space:nowrap
+}
+.collectible-new-cards-summary,.collectible-no-new-cards-summary{
+  display:grid;gap:7px;margin:12px 0;padding:13px 15px;border-radius:11px;text-align:center
+}
+.collectible-new-cards-summary{
+  border:1px solid rgba(255,221,139,.58);
+  background:linear-gradient(120deg,rgba(108,76,31,.35),rgba(47,57,38,.44));
+  box-shadow:0 0 22px rgba(235,192,103,.12)
+}
+.collectible-new-cards-summary>strong{color:#ffe5a0;font-size:.82rem;letter-spacing:.1em}
+.collectible-new-cards-summary>span{color:#fff1cf;font-size:.75rem;font-weight:800}
+.collectible-new-cards-summary>small{color:#d8c49b;font-size:.65rem}
+.collectible-no-new-cards-summary{
+  border:1px solid rgba(173,184,177,.2);background:rgba(20,30,27,.56)
+}
+.collectible-no-new-cards-summary>strong{color:#c8d1c7;font-size:.76rem}
+.collectible-no-new-cards-summary>span{color:#9eada1;font-size:.65rem}
+@media(max-width:560px){
+  .collectible-new-card-banner{flex-wrap:wrap;gap:5px 8px;padding:8px 11px}
+  .collectible-new-card-banner strong{font-size:.69rem}
+  .collectible-new-card-banner small{width:100%;text-align:center}
+  .collectible-new-cards-summary{padding:10px}
+  .collectible-new-cards-summary>span{line-height:1.45}
+}
