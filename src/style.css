@@ -3551,7 +3551,7 @@ footer.dashboard-footer span { color: #c2a575; }
   font-size: .85rem;
   line-height: 1.6;
 }
-.wheel-attempts { display: flex; gap: 13px; padding: 4px 0 7px; }
+.wheel-attempts { display: flex; flex-wrap: wrap; gap: 2px 9px; max-width: 260px; padding: 4px 0 7px; }
 .wheel-attempt {
   color: #65756a;
   font-size: 1.8rem;
