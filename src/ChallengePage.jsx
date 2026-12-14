@@ -54,7 +54,7 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
 
   useEffect(() => {
     if (initialRoomId) setMode("tokyo");
-    else if (["tokyo", "uno", "risk"].includes(initialMode)) setMode(initialMode);
+    else if (["tokyo", "uno", "risk", "poker"].includes(initialMode)) setMode(initialMode);
   }, [initialMode, initialRoomId]);
 
   useEffect(() => {
@@ -349,11 +349,11 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
     <section className="dashboard-section challenge-page">
       <div className="challenge-hero">
         <div>
-          <p className="section-kicker">{mode === "tokyo" ? "NUOVA MODALITÀ · DADI E BLUFF" : mode === "uno" ? "NUOVA MODALITÀ · CARTE E STRATEGIA" : mode === "risk" ? "NUOVA MODALITÀ · CONQUISTA TERRITORIALE" : "NUOVA MODALITÀ · 90 SECONDI"}</p>
-          <h2>{mode === "tokyo" ? "La Sfida · Tokyo" : mode === "uno" ? "La Sfida · UNO" : mode === "risk" ? "La Sfida · Risiko" : "La Sfida"}</h2>
-          <p>{mode === "tokyo" ? "Inganna gli avversari, smaschera i bluff e resta l'ultimo Topolone in gara." : mode === "uno" ? "Gioca le tue carte, cambia il colore e libera la mano prima degli avversari." : mode === "risk" ? "Conquista territori, rinforza le frontiere e affronta gli altri Topoloni a colpi di dadi." : "Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca."}</p>
+          <p className="section-kicker">{mode === "tokyo" ? "NUOVA MODALITÀ · DADI E BLUFF" : mode === "uno" ? "NUOVA MODALITÀ · CARTE E STRATEGIA" : mode === "risk" ? "NUOVA MODALITÀ · CONQUISTA TERRITORIALE" : mode === "poker" ? "NUOVA MODALITÀ · TEXAS HOLD’EM" : "NUOVA MODALITÀ · 90 SECONDI"}</p>
+          <h2>{mode === "tokyo" ? "La Sfida · Tokyo" : mode === "uno" ? "La Sfida · UNO" : mode === "risk" ? "La Sfida · Risiko" : mode === "poker" ? "La Sfida · Poker" : "La Sfida"}</h2>
+          <p>{mode === "tokyo" ? "Inganna gli avversari, smaschera i bluff e resta l'ultimo Topolone in gara." : mode === "uno" ? "Gioca le tue carte, cambia il colore e libera la mano prima degli avversari." : mode === "risk" ? "Conquista territori, rinforza le frontiere e affronta gli altri Topoloni a colpi di dadi." : mode === "poker" ? "Siediti al tavolo, leggi le puntate e gioca la tua mano di Texas Hold’em contro CPU o Topoloni." : "Metti alla prova la tua conoscenza. Rispondi a più domande possibili prima che il tempo finisca."}</p>
         </div>
-        <div className="challenge-hero-stamp"><strong>{mode === "tokyo" ? "21" : mode === "uno" ? "UNO" : mode === "risk" ? "24" : "90"}</strong><small>{mode === "tokyo" ? "TOKYO" : mode === "uno" ? "CARTE" : mode === "risk" ? "TERRITORI" : "SECONDI"}</small></div>
+        <div className="challenge-hero-stamp"><strong>{mode === "tokyo" ? "21" : mode === "uno" ? "UNO" : mode === "risk" ? "24" : mode === "poker" ? "♠" : "90"}</strong><small>{mode === "tokyo" ? "TOKYO" : mode === "uno" ? "CARTE" : mode === "risk" ? "TERRITORI" : mode === "poker" ? "CARTE" : "SECONDI"}</small></div>
       </div>
 
       {notice && <div className="challenge-notice" role="status">{notice}</div>}
