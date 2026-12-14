@@ -515,6 +515,9 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                   <div className="challenge-question-meta">
                     <span>DOMANDA {Number(game.answered_count) + 1} / 100</span>
                     <span>{currentQuestion.difficulty}</span>
+                    {game.topic_title === "Trivia" && currentQuestion.category_title && (
+                      <span>{currentQuestion.category_title}</span>
+                    )}
                   </div>
                   <h3>{currentQuestion.prompt}</h3>
                   <div className="challenge-options">
