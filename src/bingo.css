@@ -659,3 +659,15 @@
   .bingo-drawn-card-pending { min-height: 118px; gap: 6px; }
   .bingo-drawn-card-pending strong { width: 34px; height: 34px; font-size: 1.2rem; }
 }
+
+
+.bingo-live-pill {
+  border-color: rgba(232, 127, 170, .58);
+  background: rgba(175, 65, 122, .22);
+  color: #ffd1e1;
+  box-shadow: 0 0 14px rgba(218, 89, 151, .12);
+}
+.bingo-live-countdown-starting .bingo-live-countdown-clock {
+  color: #e8c6df;
+  letter-spacing: .12em;
+}
