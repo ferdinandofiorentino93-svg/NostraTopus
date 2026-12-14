@@ -6,6 +6,7 @@ import PersonalCardCatalog from "./PersonalCardCatalog.jsx";
 import Bacheca from "./Bacheca.jsx";
 import ChallengePage from "./ChallengePage.jsx";
 import BingoPage from "./BingoPage.jsx";
+import MovieCorner from "./MovieCorner.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -184,7 +185,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -199,7 +200,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-prophetic-pull-rate-v1", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-cinema-community-v1", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -315,7 +316,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261214-prophetic-pull-rate-v1",
+          import.meta.env.BASE_URL + "sw.js?v=20261214-cinema-community-v1",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
@@ -1581,6 +1582,9 @@ function App() {
           <button type="button" className={tab === "bacheca" ? "selected" : ""} aria-current={tab === "bacheca" ? "page" : undefined} onClick={() => setTab("bacheca")}>
             <span className="nav-icon" aria-hidden="true">⚖</span><span className="nav-copy"><strong>Bacheca</strong><small>Scambi e comunicazioni</small></span>
           </button>
+          <button type="button" className={tab === "watch" ? "selected" : ""} aria-current={tab === "watch" ? "page" : undefined} onClick={() => setTab("watch")}>
+            <span className="nav-icon" aria-hidden="true">🎬</span><span className="nav-copy"><strong>Cosa guardo stasera?</strong><small>Consigli, recensioni e film visti</small></span>
+          </button>
 
           <details className={tab === "store" || tab === "lab" ? "nav-group has-active" : "nav-group"}>
             <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
@@ -1641,6 +1645,7 @@ function App() {
         {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
 
         {!loading && tab === "bacheca" && <Bacheca session={session} onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "watch" && <MovieCorner session={session} onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "cards" && <CollectiblesPage onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "challenges" && (
@@ -1691,6 +1696,15 @@ function App() {
                   </button>
                   <button type="button" className="home-hub-card" onClick={() => setTab("bacheca")}>
                     <span className="home-hub-icon">⚖</span><span className="home-hub-copy"><strong>Bacheca</strong><small>Scambi e comunicazioni</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="home-hub-group">
+                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>1 sezione</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => setTab("watch")}>
+                    <span className="home-hub-icon">🎬</span><span className="home-hub-copy"><strong>Cosa guardo stasera?</strong><small>Consiglia film e serie, vota i film visti</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                 </div>
               </div>
