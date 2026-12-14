@@ -199,7 +199,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-uno-table-layout-v1", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-macumba-all-challenges-v1", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -315,7 +315,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261214-uno-table-layout-v1",
+          import.meta.env.BASE_URL + "sw.js?v=20261214-macumba-all-challenges-v1",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
@@ -2451,7 +2451,8 @@ function App() {
                     {ability.status === "active" && !expired && ability.ability_code === "macumba" && (
                       <div className="ability-active-note">
                         Bersaglio: <strong>{targetPlayer?.username || "Topolone selezionato"}</strong>
-                        <small>Per un mese: nelle Sfide da 90 secondi le risposte corrette valgono un punto in meno e quelle errate costano un punto in più; a Tokyo il bersaglio parte con 4 vite invece di 5.</small>
+                        <small>Per un mese: nelle Sfide da 90 secondi il bersaglio perde un punto per risposta; a Tokyo parte con 4 vite, in UNO inizia con una carta in più e a Risiko riceve un rinforzo in meno al primo turno.</small>
+                        <small>Ogni penalità effettiva ti accredita +1 punto classifica.</small>
                         <small>Termina il {formatDate(ability.expires_at)}.</small>
                       </div>
                     )}
