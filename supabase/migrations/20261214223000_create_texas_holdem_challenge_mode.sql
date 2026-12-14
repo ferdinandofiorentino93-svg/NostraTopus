@@ -747,53 +747,81 @@ declare
   v_low integer;
   v_needed integer;
   v_threshold numeric;
-  v_action text;
+  v_raise_chance numeric;
   v_raise_to integer;
-  v_loop integer;
 begin
   for v_loop in 1..24 loop
-    select * into v_game from public.poker_games where id=p_game_id for update;
-    if not found or v_game.status<>'active' then return; end if;
+    select * into v_game
+    from public.poker_games
+    where id=p_game_id
+    for update;
+    if not found or v_game.status <> 'active' then
+      return;
+    end if;
+
     select * into v_player
     from public.poker_game_players
     where game_id=p_game_id and seat=v_game.current_seat;
-    if not found or not v_player.is_bot then return; end if;
+    if not found or not v_player.is_bot then
+      return;
+    end if;
 
-    v_needed:=greatest(0,v_game.current_bet-v_player.street_commitment);
-    if jsonb_array_length(v_game.board)>=3 then
-      v_cards:=v_player.hole_cards||v_game.board;
-      v_rank:=public.poker_best_rank(v_cards);
-      v_strength:=(coalesce(v_rank[1],0)*15)+coalesce(v_rank[2],0);
+    v_needed := greatest(0,v_game.current_bet-v_player.street_commitment);
+    if jsonb_array_length(v_game.board) >= 3 then
+      v_cards := v_player.hole_cards || v_game.board;
+      v_rank := public.poker_best_rank(v_cards);
+      v_strength := (coalesce(v_rank[1],0)*15) + coalesce(v_rank[2],0);
     else
-      v_high:=greatest((v_player.hole_cards->0->>'rank')::integer,(v_player.hole_cards->1->>'rank')::integer);
-      v_low:=least((v_player.hole_cards->0->>'rank')::integer,(v_player.hole_cards->1->>'rank')::integer);
-      if v_high=v_low then
-        v_strength:=42+v_high;
+      v_high := greatest(
+        (v_player.hole_cards->0->>'rank')::integer,
+        (v_player.hole_cards->1->>'rank')::integer
+      );
+      v_low := least(
+        (v_player.hole_cards->0->>'rank')::integer,
+        (v_player.hole_cards->1->>'rank')::integer
+      );
+      if v_high = v_low then
+        v_strength := 42+v_high;
       else
-        v_strength:=v_high+(v_low/10.0)
-          +case when v_player.hole_cards->0->>'suit'=v_player.hole_cards->1->>'suit' then 3 else 0 end
-          +case when v_high-v_low<=2 then 2 else 0 end
-          +case when v_high>=13 then 1.5 else 0 end;
+        v_strength := v_high+(v_low/10.0)
+          + case when v_player.hole_cards->0->>'suit' = v_player.hole_cards->1->>'suit' then 3 else 0 end
+          + case when v_high-v_low <= 2 then 2 else 0 end
+          + case when v_high >= 13 then 1.5 else 0 end;
       end if;
     end if;
 
-    v_threshold:=case v_player.bot_style when 'tight' then 27 when 'aggressive' then 17 else 22 end;
-    if v_needed>v_player.chips*0.45 then v_threshold:=v_threshold+13; end if;
-    if v_needed=0 then
-      if v_strength>=43 and random()<case v_player.bot_style when 'aggressive' then 0.42 else 0.18 end
+    v_threshold := case v_player.bot_style
+      when 'tight' then 27
+      when 'aggressive' then 17
+      else 22
+    end;
+    v_raise_chance := case v_player.bot_style
+      when 'aggressive' then 0.42
+      else 0.18
+    end;
+    if v_needed > v_player.chips*0.45 then
+      v_threshold := v_threshold+13;
+    end if;
+
+    if v_needed = 0 then
+      if v_strength >= 43
+        and random() < v_raise_chance
         and v_player.can_raise
-        and (v_game.current_bet+v_game.min_raise)<=v_player.street_commitment+v_player.chips then
-        v_action:='raise';
-        v_raise_to:=v_game.current_bet+v_game.min_raise;
-        perform public.poker_apply_action_internal(p_game_id,v_player.id,v_action,v_raise_to);
+        and (v_game.current_bet+v_game.min_raise) <= (v_player.street_commitment+v_player.chips)
+      then
+        v_raise_to := v_game.current_bet+v_game.min_raise;
+        perform public.poker_apply_action_internal(p_game_id,v_player.id,'raise',v_raise_to);
       else
         perform public.poker_apply_action_internal(p_game_id,v_player.id,'check',null);
       end if;
-    elsif v_strength>=v_threshold or (v_needed<=greatest(1,floor(v_player.chips*0.08)::integer) and random()<0.35) then
+    elsif v_strength >= v_threshold
+      or (v_needed <= greatest(1,floor(v_player.chips*0.08)::integer) and random() < 0.35)
+    then
       perform public.poker_apply_action_internal(p_game_id,v_player.id,'call',null);
     else
       perform public.poker_apply_action_internal(p_game_id,v_player.id,'fold',null);
     end if;
+
     perform public.poker_progress(p_game_id,v_player.seat);
   end loop;
 end;
