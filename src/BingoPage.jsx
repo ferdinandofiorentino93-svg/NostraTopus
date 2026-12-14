@@ -19,11 +19,11 @@ const RARITY_LABELS = {
 };
 
 const RARITY_WEIGHTS = [
-  { key: "omega", label: "Omega", weight: 49.95 },
-  { key: "profetica", label: "Profetica", weight: 24.975 },
-  { key: "cmp", label: "CMP", weight: 14.985 },
-  { key: "dignitosa", label: "Dignitosa", weight: 9.99 },
-  { key: "non-dignitosa", label: "Non Dignitosa", weight: 0.10 }
+  { key: "omega", label: "Omega", weight: 39.00 },
+  { key: "profetica", label: "Profetica", weight: 30.43906 },
+  { key: "cmp", label: "CMP", weight: 18.26344 },
+  { key: "dignitosa", label: "Dignitosa", weight: 12.17562 },
+  { key: "non-dignitosa", label: "Non Dignitosa", weight: 0.12188 }
 ];
 
 const CARD_IMAGE_BUCKET = "collectible-cards";
