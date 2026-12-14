@@ -749,6 +749,7 @@ declare
   v_threshold numeric;
   v_raise_chance numeric;
   v_raise_to integer;
+  v_loop integer;
 begin
   for v_loop in 1..24 loop
     select * into v_game
