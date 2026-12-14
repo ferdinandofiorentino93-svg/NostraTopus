@@ -45,8 +45,9 @@ function BingoDrawCards({
   const cards = Array.isArray(round?.drawn_cards) && round.drawn_cards.length > 0
     ? round.drawn_cards
     : (round?.drawn_numbers || []).map((number) => ({ number, name: `Carta n. ${number}` }));
+  const totalCards = isLive ? 6 : cards.length;
 
-  if (cards.length === 0) return null;
+  if (totalCards === 0) return null;
 
   const visibleCards = cards.slice(0, isLive ? revealedCount : cards.length);
   const progress = Math.min(100, (revealElapsedMs / DRAW_REVEAL_DURATION_MS) * 100);
@@ -57,7 +58,7 @@ function BingoDrawCards({
         <div className="bingo-live-countdown" aria-live="polite">
           <div className="bingo-live-countdown-copy">
             <span className="bingo-live-kicker"><i /> ESTRAZIONE LIVE</span>
-            <strong>{revealedCount} / {cards.length} CARTE ESTRATTE</strong>
+            <strong>{revealedCount} / {totalCards} CARTE ESTRATTE</strong>
             <small>
               {revealedCount === 0
                 ? `La prima carta esce tra ${secondsToNextCard} secondi`
@@ -105,7 +106,7 @@ function BingoDrawCards({
         })}
 
         {isLive && Array.from(
-          { length: Math.max(0, cards.length - revealedCount) },
+          { length: Math.max(0, totalCards - revealedCount) },
           (_, index) => (
             <div className="bingo-drawn-card-pending" key={`${round.id}-pending-${index}`}>
               <strong>?</strong>
@@ -192,37 +193,32 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
     () => new Map(selectableNumberPool.map((item) => [Number(item.number), item])),
     [selectableNumberPool]
   );
-  const latestDraw = useMemo(
-    () => (state?.history || []).find((round) =>
-      round.status === "drawn" &&
-      round.drawn_at &&
-      Array.isArray(round.drawn_cards) &&
-      round.drawn_cards.length > 0
-    ) || null,
-    [state?.history]
-  );
-  const latestDrawElapsedMs = latestDraw?.drawn_at
-    ? Math.max(0, clockNow - new Date(latestDraw.drawn_at).getTime())
+  const activeDrawCards = Array.isArray(currentRound?.drawn_cards)
+    ? currentRound.drawn_cards
+    : [];
+  const activeDrawCardCount = activeDrawCards.length;
+  const activeDrawStartedAtMs = currentRound?.draw_started_at
+    ? new Date(currentRound.draw_started_at).getTime()
     : 0;
-  const isLatestDrawLive = Boolean(
-    latestDraw && latestDrawElapsedMs < DRAW_REVEAL_DURATION_MS
-  );
-  const visibleLatestDrawCount = latestDraw
-    ? (isLatestDrawLive
-      ? Math.min(latestDraw.drawn_cards.length, Math.floor(latestDrawElapsedMs / DRAW_REVEAL_INTERVAL_MS))
-      : latestDraw.drawn_cards.length)
+  const activeDrawElapsedMs = activeDrawStartedAtMs
+    ? Math.max(0, clockNow - activeDrawStartedAtMs)
     : 0;
-  const secondsToNextCard = isLatestDrawLive && visibleLatestDrawCount < (latestDraw?.drawn_cards?.length || 0)
-    ? Math.max(1, Math.ceil((DRAW_REVEAL_INTERVAL_MS - (latestDrawElapsedMs % DRAW_REVEAL_INTERVAL_MS)) / 1000))
+  const activeDrawSecondsToNextCard = activeDrawStartedAtMs && activeDrawCardCount < 6
+    ? Math.max(
+      0,
+      Math.ceil((
+        activeDrawStartedAtMs +
+        (activeDrawCardCount + 1) * DRAW_REVEAL_INTERVAL_MS -
+        clockNow
+      ) / 1000)
+    )
     : 0;
   const awaitingScheduledDraw = Boolean(
     currentRound &&
     registrationClosed &&
-    clockNow - drawAtMs < 120_000
+    clockNow - drawAtMs < 180_000
   );
-  const needsFastBingoUpdates = awaitingScheduledDraw || (
-    isLatestDrawLive && latestDrawElapsedMs < DRAW_REVEAL_DURATION_MS
-  );
+  const needsFastBingoUpdates = awaitingScheduledDraw || Boolean(activeDrawStartedAtMs);
 
   const loadBingoState = useCallback(async (silent = false) => {
     if (!supabase || !session?.user?.id) {
@@ -410,7 +406,9 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                     <h3>{currentRound.title}</h3>
                     <p>Estrazione programmata: <strong>{formatDate(currentRound.draw_at)}</strong></p>
                   </div>
-                  <span className="bingo-open-pill">IN CORSO</span>
+                  <span className={`bingo-open-pill ${currentRound.draw_started_at ? "bingo-live-pill" : ""}`}>
+                    {currentRound.draw_started_at ? "ESTRAZIONE LIVE" : registrationClosed ? "ESTRAZIONE IN PARTENZA" : "IN CORSO"}
+                  </span>
                 </div>
 
                 <div className="bingo-round-stats">
@@ -432,6 +430,25 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                     ))}
                   </div>
                 </div>
+
+                {currentRound.draw_started_at ? (
+                  <BingoDrawCards
+                    round={currentRound}
+                    isLive={activeDrawCardCount < 6}
+                    revealedCount={activeDrawCardCount}
+                    secondsToNextCard={activeDrawSecondsToNextCard}
+                    revealElapsedMs={activeDrawElapsedMs}
+                  />
+                ) : registrationClosed ? (
+                  <div className="bingo-live-countdown bingo-live-countdown-starting" role="status">
+                    <div className="bingo-live-countdown-copy">
+                      <span className="bingo-live-kicker"><i /> ESTRAZIONE IN PARTENZA</span>
+                      <strong>Il sorteggio live sta per iniziare</strong>
+                      <small>La prima carta sarà rivelata tra pochi secondi.</small>
+                    </div>
+                    <div className="bingo-live-countdown-clock">•••</div>
+                  </div>
+                ) : null}
 
                 <div className="bingo-ticket-heading">
                   <div>
@@ -500,7 +517,9 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
 
                 {registrationClosed && (
                   <p className="bingo-deadline-note">
-                    Il termine è scaduto. Il sistema sta avviando l'estrazione: le sei carte appariranno in sequenza, una ogni 10 secondi.
+                    {currentRound.draw_started_at
+                      ? "Estrazione in corso: una nuova carta viene rivelata ogni 10 secondi."
+                      : "Il termine è scaduto. Il sistema sta avviando l'estrazione live."}
                   </p>
                 )}
 
@@ -631,10 +650,10 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                         </div>
                         <BingoDrawCards
                           round={round}
-                          isLive={latestDraw?.id === round.id && isLatestDrawLive}
-                          revealedCount={latestDraw?.id === round.id ? visibleLatestDrawCount : (round.drawn_cards || []).length}
-                          secondsToNextCard={latestDraw?.id === round.id ? secondsToNextCard : 0}
-                          revealElapsedMs={latestDraw?.id === round.id ? latestDrawElapsedMs : DRAW_REVEAL_DURATION_MS}
+                          isLive={false}
+                          revealedCount={(round.drawn_cards || []).length}
+                          secondsToNextCard={0}
+                          revealElapsedMs={DRAW_REVEAL_DURATION_MS}
                         />
                       </>
                     ) : (
