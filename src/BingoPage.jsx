@@ -402,7 +402,13 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
               <section className="bingo-round-card">
                 <div className="bingo-round-heading">
                   <div>
-                    <p className="section-kicker">ISCRIZIONI APERTE</p>
+                    <p className="section-kicker">
+                      {currentRound.draw_started_at
+                        ? "ESTRAZIONE IN DIRETTA"
+                        : registrationClosed
+                          ? "ISCRIZIONI CHIUSE"
+                          : "ISCRIZIONI APERTE"}
+                    </p>
                     <h3>{currentRound.title}</h3>
                     <p>Estrazione programmata: <strong>{formatDate(currentRound.draw_at)}</strong></p>
                   </div>
