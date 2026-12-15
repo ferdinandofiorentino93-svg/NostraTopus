@@ -207,3 +207,18 @@
   }
 }
 .card-catalog-unnumbered-note{padding:10px;border:1px dashed #b77c97;color:#e4a5b8;font-size:.65rem;font-weight:850}
+
+/* Preview the transparent pixel-art Mary spritesheet without smoothing. */
+.fighter-sprite-preview-frame {
+  background-color: #11101a;
+  background-image:
+    linear-gradient(45deg, rgba(255,255,255,.055) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255,255,255,.055) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255,255,255,.055) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255,255,255,.055) 75%);
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+}
+.fighter-sprite-preview-frame img {
+  image-rendering: pixelated;
+}
