@@ -175,8 +175,11 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
         : "guard";
   const characterAssets = sprites.assets?.[characterKey] || {};
   const selectedAsset = characterAssets[preferredAnimationKey] || characterAssets.guard || null;
-  const sprite = selectedAsset?.image || sprites[isMary ? "mary" : "vullo"];
-  const spriteMeta = selectedAsset?.meta || null;
+  const loadedAsset = selectedAsset?.image?.complete && selectedAsset.image.naturalWidth > 0
+    ? selectedAsset
+    : null;
+  const sprite = loadedAsset?.image || sprites[isMary ? "mary" : "vullo"];
+  const spriteMeta = loadedAsset?.meta || null;
   const specialSprite = isMary && specialActive ? sprites.bat : null;
   const useSpecialSprite = Boolean(specialSprite?.complete && specialSprite.naturalWidth > 0);
 
