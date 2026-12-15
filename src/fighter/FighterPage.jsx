@@ -140,7 +140,7 @@ function drawImpactBurst(ctx, x, y, age) {
   ctx.restore();
 }
 
-function applyFighterTransform(ctx, fighter, screenX, footY, bob, time) {
+function applyFighterTransform(ctx, fighter, screenX, footY, bob, time, facingOverride = fighter.facing) {
   const airborne = fighter.y < -1;
   const landingAge = time - (fighter.landedAt || -1000);
   const landingSquash = !airborne && landingAge >= 0 && landingAge < 130
@@ -157,7 +157,7 @@ function applyFighterTransform(ctx, fighter, screenX, footY, bob, time) {
   const tilt = airborne && !isMary ? (fighter.vy < 0 ? -0.025 : 0.02) * fighter.facing : 0;
   ctx.translate(Math.round(screenX), Math.round(footY + bob));
   ctx.rotate(tilt);
-  ctx.scale(fighter.facing * scaleX, scaleY);
+  ctx.scale(facingOverride * scaleX, scaleY);
 }
 
 function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
@@ -208,8 +208,14 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   );
   const walkForwardFrames = isMary ? sprites.walkForwardFrames : null;
   const runForwardFrames = isMary ? sprites.runForwardFrames : null;
+  const runBackwardFrames = isMary ? sprites.runBackwardFrames : null;
+  const useDedicatedBackwardRun = Boolean(
+    isMary && fighter.isRunning && moving && movingBackward && fighter.y >= -1 && !specialActive &&
+    runBackwardFrames?.length === 6 &&
+    runBackwardFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207)
+  );
   const useDedicatedRun = Boolean(
-    isMary && fighter.isRunning && moving && fighter.y >= -1 && !specialActive &&
+    isMary && fighter.isRunning && moving && !movingBackward && fighter.y >= -1 && !specialActive &&
     runForwardFrames?.length === 6 &&
     runForwardFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207)
   );
@@ -268,6 +274,33 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.drawImage(
       legacySpecialSprite,
       frameIndex * frameWidth, 0, frameWidth, legacySpecialSprite.naturalHeight,
+      -drawWidth / 2, -drawHeight, drawWidth, drawHeight
+    );
+    ctx.restore();
+  } else if (useDedicatedBackwardRun) {
+    // This sheet is authored facing left. Mirror it toward the opponent and
+    // play its phases in reverse so Mary's stride visibly travels backward
+    // while her face remains turned toward the opponent.
+    const cycleFrame = Math.floor(time / FIGHTER_RUN_ANIMATION_DELAY) % runBackwardFrames.length;
+    const frameIndex = runBackwardFrames.length - 1 - cycleFrame;
+    const frame = runBackwardFrames[frameIndex];
+    const frameBounds = [
+      { x: 19, y: 31, width: 121, height: 172 },
+      { x: 24, y: 31, width: 112, height: 172 },
+      { x: 18, y: 31, width: 123, height: 172 },
+      { x: 13, y: 31, width: 133, height: 172 },
+      { x: 24, y: 31, width: 112, height: 172 },
+      { x: 17, y: 31, width: 125, height: 172 }
+    ][frameIndex];
+    const visibleGuardHeight = 300 * (1154 / 1426);
+    const drawHeight = visibleGuardHeight;
+    const drawWidth = drawHeight * (frameBounds.width / frameBounds.height);
+    ctx.save();
+    applyFighterTransform(ctx, fighter, screenX, footY, bob, time, -fighter.facing);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      frame,
+      frameBounds.x, frameBounds.y, frameBounds.width, frameBounds.height,
       -drawWidth / 2, -drawHeight, drawWidth, drawHeight
     );
     ctx.restore();
@@ -428,7 +461,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage() {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [] });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [] });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const movementStartedAtRef = useRef(new Map());
@@ -540,6 +573,20 @@ export default function FighterPage() {
       };
       const frameNumber = String(index + 1).padStart(2, "0");
       image.src = import.meta.env.BASE_URL + `fighter/mary-run-forward-${frameNumber}.webp`;
+    }
+
+    fighterSpritesRef.current.runBackwardFrames = Array(6).fill(null);
+    for (let index = 0; index < 6; index += 1) {
+      const image = new Image();
+      loadedImages.push(image);
+      image.onload = () => {
+        if (!cancelled) fighterSpritesRef.current.runBackwardFrames[index] = image;
+      };
+      image.onerror = () => {
+        if (!cancelled) fighterSpritesRef.current.runBackwardFrames[index] = null;
+      };
+      const frameNumber = String(index + 1).padStart(2, "0");
+      image.src = import.meta.env.BASE_URL + `fighter/mary-run-backward-${frameNumber}.webp`;
     }
 
     async function loadRegisteredFighterAssets() {
