@@ -195,6 +195,18 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const spriteMeta = loadedAsset?.meta || null;
   const specialSprite = isMary && specialActive ? sprites.bat : null;
   const useSpecialSprite = Boolean(specialSprite?.complete && specialSprite.naturalWidth > 0);
+  const walkForwardFrames = isMary ? sprites.walkForwardFrames : null;
+  const useDedicatedWalk = Boolean(
+    isMary &&
+    moving &&
+    !movingBackward &&
+    fighter.y >= -1 &&
+    !specialActive &&
+    walkForwardFrames?.length === 6 &&
+    walkForwardFrames.every((frame) =>
+      frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207
+    )
+  );
 
   {
     const heightRatio = clamp(-fighter.y / 180, 0, 1);
@@ -221,6 +233,22 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
       frameIndex * frameWidth, 0, frameWidth, specialSprite.naturalHeight,
       -drawWidth / 2, -drawHeight, drawWidth, drawHeight
     );
+    ctx.restore();
+  } else if (useDedicatedWalk) {
+    // Dedicated six-frame animation, rendered like the baseball special:
+    // every frame has the same 160x207 transparent canvas and the same baseline.
+    // Its visible silhouette is normalized to the approved guard's visible height.
+    const frameDelay = fighter.isRunning ? 90 : 145;
+    const frameIndex = Math.floor(time / frameDelay) % walkForwardFrames.length;
+    const frame = walkForwardFrames[frameIndex];
+    const visibleGuardHeight = 300 * (1154 / 1426);
+    const drawHeight = visibleGuardHeight * (207 / 172);
+    const drawWidth = drawHeight * (160 / 207);
+    const drawTop = -drawHeight * (188 / 207);
+    ctx.save();
+    applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(frame, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (sprite?.complete && sprite.naturalWidth > 0) {
     const frameColumns = spriteMeta?.columns || (isMary ? 4 : 6);
@@ -336,7 +364,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage() {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, assets: {} });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, assets: {}, walkForwardFrames: [] });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const cameraRef = useRef(0);
@@ -401,6 +429,22 @@ export default function FighterPage() {
     loadSprite("mary", "mary-holmes-sprites-v3.webp");
     loadSprite("vullo", "vullo-fem-boy.png");
     loadSprite("bat", "mary-baseball-special-6f.webp");
+
+    fighterSpritesRef.current.walkForwardFrames = Array(6).fill(null);
+    for (let index = 0; index < 6; index += 1) {
+      const image = new Image();
+      loadedImages.push(image);
+      image.onload = () => {
+        if (!cancelled) {
+          fighterSpritesRef.current.walkForwardFrames[index] = image;
+        }
+      };
+      image.onerror = () => {
+        if (!cancelled) fighterSpritesRef.current.walkForwardFrames[index] = null;
+      };
+      const frameNumber = String(index + 1).padStart(2, "0");
+      image.src = import.meta.env.BASE_URL + `fighter/mary-walk-forward-${frameNumber}.webp`;
+    }
 
     async function loadRegisteredFighterAssets() {
       if (!supabase) return;
