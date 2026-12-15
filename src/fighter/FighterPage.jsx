@@ -18,6 +18,7 @@ function clamp(value, min, max) {
 }
 
 function drawApartment(ctx, image, cameraX) {
+  ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "#171322";
   ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 
