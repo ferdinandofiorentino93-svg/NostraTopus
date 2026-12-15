@@ -188,8 +188,11 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     );
     ctx.restore();
   } else if (sprite?.complete && sprite.naturalWidth > 0) {
-    const frameCount = isMary ? 16 : 6;
-    const frameWidth = sprite.naturalWidth / frameCount;
+    // Mary uses a 4x4 sheet: row 0 idle, 1 forward, 2 backward, 3 jump.
+    // Vullo keeps his original six-frame horizontal strip.
+    const frameColumns = isMary ? 4 : 6;
+    const frameWidth = sprite.naturalWidth / frameColumns;
+    const frameHeight = isMary ? sprite.naturalHeight / 4 : sprite.naturalHeight;
     const walkFrame = Math.floor(time / (movingBackward ? 185 : 145)) % 4;
     const jumpElapsed = time - (fighter.jumpStartedAt ?? time);
     const jumpFrame = jumpElapsed < 90 ? 12 : (fighter.vy < -1.5 ? 13 : (fighter.vy < 3 ? 14 : 15));
@@ -200,6 +203,8 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
             ? (movingBackward ? 8 + walkFrame : 4 + walkFrame)
             : (Math.floor(time / 430) % 4))
       : 0;
+    const sourceX = (frameIndex % frameColumns) * frameWidth;
+    const sourceY = isMary ? Math.floor(frameIndex / 4) * frameHeight : 0;
     const drawHeight = isMary ? 300 : 320;
     const drawWidth = drawHeight * (frameWidth / sprite.naturalHeight);
     ctx.save();
@@ -207,7 +212,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(
       sprite,
-      frameIndex * frameWidth, 0, frameWidth, sprite.naturalHeight,
+      sourceX, sourceY, frameWidth, frameHeight,
       -drawWidth / 2, -drawHeight, drawWidth, drawHeight
     );
     ctx.restore();
@@ -299,7 +304,7 @@ export default function FighterPage() {
       image.src = import.meta.env.BASE_URL + "fighter/" + fileName;
       return image;
     };
-    const mary = loadSprite("mary", "mary-holmes-animations-v2.svg");
+    const mary = loadSprite("mary", "mary-holmes-sprites-v3.svg");
     const vullo = loadSprite("vullo", "vullo-fem-boy.png");
     const bat = loadSprite("bat", "mary-baseball-special-6f.webp");
     return () => {
