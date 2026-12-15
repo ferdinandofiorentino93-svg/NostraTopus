@@ -8,6 +8,7 @@ import ChallengePage from "./ChallengePage.jsx";
 import BingoPage from "./BingoPage.jsx";
 import MovieCorner from "./MovieCorner.jsx";
 import LoungeChat from "./LoungeChat.jsx";
+import FighterPage from "./fighter/FighterPage.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -188,7 +189,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "fighter", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -1616,6 +1617,9 @@ function App() {
           <button type="button" className={tab === "challenges" ? "selected" : ""} aria-current={tab === "challenges" ? "page" : undefined} onClick={() => setTab("challenges")}>
             <span className="nav-icon" aria-hidden="true">⚔</span><span className="nav-copy"><strong>Sfida</strong><small>Giochi e duelli</small></span>
           </button>
+          <button type="button" className={tab === "fighter" ? "selected" : ""} aria-current={tab === "fighter" ? "page" : undefined} onClick={() => setTab("fighter")}>
+            <span className="nav-icon" aria-hidden="true">🥊</span><span className="nav-copy"><strong>Picchiaduro</strong><small>NostraTopus Fighter</small></span>
+          </button>
           <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={(event) => {
             setTab("wheel");
             event.currentTarget.closest(".dashboard-tabs")?.querySelectorAll("details.nav-group[open]").forEach((group) => group.removeAttribute("open"));
@@ -1720,6 +1724,7 @@ function App() {
         {!loading && tab === "challenges" && (
           <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
         )}
+        {!loading && tab === "fighter" && <FighterPage />
 
         {!loading && tab === "home" && (
           <>
@@ -1737,13 +1742,16 @@ function App() {
               </div>
 
               <div className="home-hub-group">
-                <div className="home-hub-group-heading"><h3>Gioca</h3><span>4 sezioni</span></div>
+                <div className="home-hub-group-heading"><h3>Gioca</h3><span>5 sezioni</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("bets")}>
                     <span className="home-hub-icon">♙</span><span className="home-hub-copy"><strong>Scommesse</strong><small>Pronostici e puntate</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                   <button type="button" className="home-hub-card" onClick={() => setTab("challenges")}>
                     <span className="home-hub-icon">⚔</span><span className="home-hub-copy"><strong>La Sfida</strong><small>Giochi e duelli</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("fighter")}>
+                    <span className="home-hub-icon">🥊</span><span className="home-hub-copy"><strong>NostraTopus Fighter</strong><small>Il picchiaduro dei Topoloni</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                   <button type="button" className="home-hub-card" onClick={() => setTab("wheel")}>
                     <span className="home-hub-icon">◉</span><span className="home-hub-copy"><strong>La Ruota</strong><small>Gira e conquista premi</small></span><span className="home-hub-arrow">↗</span>
