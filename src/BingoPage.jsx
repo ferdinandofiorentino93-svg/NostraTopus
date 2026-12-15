@@ -614,7 +614,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                       {PRIZE_TIERS.map((tier) => (
                         <span key={tier.key}>{tier.label}<b>{tier.share}%</b></span>
                       ))}
-                      <small>Le quote dei premi senza vincitori passano alla categoria più alta raggiunta.</small>
+                      <small>Ogni categoria riceve soltanto la propria percentuale. Le quote dei premi senza vincitori restano nel montepremi per le estrazioni successive.</small>
                     </div>
                   </div>
 
@@ -667,9 +667,9 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                     )}
                     <div className="bingo-history-summary">
                       {Number(round.distributed_points || 0) > 0
-                        ? `Distribuiti ${Number(round.distributed_points)} punti`
+                        ? `Distribuiti ${Number(round.distributed_points)} punti${Number(round.rollover_out || 0) > 0 ? ` · ${Number(round.rollover_out)} pt riportati alle prossime estrazioni` : ""}`
                         : Number(round.rollover_out || 0) > 0
-                          ? `Nessun ambo · ${Number(round.rollover_out)} punti riportati`
+                          ? `Nessun premio assegnato · ${Number(round.rollover_out)} punti riportati`
                           : "Nessun premio distribuito"}
                     </div>
                     {(round.awards || []).length > 0 && (
