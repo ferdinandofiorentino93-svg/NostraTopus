@@ -193,8 +193,17 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     : null;
   const sprite = loadedAsset?.image || sprites[isMary ? "mary" : "vullo"];
   const spriteMeta = loadedAsset?.meta || null;
-  const specialSprite = isMary && specialActive ? sprites.bat : null;
-  const useSpecialSprite = Boolean(specialSprite?.complete && specialSprite.naturalWidth > 0);
+  const specialFrames = isMary && specialActive ? sprites.batFrames : null;
+  const useSpecialSprite = Boolean(
+    specialFrames?.length === 6 &&
+    specialFrames.every((frame) =>
+      frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207
+    )
+  );
+  const legacySpecialSprite = isMary && specialActive ? sprites.bat : null;
+  const useLegacySpecialSprite = Boolean(
+    !useSpecialSprite && legacySpecialSprite?.complete && legacySpecialSprite.naturalWidth > 0
+  );
   const walkForwardFrames = isMary ? sprites.walkForwardFrames : null;
   const useDedicatedWalk = Boolean(
     isMary &&
@@ -221,16 +230,36 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   }
 
   if (useSpecialSprite) {
-    const frameWidth = specialSprite.naturalWidth / 6;
     const frameIndex = Math.min(5, Math.floor(specialElapsed / 120));
-    const drawHeight = 300;
-    const drawWidth = drawHeight * (frameWidth / specialSprite.naturalHeight);
+    const frame = specialFrames[frameIndex];
+    // Match the visible silhouette height and ground anchor of Mary's approved
+    // guard/walk assets. Each new bat frame has a 160x207 canvas and 168px
+    // visible silhouette height with its feet ending at row 186.
+    const visibleGuardHeight = 300 * (1154 / 1426);
+    const drawHeight = visibleGuardHeight * (207 / 168);
+    const drawWidth = drawHeight * (160 / 207);
+    const drawTop = -drawHeight * (186 / 207);
     ctx.save();
     applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(
-      specialSprite,
-      frameIndex * frameWidth, 0, frameWidth, specialSprite.naturalHeight,
+      frame,
+      0, 0, 160, 207,
+      -drawWidth / 2, drawTop, drawWidth, drawHeight
+    );
+    ctx.restore();
+  } else if (useLegacySpecialSprite) {
+    // Temporary fallback to the old strip while the six matching PNG frames load.
+    const frameWidth = legacySpecialSprite.naturalWidth / 6;
+    const frameIndex = Math.min(5, Math.floor(specialElapsed / 120));
+    const drawHeight = 300;
+    const drawWidth = drawHeight * (frameWidth / legacySpecialSprite.naturalHeight);
+    ctx.save();
+    applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      legacySpecialSprite,
+      frameIndex * frameWidth, 0, frameWidth, legacySpecialSprite.naturalHeight,
       -drawWidth / 2, -drawHeight, drawWidth, drawHeight
     );
     ctx.restore();
@@ -349,7 +378,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.restore();
   }
 
-  if (specialActive && !useSpecialSprite) {
+  if (specialActive && !useSpecialSprite && !useLegacySpecialSprite) {
     const batFrame = Math.min(5, Math.floor(specialElapsed / 120));
     drawBaseballBat(ctx, fighter, cameraX, footY, bob, batFrame);
   }
@@ -364,7 +393,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage() {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, assets: {}, walkForwardFrames: [] });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [] });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const cameraRef = useRef(0);
@@ -428,7 +457,24 @@ export default function FighterPage() {
     // Keep current legacy sprites as fallbacks until a matching asset is uploaded.
     loadSprite("mary", "mary-holmes-sprites-v3.webp");
     loadSprite("vullo", "vullo-fem-boy.png");
+    // Retain the old strip only as a temporary fallback during loading.
     loadSprite("bat", "mary-baseball-special-6f.webp");
+
+    fighterSpritesRef.current.batFrames = Array(6).fill(null);
+    for (let index = 0; index < 6; index += 1) {
+      const image = new Image();
+      loadedImages.push(image);
+      image.onload = () => {
+        if (!cancelled) {
+          fighterSpritesRef.current.batFrames[index] = image;
+        }
+      };
+      image.onerror = () => {
+        if (!cancelled) fighterSpritesRef.current.batFrames[index] = null;
+      };
+      const frameNumber = String(index + 1).padStart(2, "0");
+      image.src = import.meta.env.BASE_URL + `fighter/mary-baseball-special-${frameNumber}.png`;
+    }
 
     fighterSpritesRef.current.walkForwardFrames = Array(6).fill(null);
     for (let index = 0; index < 6; index += 1) {
