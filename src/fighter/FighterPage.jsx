@@ -304,7 +304,7 @@ export default function FighterPage() {
       image.src = import.meta.env.BASE_URL + "fighter/" + fileName;
       return image;
     };
-    const mary = loadSprite("mary", "mary-holmes-sprites-v3.svg");
+    const mary = loadSprite("mary", "mary-holmes-sprites-v3.webp");
     const vullo = loadSprite("vullo", "vullo-fem-boy.png");
     const bat = loadSprite("bat", "mary-baseball-special-6f.webp");
     return () => {
