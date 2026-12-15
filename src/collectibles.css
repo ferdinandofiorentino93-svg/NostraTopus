@@ -1617,7 +1617,7 @@
 /* First-time collectible discovery feedback */
 .collectible-new-card-banner{
   position:relative;z-index:4;display:flex;align-items:center;justify-content:center;gap:9px;
-  width:max-content;max-width:100%;margin:12px auto 10px;padding:9px 16px;
+  width:max-content;max-width:100%;box-sizing:border-box;margin:0 auto 24px;padding:9px 16px;
   border:1px solid rgba(255,221,139,.82);border-radius:999px;
   background:linear-gradient(110deg,rgba(102,68,25,.96),rgba(47,54,39,.96),rgba(102,68,25,.96));
   color:#ffe7a7;box-shadow:0 0 24px rgba(238,190,92,.3),inset 0 1px 0 rgba(255,255,255,.14);
