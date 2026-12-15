@@ -4,6 +4,9 @@ import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
+const FIGHTER_SPRITE_PATH = "fighter/mary-holmes-spritesheet-4x4.png";
+const FIGHTER_SPRITE_WIDTH = 768;
+const FIGHTER_SPRITE_HEIGHT = 896;
 
 const RARITIES = [
   { value: "non-dignitosa", label: "Non Dignitosa" },
@@ -70,6 +73,13 @@ export default function CardCatalogAdmin() {
   const [packSaving, setPackSaving] = useState(false);
   const [packError, setPackError] = useState("");
   const [packSuccess, setPackSuccess] = useState("");
+  const fighterSpriteInputRef = useRef(null);
+  const [fighterSpriteFile, setFighterSpriteFile] = useState(null);
+  const [fighterSpritePreviewUrl, setFighterSpritePreviewUrl] = useState("");
+  const [fighterSpriteUrl, setFighterSpriteUrl] = useState(() => publicImageUrl(FIGHTER_SPRITE_PATH));
+  const [fighterSpriteSaving, setFighterSpriteSaving] = useState(false);
+  const [fighterSpriteError, setFighterSpriteError] = useState("");
+  const [fighterSpriteSuccess, setFighterSpriteSuccess] = useState("");
 
   useEffect(() => {
     loadCards();
@@ -87,6 +97,12 @@ export default function CardCatalogAdmin() {
       if (packPreviewUrl.startsWith("blob:")) URL.revokeObjectURL(packPreviewUrl);
     };
   }, [packPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (fighterSpritePreviewUrl.startsWith("blob:")) URL.revokeObjectURL(fighterSpritePreviewUrl);
+    };
+  }, [fighterSpritePreviewUrl]);
 
   async function loadPackSettings() {
     if (!supabase) {
@@ -182,6 +198,70 @@ export default function CardCatalogAdmin() {
       setPackError(saveError.message || "Non è stato possibile aggiornare l'immagine della bustina.");
     } finally {
       setPackSaving(false);
+    }
+  }
+
+  function handleFighterSpriteFileChange(event) {
+    const file = event.target.files?.[0] || null;
+    setFighterSpriteFile(file);
+    setFighterSpriteError("");
+    setFighterSpriteSuccess("");
+    setFighterSpritePreviewUrl(file ? URL.createObjectURL(file) : "");
+  }
+
+  async function handleFighterSpriteUpload(event) {
+    event.preventDefault();
+    if (!supabase || fighterSpriteSaving || !fighterSpriteFile) {
+      if (!fighterSpriteFile) setFighterSpriteError("Seleziona prima la spritesheet PNG di Mary.");
+      return;
+    }
+
+    const contentType = imageContentType(fighterSpriteFile);
+    if (contentType !== "image/png") {
+      setFighterSpriteError("Per Mary serve il file PNG originale, senza conversioni.");
+      return;
+    }
+    if (fighterSpriteFile.size > MAX_FILE_SIZE) {
+      setFighterSpriteError("La spritesheet supera il limite di 20 MB.");
+      return;
+    }
+
+    setFighterSpriteSaving(true);
+    setFighterSpriteError("");
+    setFighterSpriteSuccess("");
+    try {
+      const probeUrl = URL.createObjectURL(fighterSpriteFile);
+      const dimensions = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+        image.onerror = () => reject(new Error("Il PNG selezionato non è leggibile."));
+        image.src = probeUrl;
+      }).finally(() => URL.revokeObjectURL(probeUrl));
+
+      if (dimensions.width !== FIGHTER_SPRITE_WIDTH || dimensions.height !== FIGHTER_SPRITE_HEIGHT) {
+        throw new Error(
+          `Dimensioni non corrette: serve esattamente ${FIGHTER_SPRITE_WIDTH}×${FIGHTER_SPRITE_HEIGHT} pixel.`
+        );
+      }
+
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKET)
+        .upload(FIGHTER_SPRITE_PATH, fighterSpriteFile, {
+          cacheControl: "60",
+          contentType: "image/png",
+          upsert: true
+        });
+      if (uploadError) throw uploadError;
+
+      setFighterSpriteUrl(publicImageUrl(FIGHTER_SPRITE_PATH) + `?v=${Date.now()}`);
+      setFighterSpriteSuccess("Spritesheet di Mary caricata. Il Fighter userà questo file originale.");
+      setFighterSpriteFile(null);
+      setFighterSpritePreviewUrl("");
+      if (fighterSpriteInputRef.current) fighterSpriteInputRef.current.value = "";
+    } catch (uploadError) {
+      setFighterSpriteError(uploadError.message || "Non è stato possibile caricare la spritesheet di Mary.");
+    } finally {
+      setFighterSpriteSaving(false);
     }
   }
 
@@ -466,6 +546,47 @@ export default function CardCatalogAdmin() {
             />
           </div>
           <small>{packLoading ? "Caricamento immagine…" : packImagePath ? "Immagine personalizzata attiva" : "Immagine predefinita attiva"}</small>
+        </div>
+      </section>
+
+      <section className="card-pack-admin fighter-sprite-admin">
+        <div className="card-pack-admin-copy">
+          <span className="card-catalog-step">NOSTRATOPUS FIGHTER · MARY HOLMES</span>
+          <h3>Spritesheet del personaggio</h3>
+          <p>Carica qui il PNG originale approvato. Il file viene salvato nello stesso archivio immagini di NostraTopus e collegato direttamente all'animazione di Mary, senza passare da GitHub.</p>
+          <form onSubmit={handleFighterSpriteUpload} className="card-pack-admin-form">
+            <label className="card-catalog-field">
+              <span>Spritesheet Mary Holmes (PNG)</span>
+              <input
+                ref={fighterSpriteInputRef}
+                type="file"
+                accept="image/png,.png"
+                onChange={handleFighterSpriteFileChange}
+              />
+              <small>PNG · 768×896 pixel · griglia 4×4 · massimo 20 MB. Viene mantenuto il file originale.</small>
+            </label>
+            {fighterSpriteFile && <p className="card-pack-selected-file">Selezionata: <strong>{fighterSpriteFile.name}</strong></p>}
+            {fighterSpriteError && <div className="card-catalog-message error" role="alert">{fighterSpriteError}</div>}
+            {fighterSpriteSuccess && <div className="card-catalog-message success" role="status">{fighterSpriteSuccess}</div>}
+            <button type="submit" className="primary" disabled={fighterSpriteSaving || !fighterSpriteFile}>
+              {fighterSpriteSaving ? "Caricamento spritesheet…" : "Carica spritesheet di Mary"}
+            </button>
+          </form>
+        </div>
+        <div className="card-pack-admin-preview">
+          <span>ANTEPRIMA SPRITESHEET</span>
+          <div className="card-pack-admin-image-frame fighter-sprite-preview-frame">
+            {(fighterSpritePreviewUrl || fighterSpriteUrl) ? (
+              <img
+                src={fighterSpritePreviewUrl || fighterSpriteUrl}
+                alt="Spritesheet 4×4 di Mary Holmes"
+                onError={() => setFighterSpriteUrl("")}
+              />
+            ) : (
+              <small>Spritesheet non ancora caricata</small>
+            )}
+          </div>
+          <small>{fighterSpritePreviewUrl ? "Anteprima del file selezionato" : fighterSpriteUrl ? "File presente nell'archivio" : "In attesa del caricamento"}</small>
         </div>
       </section>
 
