@@ -304,7 +304,23 @@ export default function FighterPage() {
       image.src = import.meta.env.BASE_URL + "fighter/" + fileName;
       return image;
     };
-    const mary = loadSprite("mary", "mary-holmes-sprites-v3.webp");
+    const mary = new Image();
+    mary.onload = () => {
+      if (!cancelled) fighterSpritesRef.current.mary = mary;
+    };
+    mary.onerror = () => {
+      if (cancelled) return;
+      // Keep the arena playable until the exact approved PNG is uploaded.
+      const fallbackMary = new Image();
+      fallbackMary.onload = () => {
+        if (!cancelled) fighterSpritesRef.current.mary = fallbackMary;
+      };
+      fallbackMary.onerror = () => {
+        if (!cancelled) fighterSpritesRef.current.mary = null;
+      };
+      fallbackMary.src = import.meta.env.BASE_URL + "fighter/mary-holmes-sprites-v3.webp";
+    };
+    mary.src = import.meta.env.BASE_URL + "fighter/mary-holmes-spritesheet-v4.png";
     const vullo = loadSprite("vullo", "vullo-fem-boy.png");
     const bat = loadSprite("bat", "mary-baseball-special-6f.webp");
     return () => {
