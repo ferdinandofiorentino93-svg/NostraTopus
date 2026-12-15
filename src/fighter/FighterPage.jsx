@@ -174,7 +174,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
         ? (movingBackward ? "walk-backward" : "walk-forward")
         : "guard";
   const characterAssets = sprites.assets?.[characterKey] || {};
-  const selectedAsset = characterAssets[preferredAnimationKey] || characterAssets.guard || null;
+  const selectedAsset = characterAssets[preferredAnimationKey] || null;
   const loadedAsset = selectedAsset?.image?.complete && selectedAsset.image.naturalWidth > 0
     ? selectedAsset
     : null;
