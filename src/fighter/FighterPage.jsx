@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { supabase } from "../lib/supabase";
 import "./fighter.css";
 
 const VIEW_WIDTH = 1280;
@@ -12,6 +13,13 @@ const MARY_BAT_ANGLES = [-2.3, -1.85, -1.25, -0.62, 0.02, 0.55];
 const FIGHTER_GRAVITY = 0.55;
 const FIGHTER_JUMP_IMPULSE = -13.5;
 const FIGHTER_JUMP_CUT_SPEED = -7.5;
+const MARY_SPRITE_BUCKET = "collectible-cards";
+const MARY_SPRITE_STORAGE_PATH = "fighter/mary-holmes-spritesheet-4x4.png";
+
+function getMarySpritePublicUrl() {
+  if (!supabase) return "";
+  return supabase.storage.from(MARY_SPRITE_BUCKET).getPublicUrl(MARY_SPRITE_STORAGE_PATH).data.publicUrl;
+}
 
 function createFighters() {
   return [
@@ -320,7 +328,10 @@ export default function FighterPage() {
       };
       fallbackMary.src = import.meta.env.BASE_URL + "fighter/mary-holmes-sprites-v3.webp";
     };
-    mary.src = import.meta.env.BASE_URL + "fighter/mary-holmes-spritesheet-4x4.png";
+    const uploadedMarySpriteUrl = getMarySpritePublicUrl();
+    mary.src = uploadedMarySpriteUrl
+      ? uploadedMarySpriteUrl + `?v=${Date.now()}`
+      : import.meta.env.BASE_URL + "fighter/mary-holmes-sprites-v3.webp";
     const vullo = loadSprite("vullo", "vullo-fem-boy.png");
     const bat = loadSprite("bat", "mary-baseball-special-6f.webp");
     return () => {
