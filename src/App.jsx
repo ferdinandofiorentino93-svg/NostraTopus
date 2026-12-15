@@ -1261,6 +1261,11 @@ function App() {
     profile?.role === "admin" || q.published
   ), [questions, profile]);
 
+  // Public prototype route: test the Fighter without a NostraTopus login.
+  if (new URLSearchParams(window.location.search).get("fighter-preview") === "1") {
+    return <FighterPage />;
+  }
+
   if (!isSupabaseConfigured) {
     return <SetupScreen />;
   }
