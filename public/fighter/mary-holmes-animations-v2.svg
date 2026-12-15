@@ -1,0 +1,1749 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="160" viewBox="0 0 2048 160">
+<title>Mary Holmes - idle, walk forward, walk backward and jump sprite sheet</title>
+<desc>Sixteen transparent frames, four frames per animation row-equivalent sequence arranged horizontally.</desc>
+
+  <g transform="translate(0 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(0 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(0 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 108 L39 116 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(0 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(0 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(128 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-1 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(1 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 108 L39 116 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(2 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(-2 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(256 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(0 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(0 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 108 L39 116 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(-2 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(2 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(384 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(1 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(-1 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 108 L39 116 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(1 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(-1 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(512 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-20 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(20 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 113 L39 121 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(-14 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(14 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(640 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-7 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(7 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 113 L39 121 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(-7 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(7 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(768 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(20 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(-20 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 113 L39 121 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(14 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(-14 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(896 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(7 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(-7 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 113 L39 121 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(7 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(-7 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(1024 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(20 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(-20 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 113 L39 121 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(14 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(-14 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(1152 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(7 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(-7 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 113 L39 121 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(7 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(-7 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(1280 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-20 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(20 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 113 L39 121 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(-14 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(14 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(1408 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-7 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(7 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 113 L39 121 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(-7 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(7 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(1536 0)">
+    <g transform="translate(0 0)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-26 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(26 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 108 L39 116 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 58 L70 58 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(-8 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(8 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(1664 0)">
+    <g transform="translate(0 -1)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-24 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(24 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 108 L39 116 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(-18 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(18 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(1792 0)">
+    <g transform="translate(0 -4)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-35 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(38 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 108 L39 116 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(-24 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(24 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g transform="translate(1920 0)">
+    <g transform="translate(0 -1)">
+      <!-- flowing blonde hair behind the coat -->
+      <path d="M51 25 L36 30 L27 43 L25 57 L17 68 L23 77 L17 88 L29 91 L26 103 L39 96 L48 81 L60 65 L66 42 Z"
+        fill="#bc7b32" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M48 30 L34 39 L31 56 L23 66 L30 72 L24 84 L35 88 L43 73 L56 59 L62 39 Z"
+        fill="#f3bd55"/>
+      <path d="M34 46 L30 61 L38 57 L44 43 Z M28 74 L36 69 L34 84 L26 88 Z"
+        fill="#ffdc82"/>
+      <!-- back leg / front leg -->
+      
+    <g transform="rotate(-10 68 108)">
+      <path d="M61 103 L75 103 L74 133 L70 146 L57 146 L59 132 Z"
+        fill="#302a31" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M58 127 L73 127 L70 139 L58 140 Z" fill="#51404a"/>
+      <path d="M56 141 L70 141 L75 151 L52 151 L50 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M53 145 L72 145 L73 148 L52 148 Z" fill="#6d5345"/>
+      <path d="M61 113 L72 113 L70 116 L61 116 Z" fill="#8b7160"/>
+    </g>
+      
+    <g transform="rotate(8 50 108)">
+      <path d="M43 103 L57 103 L56 133 L52 146 L39 146 L41 132 Z"
+        fill="#29252d" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M40 127 L55 127 L52 139 L40 140 Z" fill="#51404a"/>
+      <path d="M38 141 L52 141 L57 151 L34 151 L32 147 Z"
+        fill="#342a2b" stroke="#1b1720" stroke-width="3"/>
+      <path d="M35 145 L54 145 L55 148 L34 148 Z" fill="#6d5345"/>
+      <path d="M43 113 L54 113 L52 116 L43 116 Z" fill="#8b7160"/>
+    </g>
+      <!-- coat tails -->
+      <path d="M45 66 L34 75 L27 108 L39 116 L51 101 L58 76 Z"
+        fill="#74543f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M39 81 L33 105 L40 109 L47 95 Z" fill="#aa8058"/>
+      <!-- coat torso -->
+      <path d="M48 53 L70 53 L83 67 L88 105 L78 120 L37 120 L33 97 L39 68 Z"
+        fill="#76573f" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 58 L57 63 L53 112 L39 115 L37 91 Z" fill="#96704e"/>
+      <path d="M70 58 L81 70 L82 105 L73 115 L66 89 Z" fill="#5b443b"/>
+      <!-- subtle houndstooth coat texture -->
+      <g fill="#c19a6c" opacity=".8">
+        <rect x="39" y="77" width="4" height="4"/><rect x="47" y="83" width="4" height="4"/>
+        <rect x="40" y="94" width="4" height="4"/><rect x="47" y="104" width="4" height="4"/>
+        <rect x="73" y="77" width="4" height="4"/><rect x="78" y="90" width="4" height="4"/>
+        <rect x="69" y="102" width="4" height="4"/>
+      </g>
+      <!-- shirt and fitted dark vest -->
+      <path d="M53 56 L68 56 L74 67 L69 99 L51 99 L46 68 Z"
+        fill="#eee0ca" stroke="#201923" stroke-width="2.5"/>
+      <path d="M56 59 L64 59 L70 99 L48 99 L53 70 Z"
+        fill="#28232c" stroke="#17141c" stroke-width="2"/>
+      <path d="M53 61 L60 65 L56 73 L50 68 Z M67 61 L62 65 L66 73 L72 68 Z"
+        fill="#e5cdb1"/>
+      <path d="M56 68 L64 68 L62 76 L57 76 Z" fill="#963e57" stroke="#201923" stroke-width="1.5"/>
+      <path d="M60 76 L62 80 L60 84 L57 80 Z" fill="#e7c7a0"/>
+      <circle cx="64" cy="91" r="1.7" fill="#e1ae55"/><circle cx="63" cy="98" r="1.7" fill="#e1ae55"/>
+      <!-- arms and cuffs -->
+      
+    <g transform="rotate(10 45 67)">
+      <path d="M41 58 L53 60 L62 75 L58 88 L47 87 L44 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M46 65 L55 67 L62 78 L57 84 L50 80 Z" fill="#9c7656"/>
+      <path d="M53 79 L63 77 L68 85 L62 94 L52 91 L49 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M58 80 L65 82 L63 86 L57 85 Z" fill="#d78c72"/>
+    </g>
+      
+    <g transform="rotate(-10 74 67)">
+      <path d="M70 58 L82 60 L91 75 L87 88 L76 87 L73 74 Z"
+        fill="#785741" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M75 65 L84 67 L91 78 L86 84 L79 80 Z" fill="#9c7656"/>
+      <path d="M82 79 L92 77 L97 85 L91 94 L81 91 L78 85 Z"
+        fill="#f1bf94" stroke="#201923" stroke-width="2.5"/>
+      <path d="M87 80 L94 82 L92 86 L86 85 Z" fill="#d78c72"/>
+    </g>
+      <path d="M42 67 L51 68 L52 75 L44 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <path d="M76 67 L84 65 L87 73 L79 76 Z" fill="#e7d8c6" stroke="#201923" stroke-width="2"/>
+      <!-- neck, face and blonde fringe -->
+      <rect x="55" y="43" width="11" height="15" fill="#eeb58c" stroke="#201923" stroke-width="2"/>
+      <path d="M47 29 L65 26 L76 32 L77 45 L69 56 L58 55 L48 48 L43 39 Z"
+        fill="#f2c197" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M47 31 L57 29 L55 38 L48 42 L44 37 Z M61 27 L71 30 L69 39 L64 38 Z"
+        fill="#e7a94b"/>
+      <path d="M58 37 L65 35 L69 38 L65 40 Z" fill="#6d4435"/>
+      <rect x="65" y="39" width="7" height="3" fill="#211c26"/>
+      <path d="M62 50 L71 48 L70 52 L63 53 Z" fill="#b46f66"/>
+      <rect x="71" y="43" width="3" height="2" fill="#201923"/>
+      <path d="M42 38 L49 25 L57 21 L70 23 L77 30 L70 35 L61 31 L54 37 L49 45 Z"
+        fill="#efb64f" stroke="#201923" stroke-width="2.5" stroke-linejoin="miter"/>
+      <path d="M44 38 L51 28 L57 25 L54 35 L48 43 Z" fill="#ffd878"/>
+      <!-- detective cap -->
+      <path d="M39 25 L42 13 L52 6 L67 6 L78 13 L83 24 L76 28 L48 29 Z"
+        fill="#907052" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M44 17 L52 9 L68 9 L76 17 L73 23 L49 23 Z" fill="#b18b5f"/>
+      <path d="M42 22 L77 22 L88 28 L81 32 L45 29 L35 27 Z"
+        fill="#6d5545" stroke="#201923" stroke-width="3" stroke-linejoin="miter"/>
+      <path d="M49 15 L56 11 L59 15 L54 18 Z M66 12 L72 15 L69 19 L64 16 Z"
+        fill="#d0aa75"/>
+      <path d="M55 8 L58 3 L65 3 L68 8" fill="#4a372f" stroke="#201923" stroke-width="2"/>
+      <!-- scarf/cape collar -->
+      <path d="M43 56 L51 53 L56 62 L51 70 L43 64 Z M68 54 L75 57 L72 67 L65 62 Z"
+        fill="#59433c" stroke="#201923" stroke-width="2"/>
+      <!-- coat buttons and seam -->
+      <circle cx="47" cy="88" r="2" fill="#d3a769"/>
+      <circle cx="45" cy="99" r="2" fill="#d3a769"/>
+      <path d="M36 116 L78 116" stroke="#201923" stroke-width="2"/>
+    </g>
+  </g>
+</svg>
