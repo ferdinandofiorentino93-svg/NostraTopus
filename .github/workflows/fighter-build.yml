@@ -1,0 +1,38 @@
+name: NostraTopus Fighter build check
+
+on:
+  push:
+    branches:
+      - feature/nostratopus-fighter
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/App.jsx"
+      - "src/fighter/**"
+      - "public/fighter/**"
+      - "package.json"
+      - "vite.config.js"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fighter-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Verify Vite production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build
+        run: npm run build
