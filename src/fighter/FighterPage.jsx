@@ -267,12 +267,10 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     frameIndex = clamp(frameIndex, 0, frameCount - 1);
     const sourceX = (frameIndex % frameColumns) * frameWidth;
     const sourceY = Math.floor(frameIndex / frameColumns) * frameHeight;
-    // The 3x2 walk sheet has slightly more transparent vertical padding than
-    // the approved static guard pose. Compensate only for this walk asset so
-    // Mary keeps the same apparent height in the arena.
-    const drawHeight = isMary
-      ? (spriteMeta?.animation_key === "walk-forward" ? 324 : 300)
-      : 320;
+    // Keep every Mary animation on the same 300px render-height baseline.
+    // The walk sheet uses square 512px cells while the guard is a portrait PNG;
+    // increasing walk to 324px made the moving character feel oversized.
+    const drawHeight = isMary ? 300 : 320;
     const drawWidth = drawHeight * (frameWidth / frameHeight);
     // Keep the legacy adjustment only for the old Mary sheet. Newly registered
     // assets are drawn at a constant scale from their own frame dimensions.
