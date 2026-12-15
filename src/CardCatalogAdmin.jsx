@@ -9,6 +9,8 @@ const FIGHTER_ANIMATIONS = [
   { value: "guard", label: "Guardia / posizione ferma" },
   { value: "walk-forward", label: "Camminata in avanti" },
   { value: "walk-backward", label: "Camminata all'indietro" },
+  { value: "run", label: "Corsa in avanti" },
+  { value: "run-backward", label: "Corsa all'indietro" },
   { value: "jump", label: "Salto" },
   { value: "special", label: "Mossa speciale" },
   { value: "custom", label: "Altra animazione…" }
