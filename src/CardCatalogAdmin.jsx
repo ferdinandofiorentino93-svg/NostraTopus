@@ -247,14 +247,15 @@ export default function CardCatalogAdmin() {
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
         .upload(FIGHTER_SPRITE_PATH, fighterSpriteFile, {
-          cacheControl: "60",
+          // The Fighter should receive the newest sprite immediately after upload.
+          cacheControl: "0",
           contentType: "image/png",
           upsert: true
         });
       if (uploadError) throw uploadError;
 
       setFighterSpriteUrl(publicImageUrl(FIGHTER_SPRITE_PATH) + `?v=${Date.now()}`);
-      setFighterSpriteSuccess("Spritesheet di Mary caricata. Il Fighter userà questo file originale.");
+      setFighterSpriteSuccess("Spritesheet di Mary caricata. Riapri o aggiorna il Fighter per vedere la nuova animazione base. La mossa con la mazza resta invariata.");
       setFighterSpriteFile(null);
       setFighterSpritePreviewUrl("");
       if (fighterSpriteInputRef.current) fighterSpriteInputRef.current.value = "";
