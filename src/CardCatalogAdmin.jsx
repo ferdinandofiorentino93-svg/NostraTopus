@@ -5,8 +5,10 @@ import "./card-catalog-admin.css";
 const BUCKET = "collectible-cards";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const FIGHTER_SPRITE_PATH = "fighter/mary-holmes-spritesheet-4x4.png";
-const FIGHTER_SPRITE_WIDTH = 768;
-const FIGHTER_SPRITE_HEIGHT = 896;
+const FIGHTER_SPRITE_COLUMNS = 4;
+const FIGHTER_SPRITE_ROWS = 4;
+const FIGHTER_SPRITE_MIN_CELL_WIDTH = 96;
+const FIGHTER_SPRITE_MIN_CELL_HEIGHT = 112;
 
 const RARITIES = [
   { value: "non-dignitosa", label: "Non Dignitosa" },
@@ -238,9 +240,16 @@ export default function CardCatalogAdmin() {
         image.src = probeUrl;
       }).finally(() => URL.revokeObjectURL(probeUrl));
 
-      if (dimensions.width !== FIGHTER_SPRITE_WIDTH || dimensions.height !== FIGHTER_SPRITE_HEIGHT) {
+      const frameWidth = dimensions.width / FIGHTER_SPRITE_COLUMNS;
+      const frameHeight = dimensions.height / FIGHTER_SPRITE_ROWS;
+      if (
+        !Number.isInteger(frameWidth) ||
+        !Number.isInteger(frameHeight) ||
+        frameWidth < FIGHTER_SPRITE_MIN_CELL_WIDTH ||
+        frameHeight < FIGHTER_SPRITE_MIN_CELL_HEIGHT
+      ) {
         throw new Error(
-          `Dimensioni non corrette: serve esattamente ${FIGHTER_SPRITE_WIDTH}×${FIGHTER_SPRITE_HEIGHT} pixel.`
+          "La spritesheet deve essere una griglia regolare 4×4, con celle di almeno 96×112 pixel."
         );
       }
 
@@ -564,7 +573,7 @@ export default function CardCatalogAdmin() {
                 accept="image/png,.png"
                 onChange={handleFighterSpriteFileChange}
               />
-              <small>PNG · 768×896 pixel · griglia 4×4 · massimo 20 MB. Viene mantenuto il file originale.</small>
+              <small>PNG · griglia regolare 4×4 · celle di almeno 96×112 pixel · massimo 20 MB. Il file originale viene mantenuto senza ridimensionamento.</small>
             </label>
             {fighterSpriteFile && <p className="card-pack-selected-file">Selezionata: <strong>{fighterSpriteFile.name}</strong></p>}
             {fighterSpriteError && <div className="card-catalog-message error" role="alert">{fighterSpriteError}</div>}
