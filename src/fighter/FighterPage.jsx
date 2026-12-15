@@ -74,24 +74,36 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const footY = FLOOR_Y + fighter.y;
   const moving = Math.abs(fighter.vx) > 0.2;
   const bob = fighter.y < 0 ? 0 : (moving ? Math.sin(time * 0.018) * 2.5 : Math.sin(time * 0.004 + fighter.x) * 1.2);
-  const sprite = sprites[fighter.id === "p1" ? "mary" : "vullo"];
+  const isMary = fighter.id === "p1";
+  const sprite = sprites[isMary ? "mary" : "vullo"];
 
-  ctx.save();
-  ctx.globalAlpha = 0.32;
-  ctx.fillStyle = "#0b0810";
-  ctx.beginPath();
-  ctx.ellipse(screenX, FLOOR_Y + 5, 58, 13, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  if (!isMary) {
+    ctx.save();
+    ctx.globalAlpha = 0.32;
+    ctx.fillStyle = "#0b0810";
+    ctx.beginPath();
+    ctx.ellipse(screenX, FLOOR_Y + 5, 58, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   if (sprite?.complete && sprite.naturalWidth > 0) {
-    const drawHeight = 320;
-    const drawWidth = drawHeight * (sprite.naturalWidth / sprite.naturalHeight);
+    const frameCount = isMary ? 8 : 1;
+    const frameWidth = sprite.naturalWidth / frameCount;
+    const frameIndex = isMary
+      ? (moving ? 4 + (Math.floor(time / 145) % 4) : (Math.floor(time / 430) % 4))
+      : 0;
+    const drawHeight = isMary ? 300 : 320;
+    const drawWidth = drawHeight * (frameWidth / sprite.naturalHeight);
     ctx.save();
     ctx.translate(Math.round(screenX), Math.round(footY + bob));
     ctx.scale(fighter.facing, 1);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sprite, -drawWidth / 2, -drawHeight, drawWidth, drawHeight);
+    ctx.drawImage(
+      sprite,
+      frameIndex * frameWidth, 0, frameWidth, sprite.naturalHeight,
+      -drawWidth / 2, -drawHeight, drawWidth, drawHeight
+    );
     ctx.restore();
   } else {
     // Coloured silhouette fallback while the character files are loading.
@@ -148,7 +160,7 @@ export default function FighterPage() {
       image.src = import.meta.env.BASE_URL + "fighter/" + fileName;
       return image;
     };
-    const mary = loadSprite("mary", "mary-holmes.png");
+    const mary = loadSprite("mary", "mary-holmes-animations.webp");
     const vullo = loadSprite("vullo", "vullo-fem-boy.png");
     return () => {
       cancelled = true;
