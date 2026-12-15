@@ -68,6 +68,51 @@ function imageContentType(file) {
   return "";
 }
 
+function getAlphaFrameBounds(image, columns, rows, alphaThreshold = 16) {
+  const frameWidth = image.naturalWidth / columns;
+  const frameHeight = image.naturalHeight / rows;
+  const canvas = document.createElement("canvas");
+  canvas.width = frameWidth;
+  canvas.height = frameHeight;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) {
+    return Array.from({ length: columns * rows }, () => ({
+      x: 0, y: 0, width: frameWidth, height: frameHeight
+    }));
+  }
+
+  const bounds = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      context.clearRect(0, 0, frameWidth, frameHeight);
+      context.drawImage(
+        image,
+        column * frameWidth, row * frameHeight, frameWidth, frameHeight,
+        0, 0, frameWidth, frameHeight
+      );
+      const pixels = context.getImageData(0, 0, frameWidth, frameHeight).data;
+      let minX = frameWidth;
+      let minY = frameHeight;
+      let maxX = -1;
+      let maxY = -1;
+      for (let offset = 3; offset < pixels.length; offset += 4) {
+        if (pixels[offset] < alphaThreshold) continue;
+        const pixelIndex = (offset - 3) / 4;
+        const x = pixelIndex % frameWidth;
+        const y = Math.floor(pixelIndex / frameWidth);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      bounds.push(maxX < 0
+        ? { x: 0, y: 0, width: frameWidth, height: frameHeight }
+        : { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 });
+    }
+  }
+  return bounds;
+}
+
 export default function CardCatalogAdmin() {
   const [cards, setCards] = useState([]);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -296,7 +341,11 @@ export default function CardCatalogAdmin() {
       const probeUrl = URL.createObjectURL(fighterSpriteFile);
       const dimensions = await new Promise((resolve, reject) => {
         const image = new Image();
-        image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+        image.onload = () => resolve({
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+          frameBounds: getAlphaFrameBounds(image, columns, rows)
+        }),
         image.onerror = () => reject(new Error("L'immagine selezionata non è leggibile."));
         image.src = probeUrl;
       }).finally(() => URL.revokeObjectURL(probeUrl));
@@ -329,6 +378,7 @@ export default function CardCatalogAdmin() {
         image_height: dimensions.height,
         frame_width: frameWidth,
         frame_height: frameHeight,
+        frame_bounds: dimensions.frameBounds,
         content_type: contentType,
         updated_at: new Date().toISOString()
       };
@@ -345,7 +395,7 @@ export default function CardCatalogAdmin() {
       const { data: savedAsset, error: metadataError } = await supabase
         .from("fighter_sprite_assets")
         .upsert(metadata, { onConflict: "character_key,animation_key" })
-        .select("id,character_key,character_name,animation_key,animation_name,storage_path,layout,columns,rows,frame_count,image_width,image_height,frame_width,frame_height,content_type,updated_at")
+        .select("id,character_key,character_name,animation_key,animation_name,storage_path,layout,columns,rows,frame_count,image_width,image_height,frame_width,frame_height,frame_bounds,content_type,updated_at")
         .single();
       if (metadataError) throw metadataError;
 
