@@ -15,6 +15,7 @@ const FIGHTER_JUMP_IMPULSE = -13.5;
 const FIGHTER_JUMP_CUT_SPEED = -7.5;
 const FIGHTER_WALK_SPEED = 5.2;
 const FIGHTER_RUN_SPEED = 8.1;
+const FIGHTER_RUN_HOLD_MS = 260;
 const FIGHTER_SPRITE_BUCKET = "collectible-cards";
 
 function createFighters() {
@@ -396,6 +397,7 @@ export default function FighterPage() {
   const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [] });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
+  const movementStartedAtRef = useRef(new Map());
   const cameraRef = useRef(0);
   const frameRef = useRef(0);
   const [paused, setPaused] = useState(false);
@@ -539,11 +541,12 @@ export default function FighterPage() {
     const isP2Jump = (key) => key === "arrowup";
     const onKeyDown = (event) => {
       const key = event.key.toLowerCase();
-      const controls = ["a", "d", "w", "s", " ", "arrowleft", "arrowright", "arrowup", "arrowdown", "shift", "enter"];
+      const controls = ["a", "d", "w", "s", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"];
       if (!controls.includes(key)) return;
       event.preventDefault();
       const isNewPress = !keysRef.current.has(key);
       keysRef.current.add(key);
+      if (isNewPress && ["a", "d", "arrowleft", "arrowright"].includes(key)) movementStartedAtRef.current.set(key, performance.now());
       if (isNewPress && !paused) {
         const players = fightersRef.current;
         if (isP1Jump(key)) startJump(players[0]);
@@ -554,6 +557,7 @@ export default function FighterPage() {
     const onKeyUp = (event) => {
       const key = event.key.toLowerCase();
       keysRef.current.delete(key);
+      movementStartedAtRef.current.delete(key);
       const players = fightersRef.current;
       if ((key === "w" || key === " ") && players[0].vy < FIGHTER_JUMP_CUT_SPEED) {
         players[0].vy = FIGHTER_JUMP_CUT_SPEED;
@@ -562,7 +566,7 @@ export default function FighterPage() {
         players[1].vy = FIGHTER_JUMP_CUT_SPEED;
       }
     };
-    const onBlur = () => keysRef.current.clear();
+    const onBlur = () => { keysRef.current.clear(); movementStartedAtRef.current.clear(); };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
@@ -600,8 +604,10 @@ export default function FighterPage() {
             const right = index === 0 ? "d" : "arrowright";
             const axis = (keysRef.current.has(right) ? 1 : 0) - (keysRef.current.has(left) ? 1 : 0);
             const specialLocked = index === 0 && fighter.specialStartedAt !== null && time - fighter.specialStartedAt < MARY_BAT_DURATION;
-            const sprintKey = index === 0 ? "shift" : "enter";
-            fighter.isRunning = !specialLocked && axis !== 0 && keysRef.current.has(sprintKey);
+            const heldDirection = axis < 0 ? left : axis > 0 ? right : null;
+            const heldSince = heldDirection ? movementStartedAtRef.current.get(heldDirection) : null;
+            const heldDuration = heldSince == null ? 0 : time - heldSince;
+            fighter.isRunning = !specialLocked && axis !== 0 && heldDuration >= FIGHTER_RUN_HOLD_MS;
             const movementSpeed = fighter.isRunning ? FIGHTER_RUN_SPEED : FIGHTER_WALK_SPEED;
             fighter.vx = specialLocked ? 0 : axis * movementSpeed;
             fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
@@ -672,6 +678,7 @@ export default function FighterPage() {
     }
     const isNewPress = !keysRef.current.has(normalized);
     keysRef.current.add(normalized);
+    if (isNewPress && ["a", "d", "arrowleft", "arrowright"].includes(normalized)) movementStartedAtRef.current.set(normalized, performance.now());
     if (isNewPress) {
       if (normalized === "w" || normalized === " ") startJump(fightersRef.current[0]);
       if (normalized === "arrowup") startJump(fightersRef.current[1]);
@@ -681,6 +688,7 @@ export default function FighterPage() {
   function release(key) {
     const normalized = key.toLowerCase();
     keysRef.current.delete(normalized);
+    movementStartedAtRef.current.delete(normalized);
     if ((normalized === "w" || normalized === " ") && fightersRef.current[0].vy < FIGHTER_JUMP_CUT_SPEED) {
       fightersRef.current[0].vy = FIGHTER_JUMP_CUT_SPEED;
     }
@@ -693,6 +701,7 @@ export default function FighterPage() {
     fightersRef.current = createFighters();
     cameraRef.current = 0;
     keysRef.current.clear();
+    movementStartedAtRef.current.clear();
     if (specialCooldownTimerRef.current) window.clearTimeout(specialCooldownTimerRef.current);
     setHealthBars({ p1: 100, p2: 100 });
     setSpecialReady(true);
@@ -746,8 +755,8 @@ export default function FighterPage() {
         <div className="fighter-control-copy">
           <p className="fighter-eyebrow">COMANDI DI PROVA</p>
           <div className="fighter-control-columns">
-            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi <kbd>SHIFT</kbd> Corsa <kbd>W</kbd> Salta <kbd>S</kbd> Mazza</span></div>
-            <div><strong>PLAYER 2</strong><span><kbd>←</kbd><kbd>→</kbd> Muovi <kbd>INVIO</kbd> Corsa <kbd>↑</kbd> Salta</span></div>
+            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi / corri <kbd>W</kbd> Salta <kbd>S</kbd> Mazza</span></div>
+            <div><strong>PLAYER 2</strong><span><kbd>←</kbd><kbd>→</kbd> Muovi / corri <kbd>↑</kbd> Salta</span></div>
           </div>
           <p className="fighter-note">Avvicinati a Vullo e premi S per la mazzata speciale: infligge 34 danni, respinge l'avversario e ha 3 secondi di recupero.</p>
           <p className={`fighter-special-status ${specialReady ? "is-ready" : "is-cooling"}`}>{specialReady ? "MAZZA SPECIALE · PRONTA" : "MAZZA SPECIALE · IN RICARICA"}</p>
@@ -762,7 +771,6 @@ export default function FighterPage() {
         <div className="fighter-touch-pad">
           <button type="button" aria-label="Muovi a sinistra" onPointerDown={() => press("a")} onPointerUp={() => release("a")} onPointerLeave={() => release("a")} onPointerCancel={() => release("a")}>←</button>
           <button type="button" aria-label="Muovi a destra" onPointerDown={() => press("d")} onPointerUp={() => release("d")} onPointerLeave={() => release("d")} onPointerCancel={() => release("d")}>→</button>
-          <button type="button" className="fighter-touch-run" aria-label="Corri mentre tieni premuto" onPointerDown={() => press("shift")} onPointerUp={() => release("shift")} onPointerLeave={() => release("shift")} onPointerCancel={() => release("shift")}>CORSA</button>
         </div>
         <div className="fighter-mobile-action-buttons">
           <button type="button" className="fighter-touch-jump" aria-label="Salta" onPointerDown={() => press("w")} onPointerUp={() => release("w")} onPointerLeave={() => release("w")} onPointerCancel={() => release("w")}>SALTA</button>
