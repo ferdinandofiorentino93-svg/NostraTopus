@@ -140,6 +140,8 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const sprite = sprites[isMary ? "mary" : "vullo"];
   const specialElapsed = isMary && fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
   const specialActive = specialElapsed >= 0 && specialElapsed < MARY_BAT_DURATION;
+  const specialSprite = isMary && specialActive ? sprites.bat : null;
+  const useSpecialSprite = Boolean(specialSprite?.complete && specialSprite.naturalWidth > 0);
 
   if (!isMary) {
     ctx.save();
@@ -151,11 +153,26 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.restore();
   }
 
-  if (sprite?.complete && sprite.naturalWidth > 0) {
+  if (useSpecialSprite) {
+    const frameWidth = specialSprite.naturalWidth / 6;
+    const frameIndex = Math.min(5, Math.floor(specialElapsed / 120));
+    const drawHeight = 300;
+    const drawWidth = drawHeight * (frameWidth / specialSprite.naturalHeight);
+    ctx.save();
+    ctx.translate(Math.round(screenX), Math.round(footY + bob));
+    ctx.scale(fighter.facing, 1);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      specialSprite,
+      frameIndex * frameWidth, 0, frameWidth, specialSprite.naturalHeight,
+      -drawWidth / 2, -drawHeight, drawWidth, drawHeight
+    );
+    ctx.restore();
+  } else if (sprite?.complete && sprite.naturalWidth > 0) {
     const frameCount = isMary ? 8 : 1;
     const frameWidth = sprite.naturalWidth / frameCount;
     const frameIndex = isMary
-      ? (specialActive ? 0 : (moving ? 4 + (Math.floor(time / 145) % 4) : (Math.floor(time / 430) % 4)))
+      ? (moving ? 4 + (Math.floor(time / 145) % 4) : (Math.floor(time / 430) % 4))
       : 0;
     const drawHeight = isMary ? 300 : 320;
     const drawWidth = drawHeight * (frameWidth / sprite.naturalHeight);
@@ -185,7 +202,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.restore();
   }
 
-  if (specialActive) {
+  if (specialActive && !useSpecialSprite) {
     const batFrame = Math.min(5, Math.floor(specialElapsed / 120));
     drawBaseballBat(ctx, fighter, cameraX, footY, bob, batFrame);
   }
@@ -200,7 +217,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage() {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const cameraRef = useRef(0);
@@ -254,10 +271,12 @@ export default function FighterPage() {
     };
     const mary = loadSprite("mary", "mary-holmes-animations.webp");
     const vullo = loadSprite("vullo", "vullo-fem-boy.png");
+    const bat = loadSprite("bat", "mary-baseball-special-6f.webp");
     return () => {
       cancelled = true;
       mary.onload = null;
       vullo.onload = null;
+      bat.onload = null;
     };
   }, []);
 
