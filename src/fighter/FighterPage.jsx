@@ -164,6 +164,8 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const movingBackward = moving && Math.sign(fighter.vx) !== fighter.facing;
   const bob = fighter.y < 0 ? 0 : (moving ? Math.sin(time * 0.018) * (movingBackward ? 1.7 : 2.5) : Math.sin(time * 0.004 + fighter.x) * 1.2);
   const characterKey = fighter.characterKey || (isMary ? "mary-holmes" : "vullo-fem-boy");
+  const specialElapsed = isMary && fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
+  const specialActive = specialElapsed >= 0 && specialElapsed < MARY_BAT_DURATION;
   const preferredAnimationKey = specialActive
     ? "special"
     : fighter.y < -1
@@ -175,8 +177,6 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const selectedAsset = characterAssets[preferredAnimationKey] || characterAssets.guard || null;
   const sprite = selectedAsset?.image || sprites[isMary ? "mary" : "vullo"];
   const spriteMeta = selectedAsset?.meta || null;
-  const specialElapsed = isMary && fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
-  const specialActive = specialElapsed >= 0 && specialElapsed < MARY_BAT_DURATION;
   const specialSprite = isMary && specialActive ? sprites.bat : null;
   const useSpecialSprite = Boolean(specialSprite?.complete && specialSprite.naturalWidth > 0);
 
