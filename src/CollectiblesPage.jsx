@@ -902,6 +902,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <span className="collectible-single-counter">{revealed + 1}/5</span>
                 </div>
 
+                {currentCard.isNew && !adminForcedPreview && (
+                  <div className="collectible-new-card-banner" role="status">
+                    <span aria-hidden="true">✦</span>
+                    <strong>NUOVA CARTA!</strong>
+                    <small>Prima copia aggiunta alla tua collezione</small>
+                    <span aria-hidden="true">✦</span>
+                  </div>
+                )}
                 <div className={"collectible-card-reveal-wrap rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
                   <div className="collectible-rarity-burst" aria-hidden="true">
                     <i className="burst-ring ring-one" />
@@ -918,14 +926,6 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <div className="collectible-rarity-announcement">
                     <span>{RARITY_REVEAL_LABELS[currentCard.rarity.id] || currentCard.rarity.name}</span>
                   </div>
-                  {currentCard.isNew && !adminForcedPreview && (
-                    <div className="collectible-new-card-banner" role="status">
-                      <span aria-hidden="true">✦</span>
-                      <strong>NUOVA CARTA!</strong>
-                      <small>Prima copia aggiunta alla tua collezione</small>
-                      <span aria-hidden="true">✦</span>
-                    </div>
-                  )}
                   <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
                     <img
                       className="collectible-single-card-image"
