@@ -209,7 +209,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const walkForwardFrames = isMary ? sprites.walkForwardFrames : null;
   const runForwardFrames = isMary ? sprites.runForwardFrames : null;
   const useDedicatedRun = Boolean(
-    isMary && fighter.isRunning && moving && !movingBackward && fighter.y >= -1 && !specialActive &&
+    isMary && fighter.isRunning && moving && fighter.y >= -1 && !specialActive &&
     runForwardFrames?.length === 6 &&
     runForwardFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207)
   );
@@ -272,17 +272,31 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     );
     ctx.restore();
   } else if (useDedicatedRun) {
-    // Distinct run cycle: same transparent frame size and baseline as Mary's walk and baseball-special frames.
+    // Crop the transparent padding around each run pose and normalize its visible
+    // silhouette to the same 172px reference height used by Mary's walk frames.
+    // The source dimensions stay 160x207; trimming here avoids scaling a larger
+    // run silhouette and keeps the original pixel contours crisp.
     const frameIndex = Math.floor(time / FIGHTER_RUN_ANIMATION_DELAY) % runForwardFrames.length;
     const frame = runForwardFrames[frameIndex];
+    const frameBounds = [
+      { x: 19, y: 12, width: 121, height: 191 },
+      { x: 15, y: 12, width: 130, height: 191 },
+      { x: 3, y: 26, width: 154, height: 177 },
+      { x: 12, y: 10, width: 135, height: 193 },
+      { x: 12, y: 12, width: 135, height: 191 },
+      { x: 4, y: 8, width: 152, height: 195 }
+    ][frameIndex];
     const visibleGuardHeight = 300 * (1154 / 1426);
-    const drawHeight = visibleGuardHeight * (207 / 172);
-    const drawWidth = drawHeight * (160 / 207);
-    const drawTop = -drawHeight * (188 / 207);
+    const drawHeight = visibleGuardHeight;
+    const drawWidth = drawHeight * (frameBounds.width / frameBounds.height);
     ctx.save();
     applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(frame, -drawWidth / 2, drawTop, drawWidth, drawHeight);
+    ctx.drawImage(
+      frame,
+      frameBounds.x, frameBounds.y, frameBounds.width, frameBounds.height,
+      -drawWidth / 2, -drawHeight, drawWidth, drawHeight
+    );
     ctx.restore();
   } else if (useDedicatedWalk) {
     // Dedicated six-frame animation, rendered like the baseball special:
