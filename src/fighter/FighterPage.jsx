@@ -320,7 +320,7 @@ export default function FighterPage() {
       };
       fallbackMary.src = import.meta.env.BASE_URL + "fighter/mary-holmes-sprites-v3.webp";
     };
-    mary.src = import.meta.env.BASE_URL + "fighter/mary-holmes-spritesheet-v4.png";
+    mary.src = import.meta.env.BASE_URL + "fighter/mary-holmes-spritesheet-4x4.png";
     const vullo = loadSprite("vullo", "vullo-fem-boy.png");
     const bat = loadSprite("bat", "mary-baseball-special-6f.webp");
     return () => {
