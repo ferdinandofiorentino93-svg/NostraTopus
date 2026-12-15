@@ -9,14 +9,14 @@ const MARY_BAT_DURATION = 720;
 const MARY_BAT_COOLDOWN = 3000;
 const MARY_BAT_DAMAGE = 34;
 const MARY_BAT_ANGLES = [-2.3, -1.85, -1.25, -0.62, 0.02, 0.55];
-const FIGHTER_GRAVITY = 0.72;
-const FIGHTER_JUMP_IMPULSE = -16.2;
-const FIGHTER_JUMP_CUT_SPEED = -8.5;
+const FIGHTER_GRAVITY = 0.55;
+const FIGHTER_JUMP_IMPULSE = -13.5;
+const FIGHTER_JUMP_CUT_SPEED = -7.5;
 
 function createFighters() {
   return [
-    { id: "p1", x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: "MARY HOLMES", health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0, landedAt: 0 },
-    { id: "p2", x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: "VULLO FEM BOY", health: 100, knockbackUntil: 0, knockbackVelocity: 0, landedAt: 0 }
+    { id: "p1", x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: "MARY HOLMES", health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0, landedAt: 0, jumpStartedAt: null },
+    { id: "p2", x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: "VULLO FEM BOY", health: 100, knockbackUntil: 0, knockbackVelocity: 0, landedAt: 0, jumpStartedAt: null }
   ];
 }
 
@@ -161,12 +161,14 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const specialSprite = isMary && specialActive ? sprites.bat : null;
   const useSpecialSprite = Boolean(specialSprite?.complete && specialSprite.naturalWidth > 0);
 
-  if (!isMary) {
+  {
+    const heightRatio = clamp(-fighter.y / 180, 0, 1);
     ctx.save();
-    ctx.globalAlpha = 0.32;
+    ctx.globalAlpha = 0.24 * (1 - heightRatio * 0.62);
     ctx.fillStyle = "#0b0810";
     ctx.beginPath();
-    ctx.ellipse(screenX, FLOOR_Y + 5, 58, 13, 0, 0, Math.PI * 2);
+    const shadowWidth = (isMary ? 43 : 58) * (1 - heightRatio * 0.28);
+    ctx.ellipse(screenX, FLOOR_Y + 5, shadowWidth, 11 * (1 - heightRatio * 0.45), 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -186,13 +188,17 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     );
     ctx.restore();
   } else if (sprite?.complete && sprite.naturalWidth > 0) {
-    const frameCount = isMary ? 8 : 6;
+    const frameCount = isMary ? 16 : 6;
     const frameWidth = sprite.naturalWidth / frameCount;
     const walkFrame = Math.floor(time / (movingBackward ? 185 : 145)) % 4;
+    const jumpElapsed = time - (fighter.jumpStartedAt ?? time);
+    const jumpFrame = jumpElapsed < 90 ? 12 : (fighter.vy < -1.5 ? 13 : (fighter.vy < 3 ? 14 : 15));
     const frameIndex = isMary
-      ? (moving
-          ? (movingBackward ? 7 - walkFrame : 4 + walkFrame)
-          : (Math.floor(time / 430) % 4))
+      ? (fighter.y < -1
+          ? jumpFrame
+          : moving
+            ? (movingBackward ? 8 + walkFrame : 4 + walkFrame)
+            : (Math.floor(time / 430) % 4))
       : 0;
     const drawHeight = isMary ? 300 : 320;
     const drawWidth = drawHeight * (frameWidth / sprite.naturalHeight);
@@ -246,6 +252,12 @@ export default function FighterPage() {
   const [specialReady, setSpecialReady] = useState(true);
   const specialCooldownTimerRef = useRef(null);
 
+  function startJump(fighter) {
+    if (paused || fighter.y !== 0 || fighter.vy > 0) return;
+    fighter.vy = FIGHTER_JUMP_IMPULSE;
+    fighter.jumpStartedAt = performance.now();
+  }
+
   function activateMaryBat() {
     if (paused) return;
     const mary = fightersRef.current[0];
@@ -279,48 +291,7 @@ export default function FighterPage() {
     const loadSprite = (key, fileName) => {
       const image = new Image();
       image.onload = () => {
-        if (cancelled) return;
-        if (key !== "mary") {
-          fighterSpritesRef.current[key] = image;
-          return;
-        }
-
-        // Mary’s source sheet uses bright magenta as a matte, not true alpha.
-        // Remove the matte once at load time so it cannot appear as pink pixel noise in-game.
-        const matteCanvas = document.createElement("canvas");
-        matteCanvas.width = image.naturalWidth;
-        matteCanvas.height = image.naturalHeight;
-        const matteContext = matteCanvas.getContext("2d", { willReadFrequently: true });
-        if (!matteContext) {
-          fighterSpritesRef.current[key] = image;
-          return;
-        }
-        matteContext.drawImage(image, 0, 0);
-        const frame = matteContext.getImageData(0, 0, matteCanvas.width, matteCanvas.height);
-        const pixels = frame.data;
-        for (let i = 0; i < pixels.length; i += 4) {
-          const red = pixels[i];
-          const green = pixels[i + 1];
-          const blue = pixels[i + 2];
-          const magentaMatte = red > 105 && blue > 105 && green < 125
-            && red > green * 1.4 && blue > green * 1.35
-            && Math.abs(red - blue) < 125;
-          if (magentaMatte) {
-            pixels[i] = 0;
-            pixels[i + 1] = 0;
-            pixels[i + 2] = 0;
-            pixels[i + 3] = 0;
-          }
-        }
-        matteContext.putImageData(frame, 0, 0);
-        const keyedImage = new Image();
-        keyedImage.onload = () => {
-          if (!cancelled) fighterSpritesRef.current[key] = keyedImage;
-        };
-        keyedImage.onerror = () => {
-          if (!cancelled) fighterSpritesRef.current[key] = image;
-        };
-        keyedImage.src = matteCanvas.toDataURL("image/png");
+        if (!cancelled) fighterSpritesRef.current[key] = image;
       };
       image.onerror = () => {
         if (!cancelled) fighterSpritesRef.current[key] = null;
@@ -328,7 +299,7 @@ export default function FighterPage() {
       image.src = import.meta.env.BASE_URL + "fighter/" + fileName;
       return image;
     };
-    const mary = loadSprite("mary", "mary-holmes-animations.webp");
+    const mary = loadSprite("mary", "mary-holmes-animations-v2.svg");
     const vullo = loadSprite("vullo", "vullo-fem-boy.png");
     const bat = loadSprite("bat", "mary-baseball-special-6f.webp");
     return () => {
@@ -351,8 +322,8 @@ export default function FighterPage() {
       keysRef.current.add(key);
       if (isNewPress && !paused) {
         const players = fightersRef.current;
-        if (isP1Jump(key) && players[0].y === 0) players[0].vy = FIGHTER_JUMP_IMPULSE;
-        if (isP2Jump(key) && players[1].y === 0) players[1].vy = FIGHTER_JUMP_IMPULSE;
+        if (isP1Jump(key)) startJump(players[0]);
+        if (isP2Jump(key)) startJump(players[1]);
         if (key === "s") activateMaryBat();
       }
     };
@@ -407,12 +378,18 @@ export default function FighterPage() {
             fighter.vx = specialLocked ? 0 : axis * 5.2;
             fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
           }
-          fighter.y += fighter.vy * dt;
-          fighter.vy += FIGHTER_GRAVITY * dt;
-          if (fighter.y > 0) {
+          // Apply gravity only in the air. On the floor, keep vy at zero.
+          if (fighter.y < 0 || fighter.vy < 0) {
+            fighter.y += fighter.vy * dt;
+            fighter.vy += FIGHTER_GRAVITY * dt;
+            if (fighter.y >= 0) {
+              fighter.y = 0;
+              fighter.vy = 0;
+              fighter.landedAt = time;
+            }
+          } else {
             fighter.y = 0;
             fighter.vy = 0;
-            fighter.landedAt = time;
           }
         });
 
@@ -468,8 +445,8 @@ export default function FighterPage() {
     const isNewPress = !keysRef.current.has(normalized);
     keysRef.current.add(normalized);
     if (isNewPress) {
-      if ((normalized === "w" || normalized === " ") && fightersRef.current[0].y === 0) fightersRef.current[0].vy = FIGHTER_JUMP_IMPULSE;
-      if (normalized === "arrowup" && fightersRef.current[1].y === 0) fightersRef.current[1].vy = FIGHTER_JUMP_IMPULSE;
+      if (normalized === "w" || normalized === " ") startJump(fightersRef.current[0]);
+      if (normalized === "arrowup") startJump(fightersRef.current[1]);
     }
   }
 
