@@ -13,6 +13,8 @@ const MARY_BAT_ANGLES = [-2.3, -1.85, -1.25, -0.62, 0.02, 0.55];
 const FIGHTER_GRAVITY = 0.55;
 const FIGHTER_JUMP_IMPULSE = -13.5;
 const FIGHTER_JUMP_CUT_SPEED = -7.5;
+const FIGHTER_WALK_SPEED = 5.2;
+const FIGHTER_RUN_SPEED = 8.1;
 const FIGHTER_SPRITE_BUCKET = "collectible-cards";
 
 function createFighters() {
@@ -166,15 +168,26 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const characterKey = fighter.characterKey || (isMary ? "mary-holmes" : "vullo-fem-boy");
   const specialElapsed = isMary && fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
   const specialActive = specialElapsed >= 0 && specialElapsed < MARY_BAT_DURATION;
+  const walkingAnimationKey = movingBackward ? "walk-backward" : "walk-forward";
   const preferredAnimationKey = specialActive
     ? "special"
     : fighter.y < -1
       ? "jump"
       : moving
-        ? (movingBackward ? "walk-backward" : "walk-forward")
+        ? fighter.isRunning
+          ? (movingBackward ? "run-backward" : "run")
+          : walkingAnimationKey
         : "guard";
   const characterAssets = sprites.assets?.[characterKey] || {};
-  const selectedAsset = characterAssets[preferredAnimationKey] || null;
+  const fallbackAnimationKey = preferredAnimationKey === "run"
+    ? "walk-forward"
+    : preferredAnimationKey === "run-backward"
+      ? "walk-backward"
+      : null;
+  const selectedAsset = characterAssets[preferredAnimationKey]
+    || (fallbackAnimationKey ? characterAssets[fallbackAnimationKey] : null)
+    || (preferredAnimationKey === "walk-backward" ? characterAssets["walk-forward"] : null)
+    || null;
   const loadedAsset = selectedAsset?.image?.complete && selectedAsset.image.naturalWidth > 0
     ? selectedAsset
     : null;
@@ -240,7 +253,13 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
           frameIndex = Math.min(frameCount - 1, Math.max(0, Math.floor(jumpElapsed / 110)));
         }
       } else {
-        const frameDelay = preferredAnimationKey === "guard" ? 430 : preferredAnimationKey === "walk-backward" ? 185 : 145;
+        const frameDelay = preferredAnimationKey === "guard"
+          ? 430
+          : preferredAnimationKey === "walk-backward"
+            ? 185
+            : preferredAnimationKey === "run" || preferredAnimationKey === "run-backward"
+              ? 90
+              : 145;
         frameIndex = Math.floor(time / frameDelay) % frameCount;
       }
     }
@@ -248,7 +267,12 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     frameIndex = clamp(frameIndex, 0, frameCount - 1);
     const sourceX = (frameIndex % frameColumns) * frameWidth;
     const sourceY = Math.floor(frameIndex / frameColumns) * frameHeight;
-    const drawHeight = isMary ? 300 : 320;
+    // The 3x2 walk sheet has slightly more transparent vertical padding than
+    // the approved static guard pose. Compensate only for this walk asset so
+    // Mary keeps the same apparent height in the arena.
+    const drawHeight = isMary
+      ? (spriteMeta?.animation_key === "walk-forward" ? 324 : 300)
+      : 320;
     const drawWidth = drawHeight * (frameWidth / frameHeight);
     // Keep the legacy adjustment only for the old Mary sheet. Newly registered
     // assets are drawn at a constant scale from their own frame dimensions.
@@ -408,7 +432,7 @@ export default function FighterPage() {
     const isP2Jump = (key) => key === "arrowup";
     const onKeyDown = (event) => {
       const key = event.key.toLowerCase();
-      const controls = ["a", "d", "w", "s", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"];
+      const controls = ["a", "d", "w", "s", " ", "arrowleft", "arrowright", "arrowup", "arrowdown", "shift", "enter"];
       if (!controls.includes(key)) return;
       event.preventDefault();
       const isNewPress = !keysRef.current.has(key);
@@ -459,6 +483,7 @@ export default function FighterPage() {
       if (!paused) {
         fighters.forEach((fighter, index) => {
           if (fighter.knockbackUntil > time) {
+            fighter.isRunning = false;
             fighter.vx = fighter.knockbackVelocity;
             fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
           } else {
@@ -468,7 +493,10 @@ export default function FighterPage() {
             const right = index === 0 ? "d" : "arrowright";
             const axis = (keysRef.current.has(right) ? 1 : 0) - (keysRef.current.has(left) ? 1 : 0);
             const specialLocked = index === 0 && fighter.specialStartedAt !== null && time - fighter.specialStartedAt < MARY_BAT_DURATION;
-            fighter.vx = specialLocked ? 0 : axis * 5.2;
+            const sprintKey = index === 0 ? "shift" : "enter";
+            fighter.isRunning = !specialLocked && axis !== 0 && keysRef.current.has(sprintKey);
+            const movementSpeed = fighter.isRunning ? FIGHTER_RUN_SPEED : FIGHTER_WALK_SPEED;
+            fighter.vx = specialLocked ? 0 : axis * movementSpeed;
             fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
           }
           // Apply gravity only in the air. On the floor, keep vy at zero.
@@ -611,8 +639,8 @@ export default function FighterPage() {
         <div className="fighter-control-copy">
           <p className="fighter-eyebrow">COMANDI DI PROVA</p>
           <div className="fighter-control-columns">
-            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi <kbd>W</kbd> Salta <kbd>S</kbd> Mazza</span></div>
-            <div><strong>PLAYER 2</strong><span><kbd>←</kbd><kbd>→</kbd> Muovi <kbd>↑</kbd> Salta</span></div>
+            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi <kbd>SHIFT</kbd> Corsa <kbd>W</kbd> Salta <kbd>S</kbd> Mazza</span></div>
+            <div><strong>PLAYER 2</strong><span><kbd>←</kbd><kbd>→</kbd> Muovi <kbd>INVIO</kbd> Corsa <kbd>↑</kbd> Salta</span></div>
           </div>
           <p className="fighter-note">Avvicinati a Vullo e premi S per la mazzata speciale: infligge 34 danni, respinge l'avversario e ha 3 secondi di recupero.</p>
           <p className={`fighter-special-status ${specialReady ? "is-ready" : "is-cooling"}`}>{specialReady ? "MAZZA SPECIALE · PRONTA" : "MAZZA SPECIALE · IN RICARICA"}</p>
@@ -627,6 +655,7 @@ export default function FighterPage() {
         <div className="fighter-touch-pad">
           <button type="button" aria-label="Muovi a sinistra" onPointerDown={() => press("a")} onPointerUp={() => release("a")} onPointerLeave={() => release("a")} onPointerCancel={() => release("a")}>←</button>
           <button type="button" aria-label="Muovi a destra" onPointerDown={() => press("d")} onPointerUp={() => release("d")} onPointerLeave={() => release("d")} onPointerCancel={() => release("d")}>→</button>
+          <button type="button" className="fighter-touch-run" aria-label="Corri mentre tieni premuto" onPointerDown={() => press("shift")} onPointerUp={() => release("shift")} onPointerLeave={() => release("shift")} onPointerCancel={() => release("shift")}>CORSA</button>
         </div>
         <div className="fighter-mobile-action-buttons">
           <button type="button" className="fighter-touch-jump" aria-label="Salta" onPointerDown={() => press("w")} onPointerUp={() => release("w")} onPointerLeave={() => release("w")} onPointerCancel={() => release("w")}>SALTA</button>
