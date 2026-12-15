@@ -586,7 +586,7 @@ export default function FighterPage() {
         if (!cancelled) fighterSpritesRef.current.runBackwardFrames[index] = null;
       };
       const frameNumber = String(index + 1).padStart(2, "0");
-      image.src = import.meta.env.BASE_URL + `fighter/mary-run-backward-${frameNumber}.webp`;
+      image.src = import.meta.env.BASE_URL + `fighter/mary-run-backward-${frameNumber}.avif`;
     }
 
     async function loadRegisteredFighterAssets() {
