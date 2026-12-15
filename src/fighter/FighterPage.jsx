@@ -148,9 +148,15 @@ function applyFighterTransform(ctx, fighter, screenX, footY, bob, time) {
   const landingSquash = !airborne && landingAge >= 0 && landingAge < 130
     ? 1 - Math.sin((landingAge / 130) * Math.PI) * 0.075
     : 1;
-  const scaleY = airborne ? (fighter.vy < 0 ? 1.055 : 0.965) : landingSquash;
-  const scaleX = 1 / Math.sqrt(scaleY);
-  const tilt = airborne ? (fighter.vy < 0 ? -0.025 : 0.02) * fighter.facing : 0;
+  // Mary keeps one constant visual size in every pose, including the jump.
+  // Her jump frames already contain the pose change; scaling the whole sprite
+  // here made her grow on ascent and shrink on descent.
+  const isMary = fighter.id === "p1";
+  const scaleY = isMary
+    ? (airborne ? 1 : landingSquash)
+    : (airborne ? (fighter.vy < 0 ? 1.055 : 0.965) : landingSquash);
+  const scaleX = isMary ? 1 : 1 / Math.sqrt(scaleY);
+  const tilt = airborne && !isMary ? (fighter.vy < 0 ? -0.025 : 0.02) * fighter.facing : 0;
   ctx.translate(Math.round(screenX), Math.round(footY + bob));
   ctx.rotate(tilt);
   ctx.scale(fighter.facing * scaleX, scaleY);
