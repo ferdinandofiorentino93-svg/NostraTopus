@@ -215,13 +215,20 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     const sourceY = isMary ? Math.floor(frameIndex / 4) * frameHeight : 0;
     const drawHeight = isMary ? 300 : 320;
     const drawWidth = drawHeight * (frameWidth / frameHeight);
+    // Mary jump cells contain a much wider transparent-pixel silhouette than
+    // her standing cells. Normalize the visible width per jump frame so she
+    // does not suddenly look larger when the jump animation starts.
+    const maryJumpWidthScale = isMary && frameIndex >= 12
+      ? [0.736, 0.974, 0.736, 0.736][frameIndex - 12]
+      : 1;
+    const renderWidth = drawWidth * maryJumpWidthScale;
     ctx.save();
     applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(
       sprite,
       sourceX, sourceY, frameWidth, frameHeight,
-      -drawWidth / 2, -drawHeight, drawWidth, drawHeight
+      -renderWidth / 2, -drawHeight, renderWidth, drawHeight
     );
     ctx.restore();
   } else {
