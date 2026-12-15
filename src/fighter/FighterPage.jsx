@@ -642,6 +642,12 @@ export default function FighterPage() {
             const heldSince = heldDirection ? movementStartedAtRef.current.get(heldDirection) : null;
             const heldDuration = heldSince == null ? 0 : time - heldSince;
             fighter.isRunning = !specialLocked && axis !== 0 && heldDuration >= FIGHTER_RUN_HOLD_MS;
+            if (heldDirection) {
+              const oppositeDirection = heldDirection === left ? right : left;
+              if (keysRef.current.has(oppositeDirection)) {
+                movementStartedAtRef.current.delete(oppositeDirection);
+              }
+            }
             const movementSpeed = fighter.isRunning ? FIGHTER_RUN_SPEED : FIGHTER_WALK_SPEED;
             fighter.vx = specialLocked ? 0 : axis * movementSpeed;
             fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
