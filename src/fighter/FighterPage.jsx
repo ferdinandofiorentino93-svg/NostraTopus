@@ -13,18 +13,12 @@ const MARY_BAT_ANGLES = [-2.3, -1.85, -1.25, -0.62, 0.02, 0.55];
 const FIGHTER_GRAVITY = 0.55;
 const FIGHTER_JUMP_IMPULSE = -13.5;
 const FIGHTER_JUMP_CUT_SPEED = -7.5;
-const MARY_SPRITE_BUCKET = "collectible-cards";
-const MARY_SPRITE_STORAGE_PATH = "fighter/mary-holmes-spritesheet-4x4.png";
-
-function getMarySpritePublicUrl() {
-  if (!supabase) return "";
-  return supabase.storage.from(MARY_SPRITE_BUCKET).getPublicUrl(MARY_SPRITE_STORAGE_PATH).data.publicUrl;
-}
+const FIGHTER_SPRITE_BUCKET = "collectible-cards";
 
 function createFighters() {
   return [
-    { id: "p1", x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: "MARY HOLMES", health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0, landedAt: 0, jumpStartedAt: null },
-    { id: "p2", x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: "VULLO FEM BOY", health: 100, knockbackUntil: 0, knockbackVelocity: 0, landedAt: 0, jumpStartedAt: null }
+    { id: "p1", characterKey: "mary-holmes", x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: "MARY HOLMES", health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0, landedAt: 0, jumpStartedAt: null },
+    { id: "p2", characterKey: "vullo-fem-boy", x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: "VULLO FEM BOY", health: 100, knockbackUntil: 0, knockbackVelocity: 0, landedAt: 0, jumpStartedAt: null }
   ];
 }
 
@@ -169,7 +163,18 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const isMary = fighter.id === "p1";
   const movingBackward = moving && Math.sign(fighter.vx) !== fighter.facing;
   const bob = fighter.y < 0 ? 0 : (moving ? Math.sin(time * 0.018) * (movingBackward ? 1.7 : 2.5) : Math.sin(time * 0.004 + fighter.x) * 1.2);
-  const sprite = sprites[isMary ? "mary" : "vullo"];
+  const characterKey = fighter.characterKey || (isMary ? "mary-holmes" : "vullo-fem-boy");
+  const preferredAnimationKey = specialActive
+    ? "special"
+    : fighter.y < -1
+      ? "jump"
+      : moving
+        ? (movingBackward ? "walk-backward" : "walk-forward")
+        : "guard";
+  const characterAssets = sprites.assets?.[characterKey] || {};
+  const selectedAsset = characterAssets[preferredAnimationKey] || characterAssets.guard || null;
+  const sprite = selectedAsset?.image || sprites[isMary ? "mary" : "vullo"];
+  const spriteMeta = selectedAsset?.meta || null;
   const specialElapsed = isMary && fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
   const specialActive = specialElapsed >= 0 && specialElapsed < MARY_BAT_DURATION;
   const specialSprite = isMary && specialActive ? sprites.bat : null;
@@ -202,32 +207,52 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     );
     ctx.restore();
   } else if (sprite?.complete && sprite.naturalWidth > 0) {
-    // Mary uses a 4x4 sheet: row 0 idle, 1 forward, 2 backward, 3 jump.
-    // Vullo keeps his original six-frame horizontal strip.
-    const frameColumns = isMary ? 4 : 6;
+    const frameColumns = spriteMeta?.columns || (isMary ? 4 : 6);
+    const frameRows = spriteMeta?.rows || (isMary ? 4 : 1);
+    const frameCount = spriteMeta?.frame_count || (isMary ? 16 : 6);
+    const layout = spriteMeta?.layout || (isMary ? "grid" : "horizontal");
     const frameWidth = sprite.naturalWidth / frameColumns;
-    const frameHeight = isMary ? sprite.naturalHeight / 4 : sprite.naturalHeight;
-    const walkFrame = Math.floor(time / (movingBackward ? 185 : 145)) % 4;
+    const frameHeight = sprite.naturalHeight / frameRows;
+    const walkFrame = Math.floor(time / (movingBackward ? 185 : 145));
     const jumpElapsed = time - (fighter.jumpStartedAt ?? time);
-    const jumpFrame = jumpElapsed < 90 ? 12 : (fighter.vy < -1.5 ? 13 : (fighter.vy < 3 ? 14 : 15));
-    const frameIndex = isMary
-      ? (fighter.y < -1
-          ? jumpFrame
-          : moving
-            ? (movingBackward ? 8 + walkFrame : 4 + walkFrame)
-            : (Math.floor(time / 430) % 4))
-      : 0;
+    let frameIndex = 0;
+
+    if (!spriteMeta && isMary) {
+      // Compatibility fallback for the original 4x4 Mary sheet while no
+      // dedicated animation has been uploaded to the shared asset library.
+      const jumpFrame = jumpElapsed < 90 ? 12 : (fighter.vy < -1.5 ? 13 : (fighter.vy < 3 ? 14 : 15));
+      frameIndex = fighter.y < -1
+        ? jumpFrame
+        : moving
+          ? (movingBackward ? 8 + (walkFrame % 4) : 4 + (walkFrame % 4))
+          : (Math.floor(time / 430) % 4);
+    } else if (!spriteMeta) {
+      // Preserve Vullo's current idle rendering until a dedicated asset is registered.
+      frameIndex = 0;
+    } else if (layout !== "static" && frameCount > 1) {
+      if (preferredAnimationKey === "jump") {
+        if (frameCount >= 4) {
+          frameIndex = jumpElapsed < 90 ? 0 : (fighter.vy < -1.5 ? 1 : (fighter.vy < 3 ? 2 : 3));
+        } else {
+          frameIndex = Math.min(frameCount - 1, Math.max(0, Math.floor(jumpElapsed / 110)));
+        }
+      } else {
+        const frameDelay = preferredAnimationKey === "guard" ? 430 : preferredAnimationKey === "walk-backward" ? 185 : 145;
+        frameIndex = Math.floor(time / frameDelay) % frameCount;
+      }
+    }
+
+    frameIndex = clamp(frameIndex, 0, frameCount - 1);
     const sourceX = (frameIndex % frameColumns) * frameWidth;
-    const sourceY = isMary ? Math.floor(frameIndex / 4) * frameHeight : 0;
+    const sourceY = Math.floor(frameIndex / frameColumns) * frameHeight;
     const drawHeight = isMary ? 300 : 320;
     const drawWidth = drawHeight * (frameWidth / frameHeight);
-    // Mary jump cells contain a much wider transparent-pixel silhouette than
-    // her standing cells. Normalize the visible width per jump frame so she
-    // does not suddenly look larger when the jump animation starts.
-    const maryJumpWidthScale = isMary && frameIndex >= 12
+    // Keep the legacy adjustment only for the old Mary sheet. Newly registered
+    // assets are drawn at a constant scale from their own frame dimensions.
+    const legacyMaryJumpWidthScale = !spriteMeta && isMary && frameIndex >= 12
       ? [0.736, 0.974, 0.736, 0.736][frameIndex - 12]
       : 1;
-    const renderWidth = drawWidth * maryJumpWidthScale;
+    const renderWidth = drawWidth * legacyMaryJumpWidthScale;
     ctx.save();
     applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
     ctx.imageSmoothingEnabled = false;
@@ -267,7 +292,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage() {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, assets: {} });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const cameraRef = useRef(0);
@@ -314,8 +339,10 @@ export default function FighterPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const loadedImages = [];
     const loadSprite = (key, fileName) => {
       const image = new Image();
+      loadedImages.push(image);
       image.onload = () => {
         if (!cancelled) fighterSpritesRef.current[key] = image;
       };
@@ -325,33 +352,51 @@ export default function FighterPage() {
       image.src = import.meta.env.BASE_URL + "fighter/" + fileName;
       return image;
     };
-    const mary = new Image();
-    mary.onload = () => {
-      if (!cancelled) fighterSpritesRef.current.mary = mary;
-    };
-    mary.onerror = () => {
-      if (cancelled) return;
-      // Keep the arena playable until the exact approved PNG is uploaded.
-      const fallbackMary = new Image();
-      fallbackMary.onload = () => {
-        if (!cancelled) fighterSpritesRef.current.mary = fallbackMary;
-      };
-      fallbackMary.onerror = () => {
-        if (!cancelled) fighterSpritesRef.current.mary = null;
-      };
-      fallbackMary.src = import.meta.env.BASE_URL + "fighter/mary-holmes-sprites-v3.webp";
-    };
-    const uploadedMarySpriteUrl = getMarySpritePublicUrl();
-    mary.src = uploadedMarySpriteUrl
-      ? uploadedMarySpriteUrl + `?v=${Date.now()}`
-      : import.meta.env.BASE_URL + "fighter/mary-holmes-sprites-v3.webp";
-    const vullo = loadSprite("vullo", "vullo-fem-boy.png");
-    const bat = loadSprite("bat", "mary-baseball-special-6f.webp");
+
+    // Keep current legacy sprites as fallbacks until a matching asset is uploaded.
+    loadSprite("mary", "mary-holmes-sprites-v3.webp");
+    loadSprite("vullo", "vullo-fem-boy.png");
+    loadSprite("bat", "mary-baseball-special-6f.webp");
+
+    async function loadRegisteredFighterAssets() {
+      if (!supabase) return;
+      const { data, error } = await supabase
+        .from("fighter_sprite_assets")
+        .select("character_key,animation_key,storage_path,layout,columns,rows,frame_count,frame_width,frame_height");
+      if (error || cancelled) return;
+
+      (data || []).forEach((asset) => {
+        const image = new Image();
+        loadedImages.push(image);
+        image.onload = () => {
+          if (cancelled) return;
+          const byCharacter = fighterSpritesRef.current.assets[asset.character_key] || {};
+          fighterSpritesRef.current.assets[asset.character_key] = {
+            ...byCharacter,
+            [asset.animation_key]: { image, meta: asset }
+          };
+        };
+        image.onerror = () => {
+          if (!cancelled) {
+            const byCharacter = fighterSpritesRef.current.assets[asset.character_key] || {};
+            fighterSpritesRef.current.assets[asset.character_key] = {
+              ...byCharacter,
+              [asset.animation_key]: null
+            };
+          }
+        };
+        const publicUrl = supabase.storage.from(FIGHTER_SPRITE_BUCKET).getPublicUrl(asset.storage_path).data.publicUrl;
+        image.src = publicUrl ? publicUrl + `?v=${Date.now()}` : "";
+      });
+    }
+
+    loadRegisteredFighterAssets();
     return () => {
       cancelled = true;
-      mary.onload = null;
-      vullo.onload = null;
-      bat.onload = null;
+      loadedImages.forEach((image) => {
+        image.onload = null;
+        image.onerror = null;
+      });
     };
   }, []);
 
