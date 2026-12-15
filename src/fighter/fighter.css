@@ -278,3 +278,31 @@
     color: #f1d08c;
   }
 }
+
+
+/* Hold-to-run touch control. The sprint key can be pressed together with a direction. */
+@media (max-width: 760px) {
+  .fighter-mobile-controls {
+    gap: 10px;
+  }
+  .fighter-touch-pad {
+    gap: 6px;
+  }
+  .fighter-mobile-controls .fighter-touch-run {
+    min-width: 48px;
+    padding: 0 5px;
+    background: #d7b16e;
+    border-color: #f0d39a;
+    color: #241a21;
+    font-size: 9px;
+    letter-spacing: .04em;
+  }
+  .fighter-mobile-controls .fighter-touch-run:active {
+    background: #f0d39a;
+    transform: translateY(1px);
+  }
+  .fighter-mobile-controls .fighter-touch-jump,
+  .fighter-mobile-controls .fighter-touch-special {
+    min-width: 72px;
+  }
+}
