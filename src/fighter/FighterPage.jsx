@@ -206,7 +206,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     const sourceX = (frameIndex % frameColumns) * frameWidth;
     const sourceY = isMary ? Math.floor(frameIndex / 4) * frameHeight : 0;
     const drawHeight = isMary ? 300 : 320;
-    const drawWidth = drawHeight * (frameWidth / sprite.naturalHeight);
+    const drawWidth = drawHeight * (frameWidth / frameHeight);
     ctx.save();
     applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
     ctx.imageSmoothingEnabled = false;
