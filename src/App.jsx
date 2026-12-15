@@ -1724,7 +1724,7 @@ function App() {
         {!loading && tab === "challenges" && (
           <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
         )}
-        {!loading && tab === "fighter" && <FighterPage />
+        {!loading && tab === "fighter" && <FighterPage />}
 
         {!loading && tab === "home" && (
           <>
