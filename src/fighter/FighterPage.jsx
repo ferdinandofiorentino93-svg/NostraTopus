@@ -15,6 +15,7 @@ const FIGHTER_JUMP_IMPULSE = -13.5;
 const FIGHTER_JUMP_CUT_SPEED = -7.5;
 const FIGHTER_WALK_SPEED = 5.2;
 const FIGHTER_RUN_SPEED = 8.1;
+const FIGHTER_RUN_ANIMATION_DELAY = 82;
 const FIGHTER_RUN_HOLD_MS = 260;
 const FIGHTER_SPRITE_BUCKET = "collectible-cards";
 
@@ -206,6 +207,12 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     !useSpecialSprite && legacySpecialSprite?.complete && legacySpecialSprite.naturalWidth > 0
   );
   const walkForwardFrames = isMary ? sprites.walkForwardFrames : null;
+  const runForwardFrames = isMary ? sprites.runForwardFrames : null;
+  const useDedicatedRun = Boolean(
+    isMary && fighter.isRunning && moving && !movingBackward && fighter.y >= -1 && !specialActive &&
+    runForwardFrames?.length === 6 &&
+    runForwardFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207)
+  );
   const useDedicatedWalk = Boolean(
     isMary &&
     moving &&
@@ -263,6 +270,19 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
       frameIndex * frameWidth, 0, frameWidth, legacySpecialSprite.naturalHeight,
       -drawWidth / 2, -drawHeight, drawWidth, drawHeight
     );
+    ctx.restore();
+  } else if (useDedicatedRun) {
+    // Distinct run cycle: same transparent frame size and baseline as Mary's walk and baseball-special frames.
+    const frameIndex = Math.floor(time / FIGHTER_RUN_ANIMATION_DELAY) % runForwardFrames.length;
+    const frame = runForwardFrames[frameIndex];
+    const visibleGuardHeight = 300 * (1154 / 1426);
+    const drawHeight = visibleGuardHeight * (207 / 172);
+    const drawWidth = drawHeight * (160 / 207);
+    const drawTop = -drawHeight * (188 / 207);
+    ctx.save();
+    applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(frame, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (useDedicatedWalk) {
     // Dedicated six-frame animation, rendered like the baseball special:
@@ -492,6 +512,20 @@ export default function FighterPage() {
       };
       const frameNumber = String(index + 1).padStart(2, "0");
       image.src = import.meta.env.BASE_URL + `fighter/mary-walk-forward-${frameNumber}.webp`;
+    }
+
+    fighterSpritesRef.current.runForwardFrames = Array(6).fill(null);
+    for (let index = 0; index < 6; index += 1) {
+      const image = new Image();
+      loadedImages.push(image);
+      image.onload = () => {
+        if (!cancelled) fighterSpritesRef.current.runForwardFrames[index] = image;
+      };
+      image.onerror = () => {
+        if (!cancelled) fighterSpritesRef.current.runForwardFrames[index] = null;
+      };
+      const frameNumber = String(index + 1).padStart(2, "0");
+      image.src = import.meta.env.BASE_URL + `fighter/mary-run-forward-${frameNumber}.webp`;
     }
 
     async function loadRegisteredFighterAssets() {
