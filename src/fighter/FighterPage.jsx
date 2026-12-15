@@ -267,13 +267,32 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     frameIndex = clamp(frameIndex, 0, frameCount - 1);
     const sourceX = (frameIndex % frameColumns) * frameWidth;
     const sourceY = Math.floor(frameIndex / frameColumns) * frameHeight;
-    // Keep every Mary animation on the same 300px render-height baseline.
-    // The walk sheet uses square 512px cells while the guard is a portrait PNG;
-    // increasing walk to 324px made the moving character feel oversized.
-    const drawHeight = isMary ? 300 : 320;
-    const drawWidth = drawHeight * (frameWidth / frameHeight);
-    // Keep the legacy adjustment only for the old Mary sheet. Newly registered
-    // assets are drawn at a constant scale from their own frame dimensions.
+    // Registered transparent assets are cropped to their actual visible pixels.
+    // Every Mary pose uses the visible height of her approved guard pose as the
+    // canonical reference, then anchors the cropped frame on the same floor line.
+    const frameBounds = spriteMeta?.frame_bounds?.[frameIndex] || null;
+    const guardMeta = characterAssets.guard?.meta;
+    const guardBounds = guardMeta?.frame_bounds?.[0];
+    const maryReferenceHeight = guardBounds?.height && guardMeta?.frame_height
+      ? 300 * (guardBounds.height / guardMeta.frame_height)
+      : null;
+    const useTrimmedMaryFrame = Boolean(
+      isMary && spriteMeta && frameBounds?.width > 0 && frameBounds?.height > 0
+    );
+    const sourceRect = useTrimmedMaryFrame
+      ? {
+          x: sourceX + frameBounds.x,
+          y: sourceY + frameBounds.y,
+          width: frameBounds.width,
+          height: frameBounds.height
+        }
+      : { x: sourceX, y: sourceY, width: frameWidth, height: frameHeight };
+    const drawHeight = useTrimmedMaryFrame
+      ? (maryReferenceHeight || 300 * (frameBounds.height / frameHeight))
+      : (isMary ? 300 : 320);
+    const drawWidth = drawHeight * (sourceRect.width / sourceRect.height);
+    // Preserve the old jump-width compatibility adjustment only for the
+    // legacy bundled sheet; registered images use their measured visible bounds.
     const legacyMaryJumpWidthScale = !spriteMeta && isMary && frameIndex >= 12
       ? [0.736, 0.974, 0.736, 0.736][frameIndex - 12]
       : 1;
@@ -283,7 +302,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(
       sprite,
-      sourceX, sourceY, frameWidth, frameHeight,
+      sourceRect.x, sourceRect.y, sourceRect.width, sourceRect.height,
       -renderWidth / 2, -drawHeight, renderWidth, drawHeight
     );
     ctx.restore();
@@ -387,7 +406,7 @@ export default function FighterPage() {
       if (!supabase) return;
       const { data, error } = await supabase
         .from("fighter_sprite_assets")
-        .select("character_key,animation_key,storage_path,layout,columns,rows,frame_count,frame_width,frame_height");
+        .select("character_key,animation_key,storage_path,layout,columns,rows,frame_count,frame_width,frame_height,frame_bounds");
       if (error || cancelled) return;
 
       (data || []).forEach((asset) => {
