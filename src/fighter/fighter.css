@@ -207,6 +207,14 @@
   font-size: 10px;
   line-height: 1.5;
 }
+.fighter-special-status {
+  margin: 7px 0 0;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .14em;
+}
+.fighter-special-status.is-ready { color: #f0c878; }
+.fighter-special-status.is-cooling { color: #9c8b87; }
 .fighter-actions { display: flex; flex-shrink: 0; gap: 8px; }
 .fighter-actions button {
   min-height: 39px;
@@ -252,11 +260,21 @@
     touch-action: none;
     user-select: none;
   }
-  .fighter-mobile-controls .fighter-touch-jump {
-    min-width: 108px;
+  .fighter-mobile-action-buttons {
+    display: flex;
+    gap: 8px;
+  }
+  .fighter-mobile-controls .fighter-touch-jump,
+  .fighter-mobile-controls .fighter-touch-special {
+    min-width: 82px;
     background: #d9b675;
     color: #211a20;
-    font-size: 11px;
-    letter-spacing: .1em;
+    font-size: 10px;
+    letter-spacing: .08em;
+  }
+  .fighter-mobile-controls .fighter-touch-special {
+    background: #30243a;
+    border-color: #e2bd78;
+    color: #f1d08c;
   }
 }

@@ -5,11 +5,15 @@ const VIEW_WIDTH = 1280;
 const VIEW_HEIGHT = 720;
 const WORLD_WIDTH = 2560;
 const FLOOR_Y = 615;
+const MARY_BAT_DURATION = 720;
+const MARY_BAT_COOLDOWN = 3000;
+const MARY_BAT_DAMAGE = 34;
+const MARY_BAT_ANGLES = [-2.3, -1.85, -1.25, -0.62, 0.02, 0.55];
 
 function createFighters() {
   return [
-    { id: "p1", x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: "MARY HOLMES" },
-    { id: "p2", x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: "VULLO FEM BOY" }
+    { id: "p1", x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: "MARY HOLMES", health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0 },
+    { id: "p2", x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: "VULLO FEM BOY", health: 100, knockbackUntil: 0, knockbackVelocity: 0 }
   ];
 }
 
@@ -69,6 +73,64 @@ function drawApartment(ctx, image, cameraX) {
   }
 }
 
+function drawBaseballBat(ctx, fighter, cameraX, footY, bob, frame) {
+  const screenX = Math.round(fighter.x - cameraX);
+  ctx.save();
+  ctx.translate(screenX + fighter.facing * 16, Math.round(footY - 176 + bob));
+  ctx.scale(fighter.facing, 1);
+  if (frame >= 3 && frame <= 4) {
+    ctx.save();
+    ctx.globalAlpha = frame === 3 ? 0.72 : 0.42;
+    ctx.strokeStyle = "#f4ce79";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(14, 0, 112, -2.55, -0.12);
+    ctx.stroke();
+    ctx.strokeStyle = "#fff0bd";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(14, 0, 104, -2.45, -0.18);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.rotate(MARY_BAT_ANGLES[frame] ?? 0);
+  ctx.fillStyle = "#21151a";
+  ctx.fillRect(-12, -10, 151, 20);
+  ctx.fillStyle = "#633b28";
+  ctx.fillRect(-8, -7, 143, 14);
+  ctx.fillStyle = "#a96a37";
+  ctx.fillRect(20, -6, 105, 12);
+  ctx.fillStyle = "#d49a51";
+  ctx.fillRect(88, -5, 39, 10);
+  ctx.fillStyle = "#f0ca7b";
+  ctx.fillRect(120, -4, 17, 8);
+  ctx.fillStyle = "#4a2a20";
+  ctx.fillRect(-12, -8, 15, 16);
+  ctx.fillStyle = "#e9dec5";
+  for (let x = 1; x <= 16; x += 5) ctx.fillRect(x, -6, 2, 12);
+  ctx.restore();
+}
+
+function drawImpactBurst(ctx, x, y, age) {
+  const progress = clamp(age / 230, 0, 1);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = 1 - progress;
+  const radius = 13 + progress * 34;
+  ctx.strokeStyle = "#fff0a8";
+  ctx.lineWidth = 5;
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (Math.PI * 2 * i) / 8;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * radius * 0.45, Math.sin(angle) * radius * 0.45);
+    ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#fff8d8";
+  ctx.fillRect(-7, -7, 14, 14);
+  ctx.restore();
+}
+
 function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const screenX = fighter.x - cameraX;
   const footY = FLOOR_Y + fighter.y;
@@ -76,6 +138,8 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const bob = fighter.y < 0 ? 0 : (moving ? Math.sin(time * 0.018) * 2.5 : Math.sin(time * 0.004 + fighter.x) * 1.2);
   const isMary = fighter.id === "p1";
   const sprite = sprites[isMary ? "mary" : "vullo"];
+  const specialElapsed = isMary && fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
+  const specialActive = specialElapsed >= 0 && specialElapsed < MARY_BAT_DURATION;
 
   if (!isMary) {
     ctx.save();
@@ -91,7 +155,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     const frameCount = isMary ? 8 : 1;
     const frameWidth = sprite.naturalWidth / frameCount;
     const frameIndex = isMary
-      ? (moving ? 4 + (Math.floor(time / 145) % 4) : (Math.floor(time / 430) % 4))
+      ? (specialActive ? 0 : (moving ? 4 + (Math.floor(time / 145) % 4) : (Math.floor(time / 430) % 4)))
       : 0;
     const drawHeight = isMary ? 300 : 320;
     const drawWidth = drawHeight * (frameWidth / sprite.naturalHeight);
@@ -121,6 +185,11 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.restore();
   }
 
+  if (specialActive) {
+    const batFrame = Math.min(5, Math.floor(specialElapsed / 120));
+    drawBaseballBat(ctx, fighter, cameraX, footY, bob, batFrame);
+  }
+
   ctx.save();
   ctx.fillStyle = "rgba(255,255,255,.7)";
   ctx.font = "800 10px system-ui, sans-serif";
@@ -138,6 +207,29 @@ export default function FighterPage() {
   const frameRef = useRef(0);
   const [paused, setPaused] = useState(false);
   const [cameraLabel, setCameraLabel] = useState("INSEGUIMENTO ORIZZONTALE");
+  const [healthBars, setHealthBars] = useState({ p1: 100, p2: 100 });
+  const [specialReady, setSpecialReady] = useState(true);
+  const specialCooldownTimerRef = useRef(null);
+
+  function activateMaryBat() {
+    if (paused) return;
+    const mary = fightersRef.current[0];
+    const now = performance.now();
+    if (now < mary.specialCooldownUntil) return;
+    if (mary.specialStartedAt !== null && now - mary.specialStartedAt < MARY_BAT_DURATION) return;
+    mary.specialStartedAt = now;
+    mary.specialHit = false;
+    mary.specialImpactAt = 0;
+    mary.specialCooldownUntil = now + MARY_BAT_COOLDOWN;
+    mary.vx = 0;
+    setSpecialReady(false);
+    if (specialCooldownTimerRef.current) window.clearTimeout(specialCooldownTimerRef.current);
+    specialCooldownTimerRef.current = window.setTimeout(() => setSpecialReady(true), MARY_BAT_COOLDOWN);
+  }
+
+  useEffect(() => () => {
+    if (specialCooldownTimerRef.current) window.clearTimeout(specialCooldownTimerRef.current);
+  }, []);
 
   useEffect(() => {
     const image = new Image();
@@ -183,6 +275,7 @@ export default function FighterPage() {
         const players = fightersRef.current;
         if (isP1Jump(key) && players[0].y === 0) players[0].vy = -17;
         if (isP2Jump(key) && players[1].y === 0) players[1].vy = -17;
+        if (key === "s") activateMaryBat();
       }
     };
     const onKeyUp = (event) => keysRef.current.delete(event.key.toLowerCase());
@@ -213,11 +306,19 @@ export default function FighterPage() {
 
       if (!paused) {
         fighters.forEach((fighter, index) => {
-          const left = index === 0 ? "a" : "arrowleft";
-          const right = index === 0 ? "d" : "arrowright";
-          const axis = (keysRef.current.has(right) ? 1 : 0) - (keysRef.current.has(left) ? 1 : 0);
-          fighter.vx = axis * 5.2;
-          fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
+          if (fighter.knockbackUntil > time) {
+            fighter.vx = fighter.knockbackVelocity;
+            fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
+          } else {
+            fighter.knockbackUntil = 0;
+            fighter.knockbackVelocity = 0;
+            const left = index === 0 ? "a" : "arrowleft";
+            const right = index === 0 ? "d" : "arrowright";
+            const axis = (keysRef.current.has(right) ? 1 : 0) - (keysRef.current.has(left) ? 1 : 0);
+            const specialLocked = index === 0 && fighter.specialStartedAt !== null && time - fighter.specialStartedAt < MARY_BAT_DURATION;
+            fighter.vx = specialLocked ? 0 : axis * 5.2;
+            fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
+          }
           fighter.y += fighter.vy * dt;
           fighter.vy += 0.86 * dt;
           if (fighter.y > 0) {
@@ -225,6 +326,27 @@ export default function FighterPage() {
             fighter.vy = 0;
           }
         });
+
+        const mary = fighters[0];
+        const vullo = fighters[1];
+        if (mary.specialStartedAt !== null) {
+          const elapsed = time - mary.specialStartedAt;
+          if (!mary.specialHit && elapsed >= 360 && elapsed <= 510) {
+            const distanceInFront = (vullo.x - mary.x) * mary.facing;
+            const sameHeight = Math.abs(vullo.y - mary.y) <= 55;
+            if (vullo.health > 0 && distanceInFront >= 20 && distanceInFront <= 190 && sameHeight) {
+              vullo.health = Math.max(0, vullo.health - MARY_BAT_DAMAGE);
+              vullo.knockbackVelocity = mary.facing * 15;
+              vullo.knockbackUntil = time + 260;
+              vullo.vy = -5.8;
+              mary.specialHit = true;
+              mary.specialImpactAt = time;
+              setHealthBars({ p1: mary.health, p2: vullo.health });
+            }
+          }
+          if (elapsed > 520) mary.specialHit = true;
+          if (elapsed >= MARY_BAT_DURATION) mary.specialStartedAt = null;
+        }
       }
 
       fighters[0].facing = fighters[0].x <= fighters[1].x ? 1 : -1;
@@ -236,6 +358,10 @@ export default function FighterPage() {
 
       drawApartment(context, backgroundRef.current, cameraRef.current);
       fighters.forEach((fighter) => drawPixelFighter(context, fighter, cameraRef.current, fighters, time, fighterSpritesRef.current));
+      const impactAge = time - fighters[0].specialImpactAt;
+      if (fighters[0].specialImpactAt > 0 && impactAge >= 0 && impactAge < 230) {
+        drawImpactBurst(context, fighters[1].x - cameraRef.current, FLOOR_Y + fighters[1].y - 175, impactAge);
+      }
       frameRef.current = time;
       animationFrame = window.requestAnimationFrame(render);
     };
@@ -246,6 +372,10 @@ export default function FighterPage() {
 
   function press(key) {
     const normalized = key.toLowerCase();
+    if (normalized === "s") {
+      activateMaryBat();
+      return;
+    }
     const isNewPress = !keysRef.current.has(normalized);
     keysRef.current.add(normalized);
     if (isNewPress) {
@@ -262,6 +392,9 @@ export default function FighterPage() {
     fightersRef.current = createFighters();
     cameraRef.current = 0;
     keysRef.current.clear();
+    if (specialCooldownTimerRef.current) window.clearTimeout(specialCooldownTimerRef.current);
+    setHealthBars({ p1: 100, p2: 100 });
+    setSpecialReady(true);
     setPaused(false);
   }
 
@@ -280,8 +413,8 @@ export default function FighterPage() {
         <div className="fighter-hud">
           <div className="fighter-hud-player">
             <div className="fighter-player-name"><span className="fighter-player-tag">P1</span><strong>MARY HOLMES</strong></div>
-            <div className="fighter-health-track"><span className="fighter-health-fill fighter-health-p1" /></div>
-            <div className="fighter-hud-meta"><span>PLAYER 1</span><span>100%</span></div>
+            <div className="fighter-health-track"><span className="fighter-health-fill fighter-health-p1" style={{ transform: `scaleX(${healthBars.p1 / 100})` }} /></div>
+            <div className="fighter-hud-meta"><span>PLAYER 1</span><span>{healthBars.p1}%</span></div>
           </div>
           <div className="fighter-round-info">
             <span>ROUND</span>
@@ -290,8 +423,8 @@ export default function FighterPage() {
           </div>
           <div className="fighter-hud-player fighter-hud-player-right">
             <div className="fighter-player-name"><strong>VULLO FEM BOY</strong><span className="fighter-player-tag">P2</span></div>
-            <div className="fighter-health-track"><span className="fighter-health-fill fighter-health-p2" /></div>
-            <div className="fighter-hud-meta"><span>100%</span><span>PLAYER 2</span></div>
+            <div className="fighter-health-track"><span className="fighter-health-fill fighter-health-p2" style={{ transform: `scaleX(${healthBars.p2 / 100})` }} /></div>
+            <div className="fighter-hud-meta"><span>{healthBars.p2}%</span><span>PLAYER 2</span></div>
           </div>
         </div>
 
@@ -312,10 +445,11 @@ export default function FighterPage() {
         <div className="fighter-control-copy">
           <p className="fighter-eyebrow">COMANDI DI PROVA</p>
           <div className="fighter-control-columns">
-            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi <kbd>W</kbd> Salta</span></div>
+            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi <kbd>W</kbd> Salta <kbd>S</kbd> Mazza</span></div>
             <div><strong>PLAYER 2</strong><span><kbd>←</kbd><kbd>→</kbd> Muovi <kbd>↑</kbd> Salta</span></div>
           </div>
-          <p className="fighter-note">Mary Holmes e Vullo Fem Boy sono i primi due combattenti del roster. In questa fase stiamo verificando proporzioni, inquadratura e movimento nell’arena.</p>
+          <p className="fighter-note">Avvicinati a Vullo e premi S per la mazzata speciale: infligge 34 danni, respinge l'avversario e ha 3 secondi di recupero.</p>
+          <p className={`fighter-special-status ${specialReady ? "is-ready" : "is-cooling"}`}>{specialReady ? "MAZZA SPECIALE · PRONTA" : "MAZZA SPECIALE · IN RICARICA"}</p>
         </div>
         <div className="fighter-actions">
           <button type="button" className="fighter-action-secondary" onClick={resetArena}>↺ Ripristina</button>
@@ -328,7 +462,10 @@ export default function FighterPage() {
           <button type="button" aria-label="Muovi a sinistra" onPointerDown={() => press("a")} onPointerUp={() => release("a")} onPointerLeave={() => release("a")} onPointerCancel={() => release("a")}>←</button>
           <button type="button" aria-label="Muovi a destra" onPointerDown={() => press("d")} onPointerUp={() => release("d")} onPointerLeave={() => release("d")} onPointerCancel={() => release("d")}>→</button>
         </div>
-        <button type="button" className="fighter-touch-jump" aria-label="Salta" onPointerDown={() => press("w")} onPointerUp={() => release("w")} onPointerLeave={() => release("w")} onPointerCancel={() => release("w")}>SALTA</button>
+        <div className="fighter-mobile-action-buttons">
+          <button type="button" className="fighter-touch-jump" aria-label="Salta" onPointerDown={() => press("w")} onPointerUp={() => release("w")} onPointerLeave={() => release("w")} onPointerCancel={() => release("w")}>SALTA</button>
+          <button type="button" className="fighter-touch-special" aria-label="Mossa speciale con mazza da baseball" onPointerDown={() => press("s")} onPointerUp={() => release("s")} onPointerLeave={() => release("s")} onPointerCancel={() => release("s")}>MAZZA</button>
+        </div>
       </div>
     </main>
   );
