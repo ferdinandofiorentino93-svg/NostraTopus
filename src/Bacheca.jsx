@@ -86,6 +86,8 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const [now, setNow] = useState(Date.now());
   const walletUpdateRef = useRef(onWalletUpdate);
   const previousBalanceRef = useRef(null);
+  // Synchronous guard: React state alone does not stop two taps in the same frame.
+  const actionLockRef = useRef(false);
 
   useEffect(() => {
     walletUpdateRef.current = onWalletUpdate;
@@ -150,7 +152,8 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const sentOffers = tradeOffers.filter((offer) => offer.offerer_id === userId);
 
   async function runAction(key, rpcName, args, successMessage, refreshWallet = false) {
-    if (busyAction) return;
+    if (actionLockRef.current || busyAction) return;
+    actionLockRef.current = true;
     setBusyAction(key);
     setError("");
     setNotice("");
@@ -165,6 +168,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
       setError(actionError.message || "Operazione non riuscita.");
       return null;
     } finally {
+      actionLockRef.current = false;
       setBusyAction("");
     }
   }
