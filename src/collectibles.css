@@ -29,6 +29,7 @@
 .collectible-open-button { display: inline-flex; align-items: center; gap: 10px; padding: 14px 19px; background: linear-gradient(120deg,#e6b66e,#f3d9a0 58%,#c48be8); color: #24172e; box-shadow: 0 8px 26px rgba(207,151,226,.18); }
 .collectible-open-button:hover { background: linear-gradient(120deg,#f1c981,#f8e5b8 58%,#d7a1f2); }
 .collectible-demo-note { color: #9da2bd; font-size: .62rem; letter-spacing: .02em; font-weight: 600; }
+.collectible-bonus-pack-note { width: 100%; padding: 10px 12px; border: 1px solid rgba(226,182,111,.42); border-radius: 10px; background: rgba(91,61,40,.22); color: #f0d19a; font-weight: 850; letter-spacing: .055em; line-height: 1.5; }
 .collectible-buy-status { display: flex; gap: 12px; align-items: center; padding: 13px 14px; border: 1px solid rgba(221,185,119,.25); border-radius: 14px; background: rgba(18,16,30,.56); }
 .collectible-lock { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px; background: rgba(218,175,101,.15); color: #edca8d; font-size: 1.2rem; }
 .collectible-buy-status strong { color: #f0d7aa; font-size: .8rem; }
