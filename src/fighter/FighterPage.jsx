@@ -576,7 +576,6 @@ export default function FighterPage() {
       image.src = import.meta.env.BASE_URL + `fighter/mary-run-backward-${frameNumber}.webp`;
     }
 
-    }
 
     async function loadRegisteredFighterAssets() {
       if (!supabase) return;
