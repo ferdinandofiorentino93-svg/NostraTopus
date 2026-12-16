@@ -479,3 +479,19 @@
   .personal-catalog-card-slot:hover { transform: none; }
 }
 
+
+
+/* Burnable duplicates are grouped by their rarity tier. */
+.personal-catalog-burn-groups{display:grid;gap:12px;margin-top:12px}
+.personal-catalog-burn-group{min-width:0;padding:11px;border:1px solid rgba(205,174,122,.22);border-radius:11px;background:rgba(15,13,24,.42)}
+.personal-catalog-burn-group-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px;padding:2px 2px 9px;border-bottom:1px solid rgba(205,174,122,.14)}
+.personal-catalog-burn-group-heading h4{margin:0;color:#f0e3d3;font:600 1rem/1.2 Georgia,"Times New Roman",serif}
+.personal-catalog-burn-group-heading>div:first-child small,.personal-catalog-burn-group-total small{display:block;margin-top:3px;color:#a99caf;font-size:.58rem}
+.personal-catalog-burn-group-total{text-align:right}
+.personal-catalog-burn-group-total strong{display:block;color:#e4c78e;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.personal-catalog-burn-group .personal-catalog-burn-list{margin-top:0}
+.personal-catalog-burn-group.rarity-non-dignitosa{border-color:rgba(154,125,174,.38)}
+.personal-catalog-burn-group.rarity-dignitosa{border-color:rgba(126,163,145,.38)}
+.personal-catalog-burn-group.rarity-cmp{border-color:rgba(108,158,203,.42)}
+.personal-catalog-burn-group.rarity-profetica{border-color:rgba(205,164,103,.48)}
+@media(max-width:620px){.personal-catalog-burn-groups{gap:9px}.personal-catalog-burn-group{padding:9px}.personal-catalog-burn-group-heading h4{font-size:.92rem}}
