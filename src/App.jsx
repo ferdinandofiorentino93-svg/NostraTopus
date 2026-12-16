@@ -66,6 +66,7 @@ function getWheelSegments(slices = []) {
     gift_tool_to_player: ["REGALA", "STRUMENTO"],
     rare_tool: ["STRUMENTO", "RARO"],
     free_pack: ["BUSTINA", "GRATIS"],
+    soffoccotto: ["SOFFO", "CCOTTO"],
     omega_card: ["CARTA", "OMEGA"]
   };
   return slices.map((slice, index) => {
@@ -2062,7 +2063,7 @@ function App() {
                               y={segment.middle.y - ((segment.displayLines.length - 1) * 6)}
                               textAnchor="middle" dominantBaseline="middle"
                               fill={segment.tone === "rare" ? "#3a291d" : segment.tone === "omega" ? "#241833" : "#fff3d8"}
-                              fontSize={["gift_tool_to_player", "rare_tool", "free_pack", "omega_card"].includes(segment.key) ? "10" : "13"}
+                              fontSize={["gift_tool_to_player", "rare_tool", "free_pack", "soffoccotto", "omega_card"].includes(segment.key) ? "10" : "13"}
                               fontWeight="900" letterSpacing=".3">
                               {segment.displayLines.map((line, lineIndex) => (
                                 <tspan key={lineIndex} x={segment.middle.x} dy={lineIndex === 0 ? 0 : 13}>{line}</tspan>
@@ -2112,8 +2113,10 @@ function App() {
                         {displayedWheelSpin.prize_type === "tool" && (
                           <p>Strumentopolo estratto: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code || "Premio assegnato"}</b>. Lo trovi nel Laboratorio dei Topoloni.</p>
                         )}
-                        {displayedWheelSpin.prize_type === "free_pack" && (
-                          <p>Hai vinto una bustina gratuita: è stata aperta automaticamente e 5 carte sono state aggiunte al tuo album.</p>
+                        {["free_pack", "soffoccotto_pack"].includes(displayedWheelSpin.prize_type) && (
+                          <p>{displayedWheelSpin.prize_type === "soffoccotto_pack"
+                            ? "Hai vinto un Soffoccotto: 5 carte CMP o Profetiche sono state aggiunte alla tua collezione."
+                            : "Hai vinto una bustina gratuita: è stata aperta automaticamente e 5 carte sono state aggiunte al tuo album."}</p>
                         )}
                         {displayedWheelSpin.prize_type === "omega_card" && (
                           <p>La carta Omega estratta casualmente è stata aggiunta alla tua collezione.</p>
@@ -2184,7 +2187,7 @@ function App() {
                       </div>
                     ))}
                   </div>
-                  <p className="wheel-rare-note">Gli spicchi hanno dimensioni uniformi per leggibilità; le probabilità reali sono indicate qui sopra. La bustina gratuita ha lo 0,05% di probabilità, mentre la carta Omega è il premio più raro: 0,005% per giro. La carta Omega viene scelta casualmente tra quelle disponibili nel catalogo.</p>
+                  <p className="wheel-rare-note">Gli spicchi hanno dimensioni uniformi per leggibilità; le probabilità reali sono indicate qui sopra. Il Soffoccotto ha lo 0,05% di probabilità e contiene esclusivamente 5 carte CMP o Profetiche. La carta Omega resta il premio più raro: 0,005% per giro, scelta casualmente tra quelle disponibili nel catalogo.</p>
                 </section>
 
                 <section className="wheel-history-section">
@@ -2198,7 +2201,7 @@ function App() {
                         <div><strong>{spin.prize_label}</strong><small>{formatDate(spin.created_at)}</small></div>
                         <b>{spin.prize_type === "points"
                           ? `${Number(spin.points_delta) > 0 ? "+" : ""}${spin.points_delta} pt`
-                          : spin.prize_type === "free_pack" ? "BUSTINA APERTA"
+                          : ["free_pack", "soffoccotto_pack"].includes(spin.prize_type) ? (spin.prize_type === "soffoccotto_pack" ? "SOFFOCCOTTO APERTO" : "BUSTINA APERTA")
                             : spin.prize_type === "omega_card" ? "OMEGA AGGIUNTA"
                               : spin.prize_type === "tool" ? "STRUMENTO VINTO"
                                 : spin.gift_completed_at ? "REGALO CONSEGNATO" : "DA CONSEGNARE"}</b>
