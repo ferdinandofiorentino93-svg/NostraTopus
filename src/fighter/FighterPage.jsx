@@ -208,6 +208,12 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   );
   const walkForwardFrames = isMary ? sprites.walkForwardFrames : null;
   const runForwardFrames = isMary ? sprites.runForwardFrames : null;
+  const runBackwardFrames = isMary ? sprites.runBackwardFrames : null;
+  const useDedicatedBackwardRun = Boolean(
+    isMary && fighter.isRunning && moving && movingBackward && fighter.y >= -1 && !specialActive &&
+    runBackwardFrames?.length === 6 &&
+    runBackwardFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207)
+  );
   const useDedicatedRun = Boolean(
     isMary && fighter.isRunning && moving && !movingBackward && fighter.y >= -1 && !specialActive &&
     runForwardFrames?.length === 6 &&
@@ -270,6 +276,20 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
       frameIndex * frameWidth, 0, frameWidth, legacySpecialSprite.naturalHeight,
       -drawWidth / 2, -drawHeight, drawWidth, drawHeight
     );
+    ctx.restore();
+  } else if (useDedicatedBackwardRun) {
+    // Dedicated backpedal cycle: the 160x207 RGBA frames share the same visible
+    // 172px silhouette height and baseline as Mary's walk/run reference assets.
+    const frameIndex = Math.floor(time / FIGHTER_RUN_ANIMATION_DELAY) % runBackwardFrames.length;
+    const frame = runBackwardFrames[frameIndex];
+    const visibleGuardHeight = 300 * (1154 / 1426);
+    const drawHeight = visibleGuardHeight * (207 / 172);
+    const drawWidth = drawHeight * (160 / 207);
+    const drawTop = -drawHeight * (188 / 207);
+    ctx.save();
+    applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(frame, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (useDedicatedRun) {
     // Crop the transparent padding around each run pose and normalize its visible
@@ -428,7 +448,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage() {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [] });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [] });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const movementStartedAtRef = useRef(new Map());
@@ -540,6 +560,20 @@ export default function FighterPage() {
       };
       const frameNumber = String(index + 1).padStart(2, "0");
       image.src = import.meta.env.BASE_URL + `fighter/mary-run-forward-${frameNumber}.webp`;
+    }
+
+    fighterSpritesRef.current.runBackwardFrames = Array(6).fill(null);
+    for (let index = 0; index < 6; index += 1) {
+      const image = new Image();
+      loadedImages.push(image);
+      image.onload = () => {
+        if (!cancelled) fighterSpritesRef.current.runBackwardFrames[index] = image;
+      };
+      image.onerror = () => {
+        if (!cancelled) fighterSpritesRef.current.runBackwardFrames[index] = null;
+      };
+      const frameNumber = String(index + 1).padStart(2, "0");
+      image.src = import.meta.env.BASE_URL + `fighter/mary-run-backward-${frameNumber}.webp`;
     }
 
     }
