@@ -19,10 +19,37 @@ const FIGHTER_RUN_ANIMATION_DELAY = 82;
 const FIGHTER_RUN_HOLD_MS = 260;
 const FIGHTER_SPRITE_BUCKET = "collectible-cards";
 
-function createFighters() {
+const FIGHTER_CHARACTERS = [
+  {
+    key: "mary-holmes",
+    name: "MARY HOLMES",
+    title: "La detective",
+    description: "Agile e determinata. Animazioni dedicate e mazza speciale.",
+    portrait: "mary-holmes.png"
+  },
+  {
+    key: "vullo-fem-boy",
+    name: "VULLO FEM BOY",
+    title: "Il rivale",
+    description: "Il rivale dell'arena: puoi sceglierlo e usarlo come Player 1.",
+    portrait: "vullo-fem-boy.png"
+  }
+];
+
+function getCharacter(characterKey) {
+  return FIGHTER_CHARACTERS.find((character) => character.key === characterKey) || FIGHTER_CHARACTERS[0];
+}
+
+function getOpponentCharacterKey(characterKey) {
+  return characterKey === "mary-holmes" ? "vullo-fem-boy" : "mary-holmes";
+}
+
+function createFighters(playerCharacterKey = "mary-holmes") {
+  const opponentCharacter = getCharacter(getOpponentCharacterKey(playerCharacterKey));
+  const playerCharacter = getCharacter(playerCharacterKey);
   return [
-    { id: "p1", characterKey: "mary-holmes", x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: "MARY HOLMES", health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0, landedAt: 0, jumpStartedAt: null },
-    { id: "p2", characterKey: "vullo-fem-boy", x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: "VULLO FEM BOY", health: 100, knockbackUntil: 0, knockbackVelocity: 0, landedAt: 0, jumpStartedAt: null }
+    { id: "p1", characterKey: playerCharacter.key, x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: playerCharacter.name, health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0, landedAt: 0, jumpStartedAt: null },
+    { id: "p2", characterKey: opponentCharacter.key, x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: opponentCharacter.name, health: 100, knockbackUntil: 0, knockbackVelocity: 0, landedAt: 0, jumpStartedAt: null }
   ];
 }
 
@@ -149,7 +176,7 @@ function applyFighterTransform(ctx, fighter, screenX, footY, bob, time) {
   // Mary keeps one constant visual size in every pose, including the jump.
   // Her jump frames already contain the pose change; scaling the whole sprite
   // here made her grow on ascent and shrink on descent.
-  const isMary = fighter.id === "p1";
+  const isMary = fighter.characterKey === "mary-holmes";
   const scaleY = isMary
     ? (airborne ? 1 : landingSquash)
     : (airborne ? (fighter.vy < 0 ? 1.055 : 0.965) : landingSquash);
@@ -164,11 +191,11 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const screenX = fighter.x - cameraX;
   const footY = FLOOR_Y + fighter.y;
   const moving = Math.abs(fighter.vx) > 0.2;
-  const isMary = fighter.id === "p1";
+  const characterKey = fighter.characterKey || (fighter.id === "p1" ? "mary-holmes" : "vullo-fem-boy");
+  const isMary = characterKey === "mary-holmes";
   const movingBackward = moving && Math.sign(fighter.vx) !== fighter.facing;
   const bob = fighter.y < 0 ? 0 : (moving ? Math.sin(time * 0.018) * (movingBackward ? 1.7 : 2.5) : Math.sin(time * 0.004 + fighter.x) * 1.2);
-  const characterKey = fighter.characterKey || (isMary ? "mary-holmes" : "vullo-fem-boy");
-  const specialElapsed = isMary && fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
+  const specialElapsed = fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
   const specialActive = specialElapsed >= 0 && specialElapsed < MARY_BAT_DURATION;
   const walkingAnimationKey = movingBackward ? "walk-backward" : "walk-forward";
   const preferredAnimationKey = specialActive
@@ -491,6 +518,10 @@ export default function FighterPage({ onExit }) {
   const cameraRef = useRef(0);
   const frameRef = useRef(0);
   const [paused, setPaused] = useState(false);
+  const [gameStarted, setGameStarted] = useState(false);
+  const [selectedCharacterKey, setSelectedCharacterKey] = useState("mary-holmes");
+  const selectedCharacter = getCharacter(selectedCharacterKey);
+  const opponentCharacter = getCharacter(getOpponentCharacterKey(selectedCharacterKey));
   const [cameraLabel, setCameraLabel] = useState("INSEGUIMENTO ORIZZONTALE");
   const [healthBars, setHealthBars] = useState({ p1: 100, p2: 100 });
   const [specialReady, setSpecialReady] = useState(true);
@@ -502,7 +533,7 @@ export default function FighterPage({ onExit }) {
     fighter.jumpStartedAt = performance.now();
   }
 
-  function activateMaryBat() {
+  function activateSpecialAttack() {
     if (paused) return;
     const mary = fightersRef.current[0];
     const now = performance.now();
@@ -641,6 +672,7 @@ export default function FighterPage({ onExit }) {
   }, []);
 
   useEffect(() => {
+    if (!gameStarted) return undefined;
     const isP1Jump = (key) => key === "w" || key === " ";
     const isP2Jump = (key) => key === "arrowup";
     const onKeyDown = (event) => {
@@ -660,7 +692,7 @@ export default function FighterPage({ onExit }) {
         const players = fightersRef.current;
         if (isP1Jump(key)) startJump(players[0]);
         if (isP2Jump(key)) startJump(players[1]);
-        if (key === "s") activateMaryBat();
+        if (key === "s") activateSpecialAttack();
       }
     };
     const onKeyUp = (event) => {
@@ -685,9 +717,10 @@ export default function FighterPage({ onExit }) {
       window.removeEventListener("blur", onBlur);
       keysRef.current.clear();
     };
-  }, [paused, onExit]);
+  }, [paused, onExit, gameStarted]);
 
   useEffect(() => {
+    if (!gameStarted) return undefined;
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return undefined;
@@ -783,12 +816,12 @@ export default function FighterPage({ onExit }) {
 
     animationFrame = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [paused]);
+  }, [paused, gameStarted]);
 
   function press(key) {
     const normalized = key.toLowerCase();
     if (normalized === "s") {
-      activateMaryBat();
+      activateSpecialAttack();
       return;
     }
     const isNewPress = !keysRef.current.has(normalized);
@@ -813,7 +846,7 @@ export default function FighterPage({ onExit }) {
   }
 
   function resetArena() {
-    fightersRef.current = createFighters();
+    fightersRef.current = createFighters(selectedCharacterKey);
     cameraRef.current = 0;
     keysRef.current.clear();
     movementStartedAtRef.current.clear();
@@ -821,6 +854,88 @@ export default function FighterPage({ onExit }) {
     setHealthBars({ p1: 100, p2: 100 });
     setSpecialReady(true);
     setPaused(false);
+  }
+
+  function startMatch() {
+    fightersRef.current = createFighters(selectedCharacterKey);
+    cameraRef.current = 0;
+    keysRef.current.clear();
+    movementStartedAtRef.current.clear();
+    if (specialCooldownTimerRef.current) window.clearTimeout(specialCooldownTimerRef.current);
+    setHealthBars({ p1: 100, p2: 100 });
+    setSpecialReady(true);
+    setPaused(false);
+    setGameStarted(true);
+  }
+
+  if (!gameStarted) {
+    return (
+      <main className={onExit ? "fighter-page fighter-page-immersive fighter-page-select" : "fighter-page fighter-page-select"}>
+        <header className="fighter-intro">
+          <div className="fighter-title-group">
+            <div className="fighter-title-copy">
+              <p className="fighter-eyebrow">NUOVA MODALITÀ · ARCADE</p>
+              <h1>NostraTopus <span>Fighter</span></h1>
+              <p className="fighter-subtitle">Scegli il tuo combattente</p>
+            </div>
+          </div>
+          {onExit ? (
+            <button type="button" className="fighter-exit-button" onClick={onExit}>← CIRCOLO</button>
+          ) : (
+            <div className="fighter-version">SELEZIONE <span>PLAYER 1</span></div>
+          )}
+        </header>
+
+        <section className="fighter-select-screen" aria-label="Selezione personaggio">
+          <div className="fighter-select-heading">
+            <p className="fighter-eyebrow">PLAYER 1</p>
+            <h2>CHI VUOI PORTARE NELL'ARENA?</h2>
+            <p>Scegli il personaggio con cui affrontare il rivale.</p>
+          </div>
+
+          <div className="fighter-select-grid">
+            {FIGHTER_CHARACTERS.map((character) => {
+              const selected = character.key === selectedCharacterKey;
+              return (
+                <button
+                  key={character.key}
+                  type="button"
+                  className={selected ? "fighter-select-card is-selected" : "fighter-select-card"}
+                  aria-pressed={selected}
+                  onClick={() => setSelectedCharacterKey(character.key)}
+                >
+                  <span className="fighter-select-card-status">{selected ? "SELEZIONATO" : "SCEGLI"}</span>
+                  <span className="fighter-select-portrait">
+                    <img
+                      src={import.meta.env.BASE_URL + "fighter/" + character.portrait}
+                      alt={character.name}
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </span>
+                  <span className="fighter-select-card-copy">
+                    <strong>{character.name}</strong>
+                    <em>{character.title}</em>
+                    <span>{character.description}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="fighter-select-footer">
+            <div className="fighter-select-versus">
+              <span>AVVERSARIO</span>
+              <strong>{opponentCharacter.name}</strong>
+              <small>L'altro personaggio del roster</small>
+            </div>
+            <button type="button" className="fighter-select-start" onClick={startMatch}>
+              INIZIA INCONTRO <span>→</span>
+            </button>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
@@ -847,7 +962,7 @@ export default function FighterPage({ onExit }) {
       <section className="fighter-stage-frame" aria-label="Arena di combattimento">
         <div className="fighter-hud">
           <div className="fighter-hud-player">
-            <div className="fighter-player-name"><span className="fighter-player-tag">P1</span><strong>MARY HOLMES</strong></div>
+            <div className="fighter-player-name"><span className="fighter-player-tag">P1</span><strong>{selectedCharacter.name}</strong></div>
             <div className="fighter-health-track"><span className="fighter-health-fill fighter-health-p1" style={{ transform: `scaleX(${healthBars.p1 / 100})` }} /></div>
             <div className="fighter-hud-meta"><span>PLAYER 1</span><span>{healthBars.p1}%</span></div>
           </div>
@@ -857,7 +972,7 @@ export default function FighterPage({ onExit }) {
             <small>1</small>
           </div>
           <div className="fighter-hud-player fighter-hud-player-right">
-            <div className="fighter-player-name"><strong>VULLO FEM BOY</strong><span className="fighter-player-tag">P2</span></div>
+            <div className="fighter-player-name"><strong>{opponentCharacter.name}</strong><span className="fighter-player-tag">P2</span></div>
             <div className="fighter-health-track"><span className="fighter-health-fill fighter-health-p2" style={{ transform: `scaleX(${healthBars.p2 / 100})` }} /></div>
             <div className="fighter-hud-meta"><span>{healthBars.p2}%</span><span>PLAYER 2</span></div>
           </div>
@@ -883,7 +998,7 @@ export default function FighterPage({ onExit }) {
             <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi / corri <kbd>W</kbd> Salta <kbd>S</kbd> Mazza</span></div>
             <div><strong>PLAYER 2</strong><span><kbd>←</kbd><kbd>→</kbd> Muovi / corri <kbd>↑</kbd> Salta</span></div>
           </div>
-          <p className="fighter-note">Avvicinati a Vullo e premi S per la mazzata speciale: infligge 34 danni, respinge l'avversario e ha 3 secondi di recupero.</p>
+          <p className="fighter-note">Avvicinati all'avversario e premi S per il colpo speciale: infligge 34 danni, lo respinge e ha 3 secondi di recupero.</p>
           <p className={`fighter-special-status ${specialReady ? "is-ready" : "is-cooling"}`}>{specialReady ? "MAZZA SPECIALE · PRONTA" : "MAZZA SPECIALE · IN RICARICA"}</p>
         </div>
         <div className="fighter-actions">
