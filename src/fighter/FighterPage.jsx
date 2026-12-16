@@ -757,8 +757,8 @@ export default function FighterPage({ onExit }) {
       loadFrameSet("jumpFrames", "mary-jump-", ".webp", "low");
       loadSprite("punchHighAtlas", "mary-punch-high-guard-match.webp", "low");
       loadSprite("punchLowAtlas", "mary-punch-low-guard-match.webp", "low");
-      loadSprite("kickHighAtlas", "mary-kick-high-guard-match.svg", "low");
-      loadSprite("kickLowAtlas", "mary-kick-low-guard-match.svg", "low");
+      loadSprite("kickHighAtlas", "mary-kick-high-guard-match.png", "low");
+      loadSprite("kickLowAtlas", "mary-kick-low-guard-match.png", "low");
       loadRegisteredFighterAssets();
     };
 
