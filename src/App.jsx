@@ -1359,7 +1359,7 @@ function App() {
   }
 
   // Standalone public preview for the arcade mode (no account access or profile data).
-  if (window.location.pathname.replace(/\\/+$/, "").endsWith("/fighter-preview")) {
+  if (window.location.pathname.split("/").filter(Boolean).pop() === "fighter-preview") {
     return <FighterPage onExit={() => { window.location.href = import.meta.env.BASE_URL; }} />;
   }
 
