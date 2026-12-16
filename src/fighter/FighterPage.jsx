@@ -265,13 +265,12 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     isMary && punchActive && fighter.y >= -1 && !specialActive &&
     punchAtlas?.complete && punchAtlas.naturalWidth === 480 && punchAtlas.naturalHeight === 414
   );
-  const kickFrames = isMary
-    ? (fighter.kickType === "low" ? sprites.kickLowFrames : sprites.kickHighFrames)
+  const kickAtlas = isMary
+    ? (fighter.kickType === "low" ? sprites.kickLowAtlas : sprites.kickHighAtlas)
     : null;
   const useDedicatedKick = Boolean(
     isMary && kickActive && fighter.y >= -1 && !specialActive && !punchActive &&
-    kickFrames?.length === 6 &&
-    kickFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207)
+    kickAtlas?.complete && kickAtlas.naturalWidth === 480 && kickAtlas.naturalHeight === 414
   );
   const jumpLandingAge = time - (fighter.landedAt ?? -1000);
   const useDedicatedJump = Boolean(
@@ -365,17 +364,18 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.drawImage(punchAtlas, sourceX, sourceY, 160, 207, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (useDedicatedKick) {
-    // Each transparent 160x207 SVG contains one PNG pose. The six files share
-    // the 172px visible silhouette height and row-188 floor anchor of the punches.
+    // The full 480x414 atlas holds all six transparent 160x207 poses in a 3x2 grid.
+    // Its silhouette scale and row-188 floor anchor match the approved punch frames.
     const frameIndex = Math.min(5, Math.floor(kickElapsed / FIGHTER_KICK_FRAME_DELAY));
-    const frame = kickFrames[frameIndex];
+    const sourceX = (frameIndex % 3) * 160;
+    const sourceY = Math.floor(frameIndex / 3) * 207;
     const drawHeight = punchGuardVisibleHeight * (207 / 172);
     const drawWidth = drawHeight * (160 / 207);
     const drawTop = -drawHeight * (188 / 207);
     ctx.save();
     applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(frame, -drawWidth / 2, drawTop, drawWidth, drawHeight);
+    ctx.drawImage(kickAtlas, sourceX, sourceY, 160, 207, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (useDedicatedJump) {
     // Six dedicated jump poses. Every transparent frame is 160x207 and uses
@@ -576,7 +576,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage({ onExit }) {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [], jumpFrames: [], punchHighAtlas: null, punchLowAtlas: null, kickHighFrames: [], kickLowFrames: [] });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [], jumpFrames: [], punchHighAtlas: null, punchLowAtlas: null, kickHighAtlas: null, kickLowAtlas: null });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const movementStartedAtRef = useRef(new Map());
@@ -637,7 +637,7 @@ export default function FighterPage({ onExit }) {
     player.isRunning = false;
   }
 
-  function activateKickAttack(kickType) {
+  function activateKickAttack() {
     if (paused) return;
     const player = fightersRef.current[0];
     const now = performance.now();
@@ -646,7 +646,10 @@ export default function FighterPage({ onExit }) {
     if (player.punchStartedAt !== null && now - player.punchStartedAt < FIGHTER_PUNCH_DURATION) return;
     if (player.specialStartedAt !== null && now - player.specialStartedAt < MARY_BAT_DURATION) return;
 
-    player.kickType = kickType === "low" ? "low" : "high";
+    // As with the low punch, direction is evaluated relative to the opponent.
+    // Holding backwards while pressing K selects the low kick; otherwise K is high.
+    const backwardKey = player.facing >= 0 ? "a" : "d";
+    player.kickType = keysRef.current.has(backwardKey) ? "low" : "high";
     player.kickStartedAt = now;
     player.kickHit = false;
     player.kickImpactAt = 0;
@@ -757,8 +760,8 @@ export default function FighterPage({ onExit }) {
       loadFrameSet("jumpFrames", "mary-jump-", ".webp", "low");
       loadSprite("punchHighAtlas", "mary-punch-high-guard-match.webp", "low");
       loadSprite("punchLowAtlas", "mary-punch-low-guard-match.webp", "low");
-      loadFrameSet("kickHighFrames", "mary-kick-high-frame-", ".svg", "low");
-      loadFrameSet("kickLowFrames", "mary-kick-low-frame-", ".svg", "low");
+      loadSprite("kickHighAtlas", "mary-kick-high-guard-match.png", "low");
+      loadSprite("kickLowAtlas", "mary-kick-low-guard-match.png", "low");
       loadRegisteredFighterAssets();
     };
 
@@ -792,7 +795,7 @@ export default function FighterPage({ onExit }) {
         return;
       }
       const key = event.key.toLowerCase();
-      const controls = ["a", "d", "w", "s", "j", "k", "l", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"];
+      const controls = ["a", "d", "w", "s", "j", "k", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"];
       if (!controls.includes(key)) return;
       event.preventDefault();
       const isNewPress = !keysRef.current.has(key);
@@ -804,8 +807,7 @@ export default function FighterPage({ onExit }) {
         if (isP2Jump(key)) startJump(players[1]);
         if (key === "s") activateSpecialAttack();
         if (key === "j") activatePunchAttack();
-        if (key === "k") activateKickAttack("high");
-        if (key === "l") activateKickAttack("low");
+        if (key === "k") activateKickAttack();
       }
     };
     const onKeyUp = (event) => {
@@ -1018,11 +1020,7 @@ export default function FighterPage({ onExit }) {
       return;
     }
     if (normalized === "k") {
-      activateKickAttack("high");
-      return;
-    }
-    if (normalized === "l") {
-      activateKickAttack("low");
+      activateKickAttack();
       return;
     }
     const isNewPress = !keysRef.current.has(normalized);
@@ -1196,10 +1194,10 @@ export default function FighterPage({ onExit }) {
         <div className="fighter-control-copy">
           <p className="fighter-eyebrow">COMANDI DI PROVA</p>
           <div className="fighter-control-columns">
-            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi / corri <kbd>W</kbd> Salta <kbd>J</kbd> Pugno · avanti + J = basso <kbd>K</kbd> Calcio alto <kbd>L</kbd> Calcio basso <kbd>S</kbd> Mazza</span></div>
+            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi / corri <kbd>W</kbd> Salta <kbd>J</kbd> Pugno · avanti + J = basso <kbd>K</kbd> Calcio · indietro + K = basso <kbd>S</kbd> Mazza</span></div>
             <div><strong>PLAYER 2</strong><span><kbd>←</kbd><kbd>→</kbd> Muovi / corri <kbd>↑</kbd> Salta</span></div>
           </div>
-          <p className="fighter-note">J: pugno alto. Tieni premuta la direzione verso l'avversario e premi J per il pugno basso. K: calcio alto. L: calcio basso. S: mazza speciale (34 danni, 3 secondi di recupero).</p>
+          <p className="fighter-note">J: pugno alto. Tieni premuta la direzione verso l'avversario e premi J per il pugno basso. K: calcio alto. Tieni premuta la direzione all'indietro rispetto all'avversario e premi K per il calcio basso. S: mazza speciale (34 danni, 3 secondi di recupero).</p>
           <p className={`fighter-special-status ${specialReady ? "is-ready" : "is-cooling"}`}>{specialReady ? "MAZZA SPECIALE · PRONTA" : "MAZZA SPECIALE · IN RICARICA"}</p>
         </div>
         <div className="fighter-actions">
@@ -1217,8 +1215,7 @@ export default function FighterPage({ onExit }) {
         <div className="fighter-mobile-action-buttons">
           <button type="button" className="fighter-touch-jump" aria-label="Salta" onPointerDown={() => press("w")} onPointerUp={() => release("w")} onPointerLeave={() => release("w")} onPointerCancel={() => release("w")}>SALTA</button>
           <button type="button" className="fighter-touch-punch" aria-label="Pugno" onPointerDown={() => press("j")} onPointerUp={() => release("j")} onPointerLeave={() => release("j")} onPointerCancel={() => release("j")}>PUGNO</button>
-          <button type="button" className="fighter-touch-kick" aria-label="Calcio alto" onPointerDown={() => press("k")} onPointerUp={() => release("k")} onPointerLeave={() => release("k")} onPointerCancel={() => release("k")}>CALCIO</button>
-          <button type="button" className="fighter-touch-low-kick" aria-label="Calcio basso" onPointerDown={() => press("l")} onPointerUp={() => release("l")} onPointerLeave={() => release("l")} onPointerCancel={() => release("l")}>BASSO</button>
+          <button type="button" className="fighter-touch-kick" aria-label="Calcio: tieni premuta la direzione all'indietro per il calcio basso" onPointerDown={() => press("k")} onPointerUp={() => release("k")} onPointerLeave={() => release("k")} onPointerCancel={() => release("k")}>CALCIO</button>
           <button type="button" className="fighter-touch-special" aria-label="Mossa speciale con mazza da baseball" onPointerDown={() => press("s")} onPointerUp={() => release("s")} onPointerLeave={() => release("s")} onPointerCancel={() => release("s")}>MAZZA</button>
         </div>
       </div>
