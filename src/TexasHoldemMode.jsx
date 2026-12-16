@@ -313,6 +313,10 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
             ) : (
               <>
                 <span className="poker-hand-counter">MANO #{currentGame.hand_number || 1}</span>
+                <span>Bui: <strong>{formatAura(currentGame.small_blind)} / {formatAura(currentGame.big_blind)} Aura</strong></span>
+                {currentGame.mode === "computer" && (
+                  <span className="poker-blind-progression">Bui in aumento ogni 4 mani</span>
+                )}
                 <span>Puntata del giro: <strong>{formatAura(currentGame.current_bet)} Aura</strong></span>
                 <span>Da pareggiare per te: <strong>{formatAura(callAmount)} Aura</strong></span>
                 <span>In gara: <strong>{currentGame.remaining_players ?? currentGame.player_count}</strong></span>
