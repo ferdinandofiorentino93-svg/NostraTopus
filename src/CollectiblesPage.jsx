@@ -566,6 +566,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     hasCards: catalogCards.some((card) => card.rarity_key === rarity.id)
   }));
   const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=90).length;
+  const bonusPacksRemaining = Number(packStatus?.bonus_packs_remaining ?? 0);
   const freePacksRemaining = Number(packStatus?.free_packs_remaining ?? 5);
   const freePackLimit = Number(packStatus?.free_pack_limit ?? 5);
   const lowAuraBonusActive = Boolean(packStatus?.low_balance_bonus_active);
@@ -574,7 +575,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const walletBalance = Number(packStatus?.wallet_balance ?? 0);
   const lowBalancePaidPackLimit = Number(packStatus?.low_balance_paid_pack_limit ?? 12);
   const lowBalancePaidPacksRemaining = Number(packStatus?.low_balance_paid_packs_remaining ?? lowBalancePaidPackLimit);
-  const cannotAffordPack = Boolean(packStatus && freePacksRemaining <= 0 && walletBalance < currentPackPrice);
+  const cannotAffordPack = Boolean(packStatus && bonusPacksRemaining <= 0 && freePacksRemaining <= 0 && walletBalance < currentPackPrice);
 
   return (
     <section className="dashboard-section collectible-page">
@@ -611,12 +612,19 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   ? "Preparo la bustina…"
                   : showOpening
                   ? "Sbusto in corso…"
-                  : freePacksRemaining > 0
-                    ? `Apri gratis · ${freePacksRemaining} rimaste`
-                    : cannotAffordPack
+                  : bonusPacksRemaining > 0
+                    ? `Apri bustina Extra · ${bonusPacksRemaining} rimaste`
+                    : freePacksRemaining > 0
+                      ? `Apri gratis · ${freePacksRemaining} rimaste`
+                      : cannotAffordPack
                       ? "Aura insufficiente"
                       : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
             </button>
+            {bonusPacksRemaining > 0 && (
+              <span className="collectible-demo-note collectible-bonus-pack-note">
+                BUSTINE EXTRA DISPONIBILI: {bonusPacksRemaining} · 5 CARTE PER BUSTA · SOLO CMP, PROFETICA O OMEGA · FORBIDDEN ESCLUSA
+              </span>
+            )}
             <span className="collectible-demo-note">
               {catalogCards.length} carte con immagine · catalogo numerato 1–90 + Forbidden #91 · Special fuori numerazione e non estraibili
             </span>
