@@ -707,8 +707,8 @@ export default function FighterPage({ onExit }) {
       loadFrameSet("runForwardFrames", "mary-run-forward-", ".webp", "low");
       loadFrameSet("runBackwardFrames", "mary-run-backward-", ".webp", "low");
       loadFrameSet("jumpFrames", "mary-jump-", ".webp", "low");
-      loadSprite("punchHighAtlas", "mary-punch-high-corrected-q88.webp", "low");
-      loadSprite("punchLowAtlas", "mary-punch-low-corrected-q88.webp", "low");
+      loadSprite("punchHighAtlas", "mary-punch-high-guard-match.webp", "low");
+      loadSprite("punchLowAtlas", "mary-punch-low-guard-match.webp", "low");
       loadRegisteredFighterAssets();
     };
 
