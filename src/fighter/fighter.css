@@ -277,19 +277,13 @@
     border-color: #e2bd78;
     color: #f1d08c;
   }
-  .fighter-mobile-controls .fighter-touch-kick,
-  .fighter-mobile-controls .fighter-touch-low-kick {
+  .fighter-mobile-controls .fighter-touch-kick {
     min-width: 70px;
     padding: 0 6px;
     background: #4a3035;
     color: #ffe6c5;
     font-size: 9px;
     letter-spacing: .04em;
-  }
-  .fighter-mobile-controls .fighter-touch-low-kick {
-    background: #30243a;
-    border-color: #e2bd78;
-    color: #f1d08c;
   }
 }
 
@@ -448,8 +442,7 @@
   .fighter-page-immersive .fighter-mobile-controls .fighter-touch-special {
     background: rgba(48,36,58,.94);
   }
-  .fighter-page-immersive .fighter-mobile-controls .fighter-touch-kick,
-  .fighter-page-immersive .fighter-mobile-controls .fighter-touch-low-kick {
+  .fighter-page-immersive .fighter-mobile-controls .fighter-touch-kick {
     min-width: 62px;
     width: 62px;
     padding: 0 3px;
