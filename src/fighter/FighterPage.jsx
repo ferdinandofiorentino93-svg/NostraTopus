@@ -10,6 +10,11 @@ const MARY_BAT_DURATION = 720;
 const MARY_BAT_COOLDOWN = 3000;
 const MARY_BAT_DAMAGE = 34;
 const MARY_BAT_ANGLES = [-2.3, -1.85, -1.25, -0.62, 0.02, 0.55];
+const FIGHTER_PUNCH_DURATION = 540;
+const FIGHTER_PUNCH_COOLDOWN = 420;
+const FIGHTER_PUNCH_FRAME_DELAY = 90;
+const FIGHTER_PUNCH_DAMAGE_HIGH = 12;
+const FIGHTER_PUNCH_DAMAGE_LOW = 10;
 const FIGHTER_GRAVITY = 0.55;
 const FIGHTER_JUMP_IMPULSE = -13.5;
 const FIGHTER_JUMP_CUT_SPEED = -7.5;
@@ -48,8 +53,8 @@ function createFighters(playerCharacterKey = "mary-holmes") {
   const opponentCharacter = getCharacter(getOpponentCharacterKey(playerCharacterKey));
   const playerCharacter = getCharacter(playerCharacterKey);
   return [
-    { id: "p1", characterKey: playerCharacter.key, x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: playerCharacter.name, health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0, landedAt: 0, jumpStartedAt: null },
-    { id: "p2", characterKey: opponentCharacter.key, x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: opponentCharacter.name, health: 100, knockbackUntil: 0, knockbackVelocity: 0, landedAt: 0, jumpStartedAt: null }
+    { id: "p1", characterKey: playerCharacter.key, x: 470, y: 0, vy: 0, vx: 0, facing: 1, color: "#a83b45", name: playerCharacter.name, health: 100, specialStartedAt: null, specialCooldownUntil: 0, specialHit: false, specialImpactAt: 0, punchStartedAt: null, punchType: null, punchHit: false, punchCooldownUntil: 0, punchImpactAt: 0, landedAt: 0, jumpStartedAt: null },
+    { id: "p2", characterKey: opponentCharacter.key, x: 810, y: 0, vy: 0, vx: 0, facing: -1, color: "#315e68", name: opponentCharacter.name, health: 100, knockbackUntil: 0, knockbackVelocity: 0, punchStartedAt: null, punchType: null, punchHit: false, punchCooldownUntil: 0, punchImpactAt: 0, landedAt: 0, jumpStartedAt: null }
   ];
 }
 
@@ -197,10 +202,14 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const bob = fighter.y < 0 ? 0 : (moving ? Math.sin(time * 0.018) * (movingBackward ? 1.7 : 2.5) : Math.sin(time * 0.004 + fighter.x) * 1.2);
   const specialElapsed = fighter.specialStartedAt !== null ? time - fighter.specialStartedAt : -1;
   const specialActive = specialElapsed >= 0 && specialElapsed < MARY_BAT_DURATION;
+  const punchElapsed = fighter.punchStartedAt !== null ? time - fighter.punchStartedAt : -1;
+  const punchActive = punchElapsed >= 0 && punchElapsed < FIGHTER_PUNCH_DURATION;
   const walkingAnimationKey = movingBackward ? "walk-backward" : "walk-forward";
   const preferredAnimationKey = specialActive
     ? "special"
-    : fighter.y < -1
+    : punchActive
+      ? (fighter.punchType === "low" ? "punch-low" : "punch-high")
+      : fighter.y < -1
       ? "jump"
       : moving
         ? fighter.isRunning
@@ -237,6 +246,13 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const runForwardFrames = isMary ? sprites.runForwardFrames : null;
   const runBackwardFrames = isMary ? sprites.runBackwardFrames : null;
   const jumpFrames = isMary ? sprites.jumpFrames : null;
+  const punchAtlas = isMary
+    ? (fighter.punchType === "low" ? sprites.punchLowAtlas : sprites.punchHighAtlas)
+    : null;
+  const useDedicatedPunch = Boolean(
+    isMary && punchActive && fighter.y >= -1 && !specialActive &&
+    punchAtlas?.complete && punchAtlas.naturalWidth === 480 && punchAtlas.naturalHeight === 414
+  );
   const jumpLandingAge = time - (fighter.landedAt ?? -1000);
   const useDedicatedJump = Boolean(
     isMary && !specialActive &&
@@ -311,6 +327,21 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
       frameIndex * frameWidth, 0, frameWidth, legacySpecialSprite.naturalHeight,
       -drawWidth / 2, -drawHeight, drawWidth, drawHeight
     );
+    ctx.restore();
+  } else if (useDedicatedPunch) {
+    // Six transparent 160x207 poses; their 172px visible height and row-188
+    // floor anchor match Mary's walk, run, and jump frame geometry.
+    const frameIndex = Math.min(5, Math.floor(punchElapsed / FIGHTER_PUNCH_FRAME_DELAY));
+    const sourceX = (frameIndex % 3) * 160;
+    const sourceY = Math.floor(frameIndex / 3) * 207;
+    const visibleGuardHeight = 300 * (1154 / 1426);
+    const drawHeight = visibleGuardHeight * (207 / 172);
+    const drawWidth = drawHeight * (160 / 207);
+    const drawTop = -drawHeight * (188 / 207);
+    ctx.save();
+    applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(punchAtlas, sourceX, sourceY, 160, 207, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (useDedicatedJump) {
     // Six dedicated jump poses. Every transparent frame is 160x207 and uses
@@ -511,7 +542,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage({ onExit }) {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [], jumpFrames: [] });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [], jumpFrames: [], punchHighAtlas: null, punchLowAtlas: null });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const movementStartedAtRef = useRef(new Map());
@@ -539,6 +570,7 @@ export default function FighterPage({ onExit }) {
     const now = performance.now();
     if (now < mary.specialCooldownUntil) return;
     if (mary.specialStartedAt !== null && now - mary.specialStartedAt < MARY_BAT_DURATION) return;
+    if (mary.punchStartedAt !== null && now - mary.punchStartedAt < FIGHTER_PUNCH_DURATION) return;
     mary.specialStartedAt = now;
     mary.specialHit = false;
     mary.specialImpactAt = 0;
@@ -547,6 +579,26 @@ export default function FighterPage({ onExit }) {
     setSpecialReady(false);
     if (specialCooldownTimerRef.current) window.clearTimeout(specialCooldownTimerRef.current);
     specialCooldownTimerRef.current = window.setTimeout(() => setSpecialReady(true), MARY_BAT_COOLDOWN);
+  }
+
+  function activatePunchAttack() {
+    if (paused) return;
+    const player = fightersRef.current[0];
+    const now = performance.now();
+    if (player.y < -1 || now < player.punchCooldownUntil) return;
+    if (player.punchStartedAt !== null && now - player.punchStartedAt < FIGHTER_PUNCH_DURATION) return;
+    if (player.specialStartedAt !== null && now - player.specialStartedAt < MARY_BAT_DURATION) return;
+
+    // "Avanti" is always the direction toward the current opponent, even
+    // after the fighters have crossed and Mary is facing left.
+    const forwardKey = player.facing >= 0 ? "d" : "a";
+    player.punchType = keysRef.current.has(forwardKey) ? "low" : "high";
+    player.punchStartedAt = now;
+    player.punchHit = false;
+    player.punchImpactAt = 0;
+    player.punchCooldownUntil = now + FIGHTER_PUNCH_COOLDOWN;
+    player.vx = 0;
+    player.isRunning = false;
   }
 
   useEffect(() => () => {
@@ -649,6 +701,8 @@ export default function FighterPage({ onExit }) {
       loadFrameSet("runForwardFrames", "mary-run-forward-", ".webp", "low");
       loadFrameSet("runBackwardFrames", "mary-run-backward-", ".webp", "low");
       loadFrameSet("jumpFrames", "mary-jump-", ".webp", "low");
+      loadSprite("punchHighAtlas", "mary-punch-high.png", "low");
+      loadSprite("punchLowAtlas", "mary-punch-low.png", "low");
       loadRegisteredFighterAssets();
     };
 
@@ -682,7 +736,7 @@ export default function FighterPage({ onExit }) {
         return;
       }
       const key = event.key.toLowerCase();
-      const controls = ["a", "d", "w", "s", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"];
+      const controls = ["a", "d", "w", "s", "j", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"];
       if (!controls.includes(key)) return;
       event.preventDefault();
       const isNewPress = !keysRef.current.has(key);
@@ -693,6 +747,7 @@ export default function FighterPage({ onExit }) {
         if (isP1Jump(key)) startJump(players[0]);
         if (isP2Jump(key)) startJump(players[1]);
         if (key === "s") activateSpecialAttack();
+        if (key === "j") activatePunchAttack();
       }
     };
     const onKeyUp = (event) => {
@@ -735,6 +790,11 @@ export default function FighterPage({ onExit }) {
 
       if (!paused) {
         fighters.forEach((fighter, index) => {
+          if (fighter.punchStartedAt !== null && time - fighter.punchStartedAt >= FIGHTER_PUNCH_DURATION) {
+            fighter.punchStartedAt = null;
+            fighter.punchType = null;
+            fighter.punchHit = false;
+          }
           if (fighter.knockbackUntil > time) {
             fighter.isRunning = false;
             fighter.vx = fighter.knockbackVelocity;
@@ -746,10 +806,11 @@ export default function FighterPage({ onExit }) {
             const right = index === 0 ? "d" : "arrowright";
             const axis = (keysRef.current.has(right) ? 1 : 0) - (keysRef.current.has(left) ? 1 : 0);
             const specialLocked = index === 0 && fighter.specialStartedAt !== null && time - fighter.specialStartedAt < MARY_BAT_DURATION;
+            const punchLocked = index === 0 && fighter.punchStartedAt !== null && time - fighter.punchStartedAt < FIGHTER_PUNCH_DURATION;
             const heldDirection = axis < 0 ? left : axis > 0 ? right : null;
             const heldSince = heldDirection ? movementStartedAtRef.current.get(heldDirection) : null;
             const heldDuration = heldSince == null ? 0 : time - heldSince;
-            fighter.isRunning = !specialLocked && axis !== 0 && heldDuration >= FIGHTER_RUN_HOLD_MS;
+            fighter.isRunning = !specialLocked && !punchLocked && axis !== 0 && heldDuration >= FIGHTER_RUN_HOLD_MS;
             if (heldDirection) {
               const oppositeDirection = heldDirection === left ? right : left;
               if (keysRef.current.has(oppositeDirection)) {
@@ -757,7 +818,7 @@ export default function FighterPage({ onExit }) {
               }
             }
             const movementSpeed = fighter.isRunning ? FIGHTER_RUN_SPEED : FIGHTER_WALK_SPEED;
-            fighter.vx = specialLocked ? 0 : axis * movementSpeed;
+            fighter.vx = specialLocked || punchLocked ? 0 : axis * movementSpeed;
             fighter.x = clamp(fighter.x + fighter.vx * dt, 85, WORLD_WIDTH - 85);
           }
           // Apply gravity only in the air. On the floor, keep vy at zero.
@@ -795,6 +856,33 @@ export default function FighterPage({ onExit }) {
           if (elapsed > 520) mary.specialHit = true;
           if (elapsed >= MARY_BAT_DURATION) mary.specialStartedAt = null;
         }
+
+        if (mary.punchStartedAt !== null) {
+          const punchElapsed = time - mary.punchStartedAt;
+          if (!mary.punchHit && punchElapsed >= 220 && punchElapsed <= 360) {
+            const lowPunch = mary.punchType === "low";
+            const distanceInFront = (vullo.x - mary.x) * mary.facing;
+            const verticalReach = lowPunch ? 36 : 90;
+            const horizontalReach = lowPunch ? 145 : 160;
+            const sameHeight = Math.abs(vullo.y - mary.y) <= verticalReach;
+            if (vullo.health > 0 && distanceInFront >= 18 && distanceInFront <= horizontalReach && sameHeight) {
+              const damage = lowPunch ? FIGHTER_PUNCH_DAMAGE_LOW : FIGHTER_PUNCH_DAMAGE_HIGH;
+              vullo.health = Math.max(0, vullo.health - damage);
+              vullo.knockbackVelocity = mary.facing * (lowPunch ? 6.5 : 8.5);
+              vullo.knockbackUntil = time + 190;
+              vullo.vy = lowPunch ? -2.6 : -4.1;
+              mary.punchHit = true;
+              mary.punchImpactAt = time;
+              setHealthBars({ p1: mary.health, p2: vullo.health });
+            }
+          }
+          if (punchElapsed > 365) mary.punchHit = true;
+          if (punchElapsed >= FIGHTER_PUNCH_DURATION) {
+            mary.punchStartedAt = null;
+            mary.punchType = null;
+            mary.punchHit = false;
+          }
+        }
       }
 
       fighters[0].facing = fighters[0].x <= fighters[1].x ? 1 : -1;
@@ -810,6 +898,11 @@ export default function FighterPage({ onExit }) {
       if (fighters[0].specialImpactAt > 0 && impactAge >= 0 && impactAge < 230) {
         drawImpactBurst(context, fighters[1].x - cameraRef.current, FLOOR_Y + fighters[1].y - 175, impactAge);
       }
+      const punchImpactAge = time - fighters[0].punchImpactAt;
+      if (fighters[0].punchImpactAt > 0 && punchImpactAge >= 0 && punchImpactAge < 185) {
+        const impactOffset = fighters[0].punchType === "low" ? 112 : 166;
+        drawImpactBurst(context, fighters[1].x - cameraRef.current, FLOOR_Y + fighters[1].y - impactOffset, punchImpactAge);
+      }
       frameRef.current = time;
       animationFrame = window.requestAnimationFrame(render);
     };
@@ -822,6 +915,10 @@ export default function FighterPage({ onExit }) {
     const normalized = key.toLowerCase();
     if (normalized === "s") {
       activateSpecialAttack();
+      return;
+    }
+    if (normalized === "j") {
+      activatePunchAttack();
       return;
     }
     const isNewPress = !keysRef.current.has(normalized);
@@ -995,10 +1092,10 @@ export default function FighterPage({ onExit }) {
         <div className="fighter-control-copy">
           <p className="fighter-eyebrow">COMANDI DI PROVA</p>
           <div className="fighter-control-columns">
-            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi / corri <kbd>W</kbd> Salta <kbd>S</kbd> Mazza</span></div>
+            <div><strong>PLAYER 1</strong><span><kbd>A</kbd><kbd>D</kbd> Muovi / corri <kbd>W</kbd> Salta <kbd>J</kbd> Pugno · avanti + J = basso <kbd>S</kbd> Mazza</span></div>
             <div><strong>PLAYER 2</strong><span><kbd>←</kbd><kbd>→</kbd> Muovi / corri <kbd>↑</kbd> Salta</span></div>
           </div>
-          <p className="fighter-note">Avvicinati all'avversario e premi S per il colpo speciale: infligge 34 danni, lo respinge e ha 3 secondi di recupero.</p>
+          <p className="fighter-note">J: pugno alto. Tieni premuta la direzione verso l'avversario e premi J per il pugno basso. S: mazza speciale (34 danni, 3 secondi di recupero).</p>
           <p className={`fighter-special-status ${specialReady ? "is-ready" : "is-cooling"}`}>{specialReady ? "MAZZA SPECIALE · PRONTA" : "MAZZA SPECIALE · IN RICARICA"}</p>
         </div>
         <div className="fighter-actions">
@@ -1015,6 +1112,7 @@ export default function FighterPage({ onExit }) {
         </div>
         <div className="fighter-mobile-action-buttons">
           <button type="button" className="fighter-touch-jump" aria-label="Salta" onPointerDown={() => press("w")} onPointerUp={() => release("w")} onPointerLeave={() => release("w")} onPointerCancel={() => release("w")}>SALTA</button>
+          <button type="button" className="fighter-touch-punch" aria-label="Pugno: tieni premuta Avanti per il pugno basso" onPointerDown={() => press("j")} onPointerUp={() => release("j")} onPointerLeave={() => release("j")} onPointerCancel={() => release("j")}>PUGNO</button>
           <button type="button" className="fighter-touch-special" aria-label="Mossa speciale con mazza da baseball" onPointerDown={() => press("s")} onPointerUp={() => release("s")} onPointerLeave={() => release("s")} onPointerCancel={() => release("s")}>MAZZA</button>
         </div>
       </div>
