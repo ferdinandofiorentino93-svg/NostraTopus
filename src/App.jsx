@@ -2638,8 +2638,8 @@ function App() {
               {userAbilities.filter((ability) => ability.status === "purchased" || (ability.status === "active" && (!ability.expires_at || new Date(ability.expires_at) > new Date()))).length === 0 && (
                 <div className="empty-state">
                   <span className="empty-icon">⚗</span>
-                  <strong>Il laboratorio è vuoto</strong>
-                  <p>Acquista uno strumento in Strumentopoli per poterlo attivare qui.</p>
+                  <strong>Nessuno strumento disponibile</strong>
+                  <p>Gli strumenti consumati o scaduti non vengono mostrati. Acquistane uno in Strumentopoli per attivarlo.</p>
                 </div>
               )}
             </div>
