@@ -530,3 +530,70 @@
     transform: none;
   }
 }
+
+
+/* Controller layout: reserved in the side gutters, not over the arena image. */
+@media (pointer: coarse), (hover: none), (max-width: 980px) {
+  .fighter-page-immersive .fighter-mobile-controls {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    justify-content: space-between;
+    align-items: center;
+  }
+  .fighter-page-immersive .fighter-touch-pad {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .fighter-page-immersive .fighter-mobile-action-buttons {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+  }
+  .fighter-page-immersive .fighter-touch-pad button {
+    width: 48px;
+    min-width: 48px;
+    height: 54px;
+    min-height: 54px;
+    padding: 0;
+  }
+  .fighter-page-immersive .fighter-direction-icon {
+    display: block;
+    width: 26px;
+    height: 26px;
+    overflow: visible;
+  }
+  .fighter-page-immersive .fighter-direction-icon path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .fighter-page-immersive .fighter-mobile-action-buttons button {
+    width: 76px;
+    min-width: 76px;
+    height: 54px;
+    min-height: 54px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .fighter-page-immersive .fighter-stage-frame {
+    width: min(calc(100% - 230px), calc((100dvh - 53px) * 16 / 9));
+    max-width: calc(100% - 230px);
+  }
+  .fighter-page-immersive .fighter-mobile-controls {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    top: calc(50% + 17px);
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .fighter-page-immersive .fighter-stage-frame {
+    width: min(100%, calc((100dvw - 18px) * 16 / 9));
+    max-width: 100%;
+  }
+}
