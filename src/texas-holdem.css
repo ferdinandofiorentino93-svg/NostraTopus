@@ -280,3 +280,22 @@
   .poker-hand-layer{align-items:flex-start;gap:7px}
   .poker-hand-layer>span,.poker-hand-layer>strong{font-size:.62rem}
 }
+
+.poker-quit-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:12px 0;padding:11px 13px;border:1px solid rgba(197,103,91,.38);
+  border-radius:8px;background:rgba(100,37,32,.16)
+}
+.poker-quit-banner>div{display:grid;gap:4px;min-width:0}
+.poker-quit-banner strong{color:#f0b2a8;font-size:.72rem}
+.poker-quit-banner p{margin:0;color:#c6a9a2;font-size:.66rem;line-height:1.45}
+.poker-quit-banner button{
+  flex:0 0 auto;border:1px solid rgba(210,119,105,.55);border-radius:6px;
+  padding:9px 11px;color:#ffe2dc;background:rgba(105,42,36,.38);
+  font-size:.66rem;font-weight:700;cursor:pointer
+}
+.poker-quit-banner button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:560px){
+  .poker-quit-banner{align-items:stretch;flex-direction:column}
+  .poker-quit-banner button{width:100%}
+}
