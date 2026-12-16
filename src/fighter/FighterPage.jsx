@@ -265,12 +265,13 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     isMary && punchActive && fighter.y >= -1 && !specialActive &&
     punchAtlas?.complete && punchAtlas.naturalWidth === 480 && punchAtlas.naturalHeight === 414
   );
-  const kickAtlas = isMary
-    ? (fighter.kickType === "low" ? sprites.kickLowAtlas : sprites.kickHighAtlas)
+  const kickFrames = isMary
+    ? (fighter.kickType === "low" ? sprites.kickLowFrames : sprites.kickHighFrames)
     : null;
   const useDedicatedKick = Boolean(
     isMary && kickActive && fighter.y >= -1 && !specialActive && !punchActive &&
-    kickAtlas?.complete && kickAtlas.naturalWidth === 480 && kickAtlas.naturalHeight === 414
+    kickFrames?.length === 6 &&
+    kickFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207)
   );
   const jumpLandingAge = time - (fighter.landedAt ?? -1000);
   const useDedicatedJump = Boolean(
@@ -364,18 +365,17 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.drawImage(punchAtlas, sourceX, sourceY, 160, 207, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (useDedicatedKick) {
-    // The kick atlases use the same transparent 160x207 cells, 172px visible
-    // silhouette height, and row-188 floor anchor as the approved punch frames.
+    // Each transparent 160x207 SVG contains one PNG pose. The six files share
+    // the 172px visible silhouette height and row-188 floor anchor of the punches.
     const frameIndex = Math.min(5, Math.floor(kickElapsed / FIGHTER_KICK_FRAME_DELAY));
-    const sourceX = (frameIndex % 3) * 160;
-    const sourceY = Math.floor(frameIndex / 3) * 207;
+    const frame = kickFrames[frameIndex];
     const drawHeight = punchGuardVisibleHeight * (207 / 172);
     const drawWidth = drawHeight * (160 / 207);
     const drawTop = -drawHeight * (188 / 207);
     ctx.save();
     applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(kickAtlas, sourceX, sourceY, 160, 207, -drawWidth / 2, drawTop, drawWidth, drawHeight);
+    ctx.drawImage(frame, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (useDedicatedJump) {
     // Six dedicated jump poses. Every transparent frame is 160x207 and uses
@@ -576,7 +576,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage({ onExit }) {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [], jumpFrames: [], punchHighAtlas: null, punchLowAtlas: null, kickHighAtlas: null, kickLowAtlas: null });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [], jumpFrames: [], punchHighAtlas: null, punchLowAtlas: null, kickHighFrames: [], kickLowFrames: [] });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const movementStartedAtRef = useRef(new Map());
@@ -757,8 +757,8 @@ export default function FighterPage({ onExit }) {
       loadFrameSet("jumpFrames", "mary-jump-", ".webp", "low");
       loadSprite("punchHighAtlas", "mary-punch-high-guard-match.webp", "low");
       loadSprite("punchLowAtlas", "mary-punch-low-guard-match.webp", "low");
-      loadSprite("kickHighAtlas", "mary-kick-high-guard-match.png", "low");
-      loadSprite("kickLowAtlas", "mary-kick-low-guard-match.png", "low");
+      loadFrameSet("kickHighFrames", "mary-kick-high-frame-", ".svg", "low");
+      loadFrameSet("kickLowFrames", "mary-kick-low-frame-", ".svg", "low");
       loadRegisteredFighterAssets();
     };
 
