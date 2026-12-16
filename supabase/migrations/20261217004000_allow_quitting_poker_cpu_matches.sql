@@ -6,7 +6,7 @@ SET search_path TO 'pg_catalog', 'public'
 AS $function$
 DECLARE
   v_game public.poker_games%rowtype;
-  v_player public.poker_game_players%rowtype;
+  v_player record;
   v_refund integer := 0;
 BEGIN
   IF auth.uid() IS NULL THEN
