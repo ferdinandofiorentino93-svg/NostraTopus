@@ -567,6 +567,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }));
   const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=90).length;
   const bonusPacksRemaining = Number(packStatus?.bonus_packs_remaining ?? 0);
+  const soffocottoPacksRemaining = Number(packStatus?.soffocotto_packs_remaining ?? 0);
+  const cmpPlusPacksRemaining = Number(packStatus?.cmp_plus_packs_remaining ?? 0);
   const freePacksRemaining = Number(packStatus?.free_packs_remaining ?? 5);
   const freePackLimit = Number(packStatus?.free_pack_limit ?? 5);
   const lowAuraBonusActive = Boolean(packStatus?.low_balance_bonus_active);
@@ -613,16 +615,23 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   : showOpening
                   ? "Sbusto in corso…"
                   : bonusPacksRemaining > 0
-                    ? `Apri bustina Extra · ${bonusPacksRemaining} rimaste`
+                    ? soffocottoPacksRemaining > 0
+                      ? `Apri Soffocotto · ${soffocottoPacksRemaining} rimasti`
+                      : `Apri bustina Extra · ${bonusPacksRemaining} rimaste`
                     : freePacksRemaining > 0
                       ? `Apri gratis · ${freePacksRemaining} rimaste`
                       : cannotAffordPack
                       ? "Aura insufficiente"
                       : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
             </button>
-            {bonusPacksRemaining > 0 && (
+            {soffocottoPacksRemaining > 0 && (
               <span className="collectible-demo-note collectible-bonus-pack-note">
-                BUSTINE EXTRA DISPONIBILI: {bonusPacksRemaining} · 5 CARTE PER BUSTA · SOLO CMP, PROFETICA O OMEGA · FORBIDDEN ESCLUSA
+                SOFFOCOTTO DISPONIBILI: {soffocottoPacksRemaining} · 5 CARTE PER BUSTA · SOLO CMP E PROFETICA · NIENTE OMEGA O FORBIDDEN
+              </span>
+            )}
+            {cmpPlusPacksRemaining > 0 && (
+              <span className="collectible-demo-note collectible-bonus-pack-note">
+                ALTRE BUSTINE EXTRA: {cmpPlusPacksRemaining} · 5 CARTE PER BUSTA · CMP, PROFETICA O OMEGA · FORBIDDEN ESCLUSA
               </span>
             )}
             <span className="collectible-demo-note">
@@ -1014,7 +1023,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   {adminForcedPreview
                     ? "Anteprima amministratore: nessuna carta è stata assegnata all’album personale."
                     : packCollectionUnlocked
-                      ? `Le cinque carte estratte sono state assegnate al tuo album personale.${packReceipt?.is_free ? " Questa bustina era gratuita." : ` ${packReceipt?.pack_cost ?? 0} Aura sono confluite nel montepremi del Bingo.`}`
+                      ? packReceipt?.bonus_pack_type === "soffocotto"
+                        ? `Hai aperto il Soffocotto ricevuto da ${packReceipt?.bonus_pack_sender || "un altro giocatore"}: le cinque carte CMP o Profetiche sono state aggiunte al tuo album personale.`
+                        : `Le cinque carte estratte sono state assegnate al tuo album personale.${packReceipt?.is_free ? " Questa bustina era gratuita." : packReceipt?.is_bonus_pack ? " Questa era una bustina Extra." : ` ${packReceipt?.pack_cost ?? 0} Aura sono confluite nel montepremi del Bingo.`}`
                       : "Nessuna carta è stata assegnata all’album personale."}
                 </p>
                 <div className="collectible-fullscreen-summary-actions">
