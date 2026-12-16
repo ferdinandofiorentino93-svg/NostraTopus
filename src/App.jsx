@@ -120,6 +120,39 @@ function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [tab, setTab] = useState("home");
+  const openFighter = useCallback(() => {
+    setTab("fighter");
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        const request = document.documentElement.requestFullscreen({ navigationUI: "hide" });
+        Promise.resolve(request)
+          .then(() => {
+            const orientation = window.screen?.orientation;
+            if (orientation && typeof orientation.lock === "function") {
+              return orientation.lock("landscape");
+            }
+            return undefined;
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // The fixed immersive page remains usable when fullscreen or orientation lock is unavailable.
+    }
+  }, []);
+
+  const closeFighter = useCallback(() => {
+    setTab("home");
+    try {
+      window.screen?.orientation?.unlock?.();
+    } catch {
+      // Orientation lock is optional and browser-dependent.
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      const exit = document.exitFullscreen();
+      if (exit && typeof exit.catch === "function") exit.catch(() => {});
+    }
+  }, []);
+
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
   const [archiveEntries, setArchiveEntries] = useState([]);
@@ -1438,39 +1471,6 @@ function App() {
   const adminPendingAnswerCount = adminPendingPredictions.reduce(
     (total, question) => total + question.pendingAnswers.length, 0
   );
-
-  const openFighter = useCallback(() => {
-    setTab("fighter");
-    try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        const request = document.documentElement.requestFullscreen({ navigationUI: "hide" });
-        Promise.resolve(request)
-          .then(() => {
-            const orientation = window.screen?.orientation;
-            if (orientation && typeof orientation.lock === "function") {
-              return orientation.lock("landscape");
-            }
-            return undefined;
-          })
-          .catch(() => {});
-      }
-    } catch {
-      // The fixed immersive page remains usable when fullscreen or orientation lock is unavailable.
-    }
-  }, []);
-
-  const closeFighter = useCallback(() => {
-    setTab("home");
-    try {
-      window.screen?.orientation?.unlock?.();
-    } catch {
-      // Orientation lock is optional and browser-dependent.
-    }
-    if (document.fullscreenElement && document.exitFullscreen) {
-      const exit = document.exitFullscreen();
-      if (exit && typeof exit.catch === "function") exit.catch(() => {});
-    }
-  }, []);
 
   function renderLeaderboard() {
     return (
