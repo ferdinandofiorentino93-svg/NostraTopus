@@ -1358,6 +1358,11 @@ function App() {
     );
   }
 
+  // Standalone public preview for the arcade mode (no account access or profile data).
+  if (window.location.pathname.replace(/\\/+$/, "").endsWith("/fighter-preview")) {
+    return <FighterPage onExit={() => { window.location.href = import.meta.env.BASE_URL; }} />;
+  }
+
   if (!session) {
     return (
       <main className="auth-page">
