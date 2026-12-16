@@ -216,6 +216,12 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
 
   async function cancelGame() {
     if (!currentGame?.id) return;
+    if (currentGame.mode === "computer" && currentGame.status === "active") {
+      const confirmed = window.confirm(
+        `Vuoi concludere la sfida? Ti verrà restituito l'intero buy-in di ${formatAura(currentGame.stake)} Aura.`
+      );
+      if (!confirmed) return;
+    }
     const game = await performAction("cancel_poker_game", { p_game_id: currentGame.id });
     if (game?.id) {
       setGameSnapshot(game);
@@ -323,6 +329,17 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
               </>
             )}
           </div>
+          {currentGame.status === "active" && currentGame.mode === "computer" && isCreator && (
+            <div className="poker-quit-banner">
+              <div>
+                <strong>Vuoi interrompere la sfida?</strong>
+                <p>Puoi chiudere il tavolo in qualsiasi momento e recuperare per intero il buy-in originale: {formatAura(currentGame.stake)} Aura.</p>
+              </div>
+              <button type="button" disabled={busy} onClick={cancelGame}>
+                {busy ? "Chiusura…" : "Concludi tavolo e recupera il buy-in"}
+              </button>
+            </div>
+          )}
           {currentGame.status === "active" && (
             <div className="poker-round-track" aria-label="Fasi della mano">
               {[
