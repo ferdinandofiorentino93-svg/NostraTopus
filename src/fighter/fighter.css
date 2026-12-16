@@ -462,3 +462,71 @@
     transform: none;
   }
 }
+
+
+/* Mobile control overlay also covers landscape phones above the old 760px breakpoint. */
+@media (pointer: coarse), (hover: none), (max-width: 980px) {
+  .fighter-page-immersive .fighter-mobile-controls {
+    position: absolute;
+    z-index: 20;
+    top: 50%;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  .fighter-page-immersive .fighter-touch-pad,
+  .fighter-page-immersive .fighter-mobile-action-buttons {
+    display: flex;
+    gap: 7px;
+    pointer-events: auto;
+  }
+  .fighter-page-immersive .fighter-mobile-controls button {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: 46px;
+    width: 46px;
+    min-height: 52px;
+    height: 52px;
+    padding: 0;
+    border: 1px solid rgba(243,208,147,.82);
+    border-radius: 10px;
+    background: rgba(34,26,41,.93);
+    color: #fff0d6;
+    font-size: 22px;
+    font-weight: 900;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 3px 14px rgba(0,0,0,.45);
+  }
+  .fighter-page-immersive .fighter-mobile-controls .fighter-touch-jump,
+  .fighter-page-immersive .fighter-mobile-controls .fighter-touch-special {
+    min-width: 70px;
+    width: 70px;
+    font-size: 9px;
+    letter-spacing: .06em;
+  }
+  .fighter-page-immersive .fighter-mobile-controls .fighter-touch-jump {
+    background: rgba(217,182,117,.96);
+    color: #211a20;
+  }
+  .fighter-page-immersive .fighter-mobile-controls .fighter-touch-special {
+    background: rgba(48,36,58,.97);
+    color: #f1d08c;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .fighter-page-immersive .fighter-mobile-controls {
+    top: auto;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: none;
+  }
+}

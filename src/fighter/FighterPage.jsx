@@ -524,6 +524,8 @@ export default function FighterPage({ onExit }) {
 
   useEffect(() => {
     const image = new Image();
+    image.decoding = "async";
+    if ("fetchPriority" in image) image.fetchPriority = "high";
     image.src = import.meta.env.BASE_URL + "fighter/apartment.webp";
     image.onload = () => { backgroundRef.current = image; };
     image.onerror = () => { backgroundRef.current = null; };
@@ -533,9 +535,14 @@ export default function FighterPage({ onExit }) {
   useEffect(() => {
     let cancelled = false;
     const loadedImages = [];
-    const loadSprite = (key, fileName) => {
+    let idleHandle = null;
+    let idleTimeoutHandle = null;
+
+    const loadSprite = (key, fileName, priority = "auto") => {
       const image = new Image();
       loadedImages.push(image);
+      image.decoding = "async";
+      if ("fetchPriority" in image) image.fetchPriority = priority;
       image.onload = () => {
         if (!cancelled) fighterSpritesRef.current[key] = image;
       };
@@ -546,88 +553,33 @@ export default function FighterPage({ onExit }) {
       return image;
     };
 
-    // Keep current legacy sprites as fallbacks until a matching asset is uploaded.
-    loadSprite("mary", "mary-holmes-sprites-v3.webp");
-    loadSprite("vullo", "vullo-fem-boy.png");
-    // Retain the old strip only as a temporary fallback during loading.
-    loadSprite("bat", "mary-baseball-special-6f.webp");
+    const loadFrameSet = (key, filePrefix, extension, priority = "auto") => {
+      fighterSpritesRef.current[key] = Array(6).fill(null);
+      for (let index = 0; index < 6; index += 1) {
+        const image = new Image();
+        loadedImages.push(image);
+        image.decoding = "async";
+        if ("fetchPriority" in image) image.fetchPriority = priority;
+        image.onload = () => {
+          if (!cancelled) fighterSpritesRef.current[key][index] = image;
+        };
+        image.onerror = () => {
+          if (!cancelled) fighterSpritesRef.current[key][index] = null;
+        };
+        const frameNumber = String(index + 1).padStart(2, "0");
+        image.src = import.meta.env.BASE_URL + "fighter/" + filePrefix + frameNumber + extension;
+      }
+    };
 
-    fighterSpritesRef.current.batFrames = Array(6).fill(null);
-    for (let index = 0; index < 6; index += 1) {
-      const image = new Image();
-      loadedImages.push(image);
-      image.onload = () => {
-        if (!cancelled) {
-          fighterSpritesRef.current.batFrames[index] = image;
-        }
-      };
-      image.onerror = () => {
-        if (!cancelled) fighterSpritesRef.current.batFrames[index] = null;
-      };
-      const frameNumber = String(index + 1).padStart(2, "0");
-      image.src = import.meta.env.BASE_URL + `fighter/mary-baseball-special-${frameNumber}.png`;
-    }
-
-    fighterSpritesRef.current.walkForwardFrames = Array(6).fill(null);
-    for (let index = 0; index < 6; index += 1) {
-      const image = new Image();
-      loadedImages.push(image);
-      image.onload = () => {
-        if (!cancelled) {
-          fighterSpritesRef.current.walkForwardFrames[index] = image;
-        }
-      };
-      image.onerror = () => {
-        if (!cancelled) fighterSpritesRef.current.walkForwardFrames[index] = null;
-      };
-      const frameNumber = String(index + 1).padStart(2, "0");
-      image.src = import.meta.env.BASE_URL + `fighter/mary-walk-forward-${frameNumber}.webp`;
-    }
-
-    fighterSpritesRef.current.runForwardFrames = Array(6).fill(null);
-    for (let index = 0; index < 6; index += 1) {
-      const image = new Image();
-      loadedImages.push(image);
-      image.onload = () => {
-        if (!cancelled) fighterSpritesRef.current.runForwardFrames[index] = image;
-      };
-      image.onerror = () => {
-        if (!cancelled) fighterSpritesRef.current.runForwardFrames[index] = null;
-      };
-      const frameNumber = String(index + 1).padStart(2, "0");
-      image.src = import.meta.env.BASE_URL + `fighter/mary-run-forward-${frameNumber}.webp`;
-    }
-
-    fighterSpritesRef.current.runBackwardFrames = Array(6).fill(null);
-    for (let index = 0; index < 6; index += 1) {
-      const image = new Image();
-      loadedImages.push(image);
-      image.onload = () => {
-        if (!cancelled) fighterSpritesRef.current.runBackwardFrames[index] = image;
-      };
-      image.onerror = () => {
-        if (!cancelled) fighterSpritesRef.current.runBackwardFrames[index] = null;
-      };
-      const frameNumber = String(index + 1).padStart(2, "0");
-      image.src = import.meta.env.BASE_URL + `fighter/mary-run-backward-${frameNumber}.webp`;
-    }
-
-    fighterSpritesRef.current.jumpFrames = Array(6).fill(null);
-    for (let index = 0; index < 6; index += 1) {
-      const image = new Image();
-      loadedImages.push(image);
-      image.onload = () => {
-        if (!cancelled) fighterSpritesRef.current.jumpFrames[index] = image;
-      };
-      image.onerror = () => {
-        if (!cancelled) fighterSpritesRef.current.jumpFrames[index] = null;
-      };
-      const frameNumber = String(index + 1).padStart(2, "0");
-      image.src = import.meta.env.BASE_URL + `fighter/mary-jump-${frameNumber}.webp`;
-    }
+    // Load only the resources needed to show the arena and start moving first.
+    // Remaining poses are fetched at idle priority after the first paint.
+    loadSprite("mary", "mary-holmes-sprites-v3.webp", "high");
+    loadSprite("vullo", "vullo-fem-boy.png", "high");
+    loadFrameSet("walkForwardFrames", "mary-walk-forward-", ".webp", "high");
+    loadFrameSet("batFrames", "mary-baseball-special-", ".png", "high");
 
     async function loadRegisteredFighterAssets() {
-      if (!supabase) return;
+      if (!supabase || cancelled) return;
       const { data, error } = await supabase
         .from("fighter_sprite_assets")
         .select("character_key,animation_key,storage_path,layout,columns,rows,frame_count,frame_width,frame_height,frame_bounds");
@@ -636,6 +588,8 @@ export default function FighterPage({ onExit }) {
       (data || []).forEach((asset) => {
         const image = new Image();
         loadedImages.push(image);
+        image.decoding = "async";
+        if ("fetchPriority" in image) image.fetchPriority = "low";
         image.onload = () => {
           if (cancelled) return;
           const byCharacter = fighterSpritesRef.current.assets[asset.character_key] || {};
@@ -654,13 +608,31 @@ export default function FighterPage({ onExit }) {
           }
         };
         const publicUrl = supabase.storage.from(FIGHTER_SPRITE_BUCKET).getPublicUrl(asset.storage_path).data.publicUrl;
-        image.src = publicUrl ? publicUrl + `?v=${Date.now()}` : "";
+        image.src = publicUrl || "";
       });
     }
 
-    loadRegisteredFighterAssets();
+    const loadDeferredAssets = () => {
+      if (cancelled) return;
+      loadSprite("bat", "mary-baseball-special-6f.webp", "low");
+      loadFrameSet("runForwardFrames", "mary-run-forward-", ".webp", "low");
+      loadFrameSet("runBackwardFrames", "mary-run-backward-", ".webp", "low");
+      loadFrameSet("jumpFrames", "mary-jump-", ".webp", "low");
+      loadRegisteredFighterAssets();
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+      idleHandle = window.requestIdleCallback(loadDeferredAssets, { timeout: 1400 });
+    } else {
+      idleTimeoutHandle = window.setTimeout(loadDeferredAssets, 420);
+    }
+
     return () => {
       cancelled = true;
+      if (idleHandle !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (idleTimeoutHandle !== null) window.clearTimeout(idleTimeoutHandle);
       loadedImages.forEach((image) => {
         image.onload = null;
         image.onerror = null;
