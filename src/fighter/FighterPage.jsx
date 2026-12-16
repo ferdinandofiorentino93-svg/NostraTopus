@@ -217,6 +217,11 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
           : walkingAnimationKey
         : "guard";
   const characterAssets = sprites.assets?.[characterKey] || {};
+  const punchGuardMeta = characterAssets.guard?.meta;
+  const punchGuardBounds = punchGuardMeta?.frame_bounds?.[0];
+  const punchGuardVisibleHeight = punchGuardBounds?.height && punchGuardMeta?.frame_height
+    ? 300 * (punchGuardBounds.height / punchGuardMeta.frame_height)
+    : 300 * (1154 / 1426);
   const fallbackAnimationKey = preferredAnimationKey === "run"
     ? "walk-forward"
     : preferredAnimationKey === "run-backward"
@@ -334,8 +339,9 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     const frameIndex = Math.min(5, Math.floor(punchElapsed / FIGHTER_PUNCH_FRAME_DELAY));
     const sourceX = (frameIndex % 3) * 160;
     const sourceY = Math.floor(frameIndex / 3) * 207;
-    const visibleGuardHeight = 300 * (1154 / 1426);
-    const drawHeight = visibleGuardHeight * (207 / 172);
+    // Use the exact same visible-height reference as Mary's guard pose.
+    // The full 160x207 cell keeps the approved 172px silhouette and row-188 baseline.
+    const drawHeight = punchGuardVisibleHeight * (207 / 172);
     const drawWidth = drawHeight * (160 / 207);
     const drawTop = -drawHeight * (188 / 207);
     ctx.save();
@@ -701,8 +707,8 @@ export default function FighterPage({ onExit }) {
       loadFrameSet("runForwardFrames", "mary-run-forward-", ".webp", "low");
       loadFrameSet("runBackwardFrames", "mary-run-backward-", ".webp", "low");
       loadFrameSet("jumpFrames", "mary-jump-", ".webp", "low");
-      loadSprite("punchHighAtlas", "mary-punch-high.png", "low");
-      loadSprite("punchLowAtlas", "mary-punch-low.png", "low");
+      loadSprite("punchHighAtlas", "mary-punch-high-corrected-q88.webp", "low");
+      loadSprite("punchLowAtlas", "mary-punch-low-corrected-q88.webp", "low");
       loadRegisteredFighterAssets();
     };
 
