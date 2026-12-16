@@ -495,3 +495,29 @@
 .personal-catalog-burn-group.rarity-cmp{border-color:rgba(108,158,203,.42)}
 .personal-catalog-burn-group.rarity-profetica{border-color:rgba(205,164,103,.48)}
 @media(max-width:620px){.personal-catalog-burn-groups{gap:9px}.personal-catalog-burn-group{padding:9px}.personal-catalog-burn-group-heading h4{font-size:.92rem}}
+
+
+/* Rarity filters in the personal card catalogue */
+.personal-catalog-rarity-filters {
+  flex-wrap: wrap;
+  row-gap: 7px;
+  padding-top: 1px;
+}
+.personal-catalog-rarity-filters button.active {
+  border-color: rgba(222, 190, 137, .62);
+}
+.personal-catalog-empty-filter {
+  margin: 0;
+  padding: 22px 14px;
+  border: 1px dashed rgba(205, 174, 122, .24);
+  border-radius: 10px;
+  color: #b6a9bc;
+  font-size: .72rem;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .personal-catalog-rarity-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}
