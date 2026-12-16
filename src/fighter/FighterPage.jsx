@@ -481,7 +481,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   ctx.fillText(fighter.name, screenX, FLOOR_Y + 31, 150);
   ctx.restore();
 }
-export default function FighterPage() {
+export default function FighterPage({ onExit }) {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
   const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [], jumpFrames: [] });
@@ -672,6 +672,11 @@ export default function FighterPage() {
     const isP1Jump = (key) => key === "w" || key === " ";
     const isP2Jump = (key) => key === "arrowup";
     const onKeyDown = (event) => {
+      if (event.key === "Escape" && onExit) {
+        event.preventDefault();
+        onExit();
+        return;
+      }
       const key = event.key.toLowerCase();
       const controls = ["a", "d", "w", "s", " ", "arrowleft", "arrowright", "arrowup", "arrowdown"];
       if (!controls.includes(key)) return;
@@ -708,7 +713,7 @@ export default function FighterPage() {
       window.removeEventListener("blur", onBlur);
       keysRef.current.clear();
     };
-  }, [paused]);
+  }, [paused, onExit]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -847,14 +852,24 @@ export default function FighterPage() {
   }
 
   return (
-    <main className="fighter-page">
+    <main className={onExit ? "fighter-page fighter-page-immersive" : "fighter-page"}>
       <header className="fighter-intro">
-        <div>
-          <p className="fighter-eyebrow">NUOVA MODALITÀ · PROTOTIPO</p>
-          <h1>NostraTopus <span>Fighter</span></h1>
-          <p className="fighter-subtitle">Arena 01 — L'appartamento del disordine</p>
+        <div className="fighter-title-group">
+          <div className="fighter-title-copy">
+            <p className="fighter-eyebrow">NUOVA MODALITÀ · ARCADE</p>
+            <h1>NostraTopus <span>Fighter</span></h1>
+            <p className="fighter-subtitle">Arena 01 — L'appartamento del disordine</p>
+          </div>
         </div>
-        <div className="fighter-version">BUILD 0.1 <span>ARENA TEST</span></div>
+        {onExit ? (
+          <div className="fighter-immersive-actions">
+            <button type="button" className="fighter-top-action" onClick={resetArena} aria-label="Ripristina arena">↺</button>
+            <button type="button" className="fighter-top-action" onClick={() => setPaused((value) => !value)} aria-label={paused ? "Riprendi" : "Pausa"}>{paused ? "▶" : "Ⅱ"}</button>
+            <button type="button" className="fighter-exit-button" onClick={onExit}>← CIRCOLO</button>
+          </div>
+        ) : (
+          <div className="fighter-version">BUILD 0.1 <span>ARENA TEST</span></div>
+        )}
       </header>
 
       <section className="fighter-stage-frame" aria-label="Arena di combattimento">
@@ -905,6 +920,7 @@ export default function FighterPage() {
         </div>
       </section>
 
+      {onExit && <div className="fighter-orientation-hint">RUOTA IL TELEFONO IN ORIZZONTALE PER GIOCARE</div>}
       <div className="fighter-mobile-controls" aria-label="Comandi touch Player 1">
         <div className="fighter-touch-pad">
           <button type="button" aria-label="Muovi a sinistra" onPointerDown={() => press("a")} onPointerUp={() => release("a")} onPointerLeave={() => release("a")} onPointerCancel={() => release("a")}>←</button>

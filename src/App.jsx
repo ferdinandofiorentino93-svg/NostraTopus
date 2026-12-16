@@ -1439,6 +1439,39 @@ function App() {
     (total, question) => total + question.pendingAnswers.length, 0
   );
 
+  const openFighter = useCallback(() => {
+    setTab("fighter");
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        const request = document.documentElement.requestFullscreen({ navigationUI: "hide" });
+        Promise.resolve(request)
+          .then(() => {
+            const orientation = window.screen?.orientation;
+            if (orientation && typeof orientation.lock === "function") {
+              return orientation.lock("landscape");
+            }
+            return undefined;
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // The fixed immersive page remains usable when fullscreen or orientation lock is unavailable.
+    }
+  }, []);
+
+  const closeFighter = useCallback(() => {
+    setTab("home");
+    try {
+      window.screen?.orientation?.unlock?.();
+    } catch {
+      // Orientation lock is optional and browser-dependent.
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      const exit = document.exitFullscreen();
+      if (exit && typeof exit.catch === "function") exit.catch(() => {});
+    }
+  }, []);
+
   function renderLeaderboard() {
     return (
       <div className="leaderboard-table-wrap">
@@ -1475,6 +1508,10 @@ function App() {
         )}
       </div>
     );
+  }
+
+  if (tab === "fighter") {
+    return <FighterPage onExit={closeFighter} />;
   }
 
   return (
@@ -1622,7 +1659,7 @@ function App() {
           <button type="button" className={tab === "challenges" ? "selected" : ""} aria-current={tab === "challenges" ? "page" : undefined} onClick={() => setTab("challenges")}>
             <span className="nav-icon" aria-hidden="true">⚔</span><span className="nav-copy"><strong>Sfida</strong><small>Giochi e duelli</small></span>
           </button>
-          <button type="button" className={tab === "fighter" ? "selected" : ""} aria-current={tab === "fighter" ? "page" : undefined} onClick={() => setTab("fighter")}>
+          <button type="button" className={tab === "fighter" ? "selected" : ""} aria-current={tab === "fighter" ? "page" : undefined} onClick={openFighter}>
             <span className="nav-icon" aria-hidden="true">🥊</span><span className="nav-copy"><strong>Picchiaduro</strong><small>NostraTopus Fighter</small></span>
           </button>
           <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={(event) => {
@@ -1755,7 +1792,7 @@ function App() {
                   <button type="button" className="home-hub-card" onClick={() => setTab("challenges")}>
                     <span className="home-hub-icon">⚔</span><span className="home-hub-copy"><strong>La Sfida</strong><small>Giochi e duelli</small></span><span className="home-hub-arrow">↗</span>
                   </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("fighter")}>
+                  <button type="button" className="home-hub-card" onClick={openFighter}>
                     <span className="home-hub-icon">🥊</span><span className="home-hub-copy"><strong>NostraTopus Fighter</strong><small>Il picchiaduro dei Topoloni</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                   <button type="button" className="home-hub-card" onClick={() => setTab("wheel")}>
