@@ -18,6 +18,7 @@ const FIGHTER_PUNCH_DAMAGE_LOW = 10;
 const FIGHTER_KICK_DURATION = 600;
 const FIGHTER_KICK_COOLDOWN = 660;
 const FIGHTER_KICK_FRAME_DELAY = 100;
+// K is the only kick input; holding backward relative to the opponent selects the low kick.
 const FIGHTER_GRAVITY = 0.55;
 const FIGHTER_JUMP_IMPULSE = -13.5;
 const FIGHTER_JUMP_CUT_SPEED = -7.5;
