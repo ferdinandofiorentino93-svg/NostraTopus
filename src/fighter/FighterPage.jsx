@@ -209,6 +209,14 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const walkForwardFrames = isMary ? sprites.walkForwardFrames : null;
   const runForwardFrames = isMary ? sprites.runForwardFrames : null;
   const runBackwardFrames = isMary ? sprites.runBackwardFrames : null;
+  const jumpFrames = isMary ? sprites.jumpFrames : null;
+  const jumpLandingAge = time - (fighter.landedAt ?? -1000);
+  const useDedicatedJump = Boolean(
+    isMary && !specialActive &&
+    jumpFrames?.length === 6 &&
+    jumpFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207) &&
+    (fighter.y < -1 || (jumpLandingAge >= 0 && jumpLandingAge < 165))
+  );
   const useDedicatedBackwardRun = Boolean(
     isMary && fighter.isRunning && moving && movingBackward && fighter.y >= -1 && !specialActive &&
     runBackwardFrames?.length === 6 &&
@@ -276,6 +284,34 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
       frameIndex * frameWidth, 0, frameWidth, legacySpecialSprite.naturalHeight,
       -drawWidth / 2, -drawHeight, drawWidth, drawHeight
     );
+    ctx.restore();
+  } else if (useDedicatedJump) {
+    // Six dedicated jump poses. Every transparent frame is 160x207 and uses
+    // the same visible height and floor anchor as Mary's approved walk frames.
+    const jumpElapsed = time - (fighter.jumpStartedAt ?? time);
+    let frameIndex = 0;
+    if (fighter.y >= -1) {
+      frameIndex = 5;
+    } else if (jumpElapsed < 65) {
+      frameIndex = 0;
+    } else if (fighter.vy < -9) {
+      frameIndex = 1;
+    } else if (fighter.vy < -3) {
+      frameIndex = 2;
+    } else if (fighter.vy < 2.5) {
+      frameIndex = 3;
+    } else {
+      frameIndex = 4;
+    }
+    const frame = jumpFrames[frameIndex];
+    const visibleGuardHeight = 300 * (1154 / 1426);
+    const drawHeight = visibleGuardHeight * (207 / 172);
+    const drawWidth = drawHeight * (160 / 207);
+    const drawTop = -drawHeight * (188 / 207);
+    ctx.save();
+    applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(frame, -drawWidth / 2, drawTop, drawWidth, drawHeight);
     ctx.restore();
   } else if (useDedicatedBackwardRun) {
     // Dedicated backpedal cycle: the 160x207 RGBA frames share the same visible
@@ -448,7 +484,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
 export default function FighterPage() {
   const canvasRef = useRef(null);
   const backgroundRef = useRef(null);
-  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [] });
+  const fighterSpritesRef = useRef({ mary: null, vullo: null, bat: null, batFrames: [], assets: {}, walkForwardFrames: [], runForwardFrames: [], runBackwardFrames: [], jumpFrames: [] });
   const fightersRef = useRef(createFighters());
   const keysRef = useRef(new Set());
   const movementStartedAtRef = useRef(new Map());
@@ -576,6 +612,19 @@ export default function FighterPage() {
       image.src = import.meta.env.BASE_URL + `fighter/mary-run-backward-${frameNumber}.webp`;
     }
 
+    fighterSpritesRef.current.jumpFrames = Array(6).fill(null);
+    for (let index = 0; index < 6; index += 1) {
+      const image = new Image();
+      loadedImages.push(image);
+      image.onload = () => {
+        if (!cancelled) fighterSpritesRef.current.jumpFrames[index] = image;
+      };
+      image.onerror = () => {
+        if (!cancelled) fighterSpritesRef.current.jumpFrames[index] = null;
+      };
+      const frameNumber = String(index + 1).padStart(2, "0");
+      image.src = import.meta.env.BASE_URL + `fighter/mary-jump-${frameNumber}.webp`;
+    }
 
     async function loadRegisteredFighterAssets() {
       if (!supabase) return;
