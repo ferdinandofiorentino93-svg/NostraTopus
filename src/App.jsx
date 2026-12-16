@@ -2526,13 +2526,13 @@ function App() {
               <div>
                 <p className="section-kicker">OFFICINA DEL DESTINO</p>
                 <h2>Laboratorio dei Topoloni</h2>
-                <p className="section-hint">Qui puoi attivare gli strumenti acquistati e controllare quelli già in funzione.</p>
+                <p className="section-hint">Qui trovi solo gli strumenti ancora attivabili o già in funzione. Quelli consumati o scaduti scompaiono dal Laboratorio.</p>
               </div>
               <span className="section-symbol answered-symbol">⚗</span>
             </div>
 
             <div className="ability-lab-list">
-              {userAbilities.map((ability) => {
+              {userAbilities.filter((ability) => ability.status === "purchased" || (ability.status === "active" && (!ability.expires_at || new Date(ability.expires_at) > new Date()))).map((ability) => {
                 const item = abilityCatalog.find((catalogItem) => catalogItem.code === ability.ability_code);
                 const targetId = abilityTargets[ability.id] || "";
                 const targetPlayer = leaderboard.find((player) => player.user_id === ability.target_user_id);
@@ -2635,7 +2635,7 @@ function App() {
                   </article>
                 );
               })}
-              {userAbilities.length === 0 && (
+              {userAbilities.filter((ability) => ability.status === "purchased" || (ability.status === "active" && (!ability.expires_at || new Date(ability.expires_at) > new Date()))).length === 0 && (
                 <div className="empty-state">
                   <span className="empty-icon">⚗</span>
                   <strong>Il laboratorio è vuoto</strong>
