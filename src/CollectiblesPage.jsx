@@ -6,13 +6,13 @@ const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
 const RARITIES = [
-  { id:"indegna",name:"Indegna",rate:47.5,color:"#d18aa5",description:"47,5% per estrazione; massimo una carta Indegna per pacchetto." },
-  { id:"non-dignitosa",name:"Non Dignitosa",rate:29.949995,color:"#a7adb9",description:"29,949995% per estrazione; il peso Indegna residuo si riversa qui dopo la prima Indegna della bustina." },
-  { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
-  { id:"cmp",name:"CMP",rate:4.375,color:"#b28aff",description:"4,375% per estrazione dopo il riequilibrio delle Profetiche." },
-  { id:"profetica",name:"Profetica",rate:1.5,color:"#f1c873",description:"1,5% per estrazione, circa una possibilità su 67." },
-  { id:"omega",name:"Omega",rate:0.05,color:"#f4dfa0",description:"Una carta rarissima: 0,05%, una possibilità su 2.000 per estrazione." },
-  { id:"forbidden",name:"Forbidden",rate:0.000005,color:"#f06bdc",description:"Una probabilità quasi impossibile: 0,000005%, circa una su 20 milioni per carta. Ne esiste un solo esemplare globale." }
+  { id:"indegna",name:"Indegna",rate:47.50000483938700573097682,rateLabel:"47,50000483938700573097682%",color:"#d18aa5",description:"47,50000483938700573097682% per estrazione iniziale; massimo una carta Indegna per pacchetto." },
+  { id:"non-dignitosa",name:"Non Dignitosa",rate:29.949995,rateLabel:"29,949995%",color:"#a7adb9",description:"29,949995% di partenza. Dopo una Indegna, riceve anche il peso Indegna residuo." },
+  { id:"dignitosa",name:"Dignitosa",rate:16.625,rateLabel:"16,625%",color:"#60b6e8",description:"16,625% per singola estrazione." },
+  { id:"cmp",name:"CMP",rate:4.375,rateLabel:"4,375%",color:"#b28aff",description:"4,375% per singola estrazione." },
+  { id:"profetica",name:"Profetica",rate:1.5,rateLabel:"1,5%",color:"#f1c873",description:"1,5% per singola estrazione." },
+  { id:"omega",name:"Omega",rate:0.05,rateLabel:"0,05%",color:"#f4dfa0",description:"0,05% per singola estrazione: una possibilità su 2.000." },
+  { id:"forbidden",name:"Forbidden",rate:0.00000016061299426902318,rateLabel:"0,00000016061299426902318%",color:"#f06bdc",description:"0,00000016061299426902318% per estrazione: 1 possibilità su 622.614.630. Esiste una sola copia globale." }
 ];
 
 function cardEditionLabel(card) {
@@ -676,7 +676,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   disabled={showOpening || cardsLoading || packBusy}
                 >
                   {RARITIES.map((rarity) => (
-                    <option key={rarity.id} value={rarity.id}>{rarity.name} · {rarity.rate}%</option>
+                    <option key={rarity.id} value={rarity.id}>{rarity.name} · {rarity.rateLabel || `${rarity.rate}%`}</option>
                   ))}
                 </select>
               </label>
@@ -1045,7 +1045,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
-          Il Pacchetto Base contiene cinque carte. Le rarità seguono i pull rate qui sotto: Indegna ha il 47,5% per estrazione, ma può comparire al massimo una volta per pacchetto. Dopo la prima Indegna, il suo peso residuo viene trasferito alla Non Dignitosa per le carte restanti. Nessuna rarità è garantita; se una rarità non ha un'immagine caricata, l'estrazione ripiega su una rarità disponibile.
+          Il Pacchetto Base contiene cinque carte. Le percentuali mostrate sono i pesi esatti configurati per la singola estrazione iniziale, non la probabilità complessiva della bustina. Indegna può uscire al massimo una volta per pacchetto: dopo la prima Indegna, il suo peso residuo viene trasferito alla Non Dignitosa. Nessuna rarità è garantita.
         </p>
         <div className="collectible-rarity-grid">
           {rarityDisplay.map((rarity, index) => (
@@ -1053,7 +1053,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
               <span className="collectible-rarity-index">0{index + 1}</span>
               <span className="collectible-rarity-glyph" aria-hidden="true">{["☠", "◇", "✧", "✷", "♛", "✦", "⛧"][index]}</span>
               <h4>{rarity.name}</h4>
-              <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 6 })}%`}</strong>
+              <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.rateLabel || `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 15 })}%`}`}</strong>
               <p>{rarity.description}</p>
               <span className="collectible-rarity-meter"><i style={{ width: Math.min(100, rarity.displayedRate || 0) + "%" }} /></span>
               <small>{rarity.hasCards ? "PULL RATE CONFIGURATO" : "IN ATTESA DI CARTE · IL PESO PASSA A UNA RARITÀ PIÙ COMUNE"}</small>
@@ -1067,8 +1067,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          A ogni estrazione: 47,5% Indegna (al massimo una per pacchetto), 29,949995% Non Dignitosa, 16,625% Dignitosa, 4,375% CMP, 1,5% Profetica, 0,05% Omega e 0,000005% Forbidden. Quando una Indegna è già uscita, il suo 47,5% viene trasferito alla Non Dignitosa nelle estrazioni restanti. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
-          Esiste un solo esemplare globale: la prima estrazione ufficiale valida lo assegna a un giocatore e registra definitivamente il ritrovamento. Da quel momento la Forbidden viene esclusa da tutte le estrazioni successive. La quota Forbidden viene trasferita alla Non Dignitosa se la carta è già stata trovata o non ha ancora un'immagine caricata.
+          Pull rate iniziali per singola carta: Indegna 47,50000483938700573097682%; Non Dignitosa 29,949995%; Dignitosa 16,625%; CMP 4,375%; Profetica 1,5%; Omega 0,05%; Forbidden 0,00000016061299426902318%. Le percentuali sommano al 100% e si riferiscono alla singola estrazione. Quando esce una Indegna, la sua probabilità viene assegnata alla Non Dignitosa per le estrazioni successive della stessa bustina: per questo Indegna può comparire una sola volta.
+          Forbidden ha una sola copia globale. Finché non viene trovata, la sua probabilità equivale a circa 1 possibilità su 622.614.630 per carta estratta, cioè circa 1 su 124.522.930 bustine da cinque carte. Dopo il primo ritrovamento, Forbidden non può più uscire e il suo peso viene trasferito alla Non Dignitosa.
         </p>
       </section>
 
