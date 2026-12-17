@@ -8,13 +8,13 @@ const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number
 const img=(p)=>p&&supabase?supabase.storage.from(BUCKET).getPublicUrl(p).data.publicUrl:"";
 export default function PersonalCardCatalog({onWalletUpdate}){
  const[cards,setCards]=useState([]),[copies,setCopies]=useState([]),[reservedCounts,setReservedCounts]=useState({}),[qty,setQty]=useState({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[viewerIndex,setViewerIndex]=useState(null);
- const touchStartX=useRef(null),[catalogFilter,setCatalogFilter]=useState("all"),[rarityFilter,setRarityFilter]=useState("all");
- async function load(){if(!supabase){setError("Connessione al catalogo non disponibile.");setLoading(false);return;}setLoading(true);setError("");try{const{data:userData,error:userError}=await supabase.auth.getUser();if(userError)throw userError;if(!userData?.user?.id)throw new Error("Accedi per visualizzare il tuo album.");const userId=userData.user.id;const[a,b,auctions,tradeListings,tradeOffers]=await Promise.all([supabase.from("collectible_cards").select("id,name,public_number,rarity_key,storage_path").order("public_number"),supabase.from("user_collectible_cards").select("card_id,quantity").eq("user_id",userId),supabase.from("collectible_auctions").select("card_id").eq("seller_id",userId).eq("status","active"),supabase.from("collectible_trade_listings").select("card_id").eq("owner_id",userId).eq("status","active"),supabase.from("collectible_trade_offers").select("offered_card_id").eq("offerer_id",userId).eq("status","pending")]);for(const result of [a,b,auctions,tradeListings,tradeOffers])if(result.error)throw result.error;const reserved=new Map();const addReservation=cardId=>reserved.set(cardId,(reserved.get(cardId)||0)+1);(auctions.data||[]).forEach(row=>addReservation(row.card_id));(tradeListings.data||[]).forEach(row=>addReservation(row.card_id));(tradeOffers.data||[]).forEach(row=>addReservation(row.offered_card_id));setCards(a.data||[]);setCopies(b.data||[]);setReservedCounts(Object.fromEntries(reserved));}catch(e){setError(e.message||"Errore caricamento collezione.");}finally{setLoading(false);}}
+ const touchStartX=useRef(null),[catalogFilter,setCatalogFilter]=useState("all"),[rarityFilter,setRarityFilter]=useState("all"),[viewerFlipped,setViewerFlipped]=useState(false);
+ async function load(){if(!supabase){setError("Connessione al catalogo non disponibile.");setLoading(false);return;}setLoading(true);setError("");try{const{data:userData,error:userError}=await supabase.auth.getUser();if(userError)throw userError;if(!userData?.user?.id)throw new Error("Accedi per visualizzare il tuo album.");const userId=userData.user.id;const[a,b,auctions,tradeListings,tradeOffers]=await Promise.all([supabase.from("collectible_cards").select("id,name,public_number,rarity_key,storage_path,storage_back_path").order("public_number"),supabase.from("user_collectible_cards").select("card_id,quantity").eq("user_id",userId),supabase.from("collectible_auctions").select("card_id").eq("seller_id",userId).eq("status","active"),supabase.from("collectible_trade_listings").select("card_id").eq("owner_id",userId).eq("status","active"),supabase.from("collectible_trade_offers").select("offered_card_id").eq("offerer_id",userId).eq("status","pending")]);for(const result of [a,b,auctions,tradeListings,tradeOffers])if(result.error)throw result.error;const reserved=new Map();const addReservation=cardId=>reserved.set(cardId,(reserved.get(cardId)||0)+1);(auctions.data||[]).forEach(row=>addReservation(row.card_id));(tradeListings.data||[]).forEach(row=>addReservation(row.card_id));(tradeOffers.data||[]).forEach(row=>addReservation(row.offered_card_id));setCards(a.data||[]);setCopies(b.data||[]);setReservedCounts(Object.fromEntries(reserved));}catch(e){setError(e.message||"Errore caricamento collezione.");}finally{setLoading(false);}}
  useEffect(()=>{load();},[]);
  const nums=useMemo(()=>numbered(cards),[cards]),owned=useMemo(()=>new Map((copies||[]).map(x=>[x.card_id,Number(x.quantity)||0])),[copies]),byNum=useMemo(()=>new Map(nums.map(c=>[Number(c.public_number),c])),[nums]);
  const viewerCards=useMemo(()=>cards.filter(c=>(owned.get(c.id)||0)>0&&(rarityFilter==="all"||c.rarity_key===rarityFilter)).slice().sort((a,b)=>{const an=a.public_number==null?Number.MAX_SAFE_INTEGER:Number(a.public_number),bn=b.public_number==null?Number.MAX_SAFE_INTEGER:Number(b.public_number);return an-bn||String(a.name||"").localeCompare(String(b.name||""));}),[cards,owned,rarityFilter]);
  const activeViewerCard=viewerIndex===null?null:viewerCards[viewerIndex]||null;
- useEffect(()=>{if(viewerIndex===null)return;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const handleKeyDown=event=>{if(event.key==="Escape")setViewerIndex(null);else if(event.key==="ArrowRight")setViewerIndex(current=>current===null?null:(current+1)%viewerCards.length);else if(event.key==="ArrowLeft")setViewerIndex(current=>current===null?null:(current-1+viewerCards.length)%viewerCards.length);};window.addEventListener("keydown",handleKeyDown);return()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",handleKeyDown);};},[viewerIndex,viewerCards.length]);
+ useEffect(()=>{if(viewerIndex===null)return;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const handleKeyDown=event=>{if(event.key==="Escape")setViewerIndex(null);else if(event.key==="ArrowRight")moveViewer(1);else if(event.key==="ArrowLeft")moveViewer(-1);};window.addEventListener("keydown",handleKeyDown);return()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",handleKeyDown);};},[viewerIndex,viewerCards.length]);
  const slots=Array.from({length:TOTAL},(_,i)=>{const n=i+1,c=byNum.get(n)||null,q=c?owned.get(c.id)||0:0;return{n,c,q,status:!c?"upcoming":q?"owned":"missing"};});
  const visibleSlots=slots.filter(({status,c})=>(catalogFilter==="all"||(catalogFilter==="owned"&&status==="owned")||(catalogFilter==="missing"&&status==="missing"))&&(rarityFilter==="all"||c?.rarity_key===rarityFilter));
  const ownedCount=nums.filter(c=>(owned.get(c.id)||0)>0).length,totalCopies=copies.reduce((s,x)=>s+(Number(x.quantity)||0),0);
@@ -29,8 +29,8 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const rarityTotals=useMemo(()=>{const counts={};cards.forEach(card=>{counts[card.rarity_key]=(counts[card.rarity_key]||0)+1;});return counts;},[cards]);
  const visibleIndegnaSpecials=indegnaSpecials.filter(card=>catalogFilter==="all"||(catalogFilter==="owned"&&(owned.get(card.id)||0)>0)||(catalogFilter==="missing"&&(owned.get(card.id)||0)===0));
  const visibleSpecialCards=specialCards.filter(card=>catalogFilter==="all"||(catalogFilter==="owned"&&(owned.get(card.id)||0)>0)||(catalogFilter==="missing"&&(owned.get(card.id)||0)===0));
- function openViewer(cardId){const index=viewerCards.findIndex(card=>card.id===cardId);if(index>=0)setViewerIndex(index);}
- function moveViewer(direction){setViewerIndex(current=>current===null?null:(current+direction+viewerCards.length)%viewerCards.length);}
+ function openViewer(cardId){const index=viewerCards.findIndex(card=>card.id===cardId);if(index>=0){setViewerFlipped(false);setViewerIndex(index);}}
+ function moveViewer(direction){setViewerFlipped(false);setViewerIndex(current=>current===null?null:(current+direction+viewerCards.length)%viewerCards.length);}
  function handleViewerTouchStart(event){touchStartX.current=event.changedTouches?.[0]?.screenX??null;}
  function handleViewerTouchEnd(event){const start=touchStartX.current,end=event.changedTouches?.[0]?.screenX;touchStartX.current=null;if(start===null||end===undefined)return;const delta=end-start;if(Math.abs(delta)>45)moveViewer(delta<0?1:-1);}
  async function burn(c){const n=Number(qty[c.id]??c.dups);if(busy)return;if(!supabase){setError("Connessione al catalogo non disponibile.");return;}if(!Number.isInteger(n)||n<1||n>c.dups){setError("Quantità doppioni non valida.");return;}setBusy(true);setError("");setNotice("");try{const{data,error:e}=await supabase.rpc("burn_collectible_duplicates",{p_card_id:c.id,p_quantity:n});if(e)throw e;if(!data||data.card_id!==c.id||!Number.isInteger(Number(data.remaining_quantity))||!Number.isFinite(Number(data.aura_earned)))throw new Error("Il server non ha confermato la conversione. Aggiorna il catalogo prima di riprovare.");await load();await onWalletUpdate?.();setNotice(`Convertiti ${n} doppion${n===1?"e":"i"} di ${c.name}: +${data.aura_earned} Punti Aura. Saldo e collezione aggiornati.`);}catch(e){const message=e?.message||e?.details||"Conversione non riuscita. Riprova.";if(message.includes("doppioni non impegnati")){await load();setError("Una o più copie sono state nel frattempo riservate in un’asta o in uno scambio. L’album è stato aggiornato: puoi bruciare soltanto i doppioni ancora liberi.");}else{setError(message);}}finally{setBusy(false);}}
@@ -56,22 +56,36 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     <header className="personal-card-viewer-header">
      <div><span className="personal-card-viewer-kicker">BEFORE THE K.O. · ALBUM PERSONALE</span><strong>Le tue carte</strong></div>
      <span className="personal-card-viewer-counter">{viewerIndex+1} / {viewerCards.length}</span>
-     <button type="button" className="personal-card-viewer-close" aria-label="Chiudi visualizzazione" onClick={()=>setViewerIndex(null)}>×</button>
+     <button type="button" className="personal-card-viewer-close" aria-label="Chiudi visualizzazione" onClick={()=>{setViewerFlipped(false);setViewerIndex(null);}}>×</button>
     </header>
     <div className="personal-card-viewer-stage">
      <button type="button" className="personal-card-viewer-nav previous" aria-label="Carta precedente" disabled={viewerCards.length<2} onClick={()=>moveViewer(-1)}>‹</button>
-     <div className={`personal-card-viewer-art rarity-${activeViewerCard.rarity_key}`}>
-      {activeViewerCard.storage_path?<img src={img(activeViewerCard.storage_path)} alt={activeViewerCard.name}/>:<div className="personal-card-viewer-no-art">Illustrazione non disponibile</div>}
+     <div className={`personal-card-viewer-art rarity-${activeViewerCard.rarity_key} ${activeViewerCard.rarity_key==="special"?"is-flippable":""}`}>
+      <div className={`personal-card-flip-inner ${viewerFlipped&&activeViewerCard.rarity_key==="special"?"is-flipped":""}`}>
+       <div className="personal-card-flip-face personal-card-flip-front">
+        {activeViewerCard.storage_path?<img src={img(activeViewerCard.storage_path)} alt={activeViewerCard.name+" · fronte"}/>:<div className="personal-card-viewer-no-art">Illustrazione del fronte non disponibile</div>}
+       </div>
+       {activeViewerCard.rarity_key==="special"&&(
+        <div className="personal-card-flip-face personal-card-flip-back">
+         {activeViewerCard.storage_back_path?<img src={img(activeViewerCard.storage_back_path)} alt={activeViewerCard.name+" · retro"}/>:<div className="personal-card-flip-back-placeholder"><span>✦ NOSTRATOPUS SPECIAL ✦</span><strong>RETRO NON ANCORA CARICATO</strong><small>Carica il retro dal Laboratorio delle carte.</small></div>}
+        </div>
+       )}
+      </div>
      </div>
      <button type="button" className="personal-card-viewer-nav next" aria-label="Carta successiva" disabled={viewerCards.length<2} onClick={()=>moveViewer(1)}>›</button>
     </div>
+    {activeViewerCard.rarity_key==="special"&&(
+     <button type="button" className="personal-card-flip-button" aria-pressed={viewerFlipped} onClick={()=>setViewerFlipped(value=>!value)}>
+      <span aria-hidden="true">↻</span> {viewerFlipped?"Mostra il fronte":"Gira la carta · Visualizza il retro"}
+     </button>
+    )}
     <footer className="personal-card-viewer-details">
      <div className="personal-card-viewer-copy">
       <span>{activeViewerCard.rarity_key==="special"?"SPECIAL · FUORI NUMERO":activeViewerCard.public_number==null?"CARTA NON NUMERATA":`#${String(activeViewerCard.public_number).padStart(2,"0")}`}</span>
       <h2>{activeViewerCard.name}</h2>
       <small>{LABEL[activeViewerCard.rarity_key]||activeViewerCard.rarity_key} · Posseduta ×{owned.get(activeViewerCard.id)||1}</small>
      </div>
-     <div className="personal-card-viewer-hint">Usa ← → o scorri per sfogliare</div>
+     <div className="personal-card-viewer-hint">{activeViewerCard.rarity_key==="special"?(viewerFlipped?"RETRO DELLA CARTA":"FRONTE DELLA CARTA"):"Usa ← → o scorri per sfogliare"}</div>
     </footer>
    </div>
   </div>

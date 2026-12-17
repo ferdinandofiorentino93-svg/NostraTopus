@@ -22,7 +22,8 @@ const EMPTY_DRAFT = {
   internal_id: "",
   public_number: "",
   rarity_key: "non-dignitosa",
-  storage_path: ""
+  storage_path: "",
+  storage_back_path: ""
 };
 
 function publicImageUrl(path) {
@@ -53,12 +54,15 @@ export default function CardCatalogAdmin() {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
+  const [selectedBackFile, setSelectedBackFile] = useState(null);
+  const [backPreviewUrl, setBackPreviewUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingCardId, setDeletingCardId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const fileInputRef = useRef(null);
+  const backFileInputRef = useRef(null);
 
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
   const packFileInputRef = useRef(null);
@@ -81,6 +85,12 @@ export default function CardCatalogAdmin() {
       if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (backPreviewUrl.startsWith("blob:")) URL.revokeObjectURL(backPreviewUrl);
+    };
+  }, [backPreviewUrl]);
 
   useEffect(() => {
     return () => {
@@ -195,7 +205,7 @@ export default function CardCatalogAdmin() {
     const [cardsResult, identifiersResult] = await Promise.all([
       supabase
         .from("collectible_cards")
-        .select("id,name,public_number,rarity_key,storage_path,created_at,updated_at")
+        .select("id,name,public_number,rarity_key,storage_path,storage_back_path,created_at,updated_at")
         .order("public_number", { ascending: true }),
       supabase
         .from("collectible_card_private_ids")
@@ -220,9 +230,12 @@ export default function CardCatalogAdmin() {
     setDraft(EMPTY_DRAFT);
     setSelectedFile(null);
     setPreviewUrl("");
+    setSelectedBackFile(null);
+    setBackPreviewUrl("");
     setError("");
     setSuccess("");
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (backFileInputRef.current) backFileInputRef.current.value = "";
   }
 
   function editCard(card) {
@@ -232,13 +245,17 @@ export default function CardCatalogAdmin() {
       internal_id: card.internal_id || "",
       public_number: card.public_number == null ? "" : String(card.public_number),
       rarity_key: card.rarity_key,
-      storage_path: card.storage_path || ""
+      storage_path: card.storage_path || "",
+      storage_back_path: card.storage_back_path || ""
     });
     setSelectedFile(null);
     setPreviewUrl(publicImageUrl(card.storage_path));
+    setSelectedBackFile(null);
+    setBackPreviewUrl(publicImageUrl(card.storage_back_path));
     setError("");
     setSuccess("");
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (backFileInputRef.current) backFileInputRef.current.value = "";
   }
 
   function handleFileChange(event) {
@@ -247,6 +264,14 @@ export default function CardCatalogAdmin() {
     setError("");
     if (file) setPreviewUrl(URL.createObjectURL(file));
     else setPreviewUrl(publicImageUrl(draft.storage_path));
+  }
+
+  function handleBackFileChange(event) {
+    const file = event.target.files?.[0] || null;
+    setSelectedBackFile(file);
+    setError("");
+    if (file) setBackPreviewUrl(URL.createObjectURL(file));
+    else setBackPreviewUrl(publicImageUrl(draft.storage_back_path));
   }
 
   async function handleSubmit(event) {
@@ -268,6 +293,7 @@ export default function CardCatalogAdmin() {
     const previousStoragePath = draft.id
       ? draft.storage_path
       : existingForbidden?.storage_path || "";
+    const previousBackPath = draft.id ? draft.storage_back_path || "" : "";
     const publicNumber = isUnnumbered ? null : Number(draft.public_number);
     if (!name) {
       setError("Inserisci il nome della carta.");
@@ -304,13 +330,34 @@ export default function CardCatalogAdmin() {
         return;
       }
     }
+    if (isSpecial && !selectedBackFile && !draft.storage_back_path) {
+      setError("Per una carta Special devi caricare anche l'immagine del retro.");
+      return;
+    }
+    if (selectedBackFile) {
+      if (!isSpecial) {
+        setError("L'immagine del retro è disponibile soltanto per le carte Special.");
+        return;
+      }
+      const contentType = imageContentType(selectedBackFile);
+      if (!["image/png", "image/jpeg", "image/webp"].includes(contentType)) {
+        setError("Formato del retro non supportato. Usa PNG, JPG o WEBP.");
+        return;
+      }
+      if (selectedBackFile.size > MAX_FILE_SIZE) {
+        setError("L'immagine del retro supera il limite di 20 MB.");
+        return;
+      }
+    }
 
     setSaving(true);
     setError("");
     setSuccess("");
     let uploadedPath = "";
+    let uploadedBackPath = "";
     try {
       let nextPath = draft.storage_path || existingForbidden?.storage_path || null;
+      let nextBackPath = isSpecial ? draft.storage_back_path || null : null;
       if (selectedFile) {
         const contentType = imageContentType(selectedFile);
         const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
@@ -329,19 +376,40 @@ export default function CardCatalogAdmin() {
         nextPath = uploaded.path;
       }
 
+      if (selectedBackFile && isSpecial) {
+        const contentType = imageContentType(selectedBackFile);
+        const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
+        const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
+        const path = "special/back-" + slugify(name) + "-" + stamp + "." + extension;
+        const { data: uploaded, error: uploadError } = await supabase.storage
+          .from(BUCKET)
+          .upload(path, selectedBackFile, {
+            cacheControl: "31536000",
+            contentType,
+            upsert: false
+          });
+        if (uploadError) throw uploadError;
+        uploadedBackPath = uploaded.path;
+        nextBackPath = uploaded.path;
+      }
+
       const { data: savedCardId, error: saveError } = await supabase.rpc("save_collectible_card", {
         p_card_id: cardIdToSave,
         p_internal_id: internalId,
         p_name: name,
         p_public_number: publicNumber,
         p_rarity_key: draft.rarity_key,
-        p_storage_path: nextPath
+        p_storage_path: nextPath,
+        p_storage_back_path: nextBackPath
       });
       if (saveError) throw saveError;
       if (!savedCardId) throw new Error("Il catalogo non ha restituito l'identificativo della carta.");
 
       if (uploadedPath && previousStoragePath && previousStoragePath !== uploadedPath) {
         await supabase.storage.from(BUCKET).remove([previousStoragePath]);
+      }
+      if (previousBackPath && previousBackPath !== nextBackPath) {
+        await supabase.storage.from(BUCKET).remove([previousBackPath]);
       }
 
       await loadCards();
@@ -353,10 +421,16 @@ export default function CardCatalogAdmin() {
       setDraft(EMPTY_DRAFT);
       setSelectedFile(null);
       setPreviewUrl("");
+      setSelectedBackFile(null);
+      setBackPreviewUrl("");
       if (fileInputRef.current) fileInputRef.current.value = "";
+      if (backFileInputRef.current) backFileInputRef.current.value = "";
     } catch (saveError) {
       if (uploadedPath) {
         await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+      }
+      if (uploadedBackPath) {
+        await supabase.storage.from(BUCKET).remove([uploadedBackPath]).catch(() => {});
       }
       if (saveError.code === "23505") {
         const detail = (saveError.message || "") + " " + (saveError.details || "");
@@ -393,9 +467,10 @@ export default function CardCatalogAdmin() {
       });
       if (deleteError) throw deleteError;
 
+      const pathsToRemove = [storagePath, card.storage_back_path].filter(Boolean);
       let imageCleanupFailed = false;
-      if (storagePath) {
-        const { error: storageError } = await supabase.storage.from(BUCKET).remove([storagePath]);
+      if (pathsToRemove.length) {
+        const { error: storageError } = await supabase.storage.from(BUCKET).remove(pathsToRemove);
         imageCleanupFailed = Boolean(storageError);
       }
 
@@ -513,7 +588,20 @@ export default function CardCatalogAdmin() {
               <span>Rarità</span>
               <select
                 value={draft.rarity_key}
-                onChange={(event) => setDraft((current) => ({ ...current, rarity_key: event.target.value, public_number: ["indegna", "special"].includes(event.target.value) ? "" : event.target.value === "forbidden" ? "91" : current.rarity_key === "forbidden" ? "" : current.public_number }))}
+                onChange={(event) => {
+                  const nextRarity = event.target.value;
+                  setDraft((current) => ({
+                    ...current,
+                    rarity_key: nextRarity,
+                    public_number: ["indegna", "special"].includes(nextRarity) ? "" : nextRarity === "forbidden" ? "91" : current.rarity_key === "forbidden" ? "" : current.public_number,
+                    storage_back_path: nextRarity === "special" ? current.storage_back_path : ""
+                  }));
+                  if (nextRarity !== "special") {
+                    setSelectedBackFile(null);
+                    setBackPreviewUrl("");
+                    if (backFileInputRef.current) backFileInputRef.current.value = "";
+                  }
+                }}
               >
                 {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value}>{rarity.label}</option>)}
               </select>
@@ -527,7 +615,7 @@ export default function CardCatalogAdmin() {
           </div>
 
           <label className="card-catalog-field">
-            <span>Illustrazione della carta</span>
+            <span>Illustrazione del fronte</span>
             <input
               ref={fileInputRef}
               type="file"
@@ -539,9 +627,30 @@ export default function CardCatalogAdmin() {
 
           {previewUrl && (
             <div className="card-catalog-preview-wrap">
-              <img src={previewUrl} alt="Anteprima della carta selezionata" className="card-catalog-preview" />
-              <span>{selectedFile ? selectedFile.name : "Immagine attualmente archiviata"}</span>
+              <img src={previewUrl} alt="Anteprima del fronte della carta" className="card-catalog-preview" />
+              <span>{selectedFile ? selectedFile.name : "Fronte attualmente archiviato"}</span>
             </div>
+          )}
+
+          {draft.rarity_key === "special" && (
+            <>
+              <label className="card-catalog-field">
+                <span>Immagine del retro · obbligatoria per Special</span>
+                <input
+                  ref={backFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleBackFileChange}
+                />
+                <small>PNG, JPG o WEBP · massimo 20 MB. Il retro sarà mostrato con un'animazione 3D quando si gira la carta.</small>
+              </label>
+              {backPreviewUrl && (
+                <div className="card-catalog-preview-wrap">
+                  <img src={backPreviewUrl} alt="Anteprima del retro della carta" className="card-catalog-preview" />
+                  <span>{selectedBackFile ? selectedBackFile.name : "Retro attualmente archiviato"}</span>
+                </div>
+              )}
+            </>
           )}
 
           {draft.id && (
