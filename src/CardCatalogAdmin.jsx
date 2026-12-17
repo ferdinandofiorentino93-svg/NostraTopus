@@ -12,7 +12,7 @@ const RARITIES = [
   { value: "profetica", label: "Profetica" },
   { value: "indegna", label: "Indegna · non numerata" },
   { value: "omega", label: "Omega · rarità massima" },
-  { value: "special", label: "Special · mini set ed espansioni tematiche · non estraibile" },
+  { value: "special", label: "Special · mini set ed espansioni tematiche · massimo 6 copie globali per carta" },
   { value: "forbidden", label: "Forbidden · esclusiva della carta 91" }
 ];
 
