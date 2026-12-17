@@ -160,6 +160,7 @@ function App() {
   const [smarmellataTargets, setSmarmellataTargets] = useState([]);
   const [abilityTargets, setAbilityTargets] = useState({});
   const [stalkingResults, setStalkingResults] = useState(null);
+  const [prepTimeResults, setPrepTimeResults] = useState(null);
   const [wheelEvent, setWheelEvent] = useState(null);
   const [wheelDataLoading, setWheelDataLoading] = useState(false);
   const [wheelSpins, setWheelSpins] = useState([]);
@@ -1218,6 +1219,7 @@ function App() {
       });
       if (error) throw error;
       if (data?.ability === "stalking" && !data?.blocked) setStalkingResults(data);
+      if (data?.ability === "prep_time" && !data?.blocked) setPrepTimeResults(data);
       setNotice(data?.message || "Strumento attivato.");
       await loadData();
     } catch (error) {
@@ -2768,6 +2770,7 @@ function App() {
                       >
                         {macumbaWaitingForExpiration ? "In attesa della scadenza"
                           : ability.ability_code === "stalking" ? "Attiva e visualizza le risposte"
+                          : ability.ability_code === "prep_time" ? "Mostra gli strumenti di tutti"
                           : ability.ability_code === "macumba" ? "Attiva Macumba"
                           : ability.ability_code === "dignita" ? "Attiva Dignità"
                           : ability.ability_code === "non_e_dignitoso" ? "Attiva protezione"
@@ -2810,6 +2813,43 @@ function App() {
                     </article>
                   ))}
                   {(stalkingResults.answers || []).length === 0 && <p className="muted">Questo Topolone non ha ancora inviato risposte.</p>}
+                </div>
+              </section>
+            )}
+
+            {prepTimeResults && (
+              <section className="dashboard-section stalking-results prep-time-results">
+                <div className="section-title-row">
+                  <div>
+                    <p className="section-kicker">INVENTARIO GLOBALE</p>
+                    <h2>Gli strumenti dei Topoloni</h2>
+                    <p className="section-hint">
+                      Situazione al momento dell’attivazione di Prep Time. Sono inclusi gli strumenti disponibili e quelli attivi; gli strumenti consumati o scaduti sono esclusi.
+                    </p>
+                  </div>
+                </div>
+                <div className="stalking-answer-list">
+                  {(prepTimeResults.players || []).map((player) => (
+                    <article className="stalking-answer-card prep-time-player-card" key={player.username}>
+                      <strong>{player.username} · {Number(player.total_tools || 0)} strumenti</strong>
+                      {player.tools?.length ? (
+                        <ul>
+                          {player.tools.map((tool) => (
+                            <li key={tool.code}>
+                              <b>{tool.name}</b> ×{tool.count}
+                              <small>
+                                {tool.available > 0 ? `${tool.available} disponibili` : ""}
+                                {tool.available > 0 && tool.active > 0 ? " · " : ""}
+                                {tool.active > 0 ? `${tool.active} attivi` : ""}
+                              </small>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="muted">Nessuno strumento disponibile.</p>
+                      )}
+                    </article>
+                  ))}
                 </div>
               </section>
             )}
