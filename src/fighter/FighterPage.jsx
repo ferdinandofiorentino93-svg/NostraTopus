@@ -27,6 +27,12 @@ const FIGHTER_RUN_SPEED = 8.1;
 const FIGHTER_RUN_ANIMATION_DELAY = 82;
 const FIGHTER_RUN_HOLD_MS = 260;
 const FIGHTER_SPRITE_BUCKET = "collectible-cards";
+const MARY_ARCADE_CELL_WIDTH = 256;
+const MARY_ARCADE_CELL_HEIGHT = 320;
+const MARY_ARCADE_VISIBLE_HEIGHT = 300;
+const MARY_ARCADE_FOOT_ROW = 310;
+const MARY_WALK_FRAME_COUNT = 8;
+const MARY_WALK_FRAME_DELAY = 145;
 
 const FIGHTER_CHARACTERS = [
   {
@@ -227,9 +233,8 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const characterAssets = sprites.assets?.[characterKey] || {};
   const punchGuardMeta = characterAssets.guard?.meta;
   const punchGuardBounds = punchGuardMeta?.frame_bounds?.[0];
-  const punchGuardVisibleHeight = punchGuardBounds?.height && punchGuardMeta?.frame_height
-    ? 300 * (punchGuardBounds.height / punchGuardMeta.frame_height)
-    : 300 * (1154 / 1426);
+  // Normalize all Mary attack poses to the new arcade-sized guard.
+  const punchGuardVisibleHeight = MARY_ARCADE_VISIBLE_HEIGHT;
   const fallbackAnimationKey = preferredAnimationKey === "run"
     ? "walk-forward"
     : preferredAnimationKey === "run-backward"
@@ -240,10 +245,14 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     || (preferredAnimationKey === "walk-backward" ? characterAssets["walk-forward"] : null)
     || null;
   const loadedAsset = selectedAsset?.image?.complete && selectedAsset.image.naturalWidth > 0
+    && !(isMary && preferredAnimationKey === "guard")
     ? selectedAsset
     : null;
+  const useMaryArcadeGuard = Boolean(isMary && !loadedAsset && sprites.mary?.complete);
   const sprite = loadedAsset?.image || sprites[isMary ? "mary" : "vullo"];
-  const spriteMeta = loadedAsset?.meta || null;
+  const spriteMeta = loadedAsset?.meta || (useMaryArcadeGuard
+    ? { columns: 1, rows: 1, frame_count: 1, layout: "static" }
+    : null);
   const specialFrames = isMary && specialActive ? sprites.batFrames : null;
   const useSpecialSprite = Boolean(
     specialFrames?.length === 6 &&
@@ -255,7 +264,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
   const useLegacySpecialSprite = Boolean(
     !useSpecialSprite && legacySpecialSprite?.complete && legacySpecialSprite.naturalWidth > 0
   );
-  const walkForwardFrames = isMary ? sprites.walkForwardFrames : null;
+  const walkForwardAtlas = isMary ? sprites.walkForwardAtlas : null;
   const runForwardFrames = isMary ? sprites.runForwardFrames : null;
   const runBackwardFrames = isMary ? sprites.runBackwardFrames : null;
   const jumpFrames = isMary ? sprites.jumpFrames : null;
@@ -292,15 +301,10 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     runForwardFrames.every((frame) => frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207)
   );
   const useDedicatedWalk = Boolean(
-    isMary &&
-    moving &&
-    !movingBackward &&
-    fighter.y >= -1 &&
-    !specialActive &&
-    walkForwardFrames?.length === 6 &&
-    walkForwardFrames.every((frame) =>
-      frame?.complete && frame.naturalWidth === 160 && frame.naturalHeight === 207
-    )
+    isMary && moving && !movingBackward && fighter.y >= -1 && !specialActive &&
+    walkForwardAtlas?.complete &&
+    walkForwardAtlas.naturalWidth === MARY_ARCADE_CELL_WIDTH * 4 &&
+    walkForwardAtlas.naturalHeight === MARY_ARCADE_CELL_HEIGHT * 2
   );
 
   {
@@ -309,8 +313,8 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.globalAlpha = 0.24 * (1 - heightRatio * 0.62);
     ctx.fillStyle = "#0b0810";
     ctx.beginPath();
-    const shadowWidth = (isMary ? 43 : 58) * (1 - heightRatio * 0.28);
-    ctx.ellipse(screenX, FLOOR_Y + 5, shadowWidth, 11 * (1 - heightRatio * 0.45), 0, 0, Math.PI * 2);
+    const shadowWidth = (isMary ? 50 : 58) * (1 - heightRatio * 0.28);
+    ctx.ellipse(screenX, FLOOR_Y + 5, shadowWidth, 12 * (1 - heightRatio * 0.45), 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -321,7 +325,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     // Match the visible silhouette height and ground anchor of Mary's approved
     // guard/walk assets. Each new bat frame has a 160x207 canvas and 168px
     // visible silhouette height with its feet ending at row 186.
-    const visibleGuardHeight = 300 * (1154 / 1426);
+    const visibleGuardHeight = MARY_ARCADE_VISIBLE_HEIGHT;
     const drawHeight = visibleGuardHeight * (207 / 168);
     const drawWidth = drawHeight * (160 / 207);
     const drawTop = -drawHeight * (186 / 207);
@@ -396,7 +400,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
       frameIndex = 4;
     }
     const frame = jumpFrames[frameIndex];
-    const visibleGuardHeight = 300 * (1154 / 1426);
+    const visibleGuardHeight = MARY_ARCADE_VISIBLE_HEIGHT;
     const drawHeight = visibleGuardHeight * (207 / 172);
     const drawWidth = drawHeight * (160 / 207);
     const drawTop = -drawHeight * (188 / 207);
@@ -410,7 +414,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     // 172px silhouette height and baseline as Mary's walk/run reference assets.
     const frameIndex = Math.floor(time / FIGHTER_RUN_ANIMATION_DELAY) % runBackwardFrames.length;
     const frame = runBackwardFrames[frameIndex];
-    const visibleGuardHeight = 300 * (1154 / 1426);
+    const visibleGuardHeight = MARY_ARCADE_VISIBLE_HEIGHT;
     const drawHeight = visibleGuardHeight * (207 / 172);
     const drawWidth = drawHeight * (160 / 207);
     const drawTop = -drawHeight * (188 / 207);
@@ -434,7 +438,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
       { x: 12, y: 12, width: 135, height: 191 },
       { x: 4, y: 8, width: 152, height: 195 }
     ][frameIndex];
-    const visibleGuardHeight = 300 * (1154 / 1426);
+    const visibleGuardHeight = MARY_ARCADE_VISIBLE_HEIGHT;
     const drawHeight = visibleGuardHeight;
     const drawWidth = drawHeight * (frameBounds.width / frameBounds.height);
     ctx.save();
@@ -447,25 +451,25 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     );
     ctx.restore();
   } else if (useDedicatedWalk) {
-    // Dedicated six-frame animation, rendered like the baseball special:
-    // every frame has the same 160x207 transparent canvas and the same baseline.
-    // Its visible silhouette is normalized to the approved guard's visible height.
-    const frameDelay = fighter.isRunning ? 90 : 145;
-    const frameIndex = Math.floor(time / frameDelay) % walkForwardFrames.length;
-    const frame = walkForwardFrames[frameIndex];
-    const visibleGuardHeight = 300 * (1154 / 1426);
-    const drawHeight = visibleGuardHeight * (207 / 172);
-    const drawWidth = drawHeight * (160 / 207);
-    const drawTop = -drawHeight * (188 / 207);
+    // Eight complete arcade poses in a 4x2 sheet; each cell is 256x320.
+    // Row 310 is the shared foot anchor for both guard and walk.
+    const frameIndex = Math.floor(time / (fighter.isRunning ? 90 : MARY_WALK_FRAME_DELAY)) % MARY_WALK_FRAME_COUNT;
+    const sourceX = (frameIndex % 4) * MARY_ARCADE_CELL_WIDTH;
+    const sourceY = Math.floor(frameIndex / 4) * MARY_ARCADE_CELL_HEIGHT;
     ctx.save();
     applyFighterTransform(ctx, fighter, screenX, footY, bob, time);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(frame, -drawWidth / 2, drawTop, drawWidth, drawHeight);
+    ctx.drawImage(
+      walkForwardAtlas,
+      sourceX, sourceY, MARY_ARCADE_CELL_WIDTH, MARY_ARCADE_CELL_HEIGHT,
+      -MARY_ARCADE_CELL_WIDTH / 2, -MARY_ARCADE_FOOT_ROW,
+      MARY_ARCADE_CELL_WIDTH, MARY_ARCADE_CELL_HEIGHT
+    );
     ctx.restore();
   } else if (sprite?.complete && sprite.naturalWidth > 0) {
-    const frameColumns = spriteMeta?.columns || (isMary ? 4 : 6);
-    const frameRows = spriteMeta?.rows || (isMary ? 4 : 1);
-    const frameCount = spriteMeta?.frame_count || (isMary ? 16 : 6);
+    const frameColumns = spriteMeta?.columns || 6;
+    const frameRows = spriteMeta?.rows || 1;
+    const frameCount = spriteMeta?.frame_count || 6;
     const layout = spriteMeta?.layout || (isMary ? "grid" : "horizontal");
     const frameWidth = sprite.naturalWidth / frameColumns;
     const frameHeight = sprite.naturalHeight / frameRows;
@@ -527,10 +531,14 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
           height: frameBounds.height
         }
       : { x: sourceX, y: sourceY, width: frameWidth, height: frameHeight };
-    const drawHeight = useTrimmedMaryFrame
-      ? (maryReferenceHeight || 300 * (frameBounds.height / frameHeight))
-      : (isMary ? 300 : 320);
+    const isArcadeGuardFrame = useMaryArcadeGuard && !useTrimmedMaryFrame;
+    const drawHeight = isArcadeGuardFrame
+      ? MARY_ARCADE_CELL_HEIGHT
+      : useTrimmedMaryFrame
+        ? (maryReferenceHeight || MARY_ARCADE_VISIBLE_HEIGHT * (frameBounds.height / frameHeight))
+        : (isMary ? MARY_ARCADE_CELL_HEIGHT : 320);
     const drawWidth = drawHeight * (sourceRect.width / sourceRect.height);
+    const drawTop = isArcadeGuardFrame ? -MARY_ARCADE_FOOT_ROW : -drawHeight;
     // Preserve the old jump-width compatibility adjustment only for the
     // legacy bundled sheet; registered images use their measured visible bounds.
     const legacyMaryJumpWidthScale = !spriteMeta && isMary && frameIndex >= 12
@@ -543,7 +551,7 @@ function drawPixelFighter(ctx, fighter, cameraX, opponent, time, sprites) {
     ctx.drawImage(
       sprite,
       sourceRect.x, sourceRect.y, sourceRect.width, sourceRect.height,
-      -renderWidth / 2, -drawHeight, renderWidth, drawHeight
+      -renderWidth / 2, drawTop, renderWidth, drawHeight
     );
     ctx.restore();
   } else {
@@ -713,9 +721,9 @@ export default function FighterPage({ onExit }) {
 
     // Load only the resources needed to show the arena and start moving first.
     // Remaining poses are fetched at idle priority after the first paint.
-    loadSprite("mary", "mary-holmes-sprites-v3.webp", "high");
+    loadSprite("mary", "mary-guard-arcade-256x320.webp", "high");
+    loadSprite("walkForwardAtlas", "mary-walk-arcade-256x320.webp", "high");
     loadSprite("vullo", "vullo-fem-boy.png", "high");
-    loadFrameSet("walkForwardFrames", "mary-walk-forward-", ".webp", "high");
     loadFrameSet("batFrames", "mary-baseball-special-", ".png", "high");
 
     async function loadRegisteredFighterAssets() {
