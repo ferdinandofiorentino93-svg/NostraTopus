@@ -121,6 +121,7 @@ function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [latestSpecialFind, setLatestSpecialFind] = useState(null);
+  const [specialLeaderboard, setSpecialLeaderboard] = useState([]);
   const [tab, setTab] = useState("home");
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
@@ -236,52 +237,63 @@ function App() {
     const userId = session?.user?.id;
     if (!userId || !supabase) {
       setLatestSpecialFind(null);
+      setSpecialLeaderboard([]);
       return undefined;
     }
 
     let active = true;
-    const loadLatestSpecialFind = async () => {
+    const loadSpecialHomeData = async () => {
       try {
-        const { data, error } = await supabase
-          .from("latest_special_find")
-          .select("username,card_name,storage_path,found_at")
-          .eq("singleton", true)
-          .maybeSingle();
-        if (error) throw error;
+        const [latestRes, rankingRes] = await Promise.all([
+          supabase
+            .from("latest_special_find")
+            .select("username,card_name,storage_path,found_at")
+            .eq("singleton", true)
+            .maybeSingle(),
+          supabase
+            .from("special_find_leaderboard")
+            .select("username,total_found,last_found_at")
+            .order("total_found", { ascending: false })
+            .order("username", { ascending: true })
+        ]);
+
+        if (latestRes.error) throw latestRes.error;
+        if (rankingRes.error) throw rankingRes.error;
 
         if (active) {
-          setLatestSpecialFind(data ? {
-            ...data,
+          const latest = latestRes.data;
+          setLatestSpecialFind(latest ? {
+            ...latest,
             imageUrl: supabase.storage
               .from("collectible-cards")
-              .getPublicUrl(data.storage_path).data.publicUrl
+              .getPublicUrl(latest.storage_path).data.publicUrl
           } : null);
+          setSpecialLeaderboard(rankingRes.data || []);
         }
       } catch (error) {
-        console.warn("Ultimo ritrovamento Special non disponibile:", error);
+        console.warn("Dati Special della home non disponibili:", error);
       }
     };
 
-    void loadLatestSpecialFind();
+    void loadSpecialHomeData();
     const channel = supabase
-      .channel("latest-special-find-" + userId)
+      .channel("special-home-feed-" + userId)
       .on("postgres_changes", {
-        event: "INSERT",
+        event: "*",
         schema: "public",
         table: "latest_special_find"
-      }, () => { void loadLatestSpecialFind(); })
+      }, () => { void loadSpecialHomeData(); })
       .on("postgres_changes", {
-        event: "UPDATE",
+        event: "*",
         schema: "public",
-        table: "latest_special_find"
-      }, () => { void loadLatestSpecialFind(); })
+        table: "special_find_leaderboard"
+      }, () => { void loadSpecialHomeData(); })
       .subscribe();
 
-    // Realtime updates the card immediately; this refresh is a fallback
-    // for devices where the Realtime connection is temporarily unavailable.
-    const refreshTimer = window.setInterval(loadLatestSpecialFind, 60000);
+    // Realtime is immediate; periodic/focus refreshes are a fallback.
+    const refreshTimer = window.setInterval(loadSpecialHomeData, 60000);
     const refreshOnFocus = () => {
-      if (document.visibilityState === "visible") void loadLatestSpecialFind();
+      if (document.visibilityState === "visible") void loadSpecialHomeData();
     };
     document.addEventListener("visibilitychange", refreshOnFocus);
 
@@ -1821,6 +1833,33 @@ function App() {
                   <strong>SPECIAL</strong>
                   <small>IN ATTESA DEL PROSSIMO RITROVAMENTO</small>
                 </div>
+              )}
+            </section>
+
+            <section className="home-special-ranking dashboard-section" aria-label="Classifica delle carte Special trovate">
+              <div className="home-special-ranking-heading">
+                <div>
+                  <p className="section-kicker">I RITROVAMENTI DEL CIRCOLO</p>
+                  <h2>Classifica Special</h2>
+                </div>
+                <span>{specialLeaderboard.length} giocatori</span>
+              </div>
+              {specialLeaderboard.length > 0 ? (
+                <ol className="home-special-ranking-list">
+                  {specialLeaderboard.map((player, index) => (
+                    <li className="home-special-ranking-row" key={player.username}>
+                      <span className="home-special-ranking-position" aria-label={"Posizione " + (index + 1)}>
+                        {index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : index + 1}
+                      </span>
+                      <strong className="home-special-ranking-name">{player.username}</strong>
+                      <span className="home-special-ranking-count">
+                        {player.total_found} {player.total_found === 1 ? "Special" : "Special"}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="home-special-ranking-empty">La classifica si popolerà con i prossimi ritrovamenti.</p>
               )}
             </section>
 
