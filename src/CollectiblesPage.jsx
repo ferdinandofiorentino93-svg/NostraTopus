@@ -6,21 +6,19 @@ const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path,storage_back_path";
 
 const RARITIES = [
-  { id:"indegna",name:"Indegna",rate:47.50000483938700573097682,rateLabel:"47,500004839387%",color:"#d18aa5",description:"47,50000483938700573097682% per estrazione iniziale; massimo una carta Indegna per pacchetto." },
+  { id:"indegna",name:"Indegna",rate:46.00000483938700573097682,rateLabel:"46,000004839387%",color:"#d18aa5",description:"46,00000483938700573097682% per estrazione iniziale; massimo una carta Indegna per pacchetto." },
   { id:"non-dignitosa",name:"Non Dignitosa",rate:29.949995,rateLabel:"29,949995%",color:"#a7adb9",description:"29,949995% di partenza. Dopo una Indegna, riceve anche il peso Indegna residuo." },
   { id:"dignitosa",name:"Dignitosa",rate:16.625,rateLabel:"16,625%",color:"#60b6e8",description:"16,625% per singola estrazione." },
   { id:"cmp",name:"CMP",rate:4.375,rateLabel:"4,375%",color:"#b28aff",description:"4,375% per singola estrazione." },
   { id:"profetica",name:"Profetica",rate:1.5,rateLabel:"1,5%",color:"#f1c873",description:"1,5% per singola estrazione." },
+  { id:"special",name:"Special",rate:1.5,rateLabel:"1,5%",color:"#e5b66e",description:"1,5% per singola estrazione. Massimo 6 sbusti globali per ogni carta Special." },
   { id:"omega",name:"Omega",rate:0.05,rateLabel:"0,05%",color:"#f4dfa0",description:"0,05% per singola estrazione: una possibilità su 2.000." },
   { id:"forbidden",name:"Forbidden",rate:0.00000016061299426902318,rateLabel:"0,000000160612994269%",color:"#f06bdc",description:"0,00000016061299426902318% per estrazione: 1 possibilità su 622.614.630. Esiste una sola copia globale." }
 ];
 
-// This list is used only by the admin simulator. Special is intentionally
-// excluded from RARITIES so it cannot enter real pack odds or pack summaries.
-const ADMIN_PREVIEW_RARITIES = [
-  ...RARITIES,
-  { id:"special",name:"Special",rate:null,rateLabel:"Solo anteprima · non estraibile",color:"#e5b66e",description:"Carta fronte/retro disponibile soltanto nella simulazione amministrativa." }
-];
+// The admin simulator uses the same rarity weights as real packs. Preview
+// openings do not consume the lifetime six-copy Special counters.
+const ADMIN_PREVIEW_RARITIES = [...RARITIES];
 
 function SpecialPreviewArtwork({ card, flipped, expanded = false }) {
   return (
