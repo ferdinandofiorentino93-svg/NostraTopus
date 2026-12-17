@@ -164,9 +164,16 @@ export default function UnoMode({ session, onWalletUpdate }) {
     await performAction("join_uno_game", { p_game_id: gameId }, { refreshWallet: true });
   }
 
-  async function runGameAction(rpcName, extra = {}) {
+  async function abandonComputerGame() {
+    if (!currentGame?.id || currentGame.mode !== "computer" || currentGame.status !== "active") return;
+    const confirmed = window.confirm(`Abbandonare la partita? Perderai definitivamente la puntata di ${currentGame.stake} Aura.`);
+    if (!confirmed) return;
+    await runGameAction("uno_resign", {}, { refreshWallet: true });
+  }
+
+  async function runGameAction(rpcName, extra = {}, options = {}) {
     if (!currentGame?.id) return;
-    await performAction(rpcName, { p_game_id: currentGame.id, ...extra });
+    return performAction(rpcName, { p_game_id: currentGame.id, ...extra }, options);
   }
 
   async function playCard(card, chosenColor = null) {
@@ -269,6 +276,12 @@ export default function UnoMode({ session, onWalletUpdate }) {
             </div>
           ) : currentGame.status === "active" ? (
             <>
+              {currentGame.mode === "computer" && (
+                <div className="uno-cpu-note">
+                  <strong>Vuoi terminare prima?</strong>
+                  <button type="button" className="ghost" disabled={busy} onClick={abandonComputerGame}>Abbandona e perdi la puntata ({currentGame.stake} Aura)</button>
+                </div>
+              )}
               <section className="uno-tabletop" aria-label="Tavolo della partita UNO">
                 <div className="uno-turn-order-panel">
                   <div className="uno-tabletop-heading">
