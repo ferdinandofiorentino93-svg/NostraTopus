@@ -73,6 +73,12 @@
 .collectible-rarity-glyph { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 13px; border: 1px solid color-mix(in srgb,var(--rarity-color),transparent 55%); border-radius: 12px; color: var(--rarity-color); font-size: 1.55rem; background: color-mix(in srgb,var(--rarity-color),transparent 91%); }
 .collectible-rarity-card h4 { min-height: 2.3em; margin: 0 0 7px; color: #eef0ff; font-size: .96rem; line-height: 1.2; }
 .collectible-rarity-rate { display: block; color: var(--rarity-color); font: 800 1.65rem/1 Georgia,serif; }
+.collectible-rarity-card.rarity-indegna .collectible-rarity-rate,
+.collectible-rarity-card.rarity-forbidden .collectible-rarity-rate {
+  font-size: clamp(.78rem, 1.8vw, 1.1rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
 .collectible-rarity-card p { min-height: 3.9em; margin: 9px 0 13px; color: #9ba7c0; font-size: .73rem; line-height: 1.5; }
 .collectible-rarity-meter { display: block; height: 5px; margin: 0 0 9px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.08); }
 .collectible-rarity-meter i { display: block; min-width: 3px; height: 100%; border-radius: inherit; background: var(--rarity-color); box-shadow: 0 0 12px var(--rarity-color); }
