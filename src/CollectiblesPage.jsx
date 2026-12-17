@@ -618,6 +618,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   );
   const newPackCards = packCards.filter((card) => card.isNew);
   const newPackCardsCount = newPackCards.length;
+  const specialFoundInPack = Boolean(
+    packCollectionUnlocked &&
+    !adminForcedPreview &&
+    packCards.some((card) => card.rarity.id === "special")
+  );
 
   useEffect(() => {
     if (openingStage !== "card" || !currentCard || !soundEnabled) return;
@@ -1112,6 +1117,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     </div>
                   ))}
                 </div>
+                {specialFoundInPack && (
+                  <div className="collectible-special-cooldown-notice" role="status">
+                    <strong>Cooldown Special attivato · 1 ora</strong>
+                    <span>Hai trovato una carta Special! Per tutti i giocatori, dopo ogni ritrovamento serve attendere un'ora prima di poter trovare un'altra Special. La regola è uguale per tutti.</span>
+                  </div>
+                )}
                 {!adminForcedPreview && packCollectionUnlocked && (
                   <div className={newPackCardsCount > 0 ? "collectible-new-cards-summary" : "collectible-no-new-cards-summary"}>
                     {newPackCardsCount > 0 ? (
