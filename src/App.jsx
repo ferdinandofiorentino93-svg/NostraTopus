@@ -8,6 +8,7 @@ import ChallengePage from "./ChallengePage.jsx";
 import BingoPage from "./BingoPage.jsx";
 import MovieCorner from "./MovieCorner.jsx";
 import LoungeChat from "./LoungeChat.jsx";
+import TopoloniLibrary from "./TopoloniLibrary.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -1711,6 +1712,7 @@ function App() {
 
         {!loading && tab === "bacheca" && <Bacheca session={session} onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "watch" && <MovieCorner session={session} onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "topoloni" && <TopoloniLibrary />}
         {!loading && tab === "cards" && (
           <CollectiblesPage onWalletUpdate={(walletBalance) => {
             const nextBalance = Number(walletBalance);
@@ -1771,10 +1773,13 @@ function App() {
               </div>
 
               <div className="home-hub-group">
-                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>1 sezione</span></div>
+                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>2 sezioni</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("watch")}>
                     <span className="home-hub-icon">🎬</span><span className="home-hub-copy"><strong>Cosa guardo stasera?</strong><small>Consiglia film e serie, vota i film visti</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("topoloni")}>
+                    <span className="home-hub-icon">📖</span><span className="home-hub-copy"><strong>Topoloni K.O.</strong><small>Leggi tutti i capitoli del fumetto</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                 </div>
               </div>
