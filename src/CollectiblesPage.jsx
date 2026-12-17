@@ -6,13 +6,13 @@ const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 
 const RARITIES = [
-  { id:"indegna",name:"Indegna",rate:47.50000483938700573097682,rateLabel:"47,50000483938700573097682%",color:"#d18aa5",description:"47,50000483938700573097682% per estrazione iniziale; massimo una carta Indegna per pacchetto." },
+  { id:"indegna",name:"Indegna",rate:47.50000483938700573097682,rateLabel:"47,500004839387%",color:"#d18aa5",description:"47,50000483938700573097682% per estrazione iniziale; massimo una carta Indegna per pacchetto." },
   { id:"non-dignitosa",name:"Non Dignitosa",rate:29.949995,rateLabel:"29,949995%",color:"#a7adb9",description:"29,949995% di partenza. Dopo una Indegna, riceve anche il peso Indegna residuo." },
   { id:"dignitosa",name:"Dignitosa",rate:16.625,rateLabel:"16,625%",color:"#60b6e8",description:"16,625% per singola estrazione." },
   { id:"cmp",name:"CMP",rate:4.375,rateLabel:"4,375%",color:"#b28aff",description:"4,375% per singola estrazione." },
   { id:"profetica",name:"Profetica",rate:1.5,rateLabel:"1,5%",color:"#f1c873",description:"1,5% per singola estrazione." },
   { id:"omega",name:"Omega",rate:0.05,rateLabel:"0,05%",color:"#f4dfa0",description:"0,05% per singola estrazione: una possibilità su 2.000." },
-  { id:"forbidden",name:"Forbidden",rate:0.00000016061299426902318,rateLabel:"0,00000016061299426902318%",color:"#f06bdc",description:"0,00000016061299426902318% per estrazione: 1 possibilità su 622.614.630. Esiste una sola copia globale." }
+  { id:"forbidden",name:"Forbidden",rate:0.00000016061299426902318,rateLabel:"0,000000160612994269%",color:"#f06bdc",description:"0,00000016061299426902318% per estrazione: 1 possibilità su 622.614.630. Esiste una sola copia globale." }
 ];
 
 function cardEditionLabel(card) {
@@ -1053,7 +1053,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
               <span className="collectible-rarity-index">0{index + 1}</span>
               <span className="collectible-rarity-glyph" aria-hidden="true">{["☠", "◇", "✧", "✷", "♛", "✦", "⛧"][index]}</span>
               <h4>{rarity.name}</h4>
-              <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.rateLabel || `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 15 })}%`}`}</strong>
+              <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : (rarity.rateLabel || `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 15 })}%`)}</strong>
               <p>{rarity.description}</p>
               <span className="collectible-rarity-meter"><i style={{ width: Math.min(100, rarity.displayedRate || 0) + "%" }} /></span>
               <small>{rarity.hasCards ? "PULL RATE CONFIGURATO" : "IN ATTESA DI CARTE · IL PESO PASSA A UNA RARITÀ PIÙ COMUNE"}</small>
