@@ -1769,3 +1769,27 @@
 @media(prefers-reduced-motion:reduce) {
   .collectible-special-flip-inner { transition: none; }
 }
+
+
+/* Show the shared Special cooldown rule only after a real Special pack pull. */
+.collectible-special-cooldown-notice {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  padding: 13px 15px;
+  border: 1px solid rgba(229, 182, 110, .48);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(91, 62, 33, .3), rgba(32, 24, 35, .9));
+  color: #eadcc5;
+  text-align: left;
+}
+.collectible-special-cooldown-notice strong {
+  color: #f0cd8b;
+  font-size: .78rem;
+  letter-spacing: .035em;
+}
+.collectible-special-cooldown-notice span {
+  color: rgba(245, 235, 221, .84);
+  font-size: .72rem;
+  line-height: 1.5;
+}
