@@ -58,7 +58,7 @@ export default function TopoloniLibrary() {
           url: pageUrl(chapter.slug, item.file)
         })));
       } else {
-        const listing = await fetch(`${GITHUB_API}/${encodeURIComponent(chapter.slug}`, { cache: "no-store" });
+        const listing = await fetch(`${GITHUB_API}/${encodeURIComponent(chapter.slug)}`, { cache: "no-store" });
         if (!listing.ok) throw new Error("Non riesco a trovare le tavole di questo capitolo.");
         const files = await listing.json();
         const pages = files
