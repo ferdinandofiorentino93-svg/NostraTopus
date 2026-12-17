@@ -623,20 +623,45 @@
   .personal-card-flip-inner { transition: none; }
 }
 
-/* Special cards are landscape and keep their artwork hidden until owned. */
+/* Special cards alone use a horizontal tile; undiscovered artwork stays concealed. */
 .personal-catalog-special-editions .personal-catalog-special-grid {
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 12px;
 }
 .personal-catalog-special-editions .personal-catalog-special-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "art title" "art status";
+  align-items: center;
+  justify-items: stretch;
+  gap: 6px 12px;
   min-width: 0;
+  padding: 10px;
+  text-align: left;
 }
 .personal-catalog-special-editions .personal-catalog-special-art {
+  grid-area: art;
+  align-self: center;
   width: 100%;
   aspect-ratio: 3 / 2;
   display: grid;
   place-items: center;
   overflow: hidden;
+}
+.personal-catalog-special-editions .personal-catalog-special-card > strong {
+  grid-area: title;
+  justify-self: start;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.personal-catalog-special-editions .personal-catalog-special-card > span {
+  grid-area: status;
+  justify-self: start;
+  width: 100%;
+  text-align: left;
 }
 .personal-catalog-special-editions .personal-catalog-special-hidden-mark {
   display: grid;
@@ -646,6 +671,9 @@
   color: rgba(169, 216, 250, .4);
   font-size: 1.45rem;
 }
+.personal-catalog-special-editions .personal-catalog-special-art.is-hidden {
+  background: linear-gradient(145deg, rgba(31, 51, 72, .9), rgba(13, 15, 29, .96));
+}
 .personal-catalog-special-editions .personal-catalog-special-art img {
   display: block;
   width: 100%;
@@ -654,8 +682,13 @@
 }
 @media (max-width: 420px) {
   .personal-catalog-special-editions .personal-catalog-special-grid {
-    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+  .personal-catalog-special-editions .personal-catalog-special-card {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    gap: 6px 9px;
+    padding: 8px;
   }
 }
 
