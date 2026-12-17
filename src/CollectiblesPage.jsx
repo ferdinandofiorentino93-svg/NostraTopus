@@ -3,7 +3,7 @@ import { supabase } from "./lib/supabase";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
-const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
+const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path,storage_back_path";
 
 const RARITIES = [
   { id:"indegna",name:"Indegna",rate:47.50000483938700573097682,rateLabel:"47,500004839387%",color:"#d18aa5",description:"47,50000483938700573097682% per estrazione iniziale; massimo una carta Indegna per pacchetto." },
@@ -14,6 +14,43 @@ const RARITIES = [
   { id:"omega",name:"Omega",rate:0.05,rateLabel:"0,05%",color:"#f4dfa0",description:"0,05% per singola estrazione: una possibilità su 2.000." },
   { id:"forbidden",name:"Forbidden",rate:0.00000016061299426902318,rateLabel:"0,000000160612994269%",color:"#f06bdc",description:"0,00000016061299426902318% per estrazione: 1 possibilità su 622.614.630. Esiste una sola copia globale." }
 ];
+
+// This list is used only by the admin simulator. Special is intentionally
+// excluded from RARITIES so it cannot enter real pack odds or pack summaries.
+const ADMIN_PREVIEW_RARITIES = [
+  ...RARITIES,
+  { id:"special",name:"Special",rate:null,rateLabel:"Solo anteprima · non estraibile",color:"#e5b66e",description:"Carta fronte/retro disponibile soltanto nella simulazione amministrativa." }
+];
+
+function SpecialPreviewArtwork({ card, flipped, expanded = false }) {
+  return (
+    <article
+      key={card.id + (expanded ? "-expanded" : "-preview")}
+      className={
+        "collectible-single-card has-art rarity-special is-special-double-sided" +
+        (expanded ? " is-expanded" : "")
+      }
+      style={{ "--rarity-color": "#e5b66e" }}
+    >
+      <div className={"collectible-special-flip-inner" + (flipped ? " is-flipped" : "")}>
+        <div className="collectible-special-flip-face collectible-special-flip-front">
+          <img
+            className="collectible-single-card-image"
+            src={card.imageUrl}
+            alt={card.name + " · fronte della carta Special"}
+          />
+        </div>
+        <div className="collectible-special-flip-face collectible-special-flip-back">
+          <img
+            className="collectible-single-card-image"
+            src={card.backImageUrl}
+            alt={card.name + " · retro della carta Special"}
+          />
+        </div>
+      </div>
+    </article>
+  );
+}
 
 function cardEditionLabel(card) {
   if(card.public_number==null)return "senza numero";
@@ -82,6 +119,16 @@ function playTearSound(context) {
 
 function playRaritySound(context, rarityId) {
   if (!context) return;
+
+  if (rarityId === "special") {
+    // A small winter-bell flourish used only by the admin-only Special preview.
+    [659.25, 783.99, 987.77, 1174.66].forEach((note, index) => {
+      playTone(context, note, index * 0.11, 0.48, "sine", 0.075);
+      playTone(context, note * 2, index * 0.11 + 0.035, 0.27, "triangle", 0.022);
+    });
+    playNoise(context, 0.12, 0.58, 0.025, "highpass", 7600, 2200);
+    return;
+  }
 
   if (rarityId === "non-dignitosa") {
     playTone(context, 196, 0, 0.16, "triangle", 0.075);
@@ -157,7 +204,8 @@ function playRaritySound(context, rarityId) {
 const RARITY_REVEAL_LABELS = {
   "non-dignitosa":"NON DIGNITOSA",dignitosa:"UNA CARTA DIGNITOSA!",cmp:"CMP · RARITÀ SPECIALE",
   profetica:"PROFETICA · VISIONE RARA",indegna:"INDEGNA · NON NUMERATA",
-  omega:"OMEGA · RARITÀ MASSIMA",forbidden:"FORBIDDEN · NON DOVEVA ESISTERE"
+  omega:"OMEGA · RARITÀ MASSIMA",forbidden:"FORBIDDEN · NON DOVEVA ESISTERE",
+  special:"SPECIAL · EDIZIONE FRONTE/RETRO"
 };
 
 const MARY_HOLMES_DIALOGUE = [
@@ -188,6 +236,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [packReceipt, setPackReceipt] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [adminPreviewRarity, setAdminPreviewRarity] = useState("forbidden");
+  const [adminSpecialFlipped, setAdminSpecialFlipped] = useState(false);
   const [adminForcedPreview, setAdminForcedPreview] = useState(false);
   const [adminPreviewNotice, setAdminPreviewNotice] = useState("");
   const [maryIntroIndex, setMaryIntroIndex] = useState(0);
@@ -425,23 +474,41 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       return;
     }
 
-    const rarity = RARITIES.find((item) => item.id === adminPreviewRarity);
+    const rarity = ADMIN_PREVIEW_RARITIES.find((item) => item.id === adminPreviewRarity);
     if (!rarity) return;
 
-    const matchingCards = cardsWithImage.filter((card) => card.rarity_key === rarity.id);
+    const matchingCards = cardsWithImage.filter((card) =>
+      card.rarity_key === rarity.id &&
+      (rarity.id !== "special" || card.storage_back_path)
+    );
+    if (rarity.id === "special" && !matchingCards.length) {
+      setOpeningError("Non ci sono ancora carte Special complete di fronte e retro nel catalogo. Caricane una dal Laboratorio delle carte per provarne lo sbusto.");
+      return;
+    }
+
     const pickRandom = (items) => items[Math.floor(Math.random() * items.length)];
     const featuredBase = pickRandom(matchingCards.length ? matchingCards : cardsWithImage);
     const imageUrlFor = (card) => supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl;
+    const backImageUrlFor = (card) => card.storage_back_path
+      ? supabase.storage.from(BUCKET).getPublicUrl(card.storage_back_path).data.publicUrl
+      : "";
     const featuredCard = {
       ...featuredBase,
       id: `${featuredBase.id}-admin-preview-${rarity.id}`,
       rarity_key: rarity.id,
       rarity,
       isAdminRarityPlaceholder: matchingCards.length === 0,
-      imageUrl: imageUrlFor(featuredBase)
+      imageUrl: imageUrlFor(featuredBase),
+      backImageUrl: rarity.id === "special" ? backImageUrlFor(featuredBase) : ""
     };
 
-    const otherCards = cardsWithImage
+    // Other four cards remain ordinary samples. A Special is shown only as
+    // the forced first card, never masquerading as a standard rarity.
+    const samplePool = cardsWithImage.filter((card) => card.rarity_key !== "special");
+    const usableSamplePool = samplePool.length
+      ? samplePool
+      : cardsWithImage.filter((card) => card.id !== featuredBase.id);
+    const otherCards = usableSamplePool
       .filter((card) => card.id !== featuredBase.id)
       .sort(() => Math.random() - 0.5)
       .slice(0, 4)
@@ -454,7 +521,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
     const previewPack = [featuredCard, ...otherCards];
     while (previewPack.length < 5) {
-      const fallbackCard = pickRandom(cardsWithImage);
+      const fallbackPool = usableSamplePool.length ? usableSamplePool : [featuredBase];
+      const fallbackCard = pickRandom(fallbackPool);
       previewPack.push({
         ...fallbackCard,
         id: `${fallbackCard.id}-admin-sample-${previewPack.length}`,
@@ -463,15 +531,18 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       });
     }
 
+    setAdminSpecialFlipped(false);
     setPackCards(previewPack);
     setPackReceipt(null);
     setPackCollectionUnlocked(false);
     setAdminMaryIntroPreview(false);
     setAdminForcedPreview(true);
     setAdminPreviewNotice(
-      matchingCards.length
-        ? `Carta ${rarity.name} presente nel catalogo: anteprima non assegnata.`
-        : `Nessuna carta ${rarity.name} caricata: la prima carta usa un'illustrazione segnaposto con effetto e audio ${rarity.name}.`
+      rarity.id === "special"
+        ? "Carta Special reale: puoi girarla per verificare anche il retro. Anteprima non assegnata e non estraibile."
+        : matchingCards.length
+          ? `Carta ${rarity.name} presente nel catalogo: anteprima non assegnata.`
+          : `Nessuna carta ${rarity.name} caricata: la prima carta usa un'illustrazione segnaposto con effetto e audio ${rarity.name}.`
     );
     setOpeningError("");
     setRevealed(0);
@@ -510,6 +581,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   function advanceCard() {
+    setAdminSpecialFlipped(false);
     setShowCardFullscreen(false);
     if (revealed >= 4) {
       setOpeningStage("complete");
@@ -520,6 +592,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   function restartOpening() {
     // Replay the same pack: reopening the reveal must not grant a second set of cards.
+    setAdminSpecialFlipped(false);
     setShowCardFullscreen(false);
     setRevealed(0);
     setOpeningStage("sealed");
@@ -527,6 +600,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   function closeOpening() {
+    setAdminSpecialFlipped(false);
     setShowCardFullscreen(false);
     setShowOpening(false);
     setAdminMaryIntroPreview(false);
@@ -539,6 +613,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   const isComplete = openingStage === "complete";
   const currentCard = packCards[revealed];
+  const isSpecialCardPreview = Boolean(
+    adminForcedPreview &&
+    currentCard?.rarity?.id === "special" &&
+    currentCard?.backImageUrl
+  );
   const newPackCards = packCards.filter((card) => card.isNew);
   const newPackCardsCount = newPackCards.length;
 
@@ -556,7 +635,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     };
   }, []);
 
-  const rarityCounts = RARITIES.map((rarity) => ({
+  const rarityCounts = (adminForcedPreview ? ADMIN_PREVIEW_RARITIES : RARITIES).map((rarity) => ({
     ...rarity,
     count: packCards.filter((card) => card.rarity.id === rarity.id).length
   }));
@@ -675,7 +754,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   onChange={(event) => setAdminPreviewRarity(event.target.value)}
                   disabled={showOpening || cardsLoading || packBusy}
                 >
-                  {RARITIES.map((rarity) => (
+                  {ADMIN_PREVIEW_RARITIES.map((rarity) => (
                     <option key={rarity.id} value={rarity.id}>{rarity.name} · {rarity.rateLabel || `${rarity.rate}%`}</option>
                   ))}
                 </select>
@@ -690,9 +769,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   Prova questa animazione <span aria-hidden="true">✦</span>
                 </button>
                 <small>
-                  {catalogCards.some((card) => card.rarity_key === adminPreviewRarity)
-                    ? "È disponibile una carta reale di questa rarità."
-                    : "Nessuna carta di questa rarità è ancora caricata: userò un'immagine segnaposto solo per l'anteprima."}
+                  {adminPreviewRarity === "special"
+                    ? catalogCards.some((card) => card.rarity_key === "special" && card.storage_path && card.storage_back_path)
+                      ? "È disponibile una Special completa: l'anteprima mostrerà fronte e retro."
+                      : "Carica almeno una Special completa di fronte e retro per provarla."
+                    : catalogCards.some((card) => card.rarity_key === adminPreviewRarity)
+                      ? "È disponibile una carta reale di questa rarità."
+                      : "Nessuna carta di questa rarità è ancora caricata: userò un'immagine segnaposto solo per l'anteprima."}
                 </small>
               </div>
               <p className="collectible-admin-preview-safety">ANTEPRIMA LOCALE · NON CONSUMA BUSTINE GRATUITE · NON MODIFICA IL CATALOGO O L'ALBUM · NON CAMBIA I PULL RATE</p>
@@ -943,16 +1026,30 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <div className="collectible-rarity-announcement">
                     <span>{RARITY_REVEAL_LABELS[currentCard.rarity.id] || currentCard.rarity.name}</span>
                   </div>
-                  <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
-                    <img
-                      className="collectible-single-card-image"
-                      src={currentCard.imageUrl}
-                      alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
-                    />
-                  </article>
+                  {isSpecialCardPreview ? (
+                    <SpecialPreviewArtwork card={currentCard} flipped={adminSpecialFlipped} />
+                  ) : (
+                    <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
+                      <img
+                        className="collectible-single-card-image"
+                        src={currentCard.imageUrl}
+                        alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
+                      />
+                    </article>
+                  )}
                 </div>
 
                 <div className="collectible-single-actions">
+                  {isSpecialCardPreview && (
+                    <button
+                      type="button"
+                      className="collectible-special-flip-button"
+                      aria-pressed={adminSpecialFlipped}
+                      onClick={() => setAdminSpecialFlipped((flipped) => !flipped)}
+                    >
+                      <span aria-hidden="true">↻</span> {adminSpecialFlipped ? "Mostra il fronte" : "Gira la carta · Retro"}
+                    </button>
+                  )}
                   <button type="button" className="collectible-card-view-button" onClick={() => setShowCardFullscreen(true)}>
                     <span aria-hidden="true">⛶</span> Visualizza a schermo intero
                   </button>
@@ -980,13 +1077,27 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     <button type="button" onClick={() => setShowCardFullscreen(false)} aria-label="Torna allo sbusto">×</button>
                   </div>
                 </div>
-                <article className={"collectible-single-card collectible-single-card-expanded has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
-                  <img
-                    className="collectible-single-card-image"
-                    src={currentCard.imageUrl}
-                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
-                  />
-                </article>
+                {isSpecialCardPreview ? (
+                  <SpecialPreviewArtwork card={currentCard} flipped={adminSpecialFlipped} expanded />
+                ) : (
+                  <article className={"collectible-single-card collectible-single-card-expanded has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
+                    <img
+                      className="collectible-single-card-image"
+                      src={currentCard.imageUrl}
+                      alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
+                    />
+                  </article>
+                )}
+                {isSpecialCardPreview && (
+                  <button
+                    type="button"
+                    className="collectible-special-flip-button is-detail"
+                    aria-pressed={adminSpecialFlipped}
+                    onClick={() => setAdminSpecialFlipped((flipped) => !flipped)}
+                  >
+                    <span aria-hidden="true">↻</span> {adminSpecialFlipped ? "Mostra il fronte" : "Gira la carta · Retro"}
+                  </button>
+                )}
                 <button type="button" className="collectible-card-detail-return" onClick={() => setShowCardFullscreen(false)}>
                   Torna allo sbusto
                 </button>
