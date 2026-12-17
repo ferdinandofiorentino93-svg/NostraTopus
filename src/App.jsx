@@ -120,6 +120,7 @@ function base64UrlToUint8Array(value) {
 function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [latestSpecialFind, setLatestSpecialFind] = useState(null);
   const [tab, setTab] = useState("home");
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
@@ -230,6 +231,67 @@ function App() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase) {
+      setLatestSpecialFind(null);
+      return undefined;
+    }
+
+    let active = true;
+    const loadLatestSpecialFind = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("latest_special_find")
+          .select("username,card_name,storage_path,found_at")
+          .eq("singleton", true)
+          .maybeSingle();
+        if (error) throw error;
+
+        if (active) {
+          setLatestSpecialFind(data ? {
+            ...data,
+            imageUrl: supabase.storage
+              .from("collectible-cards")
+              .getPublicUrl(data.storage_path).data.publicUrl
+          } : null);
+        }
+      } catch (error) {
+        console.warn("Ultimo ritrovamento Special non disponibile:", error);
+      }
+    };
+
+    void loadLatestSpecialFind();
+    const channel = supabase
+      .channel("latest-special-find-" + userId)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "latest_special_find"
+      }, () => { void loadLatestSpecialFind(); })
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "latest_special_find"
+      }, () => { void loadLatestSpecialFind(); })
+      .subscribe();
+
+    // Realtime updates the card immediately; this refresh is a fallback
+    // for devices where the Realtime connection is temporarily unavailable.
+    const refreshTimer = window.setInterval(loadLatestSpecialFind, 60000);
+    const refreshOnFocus = () => {
+      if (document.visibilityState === "visible") void loadLatestSpecialFind();
+    };
+    document.addEventListener("visibilitychange", refreshOnFocus);
+
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (!session?.user?.id || !supabase) {
@@ -1726,6 +1788,42 @@ function App() {
 
         {!loading && tab === "home" && (
           <>
+            <section className="home-special-find dashboard-section" aria-label="Ultima carta Special trovata">
+              <div className="home-special-find-copy">
+                <p className="section-kicker">✦ ULTIMO RITROVAMENTO · SOLO SPECIAL</p>
+                <h2>Ultima Special trovata</h2>
+                {latestSpecialFind ? (
+                  <>
+                    <p className="home-special-find-announcement">
+                      <strong>{latestSpecialFind.username}</strong> ha trovato
+                      <strong>{latestSpecialFind.card_name}</strong>
+                    </p>
+                    <p className="home-special-find-time">
+                      {formatDate(latestSpecialFind.found_at)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="home-special-find-empty">
+                    Nessuna Special è ancora stata trovata. La prima apparirà qui!
+                  </p>
+                )}
+              </div>
+              {latestSpecialFind?.imageUrl ? (
+                <img
+                  className="home-special-find-image"
+                  src={latestSpecialFind.imageUrl}
+                  alt={latestSpecialFind.card_name + " · carta Special trovata da " + latestSpecialFind.username}
+                  loading="eager"
+                />
+              ) : (
+                <div className="home-special-find-placeholder" aria-hidden="true">
+                  <span>✦</span>
+                  <strong>SPECIAL</strong>
+                  <small>IN ATTESA DEL PROSSIMO RITROVAMENTO</small>
+                </div>
+              )}
+            </section>
+
             <section className="home-hub dashboard-section" aria-label="Collegamenti rapidi alle sezioni">
               <div className="home-hub-heading">
                 <div>
