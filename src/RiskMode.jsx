@@ -156,6 +156,13 @@ export default function RiskMode({ session, onWalletUpdate }) {
     await performAction("join_risk_game", { p_game_id: gameId }, { refreshWallet: true });
   }
 
+  async function abandonComputerGame() {
+    if (!currentGame?.id || currentGame.mode !== "computer" || currentGame.status !== "active") return;
+    const confirmed = window.confirm(`Abbandonare la partita? Perderai definitivamente la puntata di ${money(currentGame.stake)} Aura.`);
+    if (!confirmed) return;
+    await runGameAction("risk_resign", {}, { refreshWallet: true });
+  }
+
   async function runGameAction(rpcName, extra = {}, options = {}) {
     if (!currentGame?.id) return null;
     return performAction(rpcName, { p_game_id: currentGame.id, ...extra }, options);
@@ -300,6 +307,12 @@ export default function RiskMode({ session, onWalletUpdate }) {
             </div>
           ) : currentGame.status === "active" ? (
             <>
+              {currentGame.mode === "computer" && (
+                <div className="risk-cpu-note">
+                  <strong>Vuoi terminare prima?</strong>
+                  <button type="button" className="ghost" disabled={busy} onClick={abandonComputerGame}>Abbandona e perdi la puntata ({money(currentGame.stake)} Aura)</button>
+                </div>
+              )}
               <div className="risk-game-stats">
                 <span>Turno {currentGame.turn_number}</span>
                 <span>Gioca {currentPlayer?.username || "—"}</span>
