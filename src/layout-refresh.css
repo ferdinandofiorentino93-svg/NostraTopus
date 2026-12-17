@@ -1503,15 +1503,16 @@ textarea { min-height: 72px; }
 
 
 
-/* Home highlight: latest genuine Special pull. */
+/* Home highlight: latest Special pull and lifetime leaderboard. */
 .home-special-find {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, .82fr);
+  grid-template-columns: minmax(0, 1fr) minmax(165px, 36%);
   align-items: center;
-  gap: clamp(14px, 2.4vw, 24px);
-  margin: 0 0 14px;
-  padding: clamp(15px, 2.5vw, 22px);
+  gap: clamp(12px, 2.2vw, 22px);
+  min-height: 166px;
+  margin: 0 0 12px;
+  padding: clamp(12px, 2vw, 18px);
   overflow: hidden;
   border: 1px solid rgba(226, 190, 124, .42);
   border-radius: 15px;
@@ -1532,48 +1533,48 @@ textarea { min-height: 72px; }
 }
 .home-special-find-copy { min-width: 0; }
 .home-special-find-copy .section-kicker {
-  margin: 0 0 8px;
+  margin: 0 0 7px;
   color: #e4bd7a;
-  font-size: .6rem;
+  font-size: .58rem;
   font-weight: 800;
-  letter-spacing: .15em;
+  letter-spacing: .13em;
 }
 .home-special-find-copy h2 {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   color: #f3e8d5;
-  font: 600 clamp(1.25rem, 2.8vw, 1.8rem)/1.12 Georgia, "Times New Roman", serif;
+  font: 600 clamp(1.15rem, 2.5vw, 1.65rem)/1.12 Georgia, "Times New Roman", serif;
 }
 .home-special-find-announcement {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 .35em;
+  gap: 0 .3em;
   margin: 0;
   color: #c9bdc9;
-  font-size: clamp(.85rem, 1.5vw, 1rem);
-  line-height: 1.5;
+  font-size: clamp(.78rem, 1.35vw, .94rem);
+  line-height: 1.42;
 }
 .home-special-find-announcement strong { color: #f5d69f; }
 .home-special-find-time {
-  margin: 8px 0 0;
+  margin: 7px 0 0;
   color: #aa9cac;
-  font-size: .66rem;
+  font-size: .62rem;
 }
 .home-special-find-empty {
   margin: 0;
   color: #c0b4c3;
-  font-size: .82rem;
-  line-height: 1.5;
+  font-size: .76rem;
+  line-height: 1.45;
 }
 .home-special-find-image {
   display: block;
   justify-self: end;
   width: 100%;
-  max-width: 390px;
-  max-height: 190px;
+  max-width: 280px;
+  max-height: 146px;
   aspect-ratio: 16 / 10;
   object-fit: contain;
   border: 1px solid rgba(228, 190, 124, .3);
-  border-radius: 9px;
+  border-radius: 8px;
   background: rgba(8, 8, 12, .32);
   box-shadow: 0 8px 22px rgba(0,0,0,.32);
 }
@@ -1581,46 +1582,165 @@ textarea { min-height: 72px; }
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 7px;
+  gap: 6px;
   justify-self: end;
   width: 100%;
-  max-width: 390px;
-  min-height: 130px;
-  padding: 14px;
+  max-width: 280px;
+  min-height: 110px;
+  padding: 10px;
   border: 1px dashed rgba(228, 190, 124, .34);
-  border-radius: 9px;
+  border-radius: 8px;
   background: rgba(8, 8, 12, .2);
   color: #d7bd8c;
   text-align: center;
 }
-.home-special-find-placeholder > span { font-size: 1.35rem; }
+.home-special-find-placeholder > span { font-size: 1.2rem; }
 .home-special-find-placeholder strong {
-  font: 700 1rem Georgia, serif;
+  font: 700 .9rem Georgia, serif;
   letter-spacing: .14em;
 }
 .home-special-find-placeholder small {
   color: #9c8da3;
-  font-size: .53rem;
-  letter-spacing: .1em;
+  font-size: .48rem;
+  letter-spacing: .08em;
 }
+
+.home-special-ranking {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 13px;
+  padding: clamp(12px, 2vw, 17px);
+  border: 1px solid rgba(205, 174, 122, .25);
+  border-radius: 13px;
+  background:
+    radial-gradient(85% 130% at 100% 0%, rgba(115, 67, 117, .13), transparent 60%),
+    linear-gradient(148deg, rgba(40, 27, 49, .96), rgba(27, 20, 35, .97));
+  box-shadow: 0 10px 24px rgba(5, 3, 10, .16), inset 0 1px rgba(255,255,255,.025);
+}
+.home-special-ranking-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(205, 174, 122, .16);
+}
+.home-special-ranking-heading .section-kicker {
+  margin: 0 0 4px;
+  color: #c9a979;
+  font-size: .55rem;
+  letter-spacing: .15em;
+}
+.home-special-ranking-heading h2 {
+  margin: 0;
+  color: #f0e5d1;
+  font: 600 1.16rem/1.15 Georgia, "Times New Roman", serif;
+}
+.home-special-ranking-heading > span {
+  color: #a895a8;
+  font-size: .58rem;
+  white-space: nowrap;
+}
+.home-special-ranking-list {
+  display: grid;
+  gap: 0;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: rgba(205, 174, 122, .35) transparent;
+  scrollbar-width: thin;
+}
+.home-special-ranking-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 2px;
+  border-bottom: 1px solid rgba(205, 174, 122, .1);
+}
+.home-special-ranking-row:last-child { border-bottom: 0; }
+.home-special-ranking-position {
+  display: grid;
+  place-items: center;
+  color: #d8c29b;
+  font-size: .76rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.home-special-ranking-name {
+  overflow: hidden;
+  color: #eee5d7;
+  font-size: .76rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-special-ranking-count {
+  color: #f1d29a;
+  font-size: .68rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.home-special-ranking-empty {
+  margin: 0;
+  color: #b7aabc;
+  font-size: .72rem;
+}
+
 @media (max-width: 640px) {
   .home-special-find {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    margin-bottom: 11px;
-    padding: 14px;
-    border-radius: 13px;
+    grid-template-columns: minmax(0, 1fr) minmax(118px, 39%);
+    gap: 9px;
+    min-height: 136px;
+    margin-bottom: 10px;
+    padding: 11px;
+    border-radius: 12px;
   }
   .home-special-find-copy .section-kicker {
-    font-size: .54rem;
-    letter-spacing: .11em;
+    margin-bottom: 5px;
+    font-size: .48rem;
+    letter-spacing: .09em;
   }
-  .home-special-find-copy h2 { font-size: 1.3rem; }
-  .home-special-find-announcement { font-size: .86rem; }
+  .home-special-find-copy h2 {
+    margin-bottom: 7px;
+    font-size: 1.12rem;
+  }
+  .home-special-find-announcement { font-size: .76rem; }
+  .home-special-find-time { margin-top: 6px; font-size: .56rem; }
   .home-special-find-image,
   .home-special-find-placeholder {
     justify-self: stretch;
     max-width: none;
-    max-height: 170px;
+    max-height: 112px;
   }
+  .home-special-find-placeholder { min-height: 90px; }
+  .home-special-ranking {
+    gap: 6px;
+    margin-bottom: 11px;
+    padding: 11px;
+    border-radius: 11px;
+  }
+  .home-special-ranking-heading h2 { font-size: 1.04rem; }
+  .home-special-ranking-row {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 7px;
+    min-height: 35px;
+    padding: 5px 1px;
+  }
+  .home-special-ranking-position { font-size: .7rem; }
+  .home-special-ranking-name { font-size: .7rem; }
+  .home-special-ranking-count { font-size: .64rem; }
+}
+@media (max-width: 360px) {
+  .home-special-find {
+    grid-template-columns: minmax(0, 1fr) minmax(104px, 38%);
+    gap: 7px;
+    padding: 9px;
+  }
+  .home-special-find-copy h2 { font-size: 1.02rem; }
+  .home-special-find-announcement { font-size: .7rem; }
+  .home-special-find-image { max-height: 98px; }
 }
