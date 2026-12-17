@@ -622,3 +622,40 @@
 @media(prefers-reduced-motion:reduce) {
   .personal-card-flip-inner { transition: none; }
 }
+
+/* Special cards are landscape and keep their artwork hidden until owned. */
+.personal-catalog-special-editions .personal-catalog-special-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.personal-catalog-special-editions .personal-catalog-special-card {
+  min-width: 0;
+}
+.personal-catalog-special-editions .personal-catalog-special-art {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.personal-catalog-special-editions .personal-catalog-special-hidden-mark {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: rgba(169, 216, 250, .4);
+  font-size: 1.45rem;
+}
+.personal-catalog-special-editions .personal-catalog-special-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (max-width: 420px) {
+  .personal-catalog-special-editions .personal-catalog-special-grid {
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 8px;
+  }
+}
+
