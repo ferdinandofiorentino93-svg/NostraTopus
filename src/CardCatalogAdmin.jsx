@@ -199,31 +199,25 @@ export default function CardCatalogAdmin() {
     if (!supabase) {
       setError("Connessione a Supabase non disponibile.");
       setLoading(false);
-      return;
+      return false;
     }
+
     setLoading(true);
-    const [cardsResult, identifiersResult] = await Promise.all([
-      supabase
-        .from("collectible_cards")
-        .select("id,name,public_number,rarity_key,storage_path,storage_back_path,created_at,updated_at")
-        .order("public_number", { ascending: true }),
-      supabase
-        .from("collectible_card_private_ids")
-        .select("card_id,internal_id")
-    ]);
-    const loadError = cardsResult.error || identifiersResult.error;
-    if (loadError) {
+    try {
+      // Read the administrative catalogue through a guarded SECURITY DEFINER RPC.
+      // This avoids relying on direct client SELECT privileges for private card IDs.
+      const { data, error: loadError } = await supabase.rpc("get_admin_collectible_cards");
+      if (loadError) throw loadError;
+
+      setCards(data || []);
+      setError("");
+      return true;
+    } catch (loadError) {
       setError(loadError.message || "Non è stato possibile leggere il catalogo.");
-    } else {
-      const identifierByCardId = new Map(
-        (identifiersResult.data || []).map((item) => [item.card_id, item.internal_id])
-      );
-      setCards((cardsResult.data || []).map((card) => ({
-        ...card,
-        internal_id: identifierByCardId.get(card.id) || ""
-      })));
+      return false;
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   function startNewCard() {
@@ -412,12 +406,14 @@ export default function CardCatalogAdmin() {
         await supabase.storage.from(BUCKET).remove([previousBackPath]);
       }
 
-      await loadCards();
-      setSuccess(isForbidden
-        ? "Carta Forbidden #91 caricata correttamente."
-        : isSpecial
-          ? "Carta Special aggiunta al catalogo: fuori numerazione e non estraibile."
-          : draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo.");
+      const catalogRefreshed = await loadCards();
+      setSuccess(catalogRefreshed
+        ? isForbidden
+          ? "Carta Forbidden #91 caricata correttamente."
+          : isSpecial
+            ? "Carta Special aggiunta al catalogo: fuori numerazione e non estraibile."
+            : draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo."
+        : "Carta salvata correttamente, ma l'elenco non si è aggiornato. Premi «Aggiorna» per ricaricare il catalogo.");
       setDraft(EMPTY_DRAFT);
       setSelectedFile(null);
       setPreviewUrl("");
@@ -481,12 +477,14 @@ export default function CardCatalogAdmin() {
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
 
-      await loadCards();
-      setSuccess(imageCleanupFailed
-        ? `Carta ${cardLocation} rimossa dal catalogo. Non è stato possibile eliminare il vecchio file immagine dallo spazio di archiviazione.`
-        : publicNumber
-          ? `Carta n. ${publicNumber} eliminata. Il numero è ora libero per caricare la sostituta.`
-          : `Carta ${card.name} rimossa dal catalogo.`);
+      const catalogRefreshed = await loadCards();
+      setSuccess(!catalogRefreshed
+        ? "Carta eliminata dal catalogo, ma l'elenco non si è aggiornato. Premi «Aggiorna»."
+        : imageCleanupFailed
+          ? `Carta ${cardLocation} rimossa dal catalogo. Non è stato possibile eliminare il vecchio file immagine dallo spazio di archiviazione.`
+          : publicNumber
+            ? `Carta n. ${publicNumber} eliminata. Il numero è ora libero per caricare la sostituta.`
+            : `Carta ${card.name} rimossa dal catalogo.`);
     } catch (deleteError) {
       setError(deleteError.message || "Non è stato possibile eliminare la carta.");
     } finally {
