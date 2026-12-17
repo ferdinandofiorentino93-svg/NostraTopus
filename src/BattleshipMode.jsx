@@ -250,6 +250,13 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
     }
   }
 
+  async function abandonComputerGame() {
+    if (!currentGame?.id || currentGame.mode !== "computer" || currentGame.status !== "active") return;
+    const confirmed = window.confirm(`Abbandonare la partita? Perderai definitivamente la puntata di ${aura(currentGame.stake)} Aura.`);
+    if (!confirmed) return;
+    await runGameAction("battleship_resign", {}, { refreshWallet: true });
+  }
+
   async function runGameAction(rpcName, extra = {}, options = {}) {
     if (!currentGame?.id) return null;
     return performAction(rpcName, { p_game_id: currentGame.id, ...extra }, options);
@@ -474,7 +481,9 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
               {currentGame.status === "active" && (
                 <div className="battleship-active-footer">
                   <span>Turno {currentGame.turn_number}</span>
-                  <button type="button" className="ghost" disabled={busy} onClick={() => runGameAction("battleship_resign")}>Abbandona la partita</button>
+                  <button type="button" className="ghost" disabled={busy} onClick={currentGame.mode === "computer" ? abandonComputerGame : () => {
+                    if (window.confirm("Abbandonare la partita? Il tuo avversario vincerà il piatto.")) runGameAction("battleship_resign");
+                  }}>{currentGame.mode === "computer" ? "Abbandona e perdi la puntata" : "Abbandona la partita"}</button>
                 </div>
               )}
             </>
