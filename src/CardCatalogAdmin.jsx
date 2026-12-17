@@ -12,7 +12,7 @@ const RARITIES = [
   { value: "profetica", label: "Profetica" },
   { value: "indegna", label: "Indegna · non numerata" },
   { value: "omega", label: "Omega · rarità massima" },
-  { value: "special", label: "Special · mini set ed espansioni tematiche · massimo 6 copie globali per carta" },
+  { value: "special", label: "Special · mini set ed espansioni tematiche · 6 copie (7 per Vullo “Jolasveinar”)" },
   { value: "forbidden", label: "Forbidden · esclusiva della carta 91" }
 ];
 
@@ -411,7 +411,7 @@ export default function CardCatalogAdmin() {
         ? isForbidden
           ? "Carta Forbidden #91 caricata correttamente."
           : isSpecial
-            ? "Carta Special aggiunta al catalogo: fuori numerazione e non estraibile."
+            ? "Carta Special aggiunta al catalogo: fuori numerazione e disponibile allo sbusto secondo il pull rate configurato."
             : draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo."
         : "Carta salvata correttamente, ma l'elenco non si è aggiornato. Premi «Aggiorna» per ricaricare il catalogo.");
       setDraft(EMPTY_DRAFT);
@@ -604,7 +604,7 @@ export default function CardCatalogAdmin() {
                 {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value}>{rarity.label}</option>)}
               </select>
               {draft.rarity_key === "special" && (
-                <small>Le Special non hanno numero pubblico, non occupano le 90 posizioni e non sono incluse nelle bustine. Potrai assegnare loro un pull rate in seguito.</small>
+                <small>Le Special non hanno numero pubblico e non occupano le 90 posizioni. Sono disponibili nelle bustine con pull rate dedicato e un limite globale di copie: 6 per carta, 7 per Vullo “Jolasveinar”.</small>
               )}
               {draft.rarity_key === "forbidden" && (
                 <small>La posizione unica #91 è già riservata: il salvataggio completerà la carta Forbidden esistente, senza crearne una seconda.</small>
