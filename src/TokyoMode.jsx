@@ -256,6 +256,15 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
     await performAction(rpcName, { p_game_id: currentGame.id, ...extra });
   }
 
+  async function resignGame() {
+    if (!currentGame?.id || currentGame.status !== "active" || busy) return;
+    const confirmed = window.confirm(
+      `Abbandonare Tokyo? Perderai definitivamente la puntata di ${currentGame.stake} Aura e gli avversari ancora in gara si divideranno il piatto.`
+    );
+    if (!confirmed) return;
+    await performAction("tokyo_resign", { p_game_id: currentGame.id }, { refreshWallet: true });
+  }
+
   const isMyRoomFull = currentGame
     && Number(currentGame.player_count) === Number(currentGame.target_players);
 
@@ -439,6 +448,11 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
                 )}
               </div>
               {currentGame.last_message && <p className="tokyo-last-message">{currentGame.last_message}</p>}
+              <div className="tokyo-actions">
+                <button type="button" className="ghost" disabled={busy} onClick={resignGame}>
+                  {busy ? "Chiusura…" : `Abbandona e perdi la puntata (${currentGame.stake} Aura)`}
+                </button>
+              </div>
             </>
           )}
 
