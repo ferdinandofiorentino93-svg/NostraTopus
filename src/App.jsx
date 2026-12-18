@@ -194,7 +194,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "admin"].includes(requestedTab)) {
+    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -1689,6 +1689,9 @@ function App() {
           <button type="button" className={tab === "home" ? "selected" : ""} aria-current={tab === "home" ? "page" : undefined} onClick={() => setTab("home")}>
             <span className="nav-icon" aria-hidden="true">⌂</span><span className="nav-copy"><strong>Area</strong><small>Riepilogo del circolo</small></span>
           </button>
+          <button type="button" className={tab === "predictions" ? "selected" : ""} aria-current={tab === "predictions" ? "page" : undefined} onClick={() => setTab("predictions")}>
+            <span className="nav-icon" aria-hidden="true">🔮</span><span className="nav-copy"><strong>Topo Previsione</strong><small>Pronostici, sondaggi e Top Oscar</small></span>
+          </button>
           <button type="button" className={tab === "bets" ? "selected" : ""} aria-current={tab === "bets" ? "page" : undefined} onClick={() => setTab("bets")}>
             <span className="nav-icon" aria-hidden="true">♙</span><span className="nav-copy"><strong>Scommesse</strong><small>Pronostici e puntate</small></span>
           </button>
@@ -1838,6 +1841,15 @@ function App() {
                 </div>
               </div>
 
+              <div className="home-hub-group home-hub-predictions">
+                <div className="home-hub-group-heading"><h3>Topo Previsione</h3><span>{unansweredQuestions.length} aperte</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => setTab("predictions")}>
+                    <span className="home-hub-icon">🔮</span><span className="home-hub-copy"><strong>Topo Previsione</strong><small>Pronostici, sondaggi e Top Oscar</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
               <div className="home-hub-group">
                 <div className="home-hub-group-heading"><h3>Colleziona e condividi</h3><span>3 sezioni</span></div>
                 <div className="home-hub-grid">
@@ -1980,125 +1992,9 @@ function App() {
             <LoungeChat session={session} profile={profile} />
 
             <div className="home-activity-heading">
-              <div><p className="section-kicker">PANORAMICA</p><h2>La tua attività</h2></div>
-              <span>Dettagli e andamento</span>
+              <div><p className="section-kicker">PANORAMICA</p><h2>Risultati del circolo</h2></div>
+              <span>Classifica e punteggi</span>
             </div>
-
-            <details className="dashboard-section home-fold home-predictions-fold">
-              <summary className="section-title-row home-fold-summary">
-                <div>
-                  <p className="section-kicker">PRONTI DA GIOCARE</p>
-                  <h2>Da pronosticare <span className="section-count">{unansweredQuestions.length}</span></h2>
-                  <p className="section-hint">Le sfide ancora aperte aspettano il tuo intuito.</p>
-                </div>
-                <span className="section-symbol pending-symbol">◎</span>
-              </summary>
-
-              {unansweredQuestions.length > 0 ? (
-                <div className="prediction-grid">
-                  {unansweredQuestions.map((question) => {
-                    const closed = Boolean(question.closes_at && new Date(question.closes_at) <= new Date());
-                    const currentDraft = drafts[question.id] || {};
-                    return (
-                      <article className="prediction-card pending-card" key={question.id}>
-                        <div className="prediction-meta">
-                          <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
-                          <span className={closed ? "status-chip closed-chip" : "status-chip open-chip"}>{closed ? "SCADUTA" : "DA GIOCARE"}</span>
-                        </div>
-                        <h3>{question.title}</h3>
-                        {question.description && <p className="prediction-description">{question.description}</p>}
-                        {question.question_type === "choice" ? (
-                          <div className="prediction-options">
-                            {(question.options || []).map((option, index) => (
-                              <label className={`prediction-option ${currentDraft.choice === option ? "chosen" : ""}`} key={option}>
-                                <input
-                                  type="radio"
-                                  name={question.id}
-                                  value={option}
-                                  checked={(currentDraft.choice || "") === option}
-                                  disabled={closed || busy}
-                                  onChange={() => setDrafts({ ...drafts, [question.id]: { ...currentDraft, choice: option } })}
-                                />
-                                <span className="option-letter">{String.fromCharCode(65 + index)}</span>
-                                <span>{option}</span>
-                              </label>
-                            ))}
-                          </div>
-                        ) : (
-                          <textarea
-                            className="prediction-textarea"
-                            rows="3"
-                            placeholder="Scrivi la tua previsione…"
-                            disabled={closed || busy}
-                            value={currentDraft.text || ""}
-                            onChange={(event) => setDrafts({ ...drafts, [question.id]: { ...currentDraft, text: event.target.value } })}
-                          />
-                        )}
-                        <div className="prediction-footer">
-                          <span className="reward-label">✦ {question.points_correct > 0 ? "+" : ""}{question.points_correct} aura</span>
-                          <span className="deadline-label">{closed ? "Tempo scaduto" : formatDate(question.closes_at)}</span>
-                        </div>
-                        <button className="primary prediction-submit" disabled={busy || closed} onClick={() => submitAnswer(question)}>
-                          {closed ? "Sfida terminata" : "Blocca il pronostico"} <span>↗</span>
-                        </button>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <span className="empty-icon">✦</span>
-                  <strong>Sei in pari con le previsioni!</strong>
-                  <p>Quando arriveranno nuove sfide, le troverai qui.</p>
-                </div>
-              )}
-            </details>
-
-            <details className="dashboard-section answered-section home-fold">
-              <summary className="section-title-row home-fold-summary">
-                <div>
-                  <p className="section-kicker">IL TUO REGISTRO</p>
-                  <h2>In attesa di correzione <span className="section-count">{answeredQuestions.length}</span></h2>
-                  <p className="section-hint">Qui restano soltanto i pronostici non ancora valutati. Quelli corretti sono nell’Archivio.</p>
-                </div>
-                <span className="section-symbol answered-symbol" aria-hidden="true">⌄</span>
-              </summary>
-
-              {answeredQuestions.length > 0 ? (
-                <div className="answered-list">
-                  {answeredQuestions.map((question) => {
-                    const answer = myAnswers[question.id];
-                    const graded = answer.awarded_points !== null && answer.awarded_points !== undefined;
-                    const answerValue = question.question_type === "choice" ? answer.answer_choice : answer.answer_text;
-                    return (
-                      <article className="answered-card" key={question.id}>
-                        <div className="answered-main">
-                          <div className="answered-labels">
-                            <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
-                            <span className={graded ? "status-chip graded-chip" : "status-chip waiting-chip"}>{graded ? "VALUTATA" : "IN ATTESA"}</span>
-                          </div>
-                          <h3>{question.title}</h3>
-                          <div className="my-answer">
-                            <span>LA TUA RISPOSTA</span>
-                            <strong>{answerValue || "Risposta non disponibile"}</strong>
-                          </div>
-                        </div>
-                        <div className={`answer-score ${graded ? "score-ready" : "score-waiting"}`}>
-                          <small>{graded ? "PUNTEGGIO" : "ESITO NON ANCORA NOTO"}</small>
-                          <strong>{graded ? `${answer.awarded_points > 0 ? "+" : ""}${answer.awarded_points} pt` : "—"}</strong>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <span className="empty-icon">◌</span>
-                  <strong>Nessun pronostico in attesa di correzione</strong>
-                  <p>Le previsioni già valutate sono consultabili nell’Archivio.</p>
-                </div>
-              )}
-          </details>
 
             <details className="dashboard-section leaderboard-section home-fold">
               <summary className="section-title-row home-fold-summary">
@@ -2114,6 +2010,140 @@ function App() {
           </>
         )}
 
+
+        {!loading && tab === "predictions" && (
+          <>
+            <section className="dashboard-section topo-previsione-page">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">PRONOSTICI E SONDAGGI DEL CIRCOLO</p>
+                  <h2>Topo Previsione <span className="section-count">{unansweredQuestions.length}</span></h2>
+                  <p className="section-hint">Partecipa alle previsioni, segui i tuoi pronostici e conquista Aura. I voti Top Oscar sono raccolti qui.</p>
+                </div>
+                <span className="section-symbol pending-symbol" aria-hidden="true">🔮</span>
+              </div>
+              <div className="section-title-actions">
+                <button type="button" className="ghost small-btn" onClick={() => setTab("archive")}>Apri archivio previsioni ↗</button>
+              </div>
+            </section>
+
+                        <details open className="dashboard-section home-fold home-predictions-fold">
+                          <summary className="section-title-row home-fold-summary">
+                            <div>
+                              <p className="section-kicker">PRONTI DA GIOCARE</p>
+                              <h2>Da pronosticare <span className="section-count">{unansweredQuestions.length}</span></h2>
+                              <p className="section-hint">Le sfide ancora aperte aspettano il tuo intuito.</p>
+                            </div>
+                            <span className="section-symbol pending-symbol">◎</span>
+                          </summary>
+            
+                          {unansweredQuestions.length > 0 ? (
+                            <div className="prediction-grid">
+                              {unansweredQuestions.map((question) => {
+                                const closed = Boolean(question.closes_at && new Date(question.closes_at) <= new Date());
+                                const currentDraft = drafts[question.id] || {};
+                                return (
+                                  <article className="prediction-card pending-card" key={question.id}>
+                                    <div className="prediction-meta">
+                                      <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
+                                      <span className={closed ? "status-chip closed-chip" : "status-chip open-chip"}>{closed ? "SCADUTA" : "DA GIOCARE"}</span>
+                                    </div>
+                                    <h3>{question.title}</h3>
+                                    {question.description && <p className="prediction-description">{question.description}</p>}
+                                    {question.question_type === "choice" ? (
+                                      <div className="prediction-options">
+                                        {(question.options || []).map((option, index) => (
+                                          <label className={`prediction-option ${currentDraft.choice === option ? "chosen" : ""}`} key={option}>
+                                            <input
+                                              type="radio"
+                                              name={question.id}
+                                              value={option}
+                                              checked={(currentDraft.choice || "") === option}
+                                              disabled={closed || busy}
+                                              onChange={() => setDrafts({ ...drafts, [question.id]: { ...currentDraft, choice: option } })}
+                                            />
+                                            <span className="option-letter">{String.fromCharCode(65 + index)}</span>
+                                            <span>{option}</span>
+                                          </label>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <textarea
+                                        className="prediction-textarea"
+                                        rows="3"
+                                        placeholder="Scrivi la tua previsione…"
+                                        disabled={closed || busy}
+                                        value={currentDraft.text || ""}
+                                        onChange={(event) => setDrafts({ ...drafts, [question.id]: { ...currentDraft, text: event.target.value } })}
+                                      />
+                                    )}
+                                    <div className="prediction-footer">
+                                      <span className="reward-label">✦ {question.points_correct > 0 ? "+" : ""}{question.points_correct} aura</span>
+                                      <span className="deadline-label">{closed ? "Tempo scaduto" : formatDate(question.closes_at)}</span>
+                                    </div>
+                                    <button className="primary prediction-submit" disabled={busy || closed} onClick={() => submitAnswer(question)}>
+                                      {closed ? "Sfida terminata" : "Blocca il pronostico"} <span>↗</span>
+                                    </button>
+                                  </article>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="empty-state">
+                              <span className="empty-icon">✦</span>
+                              <strong>Sei in pari con le previsioni!</strong>
+                              <p>Quando arriveranno nuove sfide, le troverai qui.</p>
+                            </div>
+                          )}
+                        </details>
+            
+                        <details open className="dashboard-section answered-section home-fold">
+                          <summary className="section-title-row home-fold-summary">
+                            <div>
+                              <p className="section-kicker">IL TUO REGISTRO</p>
+                              <h2>In attesa di correzione <span className="section-count">{answeredQuestions.length}</span></h2>
+                              <p className="section-hint">Qui restano soltanto i pronostici non ancora valutati. Quelli corretti sono nell’Archivio.</p>
+                            </div>
+                            <span className="section-symbol answered-symbol" aria-hidden="true">⌄</span>
+                          </summary>
+            
+                          {answeredQuestions.length > 0 ? (
+                            <div className="answered-list">
+                              {answeredQuestions.map((question) => {
+                                const answer = myAnswers[question.id];
+                                const graded = answer.awarded_points !== null && answer.awarded_points !== undefined;
+                                const answerValue = question.question_type === "choice" ? answer.answer_choice : answer.answer_text;
+                                return (
+                                  <article className="answered-card" key={question.id}>
+                                    <div className="answered-main">
+                                      <div className="answered-labels">
+                                        <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
+                                        <span className={graded ? "status-chip graded-chip" : "status-chip waiting-chip"}>{graded ? "VALUTATA" : "IN ATTESA"}</span>
+                                      </div>
+                                      <h3>{question.title}</h3>
+                                      <div className="my-answer">
+                                        <span>LA TUA RISPOSTA</span>
+                                        <strong>{answerValue || "Risposta non disponibile"}</strong>
+                                      </div>
+                                    </div>
+                                    <div className={`answer-score ${graded ? "score-ready" : "score-waiting"}`}>
+                                      <small>{graded ? "PUNTEGGIO" : "ESITO NON ANCORA NOTO"}</small>
+                                      <strong>{graded ? `${answer.awarded_points > 0 ? "+" : ""}${answer.awarded_points} pt` : "—"}</strong>
+                                    </div>
+                                  </article>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="empty-state">
+                              <span className="empty-icon">◌</span>
+                              <strong>Nessun pronostico in attesa di correzione</strong>
+                              <p>Le previsioni già valutate sono consultabili nell’Archivio.</p>
+                            </div>
+                          )}
+                      </details>
+          </>
+        )}
 
         {!loading && tab === "archive" && (
           <section className="dashboard-section archive-page">
