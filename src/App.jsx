@@ -161,6 +161,7 @@ function App() {
   const [smarmellataTargets, setSmarmellataTargets] = useState([]);
   const [abilityTargets, setAbilityTargets] = useState({});
   const [stalkingResults, setStalkingResults] = useState(null);
+  const [prepTimeResults, setPrepTimeResults] = useState(null);
   const [wheelEvent, setWheelEvent] = useState(null);
   const [wheelDataLoading, setWheelDataLoading] = useState(false);
   const [wheelSpins, setWheelSpins] = useState([]);
@@ -1216,6 +1217,10 @@ function App() {
       });
       if (error) throw error;
       if (data?.ability === "stalking" && !data?.blocked) setStalkingResults(data);
+      if (data?.ability === "prep_time" && !data?.blocked && Array.isArray(data?.players)) {
+        setPrepTimeResults(data);
+        setStalkingResults(null);
+      }
       setNotice(data?.message || "Strumento attivato.");
       await loadData();
     } catch (error) {
@@ -2829,6 +2834,53 @@ function App() {
                     </article>
                   ))}
                   {(stalkingResults.answers || []).length === 0 && <p className="muted">Questo Topolone non ha ancora inviato risposte.</p>}
+                </div>
+              </section>
+            )}
+
+            {prepTimeResults && (
+              <section className="dashboard-section stalking-results prep-time-results">
+                <div className="section-title-row">
+                  <div>
+                    <p className="section-kicker">STRUMENTO CONSUMATO · REPORT RISERVATO</p>
+                    <h2>Prep Time · Inventario globale</h2>
+                    <p className="section-hint">
+                      Fotografia degli strumenti disponibili al momento dell'attivazione. Gli strumenti consumati e quelli scaduti sono esclusi.
+                    </p>
+                  </div>
+                </div>
+                <div className="prep-time-summary">
+                  <div><strong>{prepTimeResults.players?.length || 0}</strong><span>Topoloni</span></div>
+                  <div><strong>{(prepTimeResults.players || []).filter((player) => Number(player.total_tools) > 0).length}</strong><span>con strumenti</span></div>
+                  <div><strong>{(prepTimeResults.players || []).reduce((sum, player) => sum + (Number(player.total_tools) || 0), 0)}</strong><span>strumenti totali</span></div>
+                </div>
+                <div className="prep-time-player-list">
+                  {(prepTimeResults.players || []).map((player) => (
+                    <article className="prep-time-player-card" key={player.username}>
+                      <div className="prep-time-player-heading">
+                        <strong>{player.username || "Topolone"}</strong>
+                        <span>{Number(player.total_tools) || 0} {Number(player.total_tools) === 1 ? "strumento" : "strumenti"}</span>
+                      </div>
+                      {(player.tools || []).length > 0 ? (
+                        <div className="prep-time-tool-list">
+                          {player.tools.map((tool) => (
+                            <div className="prep-time-tool-row" key={tool.code}>
+                              <strong>{tool.name || tool.code}</strong>
+                              <span>{Number(tool.count) || 0} {Number(tool.count) === 1 ? "copia" : "copie"}</span>
+                              <small>
+                                {Number(tool.available) || 0} disponibili · {Number(tool.active) || 0} attivi
+                              </small>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="prep-time-no-tools">Nessuno strumento disponibile o attivo.</p>
+                      )}
+                    </article>
+                  ))}
+                  {(prepTimeResults.players || []).length === 0 && (
+                    <p className="muted">Non risultano Topoloni nell'inventario.</p>
+                  )}
                 </div>
               </section>
             )}
