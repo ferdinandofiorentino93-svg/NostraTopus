@@ -194,6 +194,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [adminMaryIntroPreview, setAdminMaryIntroPreview] = useState(false);
   const audioContextRef = useRef(null);
 
+  async function signedCardImageUrl(path) {
+    if (!path || !supabase) return "";
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
+    if (error) {
+      console.warn("Immagine carta privata non disponibile:", error.message);
+      return "";
+    }
+    return data?.signedUrl || "";
+  }
+
   async function fetchCatalogCards() {
     if (!supabase) throw new Error("Connessione al catalogo non disponibile.");
     const { data, error } = await supabase
@@ -217,7 +227,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       return;
     }
     if (data?.storage_path) {
-      setPackImageUrl(supabase.storage.from(BUCKET).getPublicUrl(data.storage_path).data.publicUrl);
+      const signedPackImage = await signedCardImageUrl(data.storage_path);
+      setPackImageUrl(signedPackImage || fallbackPackImage);
     } else {
       setPackImageUrl(fallbackPackImage);
     }
@@ -307,13 +318,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
   }
 
-  function buildPackCards(drawnCards, newCardIds = []) {
+  async function buildPackCards(drawnCards, newCardIds = []) {
     if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
     const newIds = new Set((newCardIds || []).map((id) => String(id)));
     const seenCardIds = new Set();
-    return drawnCards.map((card) => {
+    return Promise.all(drawnCards.map(async (card) => {
       const rarity = RARITIES.find((item) => item.id === card.rarity_key);
       if (!rarity || !card.storage_path) {
         throw new Error("Una delle carte estratte non è completa nel catalogo.");
@@ -321,13 +332,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const cardId = String(card.id);
       const isNew = newIds.has(cardId) && !seenCardIds.has(cardId);
       seenCardIds.add(cardId);
-      return {
-        ...card,
-        rarity,
-        isNew,
-        imageUrl: supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl
-      };
-    });
+      const imageUrl = await signedCardImageUrl(card.storage_path);
+      if (!imageUrl) throw new Error("Non è stato possibile autorizzare la visualizzazione di una carta estratta.");
+      return { ...card, rarity, isNew, imageUrl };
+    }));
   }
 
   async function prepareOfficialPack() {
@@ -339,7 +347,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!Array.isArray(result?.cards)) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
-    setPackCards(buildPackCards(result.cards, result.new_card_ids || []));
+    setPackCards(await buildPackCards(result.cards, result.new_card_ids || []));
     setPackReceipt(result);
     setPackStatus(result);
     setPackCollectionUnlocked(true);
@@ -415,7 +423,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     requestPackFullscreen();
   }
 
-  function startAdminRarityPreview() {
+  async function startAdminRarityPreview() {
     // This local-only simulator is visible to admins and never calls a draw RPC.
     if (!packStatus?.is_admin || showOpening || packBusy) return;
 
@@ -428,67 +436,73 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const rarity = RARITIES.find((item) => item.id === adminPreviewRarity);
     if (!rarity) return;
 
-    const matchingCards = cardsWithImage.filter((card) => card.rarity_key === rarity.id);
-    const pickRandom = (items) => items[Math.floor(Math.random() * items.length)];
-    const featuredBase = pickRandom(matchingCards.length ? matchingCards : cardsWithImage);
-    const imageUrlFor = (card) => supabase.storage.from(BUCKET).getPublicUrl(card.storage_path).data.publicUrl;
-    const featuredCard = {
-      ...featuredBase,
-      id: `${featuredBase.id}-admin-preview-${rarity.id}`,
-      rarity_key: rarity.id,
-      rarity,
-      isAdminRarityPlaceholder: matchingCards.length === 0,
-      imageUrl: imageUrlFor(featuredBase)
-    };
-
-    const otherCards = cardsWithImage
-      .filter((card) => card.id !== featuredBase.id)
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 4)
-      .map((card, index) => ({
-        ...card,
-        id: `${card.id}-admin-sample-${index}`,
-        rarity: RARITIES.find((item) => item.id === card.rarity_key) || RARITIES[1],
-        imageUrl: imageUrlFor(card)
-      }));
-
-    const previewPack = [featuredCard, ...otherCards];
-    while (previewPack.length < 5) {
-      const fallbackCard = pickRandom(cardsWithImage);
-      previewPack.push({
-        ...fallbackCard,
-        id: `${fallbackCard.id}-admin-sample-${previewPack.length}`,
-        rarity: RARITIES.find((item) => item.id === fallbackCard.rarity_key) || RARITIES[1],
-        imageUrl: imageUrlFor(fallbackCard)
-      });
-    }
-
-    setPackCards(previewPack);
-    setPackReceipt(null);
-    setPackCollectionUnlocked(false);
-    setAdminMaryIntroPreview(false);
-    setAdminForcedPreview(true);
-    setAdminPreviewNotice(
-      matchingCards.length
-        ? `Carta ${rarity.name} presente nel catalogo: anteprima non assegnata.`
-        : `Nessuna carta ${rarity.name} caricata: la prima carta usa un'illustrazione segnaposto con effetto e audio ${rarity.name}.`
-    );
-    setOpeningError("");
-    setRevealed(0);
-    setOpeningStage("sealed");
-    setShowOpening(true);
-
     try {
-      const root = document.documentElement;
-      if (!document.fullscreenElement && root.requestFullscreen) {
-        const request = root.requestFullscreen({ navigationUI: "hide" });
-        if (request && typeof request.catch === "function") request.catch(() => {});
+      const matchingCards = cardsWithImage.filter((card) => card.rarity_key === rarity.id);
+      const pickRandom = (items) => items[Math.floor(Math.random() * items.length)];
+      const featuredBase = pickRandom(matchingCards.length ? matchingCards : cardsWithImage);
+      const featuredImageUrl = await signedCardImageUrl(featuredBase.storage_path);
+      if (!featuredImageUrl) throw new Error("Non è stato possibile autorizzare l'anteprima delle carte.");
+
+      const featuredCard = {
+        ...featuredBase,
+        id: `${featuredBase.id}-admin-preview-${rarity.id}`,
+        rarity_key: rarity.id,
+        rarity,
+        isAdminRarityPlaceholder: matchingCards.length === 0,
+        imageUrl: featuredImageUrl
+      };
+
+      const otherCards = await Promise.all(cardsWithImage
+        .filter((card) => card.id !== featuredBase.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 4)
+        .map(async (card, index) => ({
+          ...card,
+          id: `${card.id}-admin-sample-${index}`,
+          rarity: RARITIES.find((item) => item.id === card.rarity_key) || RARITIES[1],
+          imageUrl: await signedCardImageUrl(card.storage_path)
+        })));
+
+      const previewPack = [featuredCard, ...otherCards];
+      while (previewPack.length < 5) {
+        const fallbackCard = pickRandom(cardsWithImage);
+        previewPack.push({
+          ...fallbackCard,
+          id: `${fallbackCard.id}-admin-sample-${previewPack.length}`,
+          rarity: RARITIES.find((item) => item.id === fallbackCard.rarity_key) || RARITIES[1],
+          imageUrl: await signedCardImageUrl(fallbackCard.storage_path)
+        });
       }
-    } catch {
-      // The fixed overlay remains available when native fullscreen is unavailable.
+      if (previewPack.some((card) => !card.imageUrl)) throw new Error("Non è stato possibile autorizzare tutte le immagini dell'anteprima.");
+
+      setPackCards(previewPack);
+      setPackReceipt(null);
+      setPackCollectionUnlocked(false);
+      setAdminMaryIntroPreview(false);
+      setAdminForcedPreview(true);
+      setAdminPreviewNotice(
+        matchingCards.length
+          ? `Carta ${rarity.name} presente nel catalogo: anteprima non assegnata.`
+          : `Nessuna carta ${rarity.name} caricata: la prima carta usa un'illustrazione segnaposto con effetto e audio ${rarity.name}.`
+      );
+      setOpeningError("");
+      setRevealed(0);
+      setOpeningStage("sealed");
+      setShowOpening(true);
+
+      try {
+        const root = document.documentElement;
+        if (!document.fullscreenElement && root.requestFullscreen) {
+          const request = root.requestFullscreen({ navigationUI: "hide" });
+          if (request && typeof request.catch === "function") request.catch(() => {});
+        }
+      } catch {
+        // The fixed overlay remains available when native fullscreen is unavailable.
+      }
+    } catch (error) {
+      setOpeningError(error.message || "Non è stato possibile caricare l'anteprima amministratore.");
     }
   }
-
   function beginPackOpening() {
     setRevealed(0);
     if (soundEnabled) {

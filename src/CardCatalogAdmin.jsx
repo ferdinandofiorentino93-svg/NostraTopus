@@ -45,9 +45,14 @@ const EMPTY_DRAFT = {
   storage_path: ""
 };
 
-function publicImageUrl(path) {
+async function signedImageUrl(path) {
   if (!path || !supabase) return "";
-  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
+  if (error) {
+    console.warn("Immagine privata non disponibile:", error.message);
+    return "";
+  }
+  return data?.signedUrl || "";
 }
 
 function slugify(value) {
@@ -185,7 +190,7 @@ export default function CardCatalogAdmin() {
     } else {
       const path = data?.storage_path || "";
       setPackImagePath(path);
-      setPackImageUrl(path ? publicImageUrl(path) : fallbackPackImage);
+      setPackImageUrl(path ? await signedImageUrl(path) : fallbackPackImage);
       setPackError("");
     }
     setPackLoading(false);
@@ -246,7 +251,7 @@ export default function CardCatalogAdmin() {
 
       const previousPath = packImagePath;
       setPackImagePath(uploadedPath);
-      setPackImageUrl(publicImageUrl(uploadedPath));
+      setPackImageUrl(await signedImageUrl(uploadedPath));
       setSelectedPackFile(null);
       setPackPreviewUrl("");
       if (packFileInputRef.current) packFileInputRef.current.value = "";
@@ -279,7 +284,11 @@ export default function CardCatalogAdmin() {
       setFighterSpriteError(assetsError.message || "Non è stato possibile leggere gli asset dei combattenti.");
       return;
     }
-    setFighterSpriteAssets(data || []);
+    const assetsWithUrls = await Promise.all((data || []).map(async (asset) => ({
+      ...asset,
+      imageUrl: await signedImageUrl(asset.storage_path)
+    })));
+    setFighterSpriteAssets(assetsWithUrls);
   }
 
   function handleFighterSpriteFileChange(event) {
@@ -403,9 +412,13 @@ export default function CardCatalogAdmin() {
       setFighterSpriteFile(null);
       setFighterSpritePreviewUrl("");
       if (fighterSpriteInputRef.current) fighterSpriteInputRef.current.value = "";
+      const savedAssetWithUrl = {
+        ...savedAsset,
+        imageUrl: await signedImageUrl(savedAsset.storage_path)
+      };
       setFighterSpriteAssets((current) => [
         ...current.filter((item) => !(item.character_key === characterKey && item.animation_key === animationKey)),
-        savedAsset
+        savedAssetWithUrl
       ].sort((a, b) => a.character_name.localeCompare(b.character_name) || a.animation_name.localeCompare(b.animation_name)));
     } catch (uploadError) {
       setFighterSpriteError(uploadError.message || "Non è stato possibile caricare l'asset del combattente.");
@@ -437,10 +450,12 @@ export default function CardCatalogAdmin() {
       const identifierByCardId = new Map(
         (identifiersResult.data || []).map((item) => [item.card_id, item.internal_id])
       );
-      setCards((cardsResult.data || []).map((card) => ({
+      const cardsWithUrls = await Promise.all((cardsResult.data || []).map(async (card) => ({
         ...card,
-        internal_id: identifierByCardId.get(card.id) || ""
+        internal_id: identifierByCardId.get(card.id) || "",
+        imageUrl: await signedImageUrl(card.storage_path)
       })));
+      setCards(cardsWithUrls);
     }
     setLoading(false);
   }
@@ -461,10 +476,11 @@ export default function CardCatalogAdmin() {
       internal_id: card.internal_id || "",
       public_number: card.public_number == null ? "" : String(card.public_number),
       rarity_key: card.rarity_key,
-      storage_path: card.storage_path || ""
+      storage_path: card.storage_path || "",
+      imageUrl: card.imageUrl || ""
     });
     setSelectedFile(null);
-    setPreviewUrl(publicImageUrl(card.storage_path));
+    setPreviewUrl(card.imageUrl || "");
     setError("");
     setSuccess("");
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -475,7 +491,7 @@ export default function CardCatalogAdmin() {
     setSelectedFile(file);
     setError("");
     if (file) setPreviewUrl(URL.createObjectURL(file));
-    else setPreviewUrl(publicImageUrl(draft.storage_path));
+    else setPreviewUrl(draft.imageUrl || "");
   }
 
   async function handleSubmit(event) {
@@ -811,7 +827,7 @@ export default function CardCatalogAdmin() {
             <div className="fighter-assets-list">
               {fighterSpriteAssets.map((asset) => (
                 <div className="fighter-assets-row" key={asset.id}>
-                  <img src={publicImageUrl(asset.storage_path)} alt="" />
+                  <img src={asset.imageUrl || ""} alt="" />
                   <div className="fighter-assets-row-copy">
                     <strong>{asset.character_name} · {asset.animation_name}</strong>
                     <small>{asset.layout === "static" ? "Immagine statica" : asset.layout === "horizontal" ? "Striscia orizzontale" : "Griglia"} · {asset.frame_count} fotogrammi · {asset.image_width}×{asset.image_height}px</small>
@@ -937,7 +953,7 @@ export default function CardCatalogAdmin() {
                 <article className={draft.id === card.id ? "card-catalog-item selected" : "card-catalog-item"} key={card.id}>
                   <div className="card-catalog-thumb-wrap">
                     {card.storage_path ? (
-                      <img src={publicImageUrl(card.storage_path)} alt="" className="card-catalog-thumb" />
+                      <img src={card.imageUrl || ""} alt="" className="card-catalog-thumb" />
                     ) : (
                       <span className="card-catalog-thumb-placeholder">?</span>
                     )}

@@ -299,8 +299,21 @@ function App() {
         );
         return;
       }
+      const latestFind = latestRes.data || null;
+      let latestImageUrl = "";
+      if (latestFind?.storage_path) {
+        const { data: signedImage, error: signedImageError } = await supabase
+          .storage.from("collectible-cards")
+          .createSignedUrl(latestFind.storage_path, 3600);
+        if (signedImageError) {
+          console.warn("Immagine dell'ultima Special non disponibile:", signedImageError.message);
+        } else {
+          latestImageUrl = signedImage?.signedUrl || "";
+        }
+      }
+      if (cancelled) return;
       setSpecialFindLeaderboard(leaderboardRes.data || []);
-      setLatestSpecialFind(latestRes.data || null);
+      setLatestSpecialFind(latestFind ? { ...latestFind, imageUrl: latestImageUrl } : null);
     };
 
     refreshSpecialFindData();
@@ -1901,7 +1914,7 @@ function App() {
                       {latestSpecialFind.storage_path && supabase && (
                         <img
                           className="special-find-latest-image"
-                          src={supabase.storage.from("collectible-cards").getPublicUrl(latestSpecialFind.storage_path).data.publicUrl}
+                          src={latestSpecialFind.imageUrl || ""}
                           alt={latestSpecialFind.card_name || "Carta Special"}
                           loading="lazy"
                         />
