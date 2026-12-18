@@ -944,7 +944,7 @@ function App() {
         question_type: questionForm.question_type,
         options,
         points_correct: Number(questionForm.points_correct),
-        is_top_oscar: questionForm.question_type === "choice" && Boolean(questionForm.is_top_oscar),
+        is_top_oscar: Boolean(questionForm.is_top_oscar),
         closes_at: questionForm.closes_at ? new Date(questionForm.closes_at).toISOString() : null,
         published: false,
         created_by: session.user.id
