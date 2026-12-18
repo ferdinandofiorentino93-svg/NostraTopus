@@ -1,3 +1,5 @@
+drop function if exists public._test_apply_migration_probe();
+
 
 create or replace function public.uno_resign(p_game_id uuid)
 returns jsonb language plpgsql security definer
