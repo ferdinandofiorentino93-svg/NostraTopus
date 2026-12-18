@@ -50,7 +50,7 @@ Aggiungere migrazioni Supabase per:
 - `jumanji_effects`: ledger idempotente per gli effetti descritti.
 - `jumanji_price_modifiers`: moltiplicatori personali con scadenza, partita e origine.
 - Relazioni, indici, check constraints, RLS deny-by-default e funzioni `SECURITY DEFINER` con `search_path` ristretto. Revocare accesso diretto alle tabelle e concedere solo RPC necessarie.
-- RPC minime: crea/entra in partita, lobby e stato partita, lancia dado/avanza, restituisci domanda o indovinello senza soluzione, invia risposta, risolvi casella, termina partita. Un'unica RPC transazionale dovrebbe eseguire il turno completo o utilizzare uno stato pending-answer protetto.
+- RPC minime: `jumanji_get_lobby` e `jumanji_get_my_games` (per ritrovare le partite aperte/in corso), crea/entra/avvia partita, recupera stato, lancia dado, restituisci domanda o indovinello senza soluzione e invia risposta. Le prove usano uno stato pending-answer protetto; movimento, risultati ed effetti sono risolti server-side.
 - Il server verifica turno corrente, appartenenza, stato partita, movimento, risposta, lauree non duplicate, saldo e validità degli effetti. Il client non può passare valori di dado, importi Aura, tipo effetto, bersaglio, prezzo o soluzione.
 - Pulizia/timeout per partite abbandonate e rimozione automatica dei modificatori scaduti in lettura o job schedulato.
 
