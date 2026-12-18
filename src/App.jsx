@@ -9,6 +9,7 @@ import BingoPage from "./BingoPage.jsx";
 import MovieCorner from "./MovieCorner.jsx";
 import LoungeChat from "./LoungeChat.jsx";
 import FighterPage from "./fighter/FighterPage.jsx";
+import JumanJiPage from "./JumanJiPage.jsx";
 
 const emptyQuestion = {
   title: "",
@@ -222,7 +223,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "bets", "challenges", "fighter", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "fighter", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "jumanji", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -1700,6 +1701,9 @@ function App() {
           <button type="button" className={tab === "watch" ? "selected" : ""} aria-current={tab === "watch" ? "page" : undefined} onClick={() => setTab("watch")}>
             <span className="nav-icon" aria-hidden="true">🎬</span><span className="nav-copy"><strong>Cosa guardo stasera?</strong><small>Consigli, recensioni e film visti</small></span>
           </button>
+          <button type="button" className={tab === "jumanji" ? "selected" : ""} aria-current={tab === "jumanji" ? "page" : undefined} onClick={() => setTab("jumanji")}>
+            <span className="nav-icon" aria-hidden="true">🎲</span><span className="nav-copy"><strong>JumanJi</strong><small>Il gioco dell'oca dei Topoloni</small></span>
+          </button>
 
           <details className={tab === "store" || tab === "lab" ? "nav-group has-active" : "nav-group"}>
             <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
@@ -1761,6 +1765,7 @@ function App() {
 
         {!loading && tab === "bacheca" && <Bacheca session={session} onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "watch" && <MovieCorner session={session} onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "jumanji" && <JumanJiPage session={session} onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "cards" && (
           <CollectiblesPage onWalletUpdate={(walletBalance) => {
             const nextBalance = Number(walletBalance);
@@ -1825,10 +1830,13 @@ function App() {
               </div>
 
               <div className="home-hub-group">
-                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>1 sezione</span></div>
+                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>2 sezioni</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("watch")}>
                     <span className="home-hub-icon">🎬</span><span className="home-hub-copy"><strong>Cosa guardo stasera?</strong><small>Consiglia film e serie, vota i film visti</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("jumanji")}>
+                    <span className="home-hub-icon">🎲</span><span className="home-hub-copy"><strong>JumanJi</strong><small>Conquista 6 lauree nel tabellone della giungla</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                 </div>
               </div>
