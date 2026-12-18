@@ -164,9 +164,12 @@ export default function UnoMode({ session, onWalletUpdate }) {
     await performAction("join_uno_game", { p_game_id: gameId }, { refreshWallet: true });
   }
 
-  async function abandonComputerGame() {
-    if (!currentGame?.id || currentGame.mode !== "computer" || currentGame.status !== "active") return;
-    const confirmed = window.confirm(`Abbandonare la partita? Perderai definitivamente la puntata di ${currentGame.stake} Aura.`);
+  async function resignGame() {
+    if (!currentGame?.id || currentGame.status !== "active") return;
+    const detail = currentGame.mode === "computer"
+      ? "La puntata verrà persa e la CPU vincerà il piatto."
+      : "La puntata verrà persa e gli avversari rimasti si divideranno il piatto.";
+    const confirmed = window.confirm(`Abbandonare la partita? ${detail} Quota persa: ${currentGame.stake} Aura.`);
     if (!confirmed) return;
     await runGameAction("uno_resign", {}, { refreshWallet: true });
   }
@@ -276,10 +279,10 @@ export default function UnoMode({ session, onWalletUpdate }) {
             </div>
           ) : currentGame.status === "active" ? (
             <>
-              {currentGame.mode === "computer" && (
+              {currentGame.status === "active" && (
                 <div className="uno-cpu-note">
                   <strong>Vuoi terminare prima?</strong>
-                  <button type="button" className="ghost" disabled={busy} onClick={abandonComputerGame}>Abbandona e perdi la puntata ({currentGame.stake} Aura)</button>
+                  <button type="button" className="ghost" disabled={busy} onClick={resignGame}>Abbandona e perdi la puntata ({currentGame.stake} Aura)</button>
                 </div>
               )}
               <section className="uno-tabletop" aria-label="Tavolo della partita UNO">
