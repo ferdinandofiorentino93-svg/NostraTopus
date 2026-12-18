@@ -128,6 +128,8 @@ function App() {
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [leaderboard, setLeaderboard] = useState([]);
   const [profiles, setProfiles] = useState([]);
+  const [specialFindLeaderboard, setSpecialFindLeaderboard] = useState([]);
+  const [latestSpecialFind, setLatestSpecialFind] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [authMode, setAuthMode] = useState("login");
   const [auth, setAuth] = useState({ username: "", email: "", password: "" });
@@ -241,6 +243,8 @@ function App() {
       setArchiveLoading(false);
       setLeaderboard([]);
       setProfiles([]);
+      setSpecialFindLeaderboard([]);
+      setLatestSpecialFind(null);
       setBettingQuestions([]);
       setBetEntries([]);
       setBetWalletBalance(0);
@@ -267,6 +271,60 @@ function App() {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase || tab !== "home") return undefined;
+
+    let cancelled = false;
+    const refreshSpecialFindData = async () => {
+      const [leaderboardRes, latestRes] = await Promise.all([
+        supabase
+          .from("special_find_leaderboard")
+          .select("username,total_found,last_found_at")
+          .order("total_found", { ascending: false })
+          .order("last_found_at", { ascending: false, nullsFirst: false }),
+        supabase
+          .from("latest_special_find")
+          .select("username,card_name,storage_path,found_at")
+          .eq("singleton", true)
+          .maybeSingle()
+      ]);
+
+      if (cancelled) return;
+      if (leaderboardRes.error || latestRes.error) {
+        console.warn(
+          "Classifica Special non disponibile:",
+          leaderboardRes.error || latestRes.error
+        );
+        return;
+      }
+      setSpecialFindLeaderboard(leaderboardRes.data || []);
+      setLatestSpecialFind(latestRes.data || null);
+    };
+
+    refreshSpecialFindData();
+    const intervalId = window.setInterval(refreshSpecialFindData, 15000);
+    const channel = supabase
+      .channel("special-find-home-" + userId)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "latest_special_find"
+      }, refreshSpecialFindData)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "special_find_leaderboard"
+      }, refreshSpecialFindData)
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id, tab]);
 
   useEffect(() => {
     const userId = session?.user?.id;
@@ -1820,6 +1878,85 @@ function App() {
                   </div>
                 </div>
               )}
+            </section>
+
+            <section className="dashboard-section special-find-dashboard" aria-label="Classifica e ultime Special">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">CACCIA ALLE SPECIAL</p>
+                  <h2>Le Special del circolo</h2>
+                  <p className="section-hint">Gli ultimi ritrovamenti e la classifica storica delle Special sbustate.</p>
+                </div>
+                <span className="section-symbol ranking-symbol" aria-hidden="true">✦</span>
+              </div>
+
+              <div className="special-find-home-grid">
+                <article className="special-find-latest-card">
+                  <div className="special-find-card-heading">
+                    <span>ULTIMA SPECIAL SBUSTATA</span>
+                    <span className="special-find-live-indicator"><i /> AGGIORNAMENTO LIVE</span>
+                  </div>
+                  {latestSpecialFind ? (
+                    <div className="special-find-latest-content">
+                      {latestSpecialFind.storage_path && supabase && (
+                        <img
+                          className="special-find-latest-image"
+                          src={supabase.storage.from("collectible-cards").getPublicUrl(latestSpecialFind.storage_path).data.publicUrl}
+                          alt={latestSpecialFind.card_name || "Carta Special"}
+                          loading="lazy"
+                        />
+                      )}
+                      <div className="special-find-latest-copy">
+                        <p className="section-kicker">RITROVAMENTO PIÙ RECENTE</p>
+                        <h3>{latestSpecialFind.card_name}</h3>
+                        <p>Sbustata da <strong>{latestSpecialFind.username}</strong></p>
+                        <time dateTime={latestSpecialFind.found_at}>
+                          {new Date(latestSpecialFind.found_at).toLocaleString("it-IT", {
+                            dateStyle: "medium",
+                            timeStyle: "short"
+                          })}
+                        </time>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="special-find-empty">
+                      <span aria-hidden="true">✦</span>
+                      <strong>Nessuna Special ancora trovata</strong>
+                      <p>Il prossimo ritrovamento apparirà qui.</p>
+                    </div>
+                  )}
+                </article>
+
+                <article className="special-find-ranking-card">
+                  <div className="special-find-card-heading">
+                    <span>CLASSIFICA STORICA</span>
+                    <strong>{specialFindLeaderboard.reduce((sum, player) => sum + Number(player.total_found || 0), 0)} Special trovate</strong>
+                  </div>
+                  {specialFindLeaderboard.length > 0 ? (
+                    <ol className="special-find-ranking-list">
+                      {specialFindLeaderboard.map((player, index) => (
+                        <li className="special-find-ranking-row" key={player.username}>
+                          <span className="special-find-rank-number">{index + 1}</span>
+                          <div className="special-find-ranking-player">
+                            <strong>{player.username}</strong>
+                            <small>
+                              {player.last_found_at
+                                ? "Ultima: " + new Date(player.last_found_at).toLocaleDateString("it-IT")
+                                : "Ancora nessun ritrovamento"}
+                            </small>
+                          </div>
+                          <strong className="special-find-count">{player.total_found} ✦</strong>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <div className="special-find-empty">
+                      <strong>Classifica in caricamento</strong>
+                      <p>I ritrovamenti registrati compariranno qui.</p>
+                    </div>
+                  )}
+                </article>
+              </div>
             </section>
 
             <LoungeChat session={session} profile={profile} />
