@@ -8,7 +8,6 @@ import ChallengePage from "./ChallengePage.jsx";
 import BingoPage from "./BingoPage.jsx";
 import MovieCorner from "./MovieCorner.jsx";
 import LoungeChat from "./LoungeChat.jsx";
-import FighterPage from "./fighter/FighterPage.jsx";
 import JumanJiPage from "./JumanJiPage.jsx";
 
 const emptyQuestion = {
@@ -121,38 +120,6 @@ function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [tab, setTab] = useState("home");
-  const openFighter = useCallback(() => {
-    setTab("fighter");
-    try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        const request = document.documentElement.requestFullscreen({ navigationUI: "hide" });
-        Promise.resolve(request)
-          .then(() => {
-            const orientation = window.screen?.orientation;
-            if (orientation && typeof orientation.lock === "function") {
-              return orientation.lock("landscape");
-            }
-            return undefined;
-          })
-          .catch(() => {});
-      }
-    } catch {
-      // The fixed immersive page remains usable when fullscreen or orientation lock is unavailable.
-    }
-  }, []);
-
-  const closeFighter = useCallback(() => {
-    setTab("home");
-    try {
-      window.screen?.orientation?.unlock?.();
-    } catch {
-      // Orientation lock is optional and browser-dependent.
-    }
-    if (document.fullscreenElement && document.exitFullscreen) {
-      const exit = document.exitFullscreen();
-      if (exit && typeof exit.catch === "function") exit.catch(() => {});
-    }
-  }, []);
 
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
@@ -223,7 +190,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "bets", "challenges", "fighter", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "jumanji", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "jumanji", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -1295,11 +1262,6 @@ function App() {
     profile?.role === "admin" || q.published
   ), [questions, profile]);
 
-  // Public prototype route: test the Fighter without a NostraTopus login.
-  if (new URLSearchParams(window.location.search).get("fighter-preview") === "1") {
-    return <FighterPage />;
-  }
-
   if (!isSupabaseConfigured) {
     return <SetupScreen />;
   }
@@ -1357,11 +1319,6 @@ function App() {
         </div>
       </main>
     );
-  }
-
-  // Standalone public preview for the arcade mode (no account access or profile data).
-  if (window.location.pathname.split("/").filter(Boolean).pop() === "fighter-preview") {
-    return <FighterPage onExit={() => { window.location.href = import.meta.env.BASE_URL; }} />;
   }
 
   if (!session) {
@@ -1516,10 +1473,6 @@ function App() {
     );
   }
 
-  if (tab === "fighter") {
-    return <FighterPage onExit={closeFighter} />;
-  }
-
   return (
     <div className="app-shell">
       <header className="topbar dashboard-topbar">
@@ -1665,9 +1618,6 @@ function App() {
           <button type="button" className={tab === "challenges" ? "selected" : ""} aria-current={tab === "challenges" ? "page" : undefined} onClick={() => setTab("challenges")}>
             <span className="nav-icon" aria-hidden="true">⚔</span><span className="nav-copy"><strong>Sfida</strong><small>Giochi e duelli</small></span>
           </button>
-          <button type="button" className={tab === "fighter" ? "selected" : ""} aria-current={tab === "fighter" ? "page" : undefined} onClick={openFighter}>
-            <span className="nav-icon" aria-hidden="true">🥊</span><span className="nav-copy"><strong>Picchiaduro</strong><small>NostraTopus Fighter</small></span>
-          </button>
           <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={(event) => {
             setTab("wheel");
             event.currentTarget.closest(".dashboard-tabs")?.querySelectorAll("details.nav-group[open]").forEach((group) => group.removeAttribute("open"));
@@ -1776,7 +1726,6 @@ function App() {
         {!loading && tab === "challenges" && (
           <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
         )}
-        {!loading && tab === "fighter" && <FighterPage />}
 
         {!loading && tab === "home" && (
           <>
@@ -1794,16 +1743,13 @@ function App() {
               </div>
 
               <div className="home-hub-group">
-                <div className="home-hub-group-heading"><h3>Gioca</h3><span>5 sezioni</span></div>
+                <div className="home-hub-group-heading"><h3>Gioca</h3><span>4 sezioni</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("bets")}>
                     <span className="home-hub-icon">♙</span><span className="home-hub-copy"><strong>Scommesse</strong><small>Pronostici e puntate</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                   <button type="button" className="home-hub-card" onClick={() => setTab("challenges")}>
                     <span className="home-hub-icon">⚔</span><span className="home-hub-copy"><strong>La Sfida</strong><small>Giochi e duelli</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={openFighter}>
-                    <span className="home-hub-icon">🥊</span><span className="home-hub-copy"><strong>NostraTopus Fighter</strong><small>Il picchiaduro dei Topoloni</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                   <button type="button" className="home-hub-card" onClick={() => setTab("wheel")}>
                     <span className="home-hub-icon">◉</span><span className="home-hub-copy"><strong>La Ruota</strong><small>Gira e conquista premi</small></span><span className="home-hub-arrow">↗</span>
