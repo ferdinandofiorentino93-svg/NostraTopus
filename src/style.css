@@ -4335,3 +4335,91 @@ footer.dashboard-footer span { color: #c2a575; }
     max-height: 300px;
   }
 }
+
+
+/* Prep Time: global snapshot of player inventories. */
+.prep-time-results { margin-top: 26px; }
+.prep-time-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.prep-time-summary > div {
+  display: grid;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid rgba(170,145,245,.22);
+  border-radius: 12px;
+  background: rgba(24,17,43,.72);
+}
+.prep-time-summary strong {
+  color: #eee7ff;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.prep-time-summary span {
+  color: #a99dbf;
+  font-size: .68rem;
+}
+.prep-time-player-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.prep-time-player-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(170,145,245,.22);
+  border-radius: 13px;
+  background: rgba(24,17,43,.72);
+}
+.prep-time-player-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(170,145,245,.16);
+}
+.prep-time-player-heading strong { color: #eee7ff; font-size: .9rem; }
+.prep-time-player-heading span {
+  color: #c9b8ef;
+  font-size: .65rem;
+  white-space: nowrap;
+}
+.prep-time-tool-list { display: grid; gap: 8px; padding-top: 10px; }
+.prep-time-tool-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px 8px;
+}
+.prep-time-tool-row strong {
+  min-width: 0;
+  color: #e3d8f6;
+  font-size: .76rem;
+  overflow-wrap: anywhere;
+}
+.prep-time-tool-row > span {
+  color: #e5c98d;
+  font-size: .68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.prep-time-tool-row small {
+  grid-column: 1 / -1;
+  color: #a99dbf;
+  font-size: .63rem;
+}
+.prep-time-no-tools {
+  margin: 10px 0 0;
+  color: #a99dbf;
+  font-size: .7rem;
+}
+@media (max-width: 680px) {
+  .prep-time-player-list { grid-template-columns: 1fr; }
+  .prep-time-summary { gap: 7px; }
+  .prep-time-summary > div { padding: 11px; }
+  .prep-time-summary strong { font-size: 1.15rem; }
+}
