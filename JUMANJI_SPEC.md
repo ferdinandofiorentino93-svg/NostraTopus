@@ -6,8 +6,8 @@ Aggiungere **JumanJi** alla sezione **Tempo Libero**. È una modalità autonoma 
 ## Obiettivo e struttura
 - Gioco da tavolo a percorso circolare, ispirato al gioco dell'oca e all'atmosfera avventurosa di Jumanji.
 - Ogni partecipante lancia un dado virtuale e avanza sul circuito; la posizione è persistente per partita.
-- Vittoria: conquistare almeno **6 lauree** (badge/titoli) in **6 argomenti distinti** prima di completare il giro finale. Le lauree si guadagnano superando una prova difficile dell'argomento indicato.
-- Una laurea per argomento per partita; completare la sesta laurea sblocca il traguardo. Il giocatore può continuare il giro per ottenere bonus, ma non può accumulare duplicati di laurea.
+- Vittoria: vince immediatamente il primo partecipante che conquista almeno **6 lauree** (badge/titoli) in **6 argomenti distinti**, superando le relative prove difficili. Non è necessario completare un giro aggiuntivo.
+- Una laurea per argomento per partita: le lauree duplicate non vengono assegnate. Quando un giocatore ottiene la sesta laurea distinta, la partita termina e quel giocatore vince.
 - Partita multiplayer: ordine turni deterministico, dado generato server-side, azioni risolte atomicamente. Prevedere anche modalità solitaria contro il tabellone se compatibile con le convenzioni UI esistenti.
 - Circuito composto da 48 caselle, configurabili lato database.
 
@@ -70,7 +70,7 @@ Aggiungere migrazioni Supabase per:
 ## Criteri di accettazione
 - JumanJi compare nella sezione Tempo Libero e non altera le altre modalità.
 - Una partita usa tutti gli argomenti attivi e caricati come sorgente di domande e non espone le soluzioni al client.
-- Nessun utente vince senza almeno 6 lauree distinte.
+- Il primo giocatore che raggiunge 6 lauree distinte vince immediatamente, senza obbligo di completare un giro del tabellone.
 - Un effetto personale non cambia i valori globali né colpisce altri giocatori.
 - Effetti Aura aggiornano il portafoglio reale una sola volta e sono visibili nello storico.
 - Prezzo bustine torna corretto dopo la scadenza senza cancellare altri modificatori.
