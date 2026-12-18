@@ -216,9 +216,12 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
 
   async function cancelGame() {
     if (!currentGame?.id) return;
-    if (currentGame.mode === "computer" && currentGame.status === "active") {
+    if (currentGame.status === "active") {
+      const detail = currentGame.mode === "computer"
+        ? "La CPU vincerà il piatto."
+        : "Gli avversari ancora in gara si divideranno il piatto.";
       const confirmed = window.confirm(
-        `Abbandonare la sfida? Perderai definitivamente il buy-in di ${formatAura(currentGame.stake)} Aura.`
+        `Abbandonare la sfida? Perderai definitivamente il buy-in di ${formatAura(currentGame.stake)} Aura. ${detail}`
       );
       if (!confirmed) return;
       const game = await performAction("poker_resign", { p_game_id: currentGame.id });
@@ -226,6 +229,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
         setGameSnapshot(game);
         activeGameIdRef.current = null;
       }
+      await onWalletUpdate?.();
       return;
     }
     const game = await performAction("cancel_poker_game", { p_game_id: currentGame.id });
@@ -335,11 +339,11 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
               </>
             )}
           </div>
-          {currentGame.status === "active" && currentGame.mode === "computer" && isCreator && (
+          {currentGame.status === "active" && !currentGame.my_eliminated && (
             <div className="poker-quit-banner">
               <div>
                 <strong>Vuoi interrompere la sfida?</strong>
-                <p>Puoi abbandonare in qualsiasi momento: perderai definitivamente il buy-in originale di {formatAura(currentGame.stake)} Aura.</p>
+                <p>Puoi abbandonare in qualsiasi momento: perderai il buy-in originale di {formatAura(currentGame.stake)} Aura. {currentGame.mode === "computer" ? "La CPU vincerà il piatto." : "Gli avversari ancora in gara si divideranno il piatto."}</p>
               </div>
               <button type="button" disabled={busy} onClick={cancelGame}>
                 {busy ? "Chiusura…" : "Abbandona e perdi il buy-in"}
