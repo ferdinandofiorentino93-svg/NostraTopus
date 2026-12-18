@@ -482,7 +482,7 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
                 <div className="battleship-active-footer">
                   <span>Turno {currentGame.turn_number}</span>
                   <button type="button" className="ghost" disabled={busy} onClick={currentGame.mode === "computer" ? abandonComputerGame : () => {
-                    if (window.confirm("Abbandonare la partita? Il tuo avversario vincerà il piatto.")) runGameAction("battleship_resign");
+                    if (window.confirm("Abbandonare la partita? Perderai la puntata e il tuo avversario vincerà il piatto.")) runGameAction("battleship_resign", {}, { refreshWallet: true });
                   }}>{currentGame.mode === "computer" ? "Abbandona e perdi la puntata" : "Abbandona la partita"}</button>
                 </div>
               )}
