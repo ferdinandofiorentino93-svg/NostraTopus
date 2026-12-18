@@ -7,6 +7,7 @@ import Bacheca from "./Bacheca.jsx";
 import ChallengePage from "./ChallengePage.jsx";
 import BingoPage from "./BingoPage.jsx";
 import MovieCorner from "./MovieCorner.jsx";
+import TopoloniLibrary from "./TopoloniLibrary.jsx";
 import LoungeChat from "./LoungeChat.jsx";
 import JumanJiPage from "./JumanJiPage.jsx";
 
@@ -190,7 +191,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "jumanji", "admin"].includes(requestedTab)) {
+    if (["home", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "admin"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -1715,6 +1716,7 @@ function App() {
 
         {!loading && tab === "bacheca" && <Bacheca session={session} onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "watch" && <MovieCorner session={session} onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "topoloni" && <TopoloniLibrary />}
         {!loading && tab === "jumanji" && <JumanJiPage session={session} onWalletUpdate={() => loadData(true)} />}
         {!loading && tab === "cards" && (
           <CollectiblesPage onWalletUpdate={(walletBalance) => {
@@ -1776,10 +1778,13 @@ function App() {
               </div>
 
               <div className="home-hub-group">
-                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>2 sezioni</span></div>
+                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>3 sezioni</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("watch")}>
                     <span className="home-hub-icon">🎬</span><span className="home-hub-copy"><strong>Cosa guardo stasera?</strong><small>Consiglia film e serie, vota i film visti</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("topoloni")}>
+                    <span className="home-hub-icon">📖</span><span className="home-hub-copy"><strong>Topoloni K.O.</strong><small>Leggi tutti i capitoli del fumetto</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                   <button type="button" className="home-hub-card" onClick={() => setTab("jumanji")}>
                     <span className="home-hub-icon">🎲</span><span className="home-hub-copy"><strong>JumanJi</strong><small>Conquista 6 lauree nel tabellone della giungla</small></span><span className="home-hub-arrow">↗</span>
