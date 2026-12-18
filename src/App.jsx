@@ -324,6 +324,7 @@ function App() {
       setUserAbilities([]);
       setSmarmellataTargets([]);
       setStalkingResults(null);
+      setPrepTimeResults(null);
       setWheelEvent(null);
       setWheelDataLoading(false);
       setWheelSpins([]);
