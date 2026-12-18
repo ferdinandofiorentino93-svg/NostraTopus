@@ -1,0 +1,12 @@
+{
+  "collection": "Before The K.O.",
+  "franchise": "NostraTopus · Topoloni K.O.",
+  "collectionSize": 90,
+  "internalIdPolicy": "internalId is for catalog administration only and must never be rendered on the card image or in player-facing UI.",
+  "rarities": {
+    "non-dignitosa": [],
+    "dignitosa": [],
+    "cmp": [],
+    "profetica": []
+  }
+}

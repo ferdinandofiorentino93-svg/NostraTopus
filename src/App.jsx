@@ -1,0 +1,3188 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import CollectiblesPage from "./CollectiblesPage.jsx";
+import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
+import PersonalCardCatalog from "./PersonalCardCatalog.jsx";
+import Bacheca from "./Bacheca.jsx";
+import ChallengePage from "./ChallengePage.jsx";
+import BingoPage from "./BingoPage.jsx";
+import MovieCorner from "./MovieCorner.jsx";
+import LoungeChat from "./LoungeChat.jsx";
+import FighterPage from "./fighter/FighterPage.jsx";
+import JumanJiPage from "./JumanJiPage.jsx";
+
+const emptyQuestion = {
+  title: "",
+  description: "",
+  question_type: "choice",
+  options: "",
+  points_correct: 1,
+  closes_at: "",
+  published: true
+};
+
+function formatDate(value) {
+  if (!value) return "Nessuna scadenza";
+  return new Date(value).toLocaleString("it-IT", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+}
+
+function getBetRewardMultiplier(submittedAt, referenceTime = Date.now()) {
+  const submittedTime = new Date(submittedAt).getTime();
+  if (!Number.isFinite(submittedTime)) return 2;
+  const elapsedDays = Math.max(0, Math.floor((referenceTime - submittedTime) / 86400000));
+  const completePeriods = Math.min(12, Math.floor(elapsedDays / 30));
+  return 2 + completePeriods * 0.5;
+}
+
+function isTokyoRoomNotification(notification) {
+  return notification?.reference_type === "challenge"
+    && String(notification?.title || "").toUpperCase().startsWith("TOKYO:")
+    && Boolean(notification?.reference_id);
+}
+
+function getAbilityNameFromNotification(body = "") {
+  return ["Sbugbata finale", "Smarmellata", "Macumba", "Stalking"]
+    .find((name) => body.includes(name)) || "EFFETTO MISTERIOSO";
+}
+
+function getWheelSegments(slices = []) {
+  if (!slices.length) return [];
+  const sweep = 360 / slices.length;
+  const point = (radius, angle) => ({
+    x: 200 + radius * Math.cos(angle * Math.PI / 180),
+    y: 200 + radius * Math.sin(angle * Math.PI / 180)
+  });
+  const totalWeight = slices.reduce((sum, slice) => sum + Number(slice.weight || 0), 0);
+  const wheelLabels = {
+    plus_10: ["+10 PT"],
+    plus_20: ["+20 PT"],
+    plus_30: ["+30 PT"],
+    plus_40: ["+40 PT"],
+    plus_50: ["+50 PT"],
+    minus_5: ["-5 PT"],
+    minus_10: ["-10 PT"],
+    minus_15: ["-15 PT"],
+    gift_tool_to_player: ["REGALA", "STRUMENTO"],
+    rare_tool: ["STRUMENTO", "RARO"],
+    free_pack: ["BUSTINA", "GRATIS"],
+    omega_card: ["CARTA", "OMEGA"]
+  };
+  return slices.map((slice, index) => {
+    const startAngle = -90 + index * sweep;
+    const endAngle = startAngle + sweep;
+    const start = point(185, startAngle);
+    const end = point(185, endAngle);
+    const middle = point(128, startAngle + sweep / 2);
+    const path = `M 200 200 L ${start.x} ${start.y} A 185 185 0 0 1 ${end.x} ${end.y} Z`;
+    return {
+      ...slice,
+      index,
+      path,
+      middle,
+      sweep,
+      startOffset: index * sweep + sweep / 2,
+      probabilityPercent: totalWeight > 0 ? (Number(slice.weight || 0) / totalWeight) * 100 : 0,
+      displayLines: wheelLabels[slice.key] || [slice.label]
+    };
+  });
+}
+
+function formatWheelProbability(value) {
+  return `${Number(value || 0).toLocaleString("it-IT", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3
+  })}%`;
+}
+
+function getWheelRotationTarget(currentRotation, segments, selectedIndex) {
+  const selected = segments[selectedIndex];
+  if (!selected) return currentRotation + 360 * 6;
+  const offset = selected.startOffset ?? segments
+    .slice(0, selectedIndex)
+    .reduce((sum, item) => sum + item.sweep, 0) + selected.sweep / 2;
+  const currentModulo = ((currentRotation % 360) + 360) % 360;
+  const delta = (360 - ((currentModulo + offset) % 360)) % 360;
+  return currentRotation + 360 * 6 + delta;
+}
+
+function base64UrlToUint8Array(value) {
+  const padding = "=".repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index += 1) output[index] = raw.charCodeAt(index);
+  return output;
+}
+
+function App() {
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [tab, setTab] = useState("home");
+  const openFighter = useCallback(() => {
+    setTab("fighter");
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        const request = document.documentElement.requestFullscreen({ navigationUI: "hide" });
+        Promise.resolve(request)
+          .then(() => {
+            const orientation = window.screen?.orientation;
+            if (orientation && typeof orientation.lock === "function") {
+              return orientation.lock("landscape");
+            }
+            return undefined;
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // The fixed immersive page remains usable when fullscreen or orientation lock is unavailable.
+    }
+  }, []);
+
+  const closeFighter = useCallback(() => {
+    setTab("home");
+    try {
+      window.screen?.orientation?.unlock?.();
+    } catch {
+      // Orientation lock is optional and browser-dependent.
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      const exit = document.exitFullscreen();
+      if (exit && typeof exit.catch === "function") exit.catch(() => {});
+    }
+  }, []);
+
+  const [questions, setQuestions] = useState([]);
+  const [answers, setAnswers] = useState([]);
+  const [archiveEntries, setArchiveEntries] = useState([]);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [profiles, setProfiles] = useState([]);
+  const [drafts, setDrafts] = useState({});
+  const [authMode, setAuthMode] = useState("login");
+  const [auth, setAuth] = useState({ username: "", email: "", password: "" });
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState(false);
+  const [passwordRecoveryComplete, setPasswordRecoveryComplete] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState("");
+  const [questionForm, setQuestionForm] = useState(emptyQuestion);
+  const [bonusForm, setBonusForm] = useState({ user_id: "", points: 1, note: "" });
+  const [bettingQuestions, setBettingQuestions] = useState([]);
+  const [betEntries, setBetEntries] = useState([]);
+  const [adminReviewData, setAdminReviewData] = useState({
+    questions: [], answers: [], solutions: [], bets: [], entries: []
+  });
+  const [adminReviewLoading, setAdminReviewLoading] = useState(false);
+  const [adminReviewBusy, setAdminReviewBusy] = useState(false);
+  const [adminPredictionResults, setAdminPredictionResults] = useState({});
+  const [adminPredictionPoints, setAdminPredictionPoints] = useState({});
+  const [adminBetDrafts, setAdminBetDrafts] = useState({});
+  const [betWalletBalance, setBetWalletBalance] = useState(0);
+  const [betTransactions, setBetTransactions] = useState([]);
+  const [betDrafts, setBetDrafts] = useState({});
+  const [bettingForm, setBettingForm] = useState({
+    title: "", description: "", question_type: "choice", options: "", closes_at: ""
+  });
+  const [abilityCatalog, setAbilityCatalog] = useState([]);
+  const [abilityEconomy, setAbilityEconomy] = useState(null);
+  const [userAbilities, setUserAbilities] = useState([]);
+  const [smarmellataTargets, setSmarmellataTargets] = useState([]);
+  const [abilityTargets, setAbilityTargets] = useState({});
+  const [stalkingResults, setStalkingResults] = useState(null);
+  const [wheelEvent, setWheelEvent] = useState(null);
+  const [wheelDataLoading, setWheelDataLoading] = useState(false);
+  const [wheelSpins, setWheelSpins] = useState([]);
+  const [wheelDailyStatus, setWheelDailyStatus] = useState(null);
+  const [wheelGiftRecipient, setWheelGiftRecipient] = useState("");
+  const [wheelGiftBusy, setWheelGiftBusy] = useState(false);
+  const [wheelPlayers, setWheelPlayers] = useState([]);
+  const [wheelTitleDraft, setWheelTitleDraft] = useState("Ruota a tema");
+  const [wheelThemeDraft, setWheelThemeDraft] = useState("Natale");
+  const [wheelRotation, setWheelRotation] = useState(0);
+  const [wheelSpinning, setWheelSpinning] = useState(false);
+  const [wheelLastSpin, setWheelLastSpin] = useState(null);
+  const [wheelBusy, setWheelBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [notifications, setNotifications] = useState([]);
+  const [notificationToast, setNotificationToast] = useState(null);
+  const [challengeInitialMode, setChallengeInitialMode] = useState("solo");
+  const [tokyoTargetGameId, setTokyoTargetGameId] = useState("");
+  const clearTokyoInvite = useCallback(() => {
+    setTokyoTargetGameId("");
+    setChallengeInitialMode("solo");
+  }, []);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [vapidPublicKey, setVapidPublicKey] = useState("");
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get("tab");
+    if (["home", "bets", "challenges", "fighter", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "jumanji", "admin"].includes(requestedTab)) {
+      setTab(requestedTab);
+    }
+
+    const requestedMode = params.get("mode");
+    const requestedRoom = params.get("room") || "";
+    if (requestedRoom) setChallengeInitialMode("tokyo");
+    else if (["tokyo", "uno", "risk"].includes(requestedMode)) setChallengeInitialMode(requestedMode);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedRoom)) {
+      setTokyoTargetGameId(requestedRoom);
+    }
+  }, []);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261214-cinema-community-v1", {
+        scope: import.meta.env.BASE_URL,
+        updateViaCache: "none"
+      }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setPasswordRecoveryMode(true);
+        setPasswordRecoveryComplete(false);
+        setRecoveryPassword("");
+        setRecoveryPasswordConfirm("");
+        setNotice("");
+      }
+      setSession(nextSession);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user?.id || !supabase) {
+      setProfile(null);
+      setQuestions([]);
+      setAnswers([]);
+      setArchiveEntries([]);
+      setArchiveLoading(false);
+      setLeaderboard([]);
+      setProfiles([]);
+      setBettingQuestions([]);
+      setBetEntries([]);
+      setBetWalletBalance(0);
+      setBetTransactions([]);
+      setAbilityCatalog([]);
+      setAbilityEconomy(null);
+      setUserAbilities([]);
+      setSmarmellataTargets([]);
+      setStalkingResults(null);
+      setWheelEvent(null);
+      setWheelDataLoading(false);
+      setWheelSpins([]);
+      setWheelDailyStatus(null);
+      setWheelGiftRecipient("");
+      setWheelPlayers([]);
+      setWheelLastSpin(null);
+      setNotifications([]);
+      setNotificationsOpen(false);
+      setVapidPublicKey("");
+      setPushSubscribed(false);
+      setLoading(false);
+      return;
+    }
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase) return undefined;
+
+    const channel = supabase
+      .channel("user-notifications-" + userId)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "user_notifications",
+        filter: "user_id=eq." + userId
+      }, (payload) => {
+        const item = payload.new;
+        setNotifications((current) =>
+          current.some((notification) => notification.id === item.id)
+            ? current
+            : [item, ...current].slice(0, 40)
+        );
+        if (isTokyoRoomNotification(item)) {
+          setNotificationToast(item);
+        } else {
+          setNotice(item.title + ": " + item.body);
+        }
+      })
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "user_notifications",
+        filter: "user_id=eq." + userId
+      }, (payload) => {
+        const item = payload.new;
+        setNotifications((current) => current.map((notification) =>
+          notification.id === item.id ? { ...notification, ...item } : notification
+        ));
+        setNotificationToast((current) =>
+          current?.id === item.id ? { ...current, ...item } : current
+        );
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setPushSubscribed(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const registration = await navigator.serviceWorker.register(
+          import.meta.env.BASE_URL + "sw.js?v=20261214-cinema-community-v1",
+          { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
+        );
+        const subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          if (!cancelled) setPushSubscribed(false);
+          return;
+        }
+        const { data, error } = await supabase.functions.invoke("nostratopus-push", {
+          body: { action: "status", endpoint: subscription.endpoint }
+        });
+        if (error) throw error;
+        if (!cancelled) setPushSubscribed(Boolean(data?.subscribed));
+      } catch (error) {
+        console.warn("Stato delle notifiche push non disponibile:", error);
+        if (!cancelled) setPushSubscribed(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
+
+  async function loadData(quiet = false) {
+    if (!quiet) setLoading(true);
+    const userId = session?.user?.id;
+    try {
+      const { data: userProfile, error: profileError } = await supabase
+        .from("profiles").select("*").eq("id", userId).maybeSingle();
+      if (profileError) throw profileError;
+      setProfile(userProfile);
+
+      // Load only data needed by the shared dashboard shell. Heavy or
+      // section-specific datasets are fetched when the player opens that section.
+      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, abilitiesRes, notificationsRes, pushConfigRes] = await Promise.all([
+        supabase.from("questions").select("*").order("created_at", { ascending: false }),
+        supabase.from("answers").select("*").eq("user_id", userId),
+        supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
+        supabase.from("betting_questions").select("*").order("created_at", { ascending: false }),
+        supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }),
+        supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
+        supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
+        supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false }),
+        supabase.from("user_notifications").select("*").order("created_at", { ascending: false }).limit(40),
+        supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
+      ]);
+      if (qRes.error) throw qRes.error;
+      if (aRes.error) throw aRes.error;
+      if (boardRes.error) throw boardRes.error;
+      if (betsRes.error) throw betsRes.error;
+      if (myBetEntriesRes.error) throw myBetEntriesRes.error;
+      if (walletRes.error) throw walletRes.error;
+      if (transactionsRes.error) throw transactionsRes.error;
+      if (abilitiesRes.error) throw abilitiesRes.error;
+      if (notificationsRes.error) throw notificationsRes.error;
+      if (pushConfigRes.error) throw pushConfigRes.error;
+      setNotifications(notificationsRes.data || []);
+      setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
+      setQuestions(qRes.data || []);
+      setAnswers(aRes.data || []);
+      setLeaderboard(boardRes.data || []);
+      setBettingQuestions(betsRes.data || []);
+      setBetEntries(myBetEntriesRes.data || []);
+      setBetWalletBalance(walletRes.data?.balance ?? 0);
+      setBetTransactions(transactionsRes.data || []);
+      setUserAbilities(abilitiesRes.data || []);
+      if (userProfile?.role === "admin") {
+        const { data: people, error: peopleError } = await supabase
+          .from("profiles")
+          .select("id,username")
+          .order("username");
+        if (peopleError) throw peopleError;
+        setProfiles(people || []);
+      } else {
+        setProfiles([]);
+      }
+    } catch (error) {
+      setNotice(error.message || "Errore durante il caricamento dei dati.");
+    } finally {
+      if (!quiet) setLoading(false);
+    }
+  }
+
+  async function loadArchiveData() {
+    setArchiveLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("completed_prediction_archive")
+        .select("*")
+        .order("context")
+        .order("question_title")
+        .order("username");
+      if (error) throw error;
+      setArchiveEntries(data || []);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare l'archivio.");
+    } finally {
+      setArchiveLoading(false);
+    }
+  }
+
+  async function loadWheelData(quiet = false) {
+    if (!session?.user?.id) return;
+    if (!quiet) setWheelDataLoading(true);
+    try {
+      const [eventRes, playersRes, statusRes] = await Promise.all([
+        supabase.from("wheel_events").select("*").eq("status", "active").maybeSingle(),
+        supabase.from("profiles").select("id,username").order("username"),
+        supabase.rpc("get_wheel_daily_status")
+      ]);
+      for (const result of [eventRes, playersRes, statusRes]) {
+        if (result.error) throw result.error;
+      }
+      setWheelEvent(eventRes.data || null);
+      setWheelPlayers(playersRes.data || []);
+      setWheelDailyStatus(statusRes.data || null);
+      if (statusRes.data?.points_balance != null) {
+        setBetWalletBalance(Number(statusRes.data.points_balance));
+      }
+
+      if (eventRes.data?.id) {
+        const { data: spinRows, error: spinError } = await supabase
+          .from("wheel_spins")
+          .select("*")
+          .eq("event_id", eventRes.data.id)
+          .order("created_at", { ascending: true });
+        if (spinError) throw spinError;
+        setWheelSpins(spinRows || []);
+        setWheelLastSpin((spinRows || [])
+          .filter((spin) => spin.user_id === session.user.id)
+          .slice(-1)[0] || null);
+      } else {
+        setWheelSpins([]);
+        setWheelLastSpin(null);
+      }
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare la Ruota.");
+    } finally {
+      if (!quiet) setWheelDataLoading(false);
+    }
+  }
+
+  async function loadLabData() {
+    try {
+      const [storeRes, targetsRes] = await Promise.all([
+        supabase.rpc("get_ability_store"),
+        supabase.rpc("get_smarmellata_targets")
+      ]);
+      if (storeRes.error) throw storeRes.error;
+      if (targetsRes.error) throw targetsRes.error;
+      setAbilityCatalog(storeRes.data?.items || []);
+      setAbilityEconomy(storeRes.data || null);
+      setSmarmellataTargets(targetsRes.data || []);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare il Laboratorio.");
+    }
+  }
+
+  async function loadAdminSettlementData(quiet = false) {
+    if (profile?.role !== "admin" || !session?.user?.id) return;
+    if (!quiet) setAdminReviewLoading(true);
+    try {
+      const [questionsRes, answersRes, solutionsRes, betsRes, entriesRes] = await Promise.all([
+        supabase.from("questions")
+          .select("id,title,description,question_type,options,points_correct,published,closes_at,created_at")
+          .eq("published", true)
+          .order("created_at", { ascending: false }),
+        supabase.from("answers")
+          .select("id,question_id,user_id,answer_choice,answer_text,awarded_points,graded_at,submitted_at")
+          .is("graded_at", null)
+          .order("submitted_at", { ascending: true }),
+        supabase.from("question_solutions").select("question_id,correct_answer"),
+        supabase.from("betting_questions")
+          .select("id,title,description,question_type,options,closes_at,status,created_at")
+          .eq("status", "open")
+          .order("created_at", { ascending: false }),
+        supabase.from("betting_entries")
+          .select("id,bet_id,user_id,answer_choice,answer_text,stake,is_winner,voided,payout,submitted_at,reward_multiplier")
+          .order("submitted_at", { ascending: true })
+      ]);
+
+      for (const result of [questionsRes, answersRes, solutionsRes, betsRes, entriesRes]) {
+        if (result.error) throw result.error;
+      }
+
+      setAdminReviewData({
+        questions: questionsRes.data || [],
+        answers: answersRes.data || [],
+        solutions: solutionsRes.data || [],
+        bets: betsRes.data || [],
+        entries: entriesRes.data || []
+      });
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare le previsioni e le scommesse da chiudere.");
+    } finally {
+      if (!quiet) setAdminReviewLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (tab !== "admin" || profile?.role !== "admin") return;
+    loadAdminSettlementData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, profile?.role, session?.user?.id]);
+
+  useEffect(() => {
+    if (tab !== "store" || !session?.user?.id) return undefined;
+
+    let cancelled = false;
+    const refreshStorePrices = async () => {
+      const { data, error } = await supabase.rpc("get_ability_store");
+      if (!cancelled && !error && data) {
+        setAbilityCatalog(data.items || []);
+        setAbilityEconomy(data);
+      }
+    };
+
+    refreshStorePrices();
+    const intervalId = window.setInterval(refreshStorePrices, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [tab, session?.user?.id]);
+
+  useEffect(() => {
+    if (tab !== "wheel" || !session?.user?.id) return;
+    loadWheelData();
+    refreshAbilityStore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, session?.user?.id]);
+
+  useEffect(() => {
+    if (tab !== "lab" || !session?.user?.id) return;
+    loadLabData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, session?.user?.id]);
+
+  useEffect(() => {
+    if (tab !== "archive" || !session?.user?.id) return;
+    loadArchiveData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, session?.user?.id]);
+
+  async function handleAuth(event) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    try {
+      if (authMode === "recover") {
+        const redirectTo = window.location.origin + window.location.pathname;
+        const { error } = await supabase.auth.resetPasswordForEmail(auth.email.trim(), {
+          redirectTo
+        });
+        if (error) throw error;
+        setNotice("Se l'indirizzo è associato a un account NostraTopus, riceverai un'email con il link per reimpostare la password. Controlla anche la cartella spam.");
+      } else if (authMode === "signup") {
+        const { error } = await supabase.auth.signUp({
+          email: auth.email,
+          password: auth.password,
+          options: {
+            data: { username: auth.username.trim() },
+            emailRedirectTo: window.location.origin + window.location.pathname
+          }
+        });
+        if (error) throw error;
+        setNotice("Registrazione completata. Controlla la tua email per confermare l'account, se richiesto, poi accedi.");
+        setAuthMode("login");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: auth.email,
+          password: auth.password
+        });
+        if (error) throw error;
+      }
+    } catch (error) {
+      setNotice(error.message || (authMode === "recover"
+        ? "Non è stato possibile inviare l'email di recupero."
+        : "Accesso non riuscito."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePasswordRecovery(event) {
+    event.preventDefault();
+    setNotice("");
+
+    if (recoveryPassword.length < 6) {
+      setNotice("La nuova password deve contenere almeno 6 caratteri.");
+      return;
+    }
+    if (recoveryPassword !== recoveryPasswordConfirm) {
+      setNotice("Le due password non coincidono.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+      if (error) throw error;
+      setRecoveryPassword("");
+      setRecoveryPasswordConfirm("");
+      setPasswordRecoveryComplete(true);
+      setNotice("");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile aggiornare la password. Richiedi un nuovo link di recupero.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    setTab("home");
+  }
+
+  async function markNotificationRead(notification) {
+    try {
+      if (!notification.read_at) {
+        const readAt = new Date().toISOString();
+        const { error } = await supabase
+          .from("user_notifications")
+          .update({ read_at: readAt })
+          .eq("id", notification.id);
+        if (error) throw error;
+        setNotifications((current) => current.map((item) =>
+          item.id === notification.id ? { ...item, read_at: readAt } : item
+        ));
+      }
+
+      if (isTokyoRoomNotification(notification)) {
+        setChallengeInitialMode("tokyo");
+        setTokyoTargetGameId(notification.reference_id);
+        setTab("challenges");
+      } else if (notification.reference_type === "bet") setTab("bets");
+      else if (notification.reference_type === "wheel") setTab("wheel");
+      else if (notification.reference_type === "bingo") setTab("bingo");
+      else if (notification.reference_type === "challenge") setTab("challenges");
+      else if (notification.notification_type !== "ability_attack") setTab("home");
+
+      setNotificationsOpen(false);
+      setNotificationToast(null);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile aggiornare la notifica.");
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    try {
+      const readAt = new Date().toISOString();
+      const { error } = await supabase
+        .from("user_notifications")
+        .update({ read_at: readAt })
+        .eq("user_id", session.user.id)
+        .is("read_at", null);
+      if (error) throw error;
+      setNotifications((current) => current.map((item) =>
+        item.read_at ? item : { ...item, read_at: readAt }
+      ));
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile segnare le notifiche come lette.");
+    }
+  }
+
+  async function setupPushNotifications() {
+    setPushBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("nostratopus-push", {
+        body: { action: "setup" }
+      });
+      if (error) throw error;
+      if (!data?.publicKey) {
+        const stage = data?.stage ? " (fase: " + data.stage + ")" : "";
+        const code = data?.code ? " · codice " + data.code : "";
+        throw new Error((data?.error || "Il server non ha restituito la chiave pubblica.") + stage + code);
+      }
+      setVapidPublicKey(data.publicKey);
+      setNotice("Notifiche push configurate. Ora ogni utente può attivarle sul proprio dispositivo.");
+    } catch (error) {
+      setNotice(error.message || "Configurazione delle notifiche push non riuscita.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function enablePushNotifications() {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setNotice("Questo browser non supporta le notifiche push web.");
+      return;
+    }
+    setPushBusy(true);
+    setNotice("");
+    try {
+      const publicKey = vapidPublicKey;
+      if (!publicKey) {
+        throw new Error("L’amministratore ha configurato le push? Ricarica NostraTopus per aggiornare la chiave e riprova.");
+      }
+
+      const permission = await window.Notification.requestPermission();
+      if (permission !== "granted") {
+        throw new Error("Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni del browser.");
+      }
+
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlToUint8Array(publicKey)
+        });
+      }
+
+      const { data, error } = await supabase.functions.invoke("nostratopus-push", {
+        body: { action: "subscribe", subscription: subscription.toJSON() }
+      });
+      if (error) throw error;
+      if (!data?.subscribed) throw new Error(data?.error || "Il dispositivo non è stato registrato.");
+      setPushSubscribed(true);
+      setNotice("Notifiche push attivate su questo dispositivo.");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile attivare le notifiche push.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function disablePushNotifications() {
+    setPushBusy(true);
+    setNotice("");
+    try {
+      const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        const { error } = await supabase.functions.invoke("nostratopus-push", {
+          body: { action: "unsubscribe", endpoint: subscription.endpoint }
+        });
+        if (error) throw error;
+        await subscription.unsubscribe();
+      }
+      setPushSubscribed(false);
+      setNotice("Notifiche push disattivate su questo dispositivo.");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile disattivare le notifiche push.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function submitAnswer(question) {
+    const draft = drafts[question.id] || {};
+    const payload = {
+      question_id: question.id,
+      user_id: session.user.id,
+      answer_choice: question.question_type === "choice" ? (draft.choice || null) : null,
+      answer_text: question.question_type === "open" ? (draft.text || "").trim() : null
+    };
+    if (question.question_type === "choice" && !payload.answer_choice) {
+      setNotice("Seleziona una risposta prima di inviare.");
+      return;
+    }
+    if (question.question_type === "open" && !payload.answer_text) {
+      setNotice("Scrivi una risposta prima di inviare.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.from("answers")
+        .upsert(payload, { onConflict: "question_id,user_id" });
+      if (error) throw error;
+      setNotice("Risposta salvata!");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile salvare la risposta.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createQuestion(event) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice("");
+    const options = questionForm.question_type === "choice"
+      ? questionForm.options.split("\n").map((item) => item.trim()).filter(Boolean)
+      : [];
+    if (!questionForm.title.trim()) {
+      setNotice("Inserisci il testo della domanda.");
+      setBusy(false);
+      return;
+    }
+    if (questionForm.question_type === "choice" && options.length < 2) {
+      setNotice("Inserisci almeno due opzioni.");
+      setBusy(false);
+      return;
+    }
+    try {
+      const { data: createdQuestion, error } = await supabase.from("questions").insert({
+        title: questionForm.title.trim(),
+        description: questionForm.description.trim() || null,
+        question_type: questionForm.question_type,
+        options,
+        points_correct: Number(questionForm.points_correct),
+        closes_at: questionForm.closes_at ? new Date(questionForm.closes_at).toISOString() : null,
+        published: false,
+        created_by: session.user.id
+      }).select("id").single();
+      if (error) throw error;
+      const { error: publishError } = await supabase.from("questions")
+        .update({ published: questionForm.published })
+        .eq("id", createdQuestion.id);
+      if (publishError) throw publishError;
+      setQuestionForm(emptyQuestion);
+      setNotice("Domanda creata.");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile creare la domanda.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function closeAdminPrediction(question) {
+    const correctAnswer = String(adminPredictionResults[question.id] || "").trim();
+    if (!correctAnswer) {
+      setNotice("Inserisci o seleziona il risultato corretto prima di chiudere la previsione.");
+      return;
+    }
+
+    const pendingAnswers = adminReviewData.answers.filter((answer) => answer.question_id === question.id);
+    let awards = [];
+    if (question.question_type === "open") {
+      const invalidScore = pendingAnswers.find((answer) => {
+        const value = adminPredictionPoints[answer.id] ?? "0";
+        return !Number.isInteger(Number(value)) || String(value).trim() === "";
+      });
+      if (invalidScore) {
+        setNotice("Inserisci un punteggio intero per ogni risposta.");
+        return;
+      }
+      awards = pendingAnswers.map((answer) => ({
+        answer_id: answer.id,
+        points: Number(adminPredictionPoints[answer.id] ?? 0)
+      }));
+    }
+
+    const confirmation = question.question_type === "choice"
+      ? `Confermare l'esito "${correctAnswer}"? I punti previsti saranno assegnati automaticamente a tutte le risposte.`
+      : "Chiudere questa previsione e assegnare i punteggi manuali a tutte le risposte?";
+    if (!window.confirm(confirmation)) return;
+
+    setAdminReviewBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("admin_close_prediction", {
+        p_question_id: question.id,
+        p_correct_answer: correctAnswer,
+        p_awards: awards
+      });
+      if (error) throw error;
+
+      setNotice("Previsione chiusa. Corrette " + Number(data?.graded_answers || 0) + " risposte; classifica e archivio aggiornati.");
+      setAdminPredictionResults((current) => {
+        const next = { ...current };
+        delete next[question.id];
+        return next;
+      });
+      setAdminPredictionPoints((current) => {
+        const next = { ...current };
+        pendingAnswers.forEach((answer) => delete next[answer.id]);
+        return next;
+      });
+      await loadData(true);
+      await loadAdminSettlementData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile chiudere la previsione.");
+    } finally {
+      setAdminReviewBusy(false);
+    }
+  }
+
+  async function settleAdminBet(bet) {
+    const draft = adminBetDrafts[bet.id] || {};
+    const entries = adminReviewData.entries.filter((entry) => entry.bet_id === bet.id && !entry.voided);
+    let winningOption = null;
+    let winningEntryIds = null;
+
+    if (bet.question_type === "choice") {
+      winningOption = String(draft.option || "");
+      if (!winningOption) {
+        setNotice("Seleziona l'esito vincente della scommessa.");
+        return;
+      }
+      const matchingEntries = entries.filter((entry) => entry.answer_choice === winningOption);
+      if (matchingEntries.length === 0) {
+        setNotice("Nessuna puntata attiva ha scelto questo esito. Se non esistono vincitori, annulla e rimborsa.");
+        return;
+      }
+    } else {
+      winningEntryIds = Array.isArray(draft.winnerIds) ? draft.winnerIds.filter((id) =>
+        entries.some((entry) => entry.id === id)
+      ) : [];
+      if (winningEntryIds.length === 0) {
+        setNotice("Seleziona almeno una puntata vincente.");
+        return;
+      }
+    }
+
+    const winnerCount = bet.question_type === "choice"
+      ? entries.filter((entry) => entry.answer_choice === winningOption).length
+      : winningEntryIds.length;
+    if (!window.confirm(
+      `Chiudere "${bet.title}" con ${winnerCount} puntate vincenti? Il sistema calcolerà automaticamente vincite, montepremi e moltiplicatore di attesa.`
+    )) return;
+
+    setAdminReviewBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("admin_resolve_bet", {
+        p_bet_id: bet.id,
+        p_winning_option: winningOption,
+        p_winning_entry_ids: winningEntryIds
+      });
+      if (error) throw error;
+
+      setNotice("Scommessa chiusa e vincite accreditate. Portafogli e classifica sono stati aggiornati.");
+      setAdminBetDrafts((current) => {
+        const next = { ...current };
+        delete next[bet.id];
+        return next;
+      });
+      await loadData(true);
+      await loadAdminSettlementData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile chiudere la scommessa.");
+    } finally {
+      setAdminReviewBusy(false);
+    }
+  }
+
+  async function cancelAdminBet(bet) {
+    if (!window.confirm(
+      `Annullare "${bet.title}"? Tutte le puntate ancora attive saranno rimborsate ai rispettivi giocatori.`
+    )) return;
+
+    setAdminReviewBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("cancel_bet", { p_bet_id: bet.id });
+      if (error) throw error;
+
+      setNotice("Scommessa annullata: le puntate attive sono state rimborsate.");
+      setAdminBetDrafts((current) => {
+        const next = { ...current };
+        delete next[bet.id];
+        return next;
+      });
+      await loadData(true);
+      await loadAdminSettlementData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile annullare la scommessa.");
+    } finally {
+      setAdminReviewBusy(false);
+    }
+  }
+
+  async function addBonus(event) {
+    event.preventDefault();
+    if (!bonusForm.user_id || !bonusForm.note.trim() || !Number.isInteger(Number(bonusForm.points))) {
+      setNotice("Seleziona un giocatore, inserisci un valore intero e aggiungi una motivazione.");
+      return;
+    }
+    const { error } = await supabase.from("bonus_adjustments").insert({
+      user_id: bonusForm.user_id,
+      points: Number(bonusForm.points),
+      note: bonusForm.note.trim(),
+      created_by: session.user.id
+    });
+    if (error) setNotice(error.message);
+    else {
+      setBonusForm({ user_id: "", points: 1, note: "" });
+      setNotice("Bonus/penalità registrato.");
+      await loadData();
+    }
+  }
+
+  async function placeWager(bet) {
+    const draft = betDrafts[bet.id] || {};
+    const stake = Number(draft.stake);
+    const answerChoice = bet.question_type === "choice" ? (draft.choice || null) : null;
+    const answerText = bet.question_type === "open" ? (draft.text || "").trim() : null;
+    if (!Number.isInteger(stake) || stake < 1) {
+      setNotice("Inserisci una puntata di almeno 1 punto.");
+      return;
+    }
+    if (stake > betWalletBalance) {
+      setNotice("Non hai abbastanza punti nel portafoglio.");
+      return;
+    }
+    if (bet.question_type === "choice" && !answerChoice) {
+      setNotice("Seleziona l'esito su cui vuoi puntare.");
+      return;
+    }
+    if (bet.question_type === "open" && !answerText) {
+      setNotice("Scrivi la tua previsione prima di puntare.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("place_bet", {
+        p_bet_id: bet.id,
+        p_stake: stake,
+        p_answer_choice: answerChoice,
+        p_answer_text: answerText
+      });
+      if (error) throw error;
+      setNotice("Puntata registrata. I punti sono stati scalati dal tuo portafoglio.");
+      setBetDrafts({ ...betDrafts, [bet.id]: { stake: "", choice: "", text: "" } });
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile registrare la puntata.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createBet(event) {
+    event.preventDefault();
+    const options = bettingForm.question_type === "choice"
+      ? bettingForm.options.split("\n").map((item) => item.trim()).filter(Boolean)
+      : [];
+    if (!bettingForm.title.trim()) {
+      setNotice("Inserisci il testo della scommessa.");
+      return;
+    }
+    if (bettingForm.question_type === "choice" && options.length < 2) {
+      setNotice("Inserisci almeno due opzioni.");
+      return;
+    }
+    if (!bettingForm.closes_at || new Date(bettingForm.closes_at) <= new Date()) {
+      setNotice("Imposta una data di chiusura futura.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.from("betting_questions").insert({
+        created_by: session.user.id,
+        title: bettingForm.title.trim(),
+        description: bettingForm.description.trim() || null,
+        question_type: bettingForm.question_type,
+        options,
+        closes_at: new Date(bettingForm.closes_at).toISOString(),
+        status: "open"
+      });
+      if (error) throw error;
+      setBettingForm({ title: "", description: "", question_type: "choice", options: "", closes_at: "" });
+      setNotice("Nuova scommessa pubblicata!");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile creare la scommessa.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refreshAbilityStore() {
+    try {
+      const { data, error } = await supabase.rpc("get_ability_store");
+      if (error) throw error;
+      setAbilityCatalog(data?.items || []);
+      setAbilityEconomy(data || null);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile aggiornare i prezzi di Strumentopoli.");
+    }
+  }
+
+  async function buyAbility(item) {
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("buy_ability", {
+        p_ability_code: item.code
+      });
+      if (error) throw error;
+      setNotice(`Hai acquistato ${item.name}. Ora lo trovi nel Laboratorio dei Topoloni.`);
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile acquistare lo strumento.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function activateAbility(item, targetUserId = null, targetEntryId = null) {
+    if (item.ability_code === "sbugbata_finale" &&
+        !window.confirm("Attivare Sbugbata finale? Tutti gli altri utenti non protetti perderanno metà dei loro punti.")) {
+      return;
+    }
+    if (["macumba", "stalking"].includes(item.ability_code) && !targetUserId) {
+      setNotice("Seleziona prima il Topolone da bersagliare.");
+      return;
+    }
+    if (item.ability_code === "smarmellata" && !targetEntryId) {
+      setNotice("Seleziona prima la puntata da annullare.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("activate_ability", {
+        p_inventory_id: item.id,
+        p_target_user_id: targetUserId,
+        p_target_entry_id: targetEntryId
+      });
+      if (error) throw error;
+      if (data?.ability === "stalking" && !data?.blocked) setStalkingResults(data);
+      setNotice(data?.message || "Strumento attivato.");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile attivare lo strumento.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startWheelEvent(event) {
+    event.preventDefault();
+    setWheelBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("start_wheel_event", {
+        p_title: wheelTitleDraft.trim(),
+        p_theme: wheelThemeDraft.trim() || "Speciale"
+      });
+      if (error) throw error;
+      setNotice("Nuova edizione attivata: 5 giri gratuiti base, 10 per chi ha meno di 60 Aura.");
+      setTab("wheel");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile attivare la ruota.");
+    } finally {
+      setWheelBusy(false);
+    }
+  }
+
+  async function closeWheelEvent() {
+    if (!wheelEvent || !window.confirm("Chiudere questa edizione della Ruota? I giri non ancora effettuati non saranno più disponibili.")) return;
+    setWheelBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("close_wheel_event", { p_event_id: wheelEvent.id });
+      if (error) throw error;
+      setNotice("Edizione della Ruota chiusa.");
+      await loadWheelData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile chiudere la ruota.");
+    } finally {
+      setWheelBusy(false);
+    }
+  }
+
+  async function spinWheel() {
+    if (!wheelEvent || wheelSpinning || wheelBusy) return;
+    const pending = wheelSpins.find((spin) =>
+      spin.user_id === session.user.id &&
+      spin.prize_key === "gift_tool_to_player" &&
+      !spin.gift_completed_at
+    );
+    if (pending) {
+      setNotice("Prima scegli a chi consegnare lo strumentopolo uscito dalla ruota.");
+      return;
+    }
+    setWheelBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("spin_wheel", { p_event_id: wheelEvent.id });
+      if (error) throw error;
+      setWheelLastSpin(data);
+      setWheelGiftRecipient("");
+      const segments = getWheelSegments(wheelEvent.prize_slices || []);
+      setWheelRotation((current) => getWheelRotationTarget(current, segments, data.slice_index));
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      setWheelSpinning(!reducedMotion);
+      await loadWheelData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile girare la ruota.");
+    } finally {
+      setWheelBusy(false);
+    }
+  }
+
+  async function giftWheelPoint() {
+    if (!wheelGiftRecipient || wheelGiftBusy || wheelBusy) return;
+    setWheelGiftBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("gift_wheel_point", { p_recipient_user_id: wheelGiftRecipient });
+      if (error) throw error;
+      setNotice(data?.message || "Punto donato: un giro extra è stato aggiunto.");
+      setWheelGiftRecipient("");
+      await loadWheelData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile donare il punto.");
+    } finally {
+      setWheelGiftBusy(false);
+    }
+  }
+
+  async function completeWheelGift(spin) {
+    if (!wheelGiftRecipient) {
+      setNotice("Scegli il Topolone a cui regalare lo strumentopolo.");
+      return;
+    }
+    setWheelBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.rpc("complete_wheel_tool_gift", {
+        p_spin_id: spin.id,
+        p_recipient_user_id: wheelGiftRecipient
+      });
+      if (error) throw error;
+      setNotice(data?.message || "Il regalo è stato consegnato.");
+      setWheelGiftRecipient("");
+      await loadWheelData(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile consegnare il regalo.");
+    } finally {
+      setWheelBusy(false);
+    }
+  }
+
+  const sortedQuestions = useMemo(() => questions.filter((q) =>
+    profile?.role === "admin" || q.published
+  ), [questions, profile]);
+
+  // Public prototype route: test the Fighter without a NostraTopus login.
+  if (new URLSearchParams(window.location.search).get("fighter-preview") === "1") {
+    return <FighterPage />;
+  }
+
+  if (!isSupabaseConfigured) {
+    return <SetupScreen />;
+  }
+
+  if (passwordRecoveryMode) {
+    return (
+      <main className="auth-page">
+        <div className="auth-card">
+          <div className="brand-mark auth-sigil"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></div>
+          <p className="eyebrow">RECUPERO ACCOUNT</p>
+          <h1>{passwordRecoveryComplete ? "Password aggiornata" : "Crea una nuova password"}</h1>
+          <p className="muted">
+            {passwordRecoveryComplete
+              ? "La password del tuo account NostraTopus è stata modificata correttamente."
+              : "Scegli una nuova password per tornare a giocare su NostraTopus."}
+          </p>
+          {passwordRecoveryComplete ? (
+            <button type="button" className="primary full" onClick={() => {
+              setPasswordRecoveryMode(false);
+              setPasswordRecoveryComplete(false);
+              setNotice("");
+            }}>
+              Continua su NostraTopus
+            </button>
+          ) : (
+            <form onSubmit={handlePasswordRecovery} className="stack">
+              <label>Nuova password
+                <input
+                  required
+                  type="password"
+                  minLength="6"
+                  autoComplete="new-password"
+                  value={recoveryPassword}
+                  onChange={(e) => setRecoveryPassword(e.target.value)}
+                  placeholder="Almeno 6 caratteri"
+                />
+              </label>
+              <label>Conferma nuova password
+                <input
+                  required
+                  type="password"
+                  minLength="6"
+                  autoComplete="new-password"
+                  value={recoveryPasswordConfirm}
+                  onChange={(e) => setRecoveryPasswordConfirm(e.target.value)}
+                  placeholder="Ripeti la nuova password"
+                />
+              </label>
+              <button className="primary full" disabled={busy}>
+                {busy ? "Aggiornamento..." : "Salva nuova password"}
+              </button>
+            </form>
+          )}
+          {notice && <p className="notice" role="alert">{notice}</p>}
+        </div>
+      </main>
+    );
+  }
+
+  // Standalone public preview for the arcade mode (no account access or profile data).
+  if (window.location.pathname.split("/").filter(Boolean).pop() === "fighter-preview") {
+    return <FighterPage onExit={() => { window.location.href = import.meta.env.BASE_URL; }} />;
+  }
+
+  if (!session) {
+    return (
+      <main className="auth-page">
+        <div className="auth-card">
+          <div className="brand-mark auth-sigil"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></div>
+          <p className="eyebrow">IL LIBRO DELLE PREVISIONI</p>
+          <h1>NostraTopus</h1>
+          <p className="muted">Misura la tua aura, sfida i topoloni. Le stelle sono il campo da gioco.</p>
+          <div className="auth-tabs">
+            <button className={authMode === "login" || authMode === "recover" ? "active" : ""} type="button" onClick={() => { setAuthMode("login"); setNotice(""); }}>Accedi</button>
+            <button className={authMode === "signup" ? "active" : ""} type="button" onClick={() => { setAuthMode("signup"); setNotice(""); }}>Registrati</button>
+          </div>
+          {authMode === "recover" && (
+            <p className="auth-recovery-help">Inserisci l'indirizzo email usato per registrarti. Ti invieremo un link per creare una nuova password.</p>
+          )}
+          <form onSubmit={handleAuth} className="stack">
+            {authMode === "signup" && (
+              <label>Nome visualizzato
+                <input required value={auth.username} onChange={(e) => setAuth({ ...auth, username: e.target.value })} placeholder="Come ti vedranno gli amici" />
+              </label>
+            )}
+            <label>Email
+              <input required type="email" autoComplete="email" value={auth.email} onChange={(e) => setAuth({ ...auth, email: e.target.value })} placeholder="nome@email.com" />
+            </label>
+            {authMode !== "recover" && (
+              <label>Password
+                <input required type="password" minLength="6" autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={auth.password} onChange={(e) => setAuth({ ...auth, password: e.target.value })} placeholder="Almeno 6 caratteri" />
+              </label>
+            )}
+            <button className="primary full" disabled={busy}>
+              {busy ? "Attendi..." : authMode === "recover" ? "Invia link di recupero" : authMode === "login" ? "Entra nel gioco" : "Crea account"}
+            </button>
+          </form>
+          {authMode === "login" && (
+            <button type="button" className="auth-link" disabled={busy} onClick={() => { setAuthMode("recover"); setNotice(""); }}>
+              Password dimenticata?
+            </button>
+          )}
+          {authMode === "recover" && (
+            <button type="button" className="auth-link" disabled={busy} onClick={() => { setAuthMode("login"); setNotice(""); }}>
+              Torna all'accesso
+            </button>
+          )}
+          {notice && <p className="notice" role="status">{notice}</p>}
+        </div>
+      </main>
+    );
+  }
+
+  const myAnswers = Object.fromEntries(answers.map((answer) => [answer.question_id, answer]));
+  const dashboardQuestions = sortedQuestions.filter((question) =>
+    profile?.role === "admin" ? question.published : true
+  );
+  // La Home mostra solo le domande ancora aperte a nuovi pronostici.
+  const openDashboardQuestions = dashboardQuestions.filter((question) =>
+    !question.closes_at || new Date(question.closes_at).getTime() > Date.now()
+  );
+  const unansweredQuestions = openDashboardQuestions.filter((question) => !myAnswers[question.id]);
+  // I pronostici corretti restano nel conteggio storico, ma non nella Home:
+  // compaiono nell'Archivio tramite completed_prediction_archive.
+  const allAnsweredQuestions = dashboardQuestions.filter((question) => Boolean(myAnswers[question.id]));
+  const answeredQuestions = allAnsweredQuestions.filter((question) => {
+    const answer = myAnswers[question.id];
+    const graded = answer.graded_at != null || answer.awarded_points != null;
+    return !graded;
+  });
+  const archiveGroups = archiveEntries.reduce((groups, entry) => {
+    let group = groups.find((item) => item.context === entry.context);
+    if (!group) {
+      group = { context: entry.context, questions: [] };
+      groups.push(group);
+    }
+    let question = group.questions.find((item) => item.question_id === entry.question_id);
+    if (!question) {
+      question = {
+        question_id: entry.question_id,
+        question_title: entry.question_title,
+        exact_result: entry.exact_result,
+        entries: []
+      };
+      group.questions.push(question);
+    }
+    question.entries.push(entry);
+    return groups;
+  }, []);
+  const myRank = leaderboard.findIndex((row) => row.user_id === session.user.id);
+  const myStanding = myRank >= 0 ? leaderboard[myRank] : null;
+  const wheelSegments = getWheelSegments(wheelEvent?.prize_slices || []);
+  const ownWheelSpins = wheelSpins.filter((spin) => spin.user_id === session.user.id);
+  const wheelSpinsUsed = ownWheelSpins.length;
+  const wheelFreeUsed = Number(wheelDailyStatus?.free_spins_used || 0);
+  const wheelFreeLimit = Number(wheelDailyStatus?.free_spins_limit ?? 5);
+  const wheelLowAuraBonus = Boolean(wheelDailyStatus?.low_balance_bonus_active);
+  const wheelFreeRemaining = Number(wheelDailyStatus?.free_spins_remaining ?? wheelFreeLimit);
+  const wheelExtraRemaining = Number(wheelDailyStatus?.extra_spins_available || 0);
+  const wheelSpinsRemaining = wheelFreeRemaining + wheelExtraRemaining;
+  const pendingWheelGift = ownWheelSpins.find((spin) =>
+    spin.prize_key === "gift_tool_to_player" && !spin.gift_completed_at
+  );
+  const displayedWheelSpin = wheelLastSpin || ownWheelSpins[ownWheelSpins.length - 1] || null;
+  const activeAbilityAlert = notifications.find((item) =>
+    item.notification_type === "ability_attack" && !item.read_at
+  );
+  const solvedPredictionIds = new Set(adminReviewData.solutions.map((item) => item.question_id));
+  const adminPendingPredictions = adminReviewData.questions
+    .filter((question) => question.published && !solvedPredictionIds.has(question.id))
+    .map((question) => ({
+      ...question,
+      pendingAnswers: adminReviewData.answers.filter((answer) => answer.question_id === question.id)
+    }));
+  const adminPendingAnswerCount = adminPendingPredictions.reduce(
+    (total, question) => total + question.pendingAnswers.length, 0
+  );
+
+  function renderLeaderboard() {
+    return (
+      <div className="leaderboard-table-wrap">
+        <table className="leaderboard-table">
+          <thead>
+            <tr><th>#</th><th>Topolone</th><th>Punti totali</th><th>Valutazioni</th></tr>
+          </thead>
+          <tbody>
+            {leaderboard.map((row, index) => (
+              <tr key={row.user_id} className={row.user_id === session.user.id ? "is-me" : ""}>
+                <td>
+                  <span className={index < 3 ? `rank-medal rank-${index + 1}` : "rank-number"}>
+                    {index === 0 ? "👑" : index === 1 ? "🥈" : index === 2 ? "🥉" : index + 1}
+                  </span>
+                </td>
+                <td>
+                  <div className="leader-name">
+                    <span className="leader-avatar">{(row.username || "?").trim().charAt(0).toUpperCase()}</span>
+                    <span>{row.username}{row.user_id === session.user.id ? <small>Sei tu</small> : null}</span>
+                  </div>
+                </td>
+                <td className="aura-points">{row.total_points ?? 0} <small>pt</small></td>
+                <td>{row.graded_answers ?? 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {leaderboard.length === 0 && (
+          <div className="empty-state compact-empty">
+            <span className="empty-icon">✦</span>
+            <strong>Il podio è ancora vuoto</strong>
+            <p>La prima aura arriverà con le prime risposte valutate.</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (tab === "fighter") {
+    return <FighterPage onExit={closeFighter} />;
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar dashboard-topbar">
+        <a className="brand dashboard-brand" href="#home" onClick={() => setTab("home")}>
+          <span className="brand-mark dashboard-mark"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></span>
+          <span><strong>NostraTopus</strong><small>Il Circolo delle previsioni</small></span>
+        </a>
+        <div className="user-area">
+          <div className="notification-tools">
+            <button
+              type="button"
+              className={notificationsOpen ? "notification-bell active" : "notification-bell"}
+              aria-label="Apri notifiche"
+              aria-expanded={notificationsOpen}
+              onClick={() => setNotificationsOpen((open) => !open)}
+            >
+              <span aria-hidden="true">🔔</span>
+              {notifications.filter((item) => !item.read_at).length > 0 && (
+                <span className="notification-count">
+                  {notifications.filter((item) => !item.read_at).length > 99 ? "99+" : notifications.filter((item) => !item.read_at).length}
+                </span>
+              )}
+            </button>
+            {notificationsOpen && (
+              <div className="notification-panel">
+                <div className="notification-panel-heading">
+                  <div>
+                    <strong>Le tue notifiche</strong>
+                    <small>{notifications.filter((item) => !item.read_at).length} da leggere</small>
+                  </div>
+                  <button type="button" className="notification-close" onClick={() => setNotificationsOpen(false)} aria-label="Chiudi">×</button>
+                </div>
+                {notifications.some((item) => !item.read_at) && (
+                  <button type="button" className="notification-mark-all" onClick={markAllNotificationsRead}>
+                    Segna tutte come lette
+                  </button>
+                )}
+                <div className="notification-list">
+                  {notifications.map((item) => (
+                    <button
+                      type="button"
+                      className={item.read_at ? "notification-item" : "notification-item unread"}
+                      key={item.id}
+                      onClick={() => markNotificationRead(item)}
+                    >
+                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.reference_type === "wheel" ? "🎡" : item.reference_type === "bet" ? "♙" : item.reference_type === "bingo" ? "🎱" : item.reference_type === "challenge" ? "⚔" : "✧"}</span>
+                      <span className="notification-item-copy">
+                        <strong>{item.title}</strong>
+                        <span>{item.body}</span>
+                        <small>{formatDate(item.created_at)}</small>
+                      </span>
+                      {!item.read_at && <span className="notification-unread-dot" />}
+                    </button>
+                  ))}
+                  {notifications.length === 0 && (
+                    <div className="notification-empty">
+                      <span>✧</span>
+                      <strong>Nessuna notifica</strong>
+                      <small>Qui appariranno le nuove sfide e gli avvertimenti delle ombre.</small>
+                    </div>
+                  )}
+                </div>
+                <div className="notification-push-settings">
+                  <strong>Notifiche sul dispositivo</strong>
+                  {profile?.role === "admin" && !vapidPublicKey && (
+                    <button type="button" className="primary full" disabled={pushBusy} onClick={setupPushNotifications}>
+                      {pushBusy ? "Configurazione..." : "Configura notifiche push"}
+                    </button>
+                  )}
+                  {pushSubscribed ? (
+                    <button type="button" className="ghost full" disabled={pushBusy} onClick={disablePushNotifications}>
+                      {pushBusy ? "Aggiornamento..." : "Disattiva push su questo dispositivo"}
+                    </button>
+                  ) : (
+                    <button type="button" className="primary full" disabled={pushBusy} onClick={enablePushNotifications}>
+                      {pushBusy ? "Attivazione..." : "Attiva notifiche push"}
+                    </button>
+                  )}
+                  <small>Le notifiche interne funzionano sempre. Dopo la configurazione iniziale dell’admin, ricarica la pagina e attiva le push su questo dispositivo.</small>
+                </div>
+              </div>
+            )}
+          </div>
+          <span className="user-pill">{profile?.username || session.user.email} {profile?.role === "admin" && <b>ADMIN</b>}</span>
+          <button className="ghost small-btn" onClick={signOut}>Esci</button>
+        </div>
+      </header>
+
+      <main className="content dashboard-content" onClick={(event) => { if (!event.target.closest(".dashboard-tabs")) { event.currentTarget.querySelectorAll(".dashboard-tabs details.nav-group[open]").forEach((group) => group.removeAttribute("open")); } }}>
+        {tab !== "home" && (
+          <>
+        <section className="dashboard-hero">
+          <img className="hero-art" src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="" aria-hidden="true" />
+          <div className="hero-glow hero-glow-one" />
+          <div className="hero-glow hero-glow-two" />
+          <div className="hero-copy">
+            <p className="hero-kicker"><span className="live-dot" /> IL PORTALE È APERTO</p>
+            <h1>Nostra<span>Topus</span></h1>
+            <p className="hero-subtitle">Misura la tua aura, sfida i topoloni.</p>
+            <p className="hero-description">Decifra gli astri. Lancia il tuo pronostico. Conquista il tuo destino.</p>
+          </div>
+          <div className="hero-stamp" aria-hidden="true">
+            <span className="stamp-orbit">✧</span>
+            <strong>☾</strong>
+            <small>IL SIGILLO</small>
+          </div>
+          <div className="hero-bottom-line">
+            <span>ARCANI • PRONOSTICI • AURA</span>
+            <span>LE STELLE OSSERVANO</span>
+          </div>
+        </section>
+
+        <section className="dashboard-stats">
+          <div className="stat-tile">
+            <span className="stat-icon">♛</span>
+            <div><small>La tua posizione</small><strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong></div>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-icon">✧</span>
+            <div><small>Il tuo totale</small><strong>{myStanding?.total_points ?? 0} <em>pt</em></strong></div>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-icon">◎</span>
+            <div><small>Da pronosticare</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-icon">✓</span>
+            <div><small>Previsioni inviate</small><strong>{allAnsweredQuestions.length}</strong></div>
+          </div>
+          <div className="stat-tile betting-wallet-stat">
+            <span className="stat-icon">♙</span>
+            <div><small>Punti scommessa</small><strong>{betWalletBalance} <em>pt</em></strong></div>
+          </div>
+        </section>
+
+        <nav className="tabs dashboard-tabs home-nav-menu" aria-label="Navigazione principale">
+          <button type="button" className={tab === "home" ? "selected" : ""} aria-current={tab === "home" ? "page" : undefined} onClick={() => setTab("home")}>
+            <span className="nav-icon" aria-hidden="true">⌂</span><span className="nav-copy"><strong>Area</strong><small>Riepilogo del circolo</small></span>
+          </button>
+          <button type="button" className={tab === "bets" ? "selected" : ""} aria-current={tab === "bets" ? "page" : undefined} onClick={() => setTab("bets")}>
+            <span className="nav-icon" aria-hidden="true">♙</span><span className="nav-copy"><strong>Scommesse</strong><small>Pronostici e puntate</small></span>
+          </button>
+          <button type="button" className={tab === "challenges" ? "selected" : ""} aria-current={tab === "challenges" ? "page" : undefined} onClick={() => setTab("challenges")}>
+            <span className="nav-icon" aria-hidden="true">⚔</span><span className="nav-copy"><strong>Sfida</strong><small>Giochi e duelli</small></span>
+          </button>
+          <button type="button" className={tab === "fighter" ? "selected" : ""} aria-current={tab === "fighter" ? "page" : undefined} onClick={openFighter}>
+            <span className="nav-icon" aria-hidden="true">🥊</span><span className="nav-copy"><strong>Picchiaduro</strong><small>NostraTopus Fighter</small></span>
+          </button>
+          <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={(event) => {
+            setTab("wheel");
+            event.currentTarget.closest(".dashboard-tabs")?.querySelectorAll("details.nav-group[open]").forEach((group) => group.removeAttribute("open"));
+          }}>
+            <span className="nav-icon" aria-hidden="true">◉</span><span className="nav-copy"><strong>Ruota</strong><small>Gira e conquista premi</small></span>
+          </button>
+          <button type="button" className={tab === "bingo" ? "selected" : ""} aria-current={tab === "bingo" ? "page" : undefined} onClick={(event) => {
+            setTab("bingo");
+            event.currentTarget.closest(".dashboard-tabs")?.querySelectorAll("details.nav-group[open]").forEach((group) => group.removeAttribute("open"));
+          }}>
+            <span className="nav-icon" aria-hidden="true">🎱</span><span className="nav-copy"><strong>Bingo</strong><small>Estrazioni e premi</small></span>
+          </button>
+
+          <details className={tab === "cards" || tab === "collection" ? "nav-group has-active" : "nav-group"}>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
+              <span className="nav-icon" aria-hidden="true">▣</span><span className="nav-copy"><strong>Collezione</strong><small>Carte e album personale</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
+            </summary>
+            <div className="nav-group-menu">
+              <button type="button" className={tab === "cards" ? "selected" : ""} aria-current={tab === "cards" ? "page" : undefined} onClick={(event) => { setTab("cards"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Carte collezionabili</span><small>Esplora le carte NostraTopus</small>
+              </button>
+              <button type="button" className={tab === "collection" ? "selected" : ""} aria-current={tab === "collection" ? "page" : undefined} onClick={(event) => { setTab("collection"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Catalogo personale</span><small>La tua raccolta</small>
+              </button>
+            </div>
+          </details>
+
+          <button type="button" className={tab === "bacheca" ? "selected" : ""} aria-current={tab === "bacheca" ? "page" : undefined} onClick={() => setTab("bacheca")}>
+            <span className="nav-icon" aria-hidden="true">⚖</span><span className="nav-copy"><strong>Bacheca</strong><small>Scambi e comunicazioni</small></span>
+          </button>
+          <button type="button" className={tab === "watch" ? "selected" : ""} aria-current={tab === "watch" ? "page" : undefined} onClick={() => setTab("watch")}>
+            <span className="nav-icon" aria-hidden="true">🎬</span><span className="nav-copy"><strong>Cosa guardo stasera?</strong><small>Consigli, recensioni e film visti</small></span>
+          </button>
+          <button type="button" className={tab === "jumanji" ? "selected" : ""} aria-current={tab === "jumanji" ? "page" : undefined} onClick={() => setTab("jumanji")}>
+            <span className="nav-icon" aria-hidden="true">🎲</span><span className="nav-copy"><strong>JumanJi</strong><small>Il gioco dell'oca dei Topoloni</small></span>
+          </button>
+
+          <details className={tab === "store" || tab === "lab" ? "nav-group has-active" : "nav-group"}>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
+              <span className="nav-icon" aria-hidden="true">✦</span><span className="nav-copy"><strong>Strumenti</strong><small>Negozio e abilità</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
+            </summary>
+            <div className="nav-group-menu">
+              <button type="button" className={tab === "store" ? "selected" : ""} aria-current={tab === "store" ? "page" : undefined} onClick={(event) => { setTab("store"); refreshAbilityStore(); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Strumentopoli</span><small>Negozio e prezzi</small>
+              </button>
+              <button type="button" className={tab === "lab" ? "selected" : ""} aria-current={tab === "lab" ? "page" : undefined} onClick={(event) => { setTab("lab"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Laboratorio dei Topoloni</span><small>Strumenti posseduti</small>
+              </button>
+            </div>
+          </details>
+
+          <details className={tab === "ranking" || tab === "archive" ? "nav-group has-active" : "nav-group"}>
+            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
+              <span className="nav-icon" aria-hidden="true">⌁</span><span className="nav-copy"><strong>Dati</strong><small>Classifica e archivio</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
+            </summary>
+            <div className="nav-group-menu">
+              <button type="button" className={tab === "ranking" ? "selected" : ""} aria-current={tab === "ranking" ? "page" : undefined} onClick={(event) => { setTab("ranking"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Classifica</span><small>Posizioni e punteggi</small>
+              </button>
+              <button type="button" className={tab === "archive" ? "selected" : ""} aria-current={tab === "archive" ? "page" : undefined} onClick={(event) => { setTab("archive"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                <span>Archivio</span><small>Previsioni concluse</small>
+              </button>
+            </div>
+          </details>
+
+          {profile?.role === "admin" && (
+            <button type="button" className={tab === "admin" ? "selected admin-nav-button" : "admin-nav-button"} aria-current={tab === "admin" ? "page" : undefined} onClick={() => setTab("admin")}>
+              <span className="nav-icon" aria-hidden="true">⚙</span><span className="nav-copy"><strong>Admin</strong><small>Gestione di NostraTopus</small></span>
+            </button>
+          )}
+        </nav>
+          </>
+        )}
+
+        {notificationToast && (
+          <div className="notice banner tokyo-notification-banner" role="status">
+            <span className="tokyo-notification-copy">
+              <strong>{notificationToast.title}</strong>
+              {notificationToast.body}
+            </span>
+            <div className="tokyo-notification-actions">
+              <button
+                type="button"
+                className="tokyo-notification-open"
+                onClick={() => markNotificationRead(notificationToast)}
+              >
+                {notificationToast.title.includes("ANNULLATA") ? "Vedi Tokyo" : "Entra e versa"}
+              </button>
+              <button type="button" className="tokyo-notification-dismiss" onClick={() => setNotificationToast(null)} aria-label="Chiudi notifica">×</button>
+            </div>
+          </div>
+        )}
+        {notice && <div className="notice banner"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
+        {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
+
+        {!loading && tab === "bacheca" && <Bacheca session={session} onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "watch" && <MovieCorner session={session} onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "jumanji" && <JumanJiPage session={session} onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "cards" && (
+          <CollectiblesPage onWalletUpdate={(walletBalance) => {
+            const nextBalance = Number(walletBalance);
+            if (Number.isFinite(nextBalance)) setBetWalletBalance(nextBalance);
+          }} />
+        )}
+        {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "challenges" && (
+          <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
+        )}
+        {!loading && tab === "fighter" && <FighterPage />}
+
+        {!loading && tab === "home" && (
+          <>
+            <section className="home-hub dashboard-section" aria-label="Collegamenti rapidi alle sezioni">
+              <div className="home-hub-heading">
+                <div>
+                  <p className="section-kicker">IL TUO CIRCOLO</p>
+                  <h2>Dove vuoi andare?</h2>
+                  <p>Apri direttamente una sezione di NostraTopus.</p>
+                </div>
+                <div className="home-hub-counter">
+                  <strong>{unansweredQuestions.length}</strong>
+                  <small>pronostici aperti</small>
+                </div>
+              </div>
+
+              <div className="home-hub-group">
+                <div className="home-hub-group-heading"><h3>Gioca</h3><span>5 sezioni</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => setTab("bets")}>
+                    <span className="home-hub-icon">♙</span><span className="home-hub-copy"><strong>Scommesse</strong><small>Pronostici e puntate</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("challenges")}>
+                    <span className="home-hub-icon">⚔</span><span className="home-hub-copy"><strong>La Sfida</strong><small>Giochi e duelli</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={openFighter}>
+                    <span className="home-hub-icon">🥊</span><span className="home-hub-copy"><strong>NostraTopus Fighter</strong><small>Il picchiaduro dei Topoloni</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("wheel")}>
+                    <span className="home-hub-icon">◉</span><span className="home-hub-copy"><strong>La Ruota</strong><small>Gira e conquista premi</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("bingo")}>
+                    <span className="home-hub-icon">🎱</span><span className="home-hub-copy"><strong>Bingo</strong><small>Partecipa alle estrazioni</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="home-hub-group">
+                <div className="home-hub-group-heading"><h3>Colleziona e condividi</h3><span>3 sezioni</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => setTab("cards")}>
+                    <span className="home-hub-icon">▣</span><span className="home-hub-copy"><strong>Carte collezionabili</strong><small>Esplora le carte NostraTopus</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("collection")}>
+                    <span className="home-hub-icon">▤</span><span className="home-hub-copy"><strong>Catalogo personale</strong><small>La tua raccolta</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("bacheca")}>
+                    <span className="home-hub-icon">⚖</span><span className="home-hub-copy"><strong>Bacheca</strong><small>Scambi e comunicazioni</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="home-hub-group">
+                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>2 sezioni</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => setTab("watch")}>
+                    <span className="home-hub-icon">🎬</span><span className="home-hub-copy"><strong>Cosa guardo stasera?</strong><small>Consiglia film e serie, vota i film visti</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("jumanji")}>
+                    <span className="home-hub-icon">🎲</span><span className="home-hub-copy"><strong>JumanJi</strong><small>Conquista 6 lauree nel tabellone della giungla</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="home-hub-group">
+                <div className="home-hub-group-heading"><h3>Strumenti e risultati</h3><span>4 sezioni</span></div>
+                <div className="home-hub-grid">
+                  <button type="button" className="home-hub-card" onClick={() => { setTab("store"); refreshAbilityStore(); }}>
+                    <span className="home-hub-icon">✦</span><span className="home-hub-copy"><strong>Strumentopoli</strong><small>Negozio delle abilità</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("lab")}>
+                    <span className="home-hub-icon">⚗</span><span className="home-hub-copy"><strong>Laboratorio</strong><small>Le tue abilità</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("ranking")}>
+                    <span className="home-hub-icon">♛</span><span className="home-hub-copy"><strong>Classifica</strong><small>Posizioni e punteggi</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("archive")}>
+                    <span className="home-hub-icon">▧</span><span className="home-hub-copy"><strong>Archivio</strong><small>Previsioni concluse</small></span><span className="home-hub-arrow">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              {profile?.role === "admin" && (
+                <div className="home-hub-group home-hub-admin">
+                  <div className="home-hub-group-heading"><h3>Amministrazione</h3><span>Riservato</span></div>
+                  <div className="home-hub-grid">
+                    <button type="button" className="home-hub-card" onClick={() => setTab("admin")}>
+                      <span className="home-hub-icon">⚙</span><span className="home-hub-copy"><strong>Pannello Admin</strong><small>Gestione di NostraTopus</small></span><span className="home-hub-arrow">↗</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <LoungeChat session={session} profile={profile} />
+
+            <div className="home-activity-heading">
+              <div><p className="section-kicker">PANORAMICA</p><h2>La tua attività</h2></div>
+              <span>Dettagli e andamento</span>
+            </div>
+
+            <details className="dashboard-section home-fold home-predictions-fold">
+              <summary className="section-title-row home-fold-summary">
+                <div>
+                  <p className="section-kicker">PRONTI DA GIOCARE</p>
+                  <h2>Da pronosticare <span className="section-count">{unansweredQuestions.length}</span></h2>
+                  <p className="section-hint">Le sfide ancora aperte aspettano il tuo intuito.</p>
+                </div>
+                <span className="section-symbol pending-symbol">◎</span>
+              </summary>
+
+              {unansweredQuestions.length > 0 ? (
+                <div className="prediction-grid">
+                  {unansweredQuestions.map((question) => {
+                    const closed = Boolean(question.closes_at && new Date(question.closes_at) <= new Date());
+                    const currentDraft = drafts[question.id] || {};
+                    return (
+                      <article className="prediction-card pending-card" key={question.id}>
+                        <div className="prediction-meta">
+                          <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
+                          <span className={closed ? "status-chip closed-chip" : "status-chip open-chip"}>{closed ? "SCADUTA" : "DA GIOCARE"}</span>
+                        </div>
+                        <h3>{question.title}</h3>
+                        {question.description && <p className="prediction-description">{question.description}</p>}
+                        {question.question_type === "choice" ? (
+                          <div className="prediction-options">
+                            {(question.options || []).map((option, index) => (
+                              <label className={`prediction-option ${currentDraft.choice === option ? "chosen" : ""}`} key={option}>
+                                <input
+                                  type="radio"
+                                  name={question.id}
+                                  value={option}
+                                  checked={(currentDraft.choice || "") === option}
+                                  disabled={closed || busy}
+                                  onChange={() => setDrafts({ ...drafts, [question.id]: { ...currentDraft, choice: option } })}
+                                />
+                                <span className="option-letter">{String.fromCharCode(65 + index)}</span>
+                                <span>{option}</span>
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <textarea
+                            className="prediction-textarea"
+                            rows="3"
+                            placeholder="Scrivi la tua previsione…"
+                            disabled={closed || busy}
+                            value={currentDraft.text || ""}
+                            onChange={(event) => setDrafts({ ...drafts, [question.id]: { ...currentDraft, text: event.target.value } })}
+                          />
+                        )}
+                        <div className="prediction-footer">
+                          <span className="reward-label">✦ {question.points_correct > 0 ? "+" : ""}{question.points_correct} aura</span>
+                          <span className="deadline-label">{closed ? "Tempo scaduto" : formatDate(question.closes_at)}</span>
+                        </div>
+                        <button className="primary prediction-submit" disabled={busy || closed} onClick={() => submitAnswer(question)}>
+                          {closed ? "Sfida terminata" : "Blocca il pronostico"} <span>↗</span>
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <span className="empty-icon">✦</span>
+                  <strong>Sei in pari con le previsioni!</strong>
+                  <p>Quando arriveranno nuove sfide, le troverai qui.</p>
+                </div>
+              )}
+            </details>
+
+            <details className="dashboard-section answered-section home-fold">
+              <summary className="section-title-row home-fold-summary">
+                <div>
+                  <p className="section-kicker">IL TUO REGISTRO</p>
+                  <h2>In attesa di correzione <span className="section-count">{answeredQuestions.length}</span></h2>
+                  <p className="section-hint">Qui restano soltanto i pronostici non ancora valutati. Quelli corretti sono nell’Archivio.</p>
+                </div>
+                <span className="section-symbol answered-symbol" aria-hidden="true">⌄</span>
+              </summary>
+
+              {answeredQuestions.length > 0 ? (
+                <div className="answered-list">
+                  {answeredQuestions.map((question) => {
+                    const answer = myAnswers[question.id];
+                    const graded = answer.awarded_points !== null && answer.awarded_points !== undefined;
+                    const answerValue = question.question_type === "choice" ? answer.answer_choice : answer.answer_text;
+                    return (
+                      <article className="answered-card" key={question.id}>
+                        <div className="answered-main">
+                          <div className="answered-labels">
+                            <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
+                            <span className={graded ? "status-chip graded-chip" : "status-chip waiting-chip"}>{graded ? "VALUTATA" : "IN ATTESA"}</span>
+                          </div>
+                          <h3>{question.title}</h3>
+                          <div className="my-answer">
+                            <span>LA TUA RISPOSTA</span>
+                            <strong>{answerValue || "Risposta non disponibile"}</strong>
+                          </div>
+                        </div>
+                        <div className={`answer-score ${graded ? "score-ready" : "score-waiting"}`}>
+                          <small>{graded ? "PUNTEGGIO" : "ESITO NON ANCORA NOTO"}</small>
+                          <strong>{graded ? `${answer.awarded_points > 0 ? "+" : ""}${answer.awarded_points} pt` : "—"}</strong>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <span className="empty-icon">◌</span>
+                  <strong>Nessun pronostico in attesa di correzione</strong>
+                  <p>Le previsioni già valutate sono consultabili nell’Archivio.</p>
+                </div>
+              )}
+          </details>
+
+            <details className="dashboard-section leaderboard-section home-fold">
+              <summary className="section-title-row home-fold-summary">
+                <div>
+                  <p className="section-kicker">IL PODIO DEL CIRCOLO</p>
+                  <h2>Classifica generale</h2>
+                  <p className="section-hint">Totale = punti delle previsioni + portafoglio + bonus. I premi già conteggiati nelle previsioni non vengono sommati una seconda volta; le puntate ancora aperte restano conteggiate.</p>
+                </div>
+                <span className="section-symbol ranking-symbol" aria-hidden="true">⌄</span>
+              </summary>
+              {renderLeaderboard()}
+          </details>
+          </>
+        )}
+
+
+        {!loading && tab === "archive" && (
+          <section className="dashboard-section archive-page">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">MEMORIA DEL CIRCOLO</p>
+                <h2>Archivio delle previsioni concluse <span className="section-count">{archiveGroups.reduce((total, group) => total + group.questions.length, 0)}</span></h2>
+                <p className="section-hint">Ogni previsione, le risposte dei Topoloni e il risultato ufficiale, raccolti per contesto.</p>
+              </div>
+              <span className="section-symbol answered-symbol">▤</span>
+            </div>
+
+            {archiveLoading ? (
+              <p className="muted">Sto caricando l’archivio…</p>
+            ) : archiveGroups.length > 0 ? archiveGroups.map((group) => (
+              <section className="archive-context" key={group.context}>
+                <div className="archive-context-heading">
+                  <div>
+                    <p className="section-kicker">CONTESTO</p>
+                    <h3>{group.context}</h3>
+                  </div>
+                  <span>{group.questions.length} {group.questions.length === 1 ? "previsione" : "previsioni"}</span>
+                </div>
+
+                <div className="archive-question-list">
+                  {group.questions.map((question) => (
+                    <article className="archive-question" key={question.question_id}>
+                      <div className="archive-question-heading">
+                        <div className="archive-question-name">
+                          <p className="section-kicker">PREVISIONE CONCLUSA</p>
+                          <h4>{question.question_title}</h4>
+                        </div>
+                        <div className="archive-exact-result">
+                          <small>RISULTATO ESATTO</small>
+                          <strong>{question.exact_result}</strong>
+                        </div>
+                      </div>
+
+                      <div className="archive-table-wrap">
+                        <table className="archive-table">
+                          <thead>
+                            <tr><th>Utente</th><th>Previsione</th><th>Risultato esatto</th><th>Esito</th></tr>
+                          </thead>
+                          <tbody>
+                            {question.entries.map((entry) => (
+                              <tr key={entry.question_id + "-" + entry.username}>
+                                <td><strong>{entry.username}</strong></td>
+                                <td>{entry.user_prediction}</td>
+                                <td>{entry.exact_result}</td>
+                                <td>
+                                  <span className={entry.is_correct ? "archive-outcome archive-correct" : "archive-outcome archive-incorrect"}>
+                                    {entry.is_correct ? "Indovinata" : "Non indovinata"}
+                                  </span>
+                                  <small className="archive-points">{entry.awarded_points > 0 ? "+" : ""}{entry.awarded_points} pt</small>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )) : (
+              <div className="empty-state archive-empty">
+                <span className="empty-icon">▤</span>
+                <strong>Nessuna previsione conclusa archiviata</strong>
+                <p>Le previsioni compariranno qui quando saranno chiuse e valutate.</p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {!loading && tab === "wheel" && (
+          <section className="dashboard-section christmas-wheel-page">
+            <div className="wheel-hero">
+              <div>
+                <p className="section-kicker">EDIZIONE SPECIALE · LA FORTUNA DEI TOPOLONI</p>
+                <h2>La Ruota dei Topoloni</h2>
+                <p className="section-hint">{wheelLowAuraBonus
+                  ? "Bonus attivo: con meno di 60 Aura hai 10 giri gratuiti al giorno. A 60 Aura o più torni a 5."
+                  : "Hai 5 giri gratuiti al giorno. Se il saldo scende sotto 60 Aura, diventano 10; i giri extra ricevuti in dono restano disponibili."}</p>
+              </div>
+              <div className="wheel-hero-stamp" aria-hidden="true">🎡<strong>{wheelFreeLimit}</strong><small>AL GIORNO</small></div>
+            </div>
+
+            {wheelDataLoading ? (
+              <p className="muted">Sto caricando la Ruota e i tuoi giri…</p>
+            ) : wheelEvent ? (
+              <>
+                <div className="wheel-status-strip">
+                  <div><small>EDIZIONE ATTIVA</small><strong>{wheelEvent.title}</strong></div>
+                  <div><small>GRATUITI OGGI</small><strong>{wheelFreeUsed} / {wheelFreeLimit}</strong></div>
+                  <div><small>GIRI EXTRA</small><strong>{wheelExtraRemaining}</strong></div>
+                </div>
+
+                <div className="christmas-wheel-layout">
+                  <div className="christmas-wheel-machine">
+                    <div className="wheel-machine-lights" aria-hidden="true">✦　✧　✦　✧　✦</div>
+                    <div className="christmas-wheel-pointer" aria-hidden="true">▼</div>
+                    <div className="christmas-wheel" style={{ transform: `rotate(${wheelRotation}deg)` }}
+                      onTransitionEnd={() => {
+                        if (wheelSpinning) setWheelSpinning(false);
+                      }}>
+                      <svg viewBox="0 0 400 400" role="img" aria-label="Ruota della fortuna natalizia con spicchi positivi e negativi">
+                        <circle cx="200" cy="200" r="196" fill="#192b2a" stroke="#d3b47e" strokeWidth="7" />
+                        {wheelSegments.map((segment) => (
+                          <g key={segment.key}>
+                            <title>{segment.label} · probabilità {formatWheelProbability(segment.probabilityPercent)}</title>
+                            <path d={segment.path}
+                              fill={segment.tone === "negative" ? "#8f4646" : segment.tone === "rare" ? "#f0d48b" : segment.tone === "omega" ? "#bca2df" : "#28635b"}
+                              stroke="#e9d8b5" strokeWidth="2.5" />
+                            <text x={segment.middle.x}
+                              y={segment.middle.y - ((segment.displayLines.length - 1) * 6)}
+                              textAnchor="middle" dominantBaseline="middle"
+                              fill={segment.tone === "rare" ? "#3a291d" : segment.tone === "omega" ? "#241833" : "#fff3d8"}
+                              fontSize={["gift_tool_to_player", "rare_tool", "free_pack", "omega_card"].includes(segment.key) ? "10" : "13"}
+                              fontWeight="900" letterSpacing=".3">
+                              {segment.displayLines.map((line, lineIndex) => (
+                                <tspan key={lineIndex} x={segment.middle.x} dy={lineIndex === 0 ? 0 : 13}>{line}</tspan>
+                              ))}
+                            </text>
+                          </g>
+                        ))}
+                        <circle cx="200" cy="200" r="55" fill="#172323" stroke="#e0bf7d" strokeWidth="7" />
+                        <circle cx="200" cy="200" r="44" fill="#253b36" stroke="#9e7a49" strokeWidth="2" />
+                        <text x="200" y="194" textAnchor="middle" fill="#f3dfb2" fontSize="18" fontFamily="Georgia,serif" fontWeight="700">TOPO</text>
+                        <text x="200" y="216" textAnchor="middle" fill="#e1c18a" fontSize="10" letterSpacing="2">NATALE</text>
+                      </svg>
+                    </div>
+                    <div className="wheel-machine-base"><span>✦ IL DESTINO DEI TOPOLONI ✦</span></div>
+                  </div>
+
+                  <div className="wheel-play-panel">
+                    <p className="section-kicker">IL TUO TURNO</p>
+                    <h3>{wheelSpinsRemaining > 0 ? "La ruota ti aspetta" : "Hai esaurito i giri di oggi"}</h3>
+                    <p>{wheelSpinsRemaining > 0
+                      ? `Oggi hai ${wheelFreeLimit} giri gratuiti. Sotto i 60 Aura il limite sale a 10; a 60 o più torna a 5. Gli eventuali giri ricevuti in dono si usano dopo quelli gratuiti.`
+                      : `Hai usato i ${wheelFreeLimit} giri gratuiti e tutti gli eventuali giri extra. Domani la quota si ricarica in base al tuo saldo Aura.`}</p>
+                    <div className="wheel-attempts" aria-label={`${wheelFreeUsed} giri gratuiti utilizzati su ${wheelFreeLimit}`}>
+                      {Array.from({ length: wheelFreeLimit }).map((_, index) => (
+                        <span className={index < wheelFreeUsed ? "wheel-attempt used" : "wheel-attempt"} key={index}>
+                          {index < wheelFreeUsed ? "★" : "☆"}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="wheel-daily-extra">Punti disponibili: <b>{Number(wheelDailyStatus?.points_balance ?? betWalletBalance)}</b> · Donati oggi: <b>{Number(wheelDailyStatus?.points_given_today || 0)}</b></p>
+                    <button className="primary christmas-spin-button"
+                      disabled={wheelBusy || wheelSpinning || wheelSpinsRemaining <= 0 || Boolean(pendingWheelGift)}
+                      onClick={spinWheel}>
+                      {wheelSpinning ? "La ruota sta girando…" : wheelBusy ? "Un momento…" : wheelSpinsRemaining <= 0 ? "GIRI DI OGGI TERMINATI" : "GIRA LA RUOTA ✦"}
+                    </button>
+                    {displayedWheelSpin && (
+                      <div className="wheel-result-card">
+                        <small>ULTIMO RISULTATO · GIRO {displayedWheelSpin.spin_number}</small>
+                        <strong>{displayedWheelSpin.prize_label}</strong>
+                        {displayedWheelSpin.prize_type === "points" && (
+                          <p>{Number(displayedWheelSpin.points_delta || 0) > 0
+                            ? `Hai guadagnato ${displayedWheelSpin.points_delta} punti nel portafoglio.`
+                            : Number(displayedWheelSpin.points_delta || 0) < 0
+                              ? `Hai perso ${Math.abs(displayedWheelSpin.points_delta)} punti dal portafoglio.`
+                              : "Il tuo portafoglio era già a zero: nessun punto è stato sottratto."}</p>
+                        )}
+                        {displayedWheelSpin.prize_type === "tool" && (
+                          <p>Strumentopolo estratto: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code || "Premio assegnato"}</b>. Lo trovi nel Laboratorio dei Topoloni.</p>
+                        )}
+                        {displayedWheelSpin.prize_type === "free_pack" && (
+                          <p>Hai vinto una bustina gratuita: è stata aperta automaticamente e 5 carte sono state aggiunte al tuo album.</p>
+                        )}
+                        {displayedWheelSpin.prize_type === "omega_card" && (
+                          <p>La carta Omega estratta casualmente è stata aggiunta alla tua collezione.</p>
+                        )}
+                        {displayedWheelSpin.prize_key === "gift_tool_to_player" && displayedWheelSpin.gift_completed_at && (
+                          <p>Regalo consegnato a {wheelPlayers.find((player) => player.id === displayedWheelSpin.gifted_to)?.username || "un Topolone"}: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code}</b>.</p>
+                        )}
+                        {displayedWheelSpin.prize_key === "gift_tool_to_player" && !displayedWheelSpin.gift_completed_at && (
+                          <p>Prima di girare ancora, scegli a chi regalare lo strumentopolo casuale.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="wheel-extras">
+                  <details className="wheel-gift-details">
+                    <summary>
+                      <span><strong>Regala un giro</strong><small>1 punto · un giro extra</small></span>
+                      <span className="wheel-gift-chevron" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div className="wheel-gift-choice">
+                      <p className="section-kicker">REGALA UN GIRO</p>
+                      <h4>Un punto, un giro in più</h4>
+                      <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
+                      <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
+                        <option value="">Scegli a chi donare 1 punto…</option>
+                        {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
+                          <option value={player.id} key={player.id}>{player.username}</option>
+                        ))}
+                      </select>
+                      <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1} onClick={giftWheelPoint}>
+                        {wheelGiftBusy ? "Invio in corso…" : "Dona 1 punto · regala un giro"}
+                      </button>
+                      <small>Donazioni totali effettuate oggi: {Number(wheelDailyStatus?.points_given_today || 0)} punti.</small>
+                    </div>
+                  </details>
+                  {pendingWheelGift && (
+                    <div className="wheel-gift-choice">
+                      <p className="section-kicker">IL PACCO È TUO DA CONSEGNARE</p>
+                      <h4>Scegli chi riceverà uno strumentopolo</h4>
+                      <p>La ruota ha scelto il regalo: seleziona un altro Topolone. Il tipo di strumento sarà estratto casualmente.</p>
+                      <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelBusy}>
+                        <option value="">Scegli il destinatario…</option>
+                        {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
+                          <option value={player.id} key={player.id}>{player.username}</option>
+                        ))}
+                      </select>
+                      <button className="primary full" disabled={wheelBusy || !wheelGiftRecipient}
+                        onClick={() => completeWheelGift(pendingWheelGift)}>
+                        Consegna il regalo
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <section className="wheel-prize-guide">
+                  <div className="section-title-row">
+                    <div><p className="section-kicker">GLI SPICCHI DEL DESTINO</p><h3>Premi e scherzi del Grinch</h3></div>
+                    <span className="section-symbol">🎁</span>
+                  </div>
+                  <div className="wheel-prize-grid">
+                    {wheelSegments.map((segment) => (
+                      <div className={`wheel-prize-item ${segment.tone}`} key={segment.key}>
+                        <span className="wheel-prize-number">{segment.index + 1}</span>
+                        <span className="wheel-prize-emoji">{segment.emoji}</span>
+                        <div><strong>{segment.label}</strong><small>{segment.weight}% di probabilità</small></div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="wheel-rare-note">Gli spicchi hanno dimensioni uniformi per leggibilità; le probabilità reali sono indicate qui sopra. La bustina gratuita ha lo 0,05% di probabilità, mentre la carta Omega è il premio più raro: 0,005% per giro. La carta Omega viene scelta casualmente tra quelle disponibili nel catalogo.</p>
+                </section>
+
+                <section className="wheel-history-section">
+                  <div className="section-title-row">
+                    <div><p className="section-kicker">IL TUO ALBUM NATALIZIO</p><h3>I tuoi giri</h3></div>
+                  </div>
+                  <div className="wheel-spin-history">
+                    {ownWheelSpins.map((spin) => (
+                      <article className="wheel-spin-history-item" key={spin.id}>
+                        <span>#{spin.spin_number}</span>
+                        <div><strong>{spin.prize_label}</strong><small>{formatDate(spin.created_at)}</small></div>
+                        <b>{spin.prize_type === "points"
+                          ? `${Number(spin.points_delta) > 0 ? "+" : ""}${spin.points_delta} pt`
+                          : spin.prize_type === "free_pack" ? "BUSTINA APERTA"
+                            : spin.prize_type === "omega_card" ? "OMEGA AGGIUNTA"
+                              : spin.prize_type === "tool" ? "STRUMENTO VINTO"
+                                : spin.gift_completed_at ? "REGALO CONSEGNATO" : "DA CONSEGNARE"}</b>
+                      </article>
+                    ))}
+                    {ownWheelSpins.length === 0 && <p className="muted">Non hai ancora girato la ruota. Il primo giro ti aspetta!</p>}
+                  </div>
+                </section>
+              </>
+            ) : (
+              <div className="wheel-closed-state">
+                <div className="wheel-closed-icon">🎡</div>
+                <h3>La ruota è a riposo</h3>
+                <p>Le ruote vengono attivate periodicamente dall’Admin. Quando una nuova edizione sarà aperta avrai 5 giri gratuiti al giorno, che diventano 10 se il tuo saldo Aura è inferiore a 60; restano disponibili anche gli eventuali giri extra ricevuti in dono.</p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {!loading && tab === "bingo" && (
+          <BingoPage
+            session={session}
+            profile={profile}
+            onWalletUpdate={() => loadData(true)}
+          />
+        )}
+
+        {!loading && tab === "bets" && (
+          <section className="dashboard-section betting-page">
+            <div className="betting-heading">
+              <div>
+                <p className="section-kicker">IL TAVOLO DEL DESTINO</p>
+                <h2>Scommesse</h2>
+                <p className="section-hint">Metti in gioco i tuoi punti. La sorte premia chi ci vede lungo.</p>
+              </div>
+              <div className="bet-wallet-card">
+                <span>IL TUO PORTAFOGLIO</span>
+                <strong>{betWalletBalance} <small>pt</small></strong>
+                <em>punti disponibili</em>
+              </div>
+            </div>
+
+            <div className="betting-rules">
+              <strong>Come funziona</strong>
+              <span>Ogni iscritto parte con 20 punti scommessa. I punti puntati restano investiti fino all'esito. Il premio personale parte da x2,0 e cresce di x0,5 ogni 30 giorni completi dalla tua puntata, fino a un massimo di x8,0 dopo 360 giorni. In aggiunta ricevi la tua quota del montepremi, diviso tra i vincitori in proporzione alla puntata.</span>
+            </div>
+
+            <section className="dashboard-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">IL BANCO È APERTO</p>
+                  <h2>Scommesse disponibili <span className="section-count">{bettingQuestions.filter((bet) => bet.status === "open" && new Date(bet.closes_at) > new Date()).length}</span></h2>
+                  <p className="section-hint">Una sola puntata per persona su ogni proposta.</p>
+                </div>
+                <span className="section-symbol betting-symbol">♙</span>
+              </div>
+              <div className="betting-grid">
+                {bettingQuestions.filter((bet) => bet.status === "open" && new Date(bet.closes_at) > new Date()).map((bet) => {
+                  const existing = betEntries.find((entry) => entry.bet_id === bet.id);
+                  const draft = betDrafts[bet.id] || { stake: "1", choice: "", text: "" };
+                  return (
+                    <article className="bet-card" key={bet.id}>
+                      <div className="bet-card-top">
+                        <span className="prediction-type">{bet.question_type === "choice" ? "SCOMMESSA A SCELTA" : "SCOMMESSA APERTA"}</span>
+                        <span className="status-chip open-chip">APERTA</span>
+                      </div>
+                      <h3>{bet.title}</h3>
+                      {bet.description && <p className="prediction-description">{bet.description}</p>}
+                      {existing ? (
+                        <div className="bet-already-placed">
+                          <span className={existing.voided ? "status-chip closed-chip" : "status-chip waiting-chip"}>
+                            {existing.voided ? "ANNULLATA DA SMARMELLATA" : "PUNTATA BLOCCATA"}
+                          </span>
+                          <p>Hai puntato <strong>{existing.stake} pt</strong> su:</p>
+                          <strong>{existing.answer_choice || existing.answer_text}</strong>
+                          <small>{existing.voided ? "La puntata è stata restituita al tuo portafoglio." : "Attendi la chiusura e la decisione dell'Admin."}</small>
+                          {!existing.voided && (
+                            <small>Coefficiente maturato: x{getBetRewardMultiplier(existing.submitted_at).toFixed(1)} · aumenta di x0,5 ogni 30 giorni, fino a x8,0.</small>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          {bet.question_type === "choice" ? (
+                            <div className="prediction-options">
+                              {(bet.options || []).map((option, index) => (
+                                <label className={`prediction-option ${draft.choice === option ? "chosen" : ""}`} key={option}>
+                                  <input
+                                    type="radio"
+                                    name={`bet-${bet.id}`}
+                                    checked={draft.choice === option}
+                                    disabled={busy}
+                                    onChange={() => setBetDrafts({ ...betDrafts, [bet.id]: { ...draft, choice: option } })}
+                                  />
+                                  <span className="option-letter">{String.fromCharCode(65 + index)}</span>
+                                  <span>{option}</span>
+                                </label>
+                              ))}
+                            </div>
+                          ) : (
+                            <label className="bet-answer-label">La tua previsione
+                              <textarea
+                                className="prediction-textarea"
+                                rows="3"
+                                value={draft.text}
+                                disabled={busy}
+                                placeholder="Scrivi la tua risposta…"
+                                onChange={(event) => setBetDrafts({ ...betDrafts, [bet.id]: { ...draft, text: event.target.value } })}
+                              />
+                            </label>
+                          )}
+                          <div className="bet-stake-row">
+                            <label>Punti da puntare
+                              <input
+                                type="number"
+                                min="1"
+                                max={betWalletBalance}
+                                step="1"
+                                value={draft.stake}
+                                disabled={busy || betWalletBalance < 1}
+                                onChange={(event) => setBetDrafts({ ...betDrafts, [bet.id]: { ...draft, stake: event.target.value } })}
+                              />
+                            </label>
+                            <div className="stake-available"><small>Disponibili</small><strong>{betWalletBalance} pt</strong></div>
+                          </div>
+                          <button
+                            className="primary prediction-submit"
+                            disabled={busy || betWalletBalance < 1}
+                            onClick={() => placeWager(bet)}
+                          >
+                            Conferma la puntata <span>✦</span>
+                          </button>
+                        </>
+                      )}
+                      <div className="prediction-footer">
+                        <span className="reward-label">MONTEPREMI COMUNE</span>
+                        <span className="deadline-label">Chiude: {formatDate(bet.closes_at)}</span>
+                      </div>
+                    </article>
+                  );
+                })}
+                {bettingQuestions.filter((bet) => bet.status === "open" && new Date(bet.closes_at) > new Date()).length === 0 && (
+                  <div className="empty-state betting-empty">
+                    <span className="empty-icon">☾</span>
+                    <strong>Nessuna scommessa aperta</strong>
+                    <p>Quando l'Admin proporrà una nuova sfida, la troverai qui.</p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="dashboard-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">IL TUO REGISTRO</p>
+                  <h2>Le tue scommesse <span className="section-count">{betEntries.length}</span></h2>
+                  <p className="section-hint">Puntate, esiti e ricompense ottenute.</p>
+                </div>
+                <span className="section-symbol answered-symbol">✧</span>
+              </div>
+              <div className="bet-history-list">
+                {betEntries.map((entry) => {
+                  const bet = bettingQuestions.find((item) => item.id === entry.bet_id);
+                  const resolved = bet?.status === "resolved";
+                  const cancelled = bet?.status === "cancelled";
+                  return (
+                    <article className="bet-history-card" key={entry.id}>
+                      <div className="bet-history-main">
+                        <span className={`status-chip ${cancelled || entry.voided ? "closed-chip" : resolved ? (entry.is_winner ? "graded-chip" : "closed-chip") : "waiting-chip"}`}>
+                          {entry.voided ? "ANNULLATA DA SMARMELLATA" : cancelled ? "RIMBORSATA" : resolved ? (entry.is_winner ? "VINCENTE" : "NON VINCENTE") : (bet && new Date(bet.closes_at) <= new Date() ? "IN ATTESA DI ESITO" : "PUNTATA ATTIVA")}
+                        </span>
+                        <h3>{bet?.title || "Scommessa"}</h3>
+                        <p>La tua previsione: <strong>{entry.answer_choice || entry.answer_text}</strong></p>
+                        <small>Hai puntato {entry.stake} punti</small>
+                        {!cancelled && !entry.voided && (
+                          <small>
+                            Coefficiente premio: x{(resolved
+                              ? Number(entry.reward_multiplier ?? 2)
+                              : getBetRewardMultiplier(entry.submitted_at)
+                            ).toFixed(1)}
+                            {resolved
+                              ? ` · attesa effettiva: ${entry.reward_wait_days ?? 0} giorni`
+                              : " · in crescita di x0,5 ogni 30 giorni completi, fino a x8,0"}
+                          </small>
+                        )}
+                      </div>
+                      <div className="bet-history-payout">
+                        <span>{cancelled ? "RIMBORSO" : resolved ? (entry.is_winner ? "VINCITA" : "PUNTATA PERSA") : "POTENZIALE"}</span>
+                        <strong className={resolved && !entry.is_winner && !cancelled && !entry.voided ? "transaction-negative" : "transaction-positive"}>
+                          {entry.voided ? `+${entry.payout} pt` : cancelled ? `+${entry.payout} pt` : resolved ? (entry.is_winner ? `+${entry.payout} pt` : `-${entry.stake} pt`) : "—"}
+                        </strong>
+                      </div>
+                    </article>
+                  );
+                })}
+                {betEntries.length === 0 && (
+                  <div className="empty-state">
+                    <span className="empty-icon">◇</span>
+                    <strong>Non hai ancora scommesso</strong>
+                    <p>Le tue prime puntate appariranno qui.</p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="dashboard-section bet-ledger-section">
+              <div className="section-title-row">
+                <div>
+                  <p className="section-kicker">TRACCE DEL PORTAFOGLIO</p>
+                  <h2>Movimenti dei punti</h2>
+                  <p className="section-hint">Ogni credito e ogni puntata restano registrati.</p>
+                </div>
+              </div>
+              <div className="bet-transactions">
+                {betTransactions.map((transaction) => (
+                  <div className="bet-transaction" key={transaction.id}>
+                    <span className="transaction-icon">{transaction.amount > 0 ? "✦" : "↘"}</span>
+                    <div className="transaction-copy">
+                      <strong>{transaction.note}</strong>
+                      <small>{formatDate(transaction.created_at)}</small>
+                    </div>
+                    <b className={transaction.amount > 0 ? "transaction-positive" : "transaction-negative"}>
+                      {transaction.amount > 0 ? "+" : ""}{transaction.amount} pt
+                    </b>
+                  </div>
+                ))}
+                {betTransactions.length === 0 && <p className="muted">Nessun movimento registrato.</p>}
+              </div>
+            </section>
+          </section>
+        )}
+
+
+        {!loading && tab === "store" && (
+          <section className="dashboard-section ability-page">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">IL MERCATO DEGLI ARCANI</p>
+                <h2>Strumentopoli da comprare</h2>
+                <p className="section-hint">Con un saldo fino a 90 Aura (inclusi), gli strumenti costano il loro prezzo base: nessuna inflazione. Da 91 Aura si attivano l’inflazione comunitaria e quella personale; se resti inattivo, l’inflazione si riduce gradualmente.</p>
+              </div>
+              <span className="section-symbol betting-symbol">⚒</span>
+            </div>
+            <div className="ability-wallet">
+              <span>AURA SPENDIBILE</span>
+              <strong>{betWalletBalance} Aura</strong>
+            </div>
+            <div className="ability-inflation-panel">
+              <div className="ability-inflation-heading">
+                <div>
+                  <span>INFLAZIONE APPLICATA AL TUO LISTINO</span>
+                  <small>
+                    Aura community generate: {Number(abilityEconomy?.community_aura_generated || 0).toLocaleString("it-IT")}
+                    · Aura personali guadagnate: {Number(abilityEconomy?.personal_aura_generated || 0).toLocaleString("it-IT")}
+                  </small>
+                </div>
+                <strong>+{Number(abilityEconomy?.inflation_percent || 0).toFixed(2)}%</strong>
+              </div>
+              <p className="ability-inflation-threshold">
+                {abilityEconomy?.inflation_active
+                  ? `Saldo di ${Number(abilityEconomy?.wallet_balance ?? betWalletBalance).toLocaleString("it-IT")} Aura: inflazione attiva. Scendendo a 90 Aura o meno, i rincari vengono sospesi.`
+                  : `Inflazione sospesa: con un saldo fino a 90 Aura paghi il prezzo base degli strumenti. Il rincaro si attiva quando raggiungi 91 Aura.`}
+              </p>
+              <div className="ability-inflation-breakdown">
+                <div>
+                  <small>COMPONENTE COMUNITARIA</small>
+                  <strong>+{Number(abilityEconomy?.community_inflation_percent || 0).toFixed(2)}%</strong>
+                  <span>{Number(abilityEconomy?.community_inflation_steps || 0)} gradini attivi</span>
+                </div>
+                <div>
+                  <small>COMPONENTE PERSONALE</small>
+                  <strong>+{Number(abilityEconomy?.personal_inflation_percent || 0).toFixed(2)}%</strong>
+                  <span>{Number(abilityEconomy?.personal_inflation_steps || 0)} gradini attivi</span>
+                </div>
+                <div>
+                  <small>LA TUA INATTIVITÀ</small>
+                  <strong>{Number(abilityEconomy?.inactivity_hours || 0)}h {Number(abilityEconomy?.inactivity_minutes || 0)}m</strong>
+                  <span>Prossimo calo tra {Number(abilityEconomy?.hours_until_next_decay || 0)}h {Number(abilityEconomy?.minutes_until_next_decay || 0)}m</span>
+                  <span>Gradini già rimossi: {Number(abilityEconomy?.persisted_inflation_decay_steps || 0)}</span>
+                </div>
+              </div>
+              <p>
+                La componente comunitaria cresce dell’{Number(abilityEconomy?.inflation_rate_per_step_percent || 1).toLocaleString("it-IT")}% al primo traguardo di {Number(abilityEconomy?.inflation_step_aura || 250).toLocaleString("it-IT")} Aura generate. Ogni gradino successivo richiede 250 Aura in più: 500, 750, 1.000 e così via. La componente personale segue la stessa progressione sui tuoi guadagni individuali.
+              </p>
+              <p>
+                Per ogni periodo completo di {Number(abilityEconomy?.inflation_decay_hours || 12)} ore consecutive senza guadagni né spese, viene rimosso un gradino da entrambe le componenti. Il timer è mostrato in ore e minuti. I gradini già rimossi restano acquisiti anche quando torni attivo: un nuovo incasso o una spesa riavvia soltanto il timer.
+              </p>
+              <small>
+                Prossimo aumento comunitario: tra {Number(abilityEconomy?.aura_to_next_inflation || 0).toLocaleString("it-IT")} Aura generate.
+                · Prossimo aumento personale: tra {Number(abilityEconomy?.personal_aura_to_next_inflation || 0).toLocaleString("it-IT")} Aura guadagnate.
+              </small>
+            </div>
+            <div className="ability-grid">
+              {abilityCatalog.map((item) => {
+                const owned = userAbilities.filter((ability) =>
+                  ability.ability_code === item.code &&
+                  (ability.status === "purchased" ||
+                    (ability.status === "active" &&
+                      (!ability.expires_at || new Date(ability.expires_at) > new Date())))
+                ).length;
+                return (
+                  <article className="ability-card" key={item.code}>
+                    <div className="ability-card-top">
+                      <span className="prediction-type">ABILITÀ SPECIALE</span>
+                      <strong className="ability-price">{item.price} Aura</strong>
+                    </div>
+                    <h3>{item.name}</h3>
+                    <p>{item.description}</p>
+                    {Number(item.base_price) !== Number(item.price) && (
+                      <small className="ability-base-price">Prezzo base: {item.base_price} Aura</small>
+                    )}
+                    {owned > 0 && <span className="ability-owned">Nel tuo inventario: {owned}</span>}
+                    <button className="primary prediction-submit" disabled={busy || betWalletBalance < item.price} onClick={() => buyAbility(item)}>
+                      {betWalletBalance < item.price ? "Aura insufficiente" : `Compra per ${item.price} Aura`} <span>✦</span>
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {!loading && tab === "lab" && (
+          <section className="dashboard-section ability-page">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">OFFICINA DEL DESTINO</p>
+                <h2>Laboratorio dei Topoloni</h2>
+                <p className="section-hint">Qui puoi attivare gli strumenti acquistati e controllare quelli già in funzione.</p>
+              </div>
+              <span className="section-symbol answered-symbol">⚗</span>
+            </div>
+
+            <div className="ability-lab-list">
+              {userAbilities.map((ability) => {
+                const item = abilityCatalog.find((catalogItem) => catalogItem.code === ability.ability_code);
+                const targetId = abilityTargets[ability.id] || "";
+                const targetPlayer = leaderboard.find((player) => player.user_id === ability.target_user_id);
+                const expired = ability.status === "active" && ability.expires_at && new Date(ability.expires_at) <= new Date();
+                const activeMacumba = userAbilities.find((ownedAbility) =>
+                  ownedAbility.ability_code === "macumba" &&
+                  ownedAbility.status === "active" &&
+                  ownedAbility.expires_at &&
+                  new Date(ownedAbility.expires_at) > new Date()
+                );
+                const macumbaWaitingForExpiration = ability.ability_code === "macumba" &&
+                  ability.status === "purchased" &&
+                  Boolean(activeMacumba);
+                return (
+                  <article className="ability-card lab-ability-card" key={ability.id}>
+                    <div className="ability-card-top">
+                      <span className={ability.status === "active" && !expired ? "status-chip open-chip" : ability.status === "used" ? "status-chip closed-chip" : expired ? "status-chip closed-chip" : "status-chip waiting-chip"}>
+                        {ability.status === "purchased" ? (macumbaWaitingForExpiration ? "IN ATTESA" : "DISPONIBILE") : ability.status === "used" ? "UTILIZZATA" : expired ? "SCADUTA" : "ATTIVA"}
+                      </span>
+
+                    </div>
+                    <h3>{item?.name || ability.ability_code}</h3>
+                    <p>{item?.description || "Strumento speciale."}</p>
+
+                    {macumbaWaitingForExpiration && (
+                      <div className="ability-active-note">
+                        <small>Hai già una Macumba attiva. Questa copia resta nel Laboratorio e potrai attivarla quando scadrà quella in corso ({formatDate(activeMacumba.expires_at)}).</small>
+                      </div>
+                    )}
+                    {ability.status === "active" && !expired && ability.ability_code === "macumba" && (
+                      <div className="ability-active-note">
+                        Bersaglio: <strong>{targetPlayer?.username || "Topolone selezionato"}</strong>
+                        <small>Per un mese: nelle Sfide da 90 secondi il bersaglio perde un punto per risposta; a Tokyo parte con 4 vite, in UNO inizia con una carta in più e a Risiko riceve un rinforzo in meno al primo turno.</small>
+                        <small>Ogni penalità effettiva ti accredita +1 punto classifica.</small>
+                        <small>Termina il {formatDate(ability.expires_at)}.</small>
+                      </div>
+                    )}
+                    {ability.status === "active" && !expired && ability.ability_code === "dignita" && (
+                      <div className="ability-active-note">Dignità è attiva: la prossima puntata persa verrà rimborsata automaticamente.</div>
+                    )}
+                    {ability.status === "active" && !expired && ability.ability_code === "non_e_dignitoso" && (
+                      <div className="ability-active-note">Protezione pronta: il prossimo effetto di un'abilità diretto contro di te verrà annullato.</div>
+                    )}
+
+                    {ability.status === "purchased" && ["macumba", "stalking"].includes(ability.ability_code) && (
+                      <label className="ability-target-select">Scegli il Topolone
+                        <select value={targetId} disabled={busy || macumbaWaitingForExpiration || leaderboard.filter((player) => player.user_id !== session.user.id).length === 0} onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}>
+                          <option value="">Seleziona un giocatore</option>
+                          {leaderboard.filter((player) => player.user_id !== session.user.id).map((player) => (
+                            <option key={player.user_id} value={player.user_id}>{player.username}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+
+                    {ability.status === "purchased" && ability.ability_code === "smarmellata" && (
+                      <label className="ability-target-select">Scegli la puntata da annullare
+                        <select
+                          value={abilityTargets[ability.id] || ""}
+                          disabled={busy || smarmellataTargets.length === 0}
+                          onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}
+                        >
+                          <option value="">Seleziona una puntata</option>
+                          {smarmellataTargets.map((target) => (
+                            <option key={target.entry_id} value={target.entry_id}>
+                              {target.username} · {target.bet_title} · {target.stake} pt
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {ability.status === "purchased" && ability.ability_code === "smarmellata" && smarmellataTargets.length === 0 && (
+                      <small className="muted">Non ci sono puntate attive di altri utenti da annullare.</small>
+                    )}
+
+                    {ability.status === "purchased" && (
+                      <button
+                        className="primary prediction-submit"
+                        disabled={busy ||
+                          macumbaWaitingForExpiration ||
+                          (["macumba", "stalking"].includes(ability.ability_code) && !targetId) ||
+                          (ability.ability_code === "smarmellata" && !(abilityTargets[ability.id] || ""))}
+                        onClick={() => activateAbility(
+                          ability,
+                          ["macumba", "stalking"].includes(ability.ability_code) ? targetId || null : null,
+                          ability.ability_code === "smarmellata" ? abilityTargets[ability.id] || null : null
+                        )}
+                      >
+                        {macumbaWaitingForExpiration ? "In attesa della scadenza"
+                          : ability.ability_code === "stalking" ? "Attiva e visualizza le risposte"
+                          : ability.ability_code === "macumba" ? "Attiva Macumba"
+                          : ability.ability_code === "dignita" ? "Attiva Dignità"
+                          : ability.ability_code === "non_e_dignitoso" ? "Attiva protezione"
+                          : ability.ability_code === "dentro_il_prepuzio" ? "Recupera i punti persi"
+                          : ability.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
+                          : ability.ability_code === "smarmellata" ? "Annulla la puntata selezionata"
+                          : "Attiva strumento"} <span>✦</span>
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+              {userAbilities.length === 0 && (
+                <div className="empty-state">
+                  <span className="empty-icon">⚗</span>
+                  <strong>Il laboratorio è vuoto</strong>
+                  <p>Acquista uno strumento in Strumentopoli per poterlo attivare qui.</p>
+                </div>
+              )}
+            </div>
+
+            {stalkingResults && (
+              <section className="dashboard-section stalking-results">
+                <div className="section-title-row">
+                  <div>
+                    <p className="section-kicker">FASCICOLO RISERVATO</p>
+                    <h2>Risposte di {stalkingResults.target_username}</h2>
+                    <p className="section-hint">Questo fascicolo è il risultato dell'unico utilizzo di Stalking.</p>
+                  </div>
+                </div>
+                <div className="stalking-answer-list">
+                  {(stalkingResults.answers || []).map((answer, index) => (
+                    <article className="stalking-answer-card" key={`${answer.question_title}-${index}`}>
+                      <strong>{answer.question_title}</strong>
+                      <p>{answer.answer || "Risposta non disponibile"}</p>
+                      <small>
+                        {answer.is_correct === true ? "Corretta" : answer.is_correct === false ? "Sbagliata" : answer.points !== null ? `Valutata: ${answer.points} pt` : "In attesa di valutazione"}
+                        {" · "}{formatDate(answer.submitted_at)}
+                      </small>
+                    </article>
+                  ))}
+                  {(stalkingResults.answers || []).length === 0 && <p className="muted">Questo Topolone non ha ancora inviato risposte.</p>}
+                </div>
+              </section>
+            )}
+          </section>
+        )}
+
+        {!loading && tab === "ranking" && (
+          <section className="dashboard-section leaderboard-section ranking-page">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">IL PODIO DEI TOPOLONI</p>
+                <h2>Classifica generale</h2>
+                <p className="section-hint">La classifica considera punti delle previsioni, portafoglio e bonus; i premi già conteggiati nelle previsioni vengono esclusi dal secondo conteggio.</p>
+              </div>
+              <button className="ghost refresh-button" onClick={loadData}>↻ Aggiorna</button>
+            </div>
+            {renderLeaderboard()}
+          </section>
+        )}
+
+        {!loading && tab === "admin" && profile?.role === "admin" && (
+          <section className="admin-layout">
+            <details className="panel admin-fold admin-fold-wide">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">CORREZIONE PREVISIONI · {adminPendingPredictions.length}</span>
+                  <strong>Assegna i punti e chiudi le previsioni</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <p className="muted">
+                  Le risposte a scelta multipla vengono corrette automaticamente usando i punti previsti dalla domanda.
+                  Per le risposte libere puoi assegnare un punteggio intero, anche negativo, a ogni partecipante.
+                  La chiusura registra il risultato e aggiorna classifica e archivio.
+                </p>
+                {adminReviewLoading ? (
+                  <div className="loading-panel">Caricamento delle previsioni da correggere…</div>
+                ) : adminPendingPredictions.length === 0 ? (
+                  <div className="empty-state"><strong>Nessuna previsione da correggere.</strong><p>Tutte le previsioni pubblicate risultano già chiuse.</p></div>
+                ) : (
+                  <div className="admin-settlement-list">
+                    {adminPendingPredictions.map((question) => (
+                      <article className="review-card admin-settlement-card" key={question.id}>
+                        <div className="review-meta admin-settlement-meta">
+                          <strong>{question.title}</strong>
+                          <span>{question.question_type === "choice" ? "Scelta multipla" : "Risposta libera"} · {question.pendingAnswers.length} risposte da correggere</span>
+                          <span>{question.closes_at ? "Scadenza: " + formatDate(question.closes_at) : "Senza scadenza programmata"}</span>
+                        </div>
+
+                        {question.question_type === "choice" ? (
+                          <>
+                            <div className="admin-settlement-field">
+                              <label>Risultato corretto
+                                <select
+                                  value={adminPredictionResults[question.id] || ""}
+                                  disabled={adminReviewBusy}
+                                  onChange={(event) => setAdminPredictionResults((current) => ({
+                                    ...current,
+                                    [question.id]: event.target.value
+                                  }))}
+                                >
+                                  <option value="">Seleziona l'opzione vincente…</option>
+                                  {(question.options || []).map((option) => (
+                                    <option key={option} value={option}>{option}</option>
+                                  ))}
+                                </select>
+                              </label>
+                              <p className="muted">Ogni risposta esatta riceverà {question.points_correct} punti; le altre riceveranno 0.</p>
+                            </div>
+                            <div className="admin-settlement-answers">
+                              {question.pendingAnswers.length > 0 ? question.pendingAnswers.map((answer) => (
+                                <div className="admin-settlement-answer" key={answer.id}>
+                                  <strong>{profiles.find((person) => person.id === answer.user_id)?.username || "Topolone"}</strong>
+                                  <span>{answer.answer_choice || "Nessuna risposta"}</span>
+                                </div>
+                              )) : <p className="muted">Nessun giocatore ha ancora risposto.</p>}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="admin-settlement-field">
+                              <label>Risultato ufficiale / risposta corretta
+                                <input
+                                  value={adminPredictionResults[question.id] || ""}
+                                  disabled={adminReviewBusy}
+                                  onChange={(event) => setAdminPredictionResults((current) => ({
+                                    ...current,
+                                    [question.id]: event.target.value
+                                  }))}
+                                  placeholder="Es. 2 a 1 per la Roma"
+                                />
+                              </label>
+                              <p className="muted">Assegna i punti manualmente a ogni risposta. Puoi usare valori positivi, zero o negativi.</p>
+                            </div>
+                            {question.pendingAnswers.length > 0 ? (
+                              <div className="admin-settlement-answers">
+                                {question.pendingAnswers.map((answer) => (
+                                  <div className="admin-settlement-answer admin-open-answer" key={answer.id}>
+                                    <div className="admin-open-answer-copy">
+                                      <strong>{profiles.find((person) => person.id === answer.user_id)?.username || "Topolone"}</strong>
+                                      <span>{answer.answer_text || "Risposta vuota"}</span>
+                                    </div>
+                                    <label className="admin-answer-score">
+                                      <span>Punti</span>
+                                      <input
+                                        type="number"
+                                        step="1"
+                                        value={adminPredictionPoints[answer.id] ?? "0"}
+                                        disabled={adminReviewBusy}
+                                        onChange={(event) => setAdminPredictionPoints((current) => ({
+                                          ...current,
+                                          [answer.id]: event.target.value
+                                        }))}
+                                      />
+                                    </label>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : <p className="muted">Nessun giocatore ha ancora risposto: puoi comunque registrare il risultato ufficiale e chiudere la previsione.</p>}
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          className="primary admin-settlement-submit"
+                          disabled={adminReviewBusy || !String(adminPredictionResults[question.id] || "").trim()}
+                          onClick={() => closeAdminPrediction(question)}
+                        >
+                          {adminReviewBusy ? "Salvataggio…" : "Assegna i punti e chiudi la previsione"}
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+                <button type="button" className="ghost refresh-button" disabled={adminReviewLoading || adminReviewBusy} onClick={() => loadAdminSettlementData()}>
+                  ↻ Aggiorna previsioni
+                </button>
+              </div>
+            </details>
+
+            <details className="panel admin-fold admin-fold-wide">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">LIQUIDAZIONE SCOMMESSE · {adminReviewData.bets.length}</span>
+                  <strong>Chiudi le scommesse e accredita le vincite</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <p className="muted">
+                  Puoi liquidare anche prima della scadenza impostata. Scegli l'esito vincente; il database calcola automaticamente
+                  il montepremi, la quota di vincita e il moltiplicatore legato al tempo di attesa. Per le scommesse a risposta libera
+                  seleziona una o più puntate vincenti. Se non c'è un vincitore, annulla e rimborsa.
+                </p>
+                {adminReviewLoading ? (
+                  <div className="loading-panel">Caricamento delle scommesse aperte…</div>
+                ) : adminReviewData.bets.length === 0 ? (
+                  <div className="empty-state"><strong>Nessuna scommessa aperta.</strong><p>Non ci sono scommesse da liquidare.</p></div>
+                ) : (
+                  <div className="admin-settlement-list">
+                    {adminReviewData.bets.map((bet) => {
+                      const entries = adminReviewData.entries.filter((entry) => entry.bet_id === bet.id);
+                      const activeEntries = entries.filter((entry) => !entry.voided);
+                      const draft = adminBetDrafts[bet.id] || {};
+                      const selectedWinners = Array.isArray(draft.winnerIds) ? draft.winnerIds : [];
+                      const chosenOptionCount = activeEntries.filter((entry) => entry.answer_choice === draft.option).length;
+                      const canResolve = bet.question_type === "choice"
+                        ? Boolean(draft.option) && chosenOptionCount > 0
+                        : selectedWinners.some((id) => activeEntries.some((entry) => entry.id === id));
+
+                      return (
+                        <article className="review-card admin-settlement-card" key={bet.id}>
+                          <div className="review-meta admin-settlement-meta">
+                            <strong>{bet.title}</strong>
+                            <span>{bet.question_type === "choice" ? "Scommessa a opzioni" : "Scommessa a risposta libera"} · {activeEntries.length} puntate attive</span>
+                            <span>Termine programmato: {formatDate(bet.closes_at)}</span>
+                          </div>
+                          {bet.description && <p>{bet.description}</p>}
+
+                          {bet.question_type === "choice" ? (
+                            <>
+                              <label className="admin-settlement-field">Esito vincente
+                                <select
+                                  value={draft.option || ""}
+                                  disabled={adminReviewBusy}
+                                  onChange={(event) => setAdminBetDrafts((current) => ({
+                                    ...current,
+                                    [bet.id]: { ...current[bet.id], option: event.target.value }
+                                  }))}
+                                >
+                                  <option value="">Seleziona l'esito vincente…</option>
+                                  {(bet.options || []).map((option) => {
+                                    const count = activeEntries.filter((entry) => entry.answer_choice === option).length;
+                                    return <option key={option} value={option}>{option} · {count} puntate</option>;
+                                  })}
+                                </select>
+                              </label>
+                              <div className="admin-settlement-answers">
+                                {entries.length > 0 ? entries.map((entry) => (
+                                  <div className={"admin-settlement-answer" + (entry.voided ? " is-voided" : "")} key={entry.id}>
+                                    <strong>{profiles.find((person) => person.id === entry.user_id)?.username || "Topolone"}</strong>
+                                    <span>{entry.answer_choice || "Nessun esito"}</span>
+                                    <small>{entry.stake} pt{entry.voided ? " · Annullata" : ""}</small>
+                                  </div>
+                                )) : <p className="muted">Nessuna puntata registrata.</p>}
+                              </div>
+                            </>
+                          ) : (
+                            <div className="admin-settlement-answers">
+                              {entries.length > 0 ? entries.map((entry) => {
+                                const selected = selectedWinners.includes(entry.id);
+                                return (
+                                  <label className={"admin-settlement-answer admin-bet-winner" + (entry.voided ? " is-voided" : "")} key={entry.id}>
+                                    <input
+                                      type="checkbox"
+                                      checked={selected}
+                                      disabled={adminReviewBusy || entry.voided}
+                                      onChange={(event) => setAdminBetDrafts((current) => {
+                                        const previous = current[bet.id] || {};
+                                        const previousIds = Array.isArray(previous.winnerIds) ? previous.winnerIds : [];
+                                        const winnerIds = event.target.checked
+                                          ? [...previousIds, entry.id]
+                                          : previousIds.filter((id) => id !== entry.id);
+                                        return { ...current, [bet.id]: { ...previous, winnerIds } };
+                                      })}
+                                    />
+                                    <span className="admin-bet-winner-copy">
+                                      <strong>{profiles.find((person) => person.id === entry.user_id)?.username || "Topolone"}</strong>
+                                      <span>{entry.answer_text || "Risposta vuota"}</span>
+                                      <small>{entry.stake} pt{entry.voided ? " · Annullata" : ""}</small>
+                                    </span>
+                                  </label>
+                                );
+                              }) : <p className="muted">Nessuna puntata registrata.</p>}
+                            </div>
+                          )}
+
+                          <div className="admin-settlement-actions">
+                            <button
+                              type="button"
+                              className="primary"
+                              disabled={adminReviewBusy || !canResolve}
+                              onClick={() => settleAdminBet(bet)}
+                            >
+                              {adminReviewBusy ? "Elaborazione…" : "Chiudi e liquida"}
+                            </button>
+                            <button
+                              type="button"
+                              className="ghost danger"
+                              disabled={adminReviewBusy}
+                              onClick={() => cancelAdminBet(bet)}
+                            >
+                              Annulla e rimborsa
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <button type="button" className="ghost refresh-button" disabled={adminReviewLoading || adminReviewBusy} onClick={() => loadAdminSettlementData()}>
+                  ↻ Aggiorna scommesse
+                </button>
+              </div>
+            </details>
+
+            <details className="admin-fold admin-fold-wide">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">COLLEZIONE</span>
+                  <strong>Gestione catalogo carte</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <CardCatalogAdmin />
+              </div>
+            </details>
+
+            <details className="panel admin-fold wheel-admin-panel">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">EVENTI SPECIALI</span>
+                  <strong>Gestione Ruota della fortuna</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                {wheelEvent ? (
+                  <>
+                    <div className="wheel-admin-active">
+                      <span className="wheel-admin-icon">🎄</span>
+                      <div>
+                        <strong>{wheelEvent.title}</strong>
+                        <small>{wheelEvent.theme} · 5 giri base (10 sotto 60 Aura) · attiva dal {formatDate(wheelEvent.activated_at)}</small>
+                      </div>
+                      <span className="status-chip open-chip">ATTIVA</span>
+                    </div>
+                    <div className="wheel-admin-stats">
+                      <div><small>Giri effettuati</small><strong>{wheelSpins.length}</strong></div>
+                      <div><small>Giocatori coinvolti</small><strong>{new Set(wheelSpins.map((spin) => spin.user_id)).size} / {wheelPlayers.length}</strong></div>
+                      <div><small>Premi rari vinti</small><strong>{wheelSpins.filter((spin) => spin.prize_key === "rare_tool").length}</strong></div>
+                    </div>
+                    <p className="muted">Ogni giocatore riceve 5 giri gratuiti al giorno, che diventano 10 se il saldo Aura è inferiore a 60. I giri extra arrivano dalle donazioni: 1 punto donato equivale a 1 giro, con un tetto di 10 punti allo stesso destinatario e 20 punti ricevuti al giorno.</p>
+                    <button className="danger ghost" disabled={wheelBusy} onClick={closeWheelEvent}>Chiudi questa edizione</button>
+                  </>
+                ) : (
+                  <>
+                    <p className="muted">Attiva una nuova edizione a tema. La quota è di 5 giri gratuiti al giorno, estesa a 10 per chi ha meno di 60 Aura; gli esiti e i limiti sono gestiti dal database.</p>
+                    <form className="stack" onSubmit={startWheelEvent}>
+                      <label>Nome dell’edizione
+                        <input required value={wheelTitleDraft} onChange={(event) => setWheelTitleDraft(event.target.value)} placeholder="Es. Ruota di Carnevale" />
+                      </label>
+                      <label>Tema
+                        <input required value={wheelThemeDraft} onChange={(event) => setWheelThemeDraft(event.target.value)} placeholder="Es. Carnevale" />
+                      </label>
+                      <div className="wheel-admin-rules"><strong>Regole fisse</strong><span>5 giri gratuiti base · 10 sotto 60 Aura · 1 punto donato = 1 giro extra · massimo 10 punti donati allo stesso utente al giorno · massimo 20 punti ricevuti al giorno.</span></div>
+                      <button className="primary" disabled={wheelBusy}>Attiva una nuova edizione</button>
+                    </form>
+                  </>
+                )}
+              </div>
+            </details>
+
+            <details className="panel admin-fold">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">NUOVA SFIDA</span>
+                  <strong>Crea una domanda</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <form className="stack" onSubmit={createQuestion}>
+                  <label>Domanda<input required value={questionForm.title} onChange={(e) => setQuestionForm({ ...questionForm, title: e.target.value })} placeholder="Es. Chi vincerà le prossime elezioni…?" /></label>
+                  <label>Dettagli (facoltativi)<textarea rows="2" value={questionForm.description} onChange={(e) => setQuestionForm({ ...questionForm, description: e.target.value })} /></label>
+                  <label>Tipo di risposta<select value={questionForm.question_type} onChange={(e) => setQuestionForm({ ...questionForm, question_type: e.target.value })}><option value="choice">Chiusa – scelta multipla</option><option value="open">Aperta – testo libero</option></select></label>
+                  {questionForm.question_type === "choice" && (
+                    <>
+                      <label>Opzioni (una per riga)<textarea required rows="4" value={questionForm.options} onChange={(e) => setQuestionForm({ ...questionForm, options: e.target.value })} placeholder={"Opzione A\nOpzione B\nOpzione C"} /></label>
+                      <p className="muted">Non devi indicare subito la risposta corretta: potrai registrare l'esito quando sarà noto.</p>
+                    </>
+                  )}
+                  <div className="two-cols">
+                    <label>Punti risposta corretta<input type="number" step="1" value={questionForm.points_correct} onChange={(e) => setQuestionForm({ ...questionForm, points_correct: e.target.value })} /></label>
+                    <label>Scadenza<input type="datetime-local" value={questionForm.closes_at} onChange={(e) => setQuestionForm({ ...questionForm, closes_at: e.target.value })} /></label>
+                  </div>
+                  <label className="check"><input type="checkbox" checked={questionForm.published} onChange={(e) => setQuestionForm({ ...questionForm, published: e.target.checked })} /> Pubblica subito</label>
+                  <button className="primary" disabled={busy}>Crea domanda</button>
+                </form>
+              </div>
+            </details>
+
+            <details className="panel admin-fold">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">PUNTEGGI MANUALI</span>
+                  <strong>Bonus e penalità</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <form className="bonus-form" onSubmit={addBonus}>
+                  <label>Giocatore<select required value={bonusForm.user_id} onChange={(e) => setBonusForm({ ...bonusForm, user_id: e.target.value })}><option value="">Seleziona giocatore</option>{profiles.map((p) => <option key={p.id} value={p.id}>{p.username}</option>)}</select></label>
+                  <label>Punti (anche negativi)<input required type="number" step="1" value={bonusForm.points} onChange={(e) => setBonusForm({ ...bonusForm, points: e.target.value })} /></label>
+                  <label>Motivazione<input required value={bonusForm.note} onChange={(e) => setBonusForm({ ...bonusForm, note: e.target.value })} placeholder="Es. Bonus previsione speciale" /></label>
+                  <button className="primary">Registra</button>
+                </form>
+              </div>
+            </details>
+
+            <details className="panel admin-fold">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">IL BANCO DEI TOPOLONI</span>
+                  <strong>Crea una scommessa</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <p className="muted">Ogni iscritto riceve 20 punti iniziali. Scegli se proporre una domanda a opzioni o una previsione libera.</p>
+                <form className="stack" onSubmit={createBet}>
+                  <label>Domanda<input required value={bettingForm.title} onChange={(event) => setBettingForm({ ...bettingForm, title: event.target.value })} placeholder="Es. Chi vincerà il prossimo derby?" /></label>
+                  <label>Descrizione (facoltativa)<textarea rows="2" value={bettingForm.description} onChange={(event) => setBettingForm({ ...bettingForm, description: event.target.value })} /></label>
+                  <label>Tipo di scommessa
+                    <select value={bettingForm.question_type} onChange={(event) => setBettingForm({ ...bettingForm, question_type: event.target.value, options: "" })}>
+                      <option value="choice">Chiusa – scegli tra opzioni</option>
+                      <option value="open">Aperta – risposta libera</option>
+                    </select>
+                  </label>
+                  {bettingForm.question_type === "choice" && (
+                    <label>Opzioni possibili (una per riga)
+                      <textarea required rows="4" value={bettingForm.options} onChange={(event) => setBettingForm({ ...bettingForm, options: event.target.value })} placeholder={"Squadra A\nPareggio\nSquadra B"} />
+                    </label>
+                  )}
+                  <label>Termine ultimo per puntare
+                    <input required type="datetime-local" value={bettingForm.closes_at} onChange={(event) => setBettingForm({ ...bettingForm, closes_at: event.target.value })} />
+                  </label>
+                  <button className="primary" disabled={busy}>Pubblica scommessa</button>
+                </form>
+              </div>
+            </details>
+          </section>
+        )}
+      </main>
+      {activeAbilityAlert && (
+        <div className="ability-attack-overlay" role="presentation">
+          <section className="ability-attack-modal" role="dialog" aria-modal="true" aria-labelledby="ability-attack-title">
+            <div className="ability-attack-topline">
+              <span>✦ SEGNALE ANONIMO RICEVUTO ✦</span>
+              <span className="ability-attack-mark">NO. 0{notifications.filter((item) => item.notification_type === "ability_attack").length}</span>
+            </div>
+            <div className="ability-attack-art">
+              <img src={import.meta.env.BASE_URL + "ability-rat-mascot.svg"} alt="Un topo incappucciato sogghigna nell'ombra" />
+            </div>
+            <div className="ability-attack-copy">
+              <p className="ability-attack-kicker">IL CIRCOLO DELLE OMBRE</p>
+              <h2 id="ability-attack-title">{activeAbilityAlert.title}</h2>
+              <p>{activeAbilityAlert.body}</p>
+              <div className="ability-attack-seal">
+                <span>STRUMENTO RILEVATO</span>
+                <strong>{getAbilityNameFromNotification(activeAbilityAlert.body)}</strong>
+              </div>
+              <small className="ability-attack-anonymity">NESSUNA FIRMA. NESSUNA TRACCIA.</small>
+            </div>
+            <button type="button" className="ability-attack-dismiss" onClick={() => markNotificationRead(activeAbilityAlert)}>
+              Ho capito. Per ora.
+            </button>
+          </section>
+        </div>
+      )}
+      <footer className="dashboard-footer">NOSTRATOPUS <span>☽</span> MISURA LA TUA AURA</footer>
+    </div>
+  );
+}
+
+function SetupScreen() {
+  return (
+    <main className="auth-page">
+      <section className="auth-card setup-card">
+        <div className="brand-mark setup-brand-mark"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></div>
+        <p className="eyebrow">PROGETTO PRONTO PER LA CONFIGURAZIONE</p>
+        <h1>NostraTopus</h1>
+        <p className="muted">L'interfaccia è stata pubblicata nel repository. Per attivare account, domande e classifica, collega un progetto Supabase.</p>
+        <ol>
+          <li>Crea un progetto su Supabase.</li>
+          <li>Esegui il file <code>supabase/schema.sql</code> nel SQL Editor.</li>
+          <li>Inserisci URL e chiave anonima nei Secrets/Variables di GitHub Actions e nel file <code>.env</code> per lo sviluppo locale.</li>
+          <li>Registra il tuo utente, poi promuovilo ad admin con l'istruzione SQL nel README.</li>
+        </ol>
+        <p className="muted">Le chiavi vanno inserite come variabili d'ambiente, mai direttamente nel codice.</p>
+      </section>
+    </main>
+  );
+}
+
+export default App;
