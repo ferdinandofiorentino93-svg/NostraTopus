@@ -1,0 +1,111 @@
+.battleship-shell{display:grid;gap:16px;color:#e5e9e3}
+.battleship-wallet-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.battleship-wallet-strip>div{padding:12px 14px;border:1px solid rgba(169,185,170,.15);border-radius:9px;background:rgba(22,37,35,.72);display:grid;gap:4px}
+.battleship-wallet-strip small{font-size:.59rem;letter-spacing:.13em;color:#9eaf9f}
+.battleship-wallet-strip strong{font:600 1rem Georgia,serif;color:#e7d5ab}
+.battleship-notice{padding:11px 13px;border:1px solid rgba(174,151,104,.28);border-radius:8px;background:rgba(87,71,41,.16);color:#e8d5ac;font-size:.8rem;line-height:1.45}
+.battleship-empty{padding:20px;text-align:center;border:1px dashed rgba(160,181,165,.23);border-radius:9px;color:#9dad9f;font-size:.8rem}
+.battleship-game-panel,.battleship-create-panel,.battleship-lobby-section,.battleship-history{padding:17px;border:1px solid rgba(169,185,170,.16);border-radius:11px;background:linear-gradient(145deg,rgba(24,43,39,.94),rgba(17,30,29,.97));display:grid;gap:15px}
+.battleship-game-heading,.battleship-panel-heading,.battleship-lobby-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.battleship-game-heading h3,.battleship-panel-heading h3,.battleship-lobby-heading h3{margin:2px 0 4px;color:#f0e5d0;font:600 clamp(1.2rem,2.4vw,1.65rem) Georgia,serif}
+.battleship-game-heading p:not(.section-kicker){margin:0;color:#9eafa2;font-size:.76rem}
+.battleship-pot,.battleship-pot-preview{padding:10px 13px;border:1px solid rgba(196,166,108,.24);border-radius:8px;background:rgba(180,143,78,.08);display:grid;gap:3px;text-align:right}
+.battleship-pot small{font-size:.57rem;letter-spacing:.14em;color:#b9a577}
+.battleship-pot strong,.battleship-pot-preview strong{font:600 1.05rem Georgia,serif;color:#ecd6a6}
+.battleship-cpu-note{margin:0;padding:10px 12px;border-left:2px solid #b5975d;background:rgba(174,141,83,.08);color:#c6c2a8;font-size:.73rem;line-height:1.5}
+.battleship-phase-card,.battleship-setup{padding:15px;border:1px solid rgba(169,185,170,.16);border-radius:9px;background:rgba(11,23,22,.55);display:grid;gap:14px}
+.battleship-phase-card h4,.battleship-setup h4{margin:0;color:#f0e7d5;font:600 1.2rem Georgia,serif}
+.battleship-phase-card>p:not(.section-kicker),.battleship-setup-copy p:not(.section-kicker){margin:0;color:#aab8aa;font-size:.78rem;line-height:1.5}
+.battleship-roster{display:flex;flex-wrap:wrap;gap:8px}
+.battleship-roster>div{min-width:135px;padding:9px 11px;border:1px solid rgba(150,171,153,.17);border-radius:7px;background:rgba(35,52,47,.65);display:grid;gap:4px}
+.battleship-roster strong{color:#e2e8de;font-size:.75rem}
+.battleship-roster small{color:#96a998;font-size:.64rem}
+.battleship-roster>div.ready{border-color:rgba(129,176,132,.35);background:rgba(57,92,62,.17)}
+.battleship-roster>div.ready small{color:#a7d1a7}
+.battleship-seat-count,.battleship-lobby-heading>span{padding:6px 9px;border:1px solid rgba(196,166,108,.25);border-radius:6px;color:#d9c18e;font-size:.62rem;letter-spacing:.09em;white-space:nowrap}
+.battleship-mode-toggle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px;border-radius:8px;background:rgba(4,13,12,.42)}
+.battleship-mode-toggle button{padding:10px;border:1px solid transparent;border-radius:6px;background:transparent;color:#9eafa2;font-size:.76rem;cursor:pointer}
+.battleship-mode-toggle button.selected{border-color:rgba(196,166,108,.42);background:rgba(174,141,83,.14);color:#f0d9a8}
+.battleship-stake-field{display:grid;gap:6px;color:#aab7a8;font-size:.73rem}
+.battleship-stake-field>div{display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid rgba(157,178,160,.21);border-radius:7px;background:rgba(4,14,13,.44)}
+.battleship-stake-field input{width:100%;border:0;outline:0;background:transparent;color:#f1e4ca;font:600 1rem Georgia,serif}
+.battleship-stake-field strong{color:#c6b07f;font-size:.72rem}
+.battleship-pot-preview{grid-template-columns:1fr auto;align-items:center;text-align:left}
+.battleship-pot-preview span{color:#b4c0b3;font-size:.75rem}
+.battleship-pot-preview strong{grid-column:2;grid-row:1}
+.battleship-pot-preview small{grid-column:1/-1;color:#85988a;font-size:.64rem}
+.battleship-create-button,.battleship-back-button{width:100%}
+.battleship-lobby-heading{margin-bottom:0}
+.battleship-lobby-heading>span{min-width:28px;text-align:center}
+.battleship-room-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid rgba(150,171,153,.16);border-radius:8px;background:rgba(9,20,19,.45)}
+.battleship-room-card strong{color:#e8e4d7;font-size:.79rem}
+.battleship-room-card p{margin:4px 0 0;color:#9aab9e;font-size:.69rem}
+.battleship-room-card button{white-space:nowrap}
+.battleship-history summary{display:flex;justify-content:space-between;cursor:pointer;color:#c9d2c7;font-size:.78rem}
+.battleship-history summary b{color:#d8c28e}
+.battleship-history>div{display:grid;gap:7px}
+.battleship-history article{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:9px 0;border-bottom:1px solid rgba(150,171,153,.12)}
+.battleship-history article span,.battleship-history article small{color:#91a094;font-size:.66rem}
+.battleship-history article strong{grid-column:2;grid-row:1/3;color:#d5c18f;font-size:.72rem;text-align:right}
+.battleship-history article small{grid-column:1}
+.battleship-setup-copy{display:grid;gap:11px}
+.battleship-placement-tools{display:grid;gap:10px}
+.battleship-ship-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.battleship-ship-list button{min-width:0;padding:8px 6px;border:1px solid rgba(151,173,157,.18);border-radius:6px;background:rgba(31,49,44,.7);color:#aebcae;display:grid;gap:4px;text-align:left;cursor:pointer}
+.battleship-ship-list button span{font-size:.65rem;overflow-wrap:anywhere}
+.battleship-ship-list button small{color:#899b8e;font-size:.58rem}
+.battleship-ship-list button.selected{border-color:#c3a366;background:rgba(184,143,73,.16);color:#f0d9a8}
+.battleship-ship-list button.placed{border-color:rgba(126,172,129,.28);background:rgba(61,99,66,.15);color:#a3c6a4}
+.battleship-orientation{justify-self:start;padding:7px 10px;border:1px solid rgba(184,158,105,.33);border-radius:6px;background:rgba(168,134,76,.1);color:#e0c58f;font-size:.69rem;cursor:pointer}
+.battleship-placement-hint{margin:0;color:#b6bca9;font-size:.7rem;line-height:1.4}
+.battleship-setup-board{padding:12px;border:1px solid rgba(161,180,163,.16);border-radius:8px;background:rgba(6,17,16,.5);display:grid;gap:10px}
+.battleship-board-title{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.battleship-board-title>div{display:grid;gap:3px}
+.battleship-board-title strong{color:#e4e9df;font:600 .92rem Georgia,serif}
+.battleship-board-title small{color:#8fa296;font-size:.65rem}
+.battleship-board-title>span{color:#bdab7c;font-size:.57rem;letter-spacing:.1em;white-space:nowrap}
+.battleship-board-panel{min-width:0;padding:12px;border:1px solid rgba(156,176,157,.17);border-radius:9px;background:rgba(6,17,16,.48);display:grid;gap:10px}
+.battleship-board-title span{color:#bdab7c}
+.battleship-boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.battleship-board-panel.target .battleship-cell.aimable:hover:not(:disabled){background:rgba(184,145,84,.42);border-color:#d4ad6d;transform:scale(1.07)}
+.battleship-grid-wrap{min-width:0;display:grid;gap:3px}
+.battleship-axis-top{display:grid;grid-template-columns:18px repeat(10,minmax(0,1fr));gap:3px;text-align:center;color:#90a397;font-size:clamp(.48rem,1.2vw,.61rem)}
+.battleship-grid-body{display:grid;gap:3px}
+.battleship-grid-row{display:grid;grid-template-columns:18px repeat(10,minmax(0,1fr));gap:3px;align-items:center}
+.battleship-axis-side{color:#90a397;text-align:center;font-size:clamp(.48rem,1.2vw,.61rem)}
+.battleship-cell{aspect-ratio:1;min-width:0;padding:0;border:1px solid rgba(132,163,159,.22);border-radius:2px;background:linear-gradient(145deg,rgba(34,80,87,.9),rgba(18,54,64,.95));color:#d6e0d6;display:grid;place-items:center;cursor:default;font-size:clamp(.5rem,1.4vw,.85rem);transition:background .12s,border-color .12s,transform .12s}
+.battleship-cell i{font-style:normal;line-height:1}
+.battleship-cell.ship{background:linear-gradient(145deg,#8b8b73,#5b6859);border-color:rgba(219,201,156,.65);color:#182a26}
+.battleship-cell.hit{background:rgba(160,62,54,.9);border-color:#ed8e7d;color:#fff0df}
+.battleship-cell.miss{background:rgba(79,106,119,.7);border-color:rgba(155,185,196,.35);color:#d1e4e9}
+.battleship-cell.target.aimable{cursor:crosshair}
+.battleship-cell:disabled{opacity:1}
+.battleship-cell.waiting{cursor:wait}
+.battleship-board-legend{display:flex;flex-wrap:wrap;gap:10px;color:#91a396;font-size:.62rem}
+.battleship-board-legend span{display:flex;align-items:center;gap:4px}
+.battleship-board-legend i{width:13px;height:13px;display:grid;place-items:center;font-size:.65rem;font-style:normal}
+.legend-ship{border-radius:2px;background:#77836c}
+.legend-hit{color:#ec9181}
+.legend-miss{color:#a6c5cc}
+.battleship-turn-banner,.battleship-result-banner{padding:13px 15px;border:1px solid rgba(177,160,103,.25);border-radius:8px;background:rgba(130,100,49,.11);display:grid;gap:5px}
+.battleship-turn-banner.mine{border-color:rgba(135,184,137,.32);background:rgba(52,104,62,.12)}
+.battleship-turn-banner span{color:#c7ac75;font-size:.59rem;letter-spacing:.14em}
+.battleship-turn-banner strong{color:#f0e5d0;font:600 1rem Georgia,serif}
+.battleship-turn-banner small,.battleship-result-banner p:not(.section-kicker){color:#a5b3a5;font-size:.7rem;line-height:1.4}
+.battleship-result-banner h4{margin:0;color:#f0e5d0;font:600 1.25rem Georgia,serif}
+.battleship-result-banner.won{border-color:rgba(124,182,132,.36);background:rgba(56,102,62,.13)}
+.battleship-active-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#8fa196;font-size:.7rem}
+.battleship-setup-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#a4b4a7;font-size:.69rem}
+@media(max-width:680px){
+  .battleship-boards{grid-template-columns:1fr}
+  .battleship-ship-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .battleship-game-panel,.battleship-create-panel,.battleship-lobby-section,.battleship-history{padding:13px}
+}
+@media(max-width:390px){
+  .battleship-wallet-strip{gap:5px}
+  .battleship-wallet-strip>div{padding:9px 8px}
+  .battleship-wallet-strip strong{font-size:.84rem}
+  .battleship-grid-row,.battleship-axis-top{grid-template-columns:15px repeat(10,minmax(0,1fr));gap:2px}
+  .battleship-board-panel{padding:8px}
+  .battleship-ship-list button span{font-size:.6rem}
+}
