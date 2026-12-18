@@ -156,9 +156,12 @@ export default function RiskMode({ session, onWalletUpdate }) {
     await performAction("join_risk_game", { p_game_id: gameId }, { refreshWallet: true });
   }
 
-  async function abandonComputerGame() {
-    if (!currentGame?.id || currentGame.mode !== "computer" || currentGame.status !== "active") return;
-    const confirmed = window.confirm(`Abbandonare la partita? Perderai definitivamente la puntata di ${money(currentGame.stake)} Aura.`);
+  async function resignGame() {
+    if (!currentGame?.id || currentGame.status !== "active") return;
+    const detail = currentGame.mode === "computer"
+      ? "La puntata verrà persa e la CPU vincerà il piatto."
+      : "La puntata verrà persa e gli avversari ancora in gara si divideranno il piatto.";
+    const confirmed = window.confirm(`Abbandonare la partita? ${detail} Quota persa: ${money(currentGame.stake)} Aura.`);
     if (!confirmed) return;
     await runGameAction("risk_resign", {}, { refreshWallet: true });
   }
@@ -307,10 +310,10 @@ export default function RiskMode({ session, onWalletUpdate }) {
             </div>
           ) : currentGame.status === "active" ? (
             <>
-              {currentGame.mode === "computer" && (
+              {currentGame.status === "active" && (
                 <div className="risk-cpu-note">
                   <strong>Vuoi terminare prima?</strong>
-                  <button type="button" className="ghost" disabled={busy} onClick={abandonComputerGame}>Abbandona e perdi la puntata ({money(currentGame.stake)} Aura)</button>
+                  <button type="button" className="ghost" disabled={busy} onClick={resignGame}>Abbandona e perdi la puntata ({money(currentGame.stake)} Aura)</button>
                 </div>
               )}
               <div className="risk-game-stats">
