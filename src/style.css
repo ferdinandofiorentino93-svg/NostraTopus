@@ -4152,3 +4152,186 @@ footer.dashboard-footer span { color: #c2a575; }
 @media (prefers-reduced-motion: reduce) {
   .christmas-wheel { will-change: auto; }
 }
+
+
+/* Home: ripristino classifica e ultimo ritrovamento delle carte Special. */
+.special-find-dashboard {
+  display: grid;
+  gap: 14px;
+}
+.special-find-home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+  align-items: stretch;
+  gap: 13px;
+}
+.special-find-latest-card,
+.special-find-ranking-card {
+  display: grid;
+  align-content: start;
+  gap: 13px;
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid rgba(202,174,116,.22);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(42,27,52,.9), rgba(20,18,31,.95));
+  box-shadow: 0 12px 28px rgba(0,0,0,.14);
+}
+.special-find-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #cdb783;
+  font-size: .59rem;
+  font-weight: 850;
+  letter-spacing: .13em;
+}
+.special-find-card-heading strong {
+  color: #e8d3a4;
+  font-size: .68rem;
+  letter-spacing: .02em;
+}
+.special-find-live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #9dc8a8;
+  font-size: .52rem;
+}
+.special-find-live-indicator i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #75c18d;
+  box-shadow: 0 0 9px rgba(117,193,141,.6);
+}
+.special-find-latest-content {
+  display: grid;
+  grid-template-columns: minmax(100px, .76fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+.special-find-latest-image {
+  display: block;
+  width: 100%;
+  max-height: 230px;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  border: 1px solid rgba(220,190,130,.26);
+  border-radius: 7px;
+  background: rgba(0,0,0,.24);
+}
+.special-find-latest-copy {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.special-find-latest-copy .section-kicker {
+  margin: 0;
+  color: #bb9c65;
+  font-size: .54rem;
+}
+.special-find-latest-copy h3 {
+  margin: 0;
+  color: #f0dfc0;
+  font: 600 clamp(1.05rem, 2vw, 1.4rem)/1.2 Georgia,serif;
+  overflow-wrap: anywhere;
+}
+.special-find-latest-copy p {
+  margin: 0;
+  color: #b7adbb;
+  font-size: .76rem;
+}
+.special-find-latest-copy p strong {
+  color: #ead4a6;
+}
+.special-find-latest-copy time {
+  color: #94899d;
+  font-size: .65rem;
+}
+.special-find-ranking-list {
+  display: grid;
+  gap: 7px;
+  max-height: 330px;
+  overflow: auto;
+  margin: 0;
+  padding: 0 3px 0 0;
+  list-style: none;
+}
+.special-find-ranking-row {
+  display: grid;
+  grid-template-columns: 29px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid rgba(202,174,116,.12);
+  border-radius: 7px;
+  background: rgba(255,255,255,.025);
+}
+.special-find-rank-number {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  color: #dfc58e;
+  background: rgba(202,174,116,.11);
+  font-size: .66rem;
+  font-weight: 850;
+}
+.special-find-ranking-player {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.special-find-ranking-player strong {
+  overflow-wrap: anywhere;
+  color: #e9dfd0;
+  font-size: .75rem;
+}
+.special-find-ranking-player small {
+  color: #988e9d;
+  font-size: .59rem;
+}
+.special-find-count {
+  color: #e5c985;
+  font-size: .76rem;
+  white-space: nowrap;
+}
+.special-find-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px 12px;
+  text-align: center;
+  color: #e3d3b4;
+}
+.special-find-empty > span { color: #d7b76e; font-size: 1.7rem; }
+.special-find-empty p {
+  margin: 0;
+  color: #9f94a4;
+  font-size: .7rem;
+}
+@media (max-width: 760px) {
+  .special-find-home-grid {
+    grid-template-columns: 1fr;
+  }
+  .special-find-latest-card,
+  .special-find-ranking-card {
+    padding: 14px;
+  }
+  .special-find-latest-content {
+    grid-template-columns: minmax(90px, .68fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .special-find-latest-image {
+    max-height: 190px;
+  }
+  .special-find-ranking-list {
+    max-height: 300px;
+  }
+}
