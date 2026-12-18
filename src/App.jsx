@@ -425,7 +425,7 @@ function App() {
         supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }),
         supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
         supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
-        supabase.from("user_abilities").select("*").eq("user_id", userId).order("purchased_at", { ascending: false }),
+        supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false }),
         supabase.from("user_notifications").select("*").order("created_at", { ascending: false }).limit(40),
         supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
       ]);
