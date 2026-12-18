@@ -17,6 +17,7 @@ const emptyQuestion = {
   options: "",
   points_correct: 1,
   closes_at: "",
+  is_top_oscar: false,
   published: true
 };
 
@@ -141,7 +142,7 @@ function App() {
   const [bettingQuestions, setBettingQuestions] = useState([]);
   const [betEntries, setBetEntries] = useState([]);
   const [adminReviewData, setAdminReviewData] = useState({
-    questions: [], answers: [], solutions: [], bets: [], entries: []
+    questions: [], answers: [], solutions: [], bets: [], entries: [], topOscarVotes: []
   });
   const [adminReviewLoading, setAdminReviewLoading] = useState(false);
   const [adminReviewBusy, setAdminReviewBusy] = useState(false);
@@ -315,6 +316,7 @@ function App() {
       setArchiveLoading(false);
       setLeaderboard([]);
       setProfiles([]);
+      setAdminReviewData({ questions: [], answers: [], solutions: [], bets: [], entries: [], topOscarVotes: [] });
       setBettingQuestions([]);
       setBetEntries([]);
       setBetWalletBalance(0);
@@ -564,7 +566,7 @@ function App() {
     try {
       const [questionsRes, answersRes, solutionsRes, betsRes, entriesRes] = await Promise.all([
         supabase.from("questions")
-          .select("id,title,description,question_type,options,points_correct,published,closes_at,created_at")
+          .select("id,title,description,question_type,options,points_correct,published,closes_at,created_at,is_top_oscar")
           .eq("published", true)
           .order("created_at", { ascending: false }),
         supabase.from("answers")
@@ -585,12 +587,23 @@ function App() {
         if (result.error) throw result.error;
       }
 
+      const topOscarQuestionIds = (questionsRes.data || [])
+        .filter((question) => question.is_top_oscar)
+        .map((question) => question.id);
+      const topOscarVotesRes = topOscarQuestionIds.length
+        ? await supabase.from("answers")
+          .select("id,question_id,user_id,answer_choice,answer_text,submitted_at")
+          .in("question_id", topOscarQuestionIds)
+        : { data: [], error: null };
+      if (topOscarVotesRes.error) throw topOscarVotesRes.error;
+
       setAdminReviewData({
         questions: questionsRes.data || [],
         answers: answersRes.data || [],
         solutions: solutionsRes.data || [],
         bets: betsRes.data || [],
-        entries: entriesRes.data || []
+        entries: entriesRes.data || [],
+        topOscarVotes: topOscarVotesRes.data || []
       });
     } catch (error) {
       setNotice(error.message || "Non è stato possibile caricare le previsioni e le scommesse da chiudere.");
@@ -602,6 +615,30 @@ function App() {
   useEffect(() => {
     if (tab !== "admin" || profile?.role !== "admin") return;
     loadAdminSettlementData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, profile?.role, session?.user?.id]);
+
+  useEffect(() => {
+    if (tab !== "admin" || profile?.role !== "admin" || !session?.user?.id || !supabase) {
+      return undefined;
+    }
+
+    const refreshAdminVotes = () => { void loadAdminSettlementData(true); };
+    const channel = supabase
+      .channel("top-oscar-admin-live-" + session.user.id)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "answers"
+      }, refreshAdminVotes)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "questions"
+      }, refreshAdminVotes)
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, profile?.role, session?.user?.id]);
 
@@ -872,7 +909,9 @@ function App() {
       const { error } = await supabase.from("answers")
         .upsert(payload, { onConflict: "question_id,user_id" });
       if (error) throw error;
-      setNotice("Risposta salvata!");
+      setNotice(question.is_top_oscar
+        ? "Voto Top Oscar registrato: il sondaggio riconosce +20 Aura una sola volta per partecipante."
+        : "Risposta salvata!");
       await loadData();
     } catch (error) {
       setNotice(error.message || "Non è stato possibile salvare la risposta.");
@@ -905,6 +944,7 @@ function App() {
         question_type: questionForm.question_type,
         options,
         points_correct: Number(questionForm.points_correct),
+        is_top_oscar: questionForm.question_type === "choice" && Boolean(questionForm.is_top_oscar),
         closes_at: questionForm.closes_at ? new Date(questionForm.closes_at).toISOString() : null,
         published: false,
         created_by: session.user.id
@@ -917,6 +957,7 @@ function App() {
       setQuestionForm(emptyQuestion);
       setNotice("Domanda creata.");
       await loadData();
+      if (profile?.role === "admin") await loadAdminSettlementData(true);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile creare la domanda.");
     } finally {
@@ -1508,6 +1549,9 @@ function App() {
       ...question,
       pendingAnswers: adminReviewData.answers.filter((answer) => answer.question_id === question.id)
     }));
+  const adminTopOscarQuestions = adminReviewData.questions.filter((question) =>
+    question.published && question.is_top_oscar && !solvedPredictionIds.has(question.id)
+  );
   const adminPendingAnswerCount = adminPendingPredictions.reduce(
     (total, question) => total + question.pendingAnswers.length, 0
   );
@@ -1979,7 +2023,7 @@ function App() {
                     return (
                       <article className="prediction-card pending-card" key={question.id}>
                         <div className="prediction-meta">
-                          <span className="prediction-type">{question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
+                          <span className="prediction-type">{question.is_top_oscar ? "TOP OSCAR · SONDAGGIO" : question.question_type === "choice" ? "SCELTA MULTIPLA" : "RISPOSTA APERTA"}</span>
                           <span className={closed ? "status-chip closed-chip" : "status-chip open-chip"}>{closed ? "SCADUTA" : "DA GIOCARE"}</span>
                         </div>
                         <h3>{question.title}</h3>
@@ -2012,7 +2056,11 @@ function App() {
                           />
                         )}
                         <div className="prediction-footer">
-                          <span className="reward-label">✦ {question.points_correct > 0 ? "+" : ""}{question.points_correct} aura</span>
+                          <span className="reward-label">
+                            {question.is_top_oscar
+                              ? `✦ +20 Aura per la partecipazione${question.question_type === "choice" ? ` · +${question.points_correct} se indovini` : ""}`
+                              : `✦ ${question.points_correct > 0 ? "+" : ""}${question.points_correct} aura`}
+                          </span>
                           <span className="deadline-label">{closed ? "Tempo scaduto" : formatDate(question.closes_at)}</span>
                         </div>
                         <button className="primary prediction-submit" disabled={busy || closed} onClick={() => submitAnswer(question)}>
@@ -2995,6 +3043,76 @@ function App() {
             <details className="panel admin-fold admin-fold-wide">
               <summary className="admin-fold-summary">
                 <span className="admin-fold-heading">
+                  <span className="eyebrow">TOP OSCAR · MONITORAGGIO LIVE</span>
+                  <strong>Opzioni più votate in tempo reale</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <p className="muted">Risultati parziali riservati all'amministratore. Conteggi e percentuali si aggiornano automaticamente a ogni voto o modifica.</p>
+                {adminTopOscarQuestions.length === 0 ? (
+                  <div className="empty-state"><strong>Nessun Top Oscar attivo.</strong><p>Contrassegna una domanda come Top Oscar nel modulo di creazione.</p></div>
+                ) : (
+                  <div className="admin-settlement-list">
+                    {adminTopOscarQuestions.map((question) => {
+                      const questionVotes = adminReviewData.topOscarVotes.filter((vote) =>
+                        vote.question_id === question.id
+                      );
+                      const optionStats = question.question_type === "choice"
+                        ? (question.options || []).map((option) => ({
+                          option,
+                          count: questionVotes.filter((vote) => vote.answer_choice === option).length
+                        }))
+                        : Array.from(questionVotes.reduce((counts, vote) => {
+                          const response = String(vote.answer_text || "").trim();
+                          if (response) counts.set(response, (counts.get(response) || 0) + 1);
+                          return counts;
+                        }, new Map()).entries())
+                          .map(([option, count]) => ({ option, count }))
+                          .sort((left, right) => right.count - left.count || left.option.localeCompare(right.option));
+                      const totalVotes = optionStats.reduce((sum, item) => sum + item.count, 0);
+                      const highestVotes = Math.max(0, ...optionStats.map((item) => item.count));
+                      const leaders = optionStats.filter((item) => highestVotes > 0 && item.count === highestVotes);
+                      return (
+                        <article className="review-card admin-settlement-card top-oscar-live-card" key={question.id}>
+                          <div className="review-meta admin-settlement-meta">
+                            <strong>{question.title}</strong>
+                            <span>{totalVotes} partecipanti · {question.question_type === "choice" ? "voti" : "risposte"} · aggiornamento automatico</span>
+                          </div>
+                          <div className="top-oscar-result-list">
+                            {optionStats.map((item) => {
+                              const percentage = totalVotes > 0 ? (item.count / totalVotes) * 100 : 0;
+                              return (
+                                <div className="top-oscar-result-row" key={item.option}>
+                                  <div className="top-oscar-result-label">
+                                    <strong>{item.option}</strong>
+                                    <span>{item.count} voti · {percentage.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%</span>
+                                  </div>
+                                  <div className="top-oscar-result-track" aria-label={`${item.option}: ${item.count} voti`}>
+                                    <span style={{ width: `${percentage}%` }} />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <p className="top-oscar-live-leader">
+                            <strong>{leaders.length > 1 ? "Parità al primo posto:" : question.question_type === "choice" ? "Opzione più votata:" : "Risposta più inviata:"}</strong>{" "}
+                            {leaders.length > 0 ? leaders.map((item) => item.option).join(" · ") : "In attesa del primo voto"}
+                          </p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <button type="button" className="ghost refresh-button" disabled={adminReviewLoading || adminReviewBusy} onClick={() => loadAdminSettlementData()}>
+                  ↻ Aggiorna risultati Top Oscar
+                </button>
+              </div>
+            </details>
+
+            <details className="panel admin-fold admin-fold-wide">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
                   <span className="eyebrow">LIQUIDAZIONE SCOMMESSE · {adminReviewData.bets.length}</span>
                   <strong>Chiudi le scommesse e accredita le vincite</strong>
                 </span>
@@ -3189,6 +3307,7 @@ function App() {
                   <label>Domanda<input required value={questionForm.title} onChange={(e) => setQuestionForm({ ...questionForm, title: e.target.value })} placeholder="Es. Chi vincerà le prossime elezioni…?" /></label>
                   <label>Dettagli (facoltativi)<textarea rows="2" value={questionForm.description} onChange={(e) => setQuestionForm({ ...questionForm, description: e.target.value })} /></label>
                   <label>Tipo di risposta<select value={questionForm.question_type} onChange={(e) => setQuestionForm({ ...questionForm, question_type: e.target.value })}><option value="choice">Chiusa – scelta multipla</option><option value="open">Aperta – testo libero</option></select></label>
+                  <label className="check"><input type="checkbox" checked={Boolean(questionForm.is_top_oscar)} onChange={(e) => setQuestionForm({ ...questionForm, is_top_oscar: e.target.checked })} /> Top Oscar – sondaggio con bonus di +20 Aura per ogni partecipante</label>
                   {questionForm.question_type === "choice" && (
                     <>
                       <label>Opzioni (una per riga)<textarea required rows="4" value={questionForm.options} onChange={(e) => setQuestionForm({ ...questionForm, options: e.target.value })} placeholder={"Opzione A\nOpzione B\nOpzione C"} /></label>

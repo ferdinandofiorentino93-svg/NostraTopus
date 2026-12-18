@@ -4152,3 +4152,58 @@ footer.dashboard-footer span { color: #c2a575; }
 @media (prefers-reduced-motion: reduce) {
   .christmas-wheel { will-change: auto; }
 }
+
+
+/* Top Oscar: admin-only live voting distribution. */
+.top-oscar-live-card {
+  border-color: rgba(215, 177, 91, .34);
+}
+.top-oscar-result-list {
+  display: grid;
+  gap: 12px;
+}
+.top-oscar-result-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.top-oscar-result-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.top-oscar-result-label strong {
+  overflow-wrap: anywhere;
+}
+.top-oscar-result-label span {
+  flex: 0 0 auto;
+  color: var(--muted, #aaa);
+  font-size: .86rem;
+}
+.top-oscar-result-track {
+  overflow: hidden;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.09);
+}
+.top-oscar-result-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a7772c, #e8c77d);
+  transition: width .25s ease;
+}
+.top-oscar-live-leader {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(202,174,116,.18);
+}
+@media (max-width: 520px) {
+  .top-oscar-result-label {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
