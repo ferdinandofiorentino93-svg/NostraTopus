@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import "./jumanji.css";
 
@@ -58,6 +58,8 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [timeLeft, setTimeLeft] = useState(8);
+  const timeoutSubmittedRef = useRef(null);
 
   const callRpc = useCallback(async (name, args = {}) => {
     if (!supabase) throw new Error("Il collegamento a NostraTopus non è disponibile.");
@@ -132,6 +134,27 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
   const joinedGameIds = useMemo(() => new Set(myGames.map((item) => item.id)), [myGames]);
   const joinableGames = openGames.filter((item) => !joinedGameIds.has(item.id));
   const pendingOptions = Array.isArray(pending?.options) ? pending.options : [];
+
+  useEffect(() => {
+    if (!pending?.turn_id || !pending.created_at || !isMyTurn) {
+      setTimeLeft(8);
+      return undefined;
+    }
+
+    const deadline = new Date(pending.created_at).getTime() + 8000;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining <= 0 && timeoutSubmittedRef.current !== pending.turn_id) {
+        timeoutSubmittedRef.current = pending.turn_id;
+        submitAnswer(-1);
+      }
+    };
+
+    tick();
+    const timerId = window.setInterval(tick, 100);
+    return () => window.clearInterval(timerId);
+  }, [pending?.turn_id, pending?.created_at, isMyTurn]);
 
   async function createGame() {
     setBusy(true);
@@ -224,14 +247,15 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
     }
   }
 
-  async function submitAnswer() {
-    if (!activeGameId || selectedAnswer === null || !pending || busy) return;
+  async function submitAnswer(answerOverride = null) {
+    const answerIndex = answerOverride === null ? selectedAnswer : answerOverride;
+    if (!activeGameId || answerIndex === null || !pending || busy) return;
     setBusy(true);
     setNotice("");
     try {
       const response = await callRpc("jumanji_answer", {
         p_game_id: activeGameId,
-        p_selected_index: Number(selectedAnswer)
+        p_selected_index: Number(answerIndex)
       });
       setFeedback(response?.feedback || null);
       if (response?.state) setGameState(response.state);
@@ -512,6 +536,10 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
                 <div><p className="section-kicker">{pending.space_type === "riddle" ? "INDOVINELLO DELLA GIUNGLA" : "PROVA PER LA LAUREA"}</p><h3>{questionTitle}</h3></div>
                 <span className="jumanji-question-badge">{pending.difficulty === "molto difficile" ? "MOLTO DIFFICILE" : "DIFFICILE"}</span>
               </div>
+              <div className={`jumanji-answer-timer ${timeLeft <= 3 ? "urgent" : ""}`} role="timer" aria-live="off">
+                <div className="jumanji-answer-timer-top"><span>⏱ TEMPO PER RISPONDERE</span><strong>{timeLeft}s</strong></div>
+                <div className="jumanji-answer-timer-track"><div className="jumanji-answer-timer-fill" style={{ width: `${(timeLeft / 8) * 100}%` }} /></div>
+              </div>
               <p className="jumanji-question-text">{pending.prompt}</p>
               <div className="jumanji-answer-options">
                 {pendingOptions.map((option, index) => (
@@ -526,8 +554,8 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
                   </button>
                 ))}
               </div>
-              <button type="button" className="jumanji-primary-button" onClick={submitAnswer} disabled={busy || selectedAnswer === null}>
-                {busy ? "La giungla sta decidendo…" : "Conferma risposta"}
+              <button type="button" className="jumanji-primary-button" onClick={submitAnswer} disabled={busy || selectedAnswer === null || timeLeft <= 0}>
+                {busy ? "La giungla sta decidendo…" : timeLeft <= 0 ? "Tempo scaduto…" : "Conferma risposta"}
               </button>
             </div>
           )}
