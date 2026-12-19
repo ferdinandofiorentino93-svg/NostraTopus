@@ -3,6 +3,7 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import CollectiblesPage from "./CollectiblesPage.jsx";
 import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
 import PersonalCardCatalog from "./PersonalCardCatalog.jsx";
+import CardPreviewCatalog from "./CardPreviewCatalog.jsx";
 import Bacheca from "./Bacheca.jsx";
 import ChallengePage from "./ChallengePage.jsx";
 import BingoPage from "./BingoPage.jsx";
@@ -194,7 +195,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "admin"].includes(requestedTab)) {
+    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "admin", "preview"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -1711,7 +1712,7 @@ function App() {
             <span className="nav-icon" aria-hidden="true">🎱</span><span className="nav-copy"><strong>Bingo</strong><small>Estrazioni e premi</small></span>
           </button>
 
-          <details className={tab === "cards" || tab === "collection" ? "nav-group has-active" : "nav-group"}>
+          <details className={tab === "cards" || tab === "collection" || tab === "preview" ? "nav-group has-active" : "nav-group"}>
             <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
               <span className="nav-icon" aria-hidden="true">▣</span><span className="nav-copy"><strong>Collezione</strong><small>Carte e album personale</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
             </summary>
@@ -1722,6 +1723,11 @@ function App() {
               <button type="button" className={tab === "collection" ? "selected" : ""} aria-current={tab === "collection" ? "page" : undefined} onClick={(event) => { setTab("collection"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
                 <span>Catalogo personale</span><small>La tua raccolta</small>
               </button>
+              {profile?.username?.trim().toLowerCase() === "vullex" && (
+                <button type="button" className={tab === "preview" ? "selected" : ""} aria-current={tab === "preview" ? "page" : undefined} onClick={(event) => { setTab("preview"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                  <span>Preview TCG</span><small>Archivio carte completo</small>
+                </button>
+              )}
             </div>
           </details>
 
@@ -1804,6 +1810,7 @@ function App() {
           }} />
         )}
         {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
+        {!loading && tab === "preview" && <CardPreviewCatalog profile={profile} />}
         {!loading && tab === "challenges" && (
           <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
         )}
