@@ -2935,7 +2935,7 @@ function App() {
           </section>
         )}
 
-        {massimoBoldiResults && (
+        {!loading && tab === "lab" && massimoBoldiResults && (
           <section className="dashboard-section stalking-results prep-time-results massimo-boldi-results">
             <div className="section-title-row">
               <div>
