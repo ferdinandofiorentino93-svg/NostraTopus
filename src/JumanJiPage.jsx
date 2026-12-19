@@ -98,7 +98,8 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
         setOpenGames(open);
         setMyGames(own);
 
-        const resumable = own.find((item) => item.status === "active")
+        const resumable = own.find((item) => item.status === "active" && item.my_player_status !== "resigned")
+          || own.find((item) => item.status === "active")
           || own.find((item) => item.status === "lobby");
         if (resumable?.id) {
           const state = await callRpc("jumanji_get_state", { p_game_id: resumable.id });
@@ -124,7 +125,7 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
   const pending = gameState?.pending || null;
   const me = players.find((player) => player.user_id === userId) || null;
   const currentPlayer = players.find((player) => player.user_id === game?.current_turn_user_id) || null;
-  const isMyTurn = Boolean(game?.status === "active" && game.current_turn_user_id === userId);
+  const isMyTurn = Boolean(game?.status === "active" && game.current_turn_user_id === userId && me?.status === "active");
   const isCreator = Boolean(game?.created_by === userId);
   const isWinner = Boolean(game?.status === "completed" && game?.winner_user_id === userId);
   const winner = players.find((player) => player.user_id === game?.winner_user_id);
@@ -258,6 +259,25 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
     }
   }
 
+  async function resignGame() {
+    if (!activeGameId || game?.status !== "active" || me?.status !== "active" || busy) return;
+    if (!window.confirm("Vuoi abbandonare la spedizione JumanJi? Il tuo personaggio sarà escluso dai turni. Gli altri continueranno; se resta un solo partecipante attivo, vincerà per ritiro degli avversari.")) return;
+    setBusy(true);
+    setNotice("");
+    setFeedback(null);
+    setSelectedAnswer(null);
+    try {
+      const response = await callRpc("jumanji_resign", { p_game_id: activeGameId });
+      if (response?.state) setGameState(response.state);
+      setNotice(response?.message || "Ti sei ritirato dalla spedizione JumanJi.");
+      await refreshLists(true);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile abbandonare la spedizione.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function leaveBoard() {
     setActiveGameId("");
     setGameState(null);
@@ -324,15 +344,15 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
                 {myGames.map((item) => (
                   <article className="jumanji-game-card" key={item.id}>
                     <div className="jumanji-game-card-status">
-                      <span className={`jumanji-status-dot ${item.status}`} />
-                      <strong>{STATUS_LABELS[item.status] || item.status}</strong>
+                      <span className={`jumanji-status-dot ${item.my_player_status === "resigned" ? "cancelled" : item.status}`} />
+                      <strong>{item.my_player_status === "resigned" && item.status === "active" ? "Ritirata" : STATUS_LABELS[item.status] || item.status}</strong>
                     </div>
                     <div className="jumanji-game-card-main">
-                      <strong>{item.status === "completed" ? (item.winner_user_id === userId ? "Vittoria conquistata" : "Spedizione conclusa") : "JumanJi · " + (item.is_creator ? "La tua partita" : "Partita condivisa")}</strong>
-                      <small>{item.player_count}/{item.max_players} partecipanti · avviata {formatDate(item.created_at)}</small>
+                      <strong>{item.my_player_status === "resigned" && item.status === "active" ? "Hai abbandonato la spedizione" : item.status === "completed" ? (item.winner_user_id === userId ? "Vittoria conquistata" : "Spedizione conclusa") : "JumanJi · " + (item.is_creator ? "La tua partita" : "Partita condivisa")}</strong>
+                      <small>{item.player_count}/{item.max_players} partecipanti attivi · avviata {formatDate(item.created_at)}</small>
                     </div>
                     <button type="button" className="jumanji-secondary-button" onClick={() => openGame(item.id)} disabled={busy}>
-                      {item.status === "completed" ? "Rivedi" : "Rientra"}
+                      {item.my_player_status === "resigned" && item.status === "active" ? "Osserva" : ["completed", "cancelled"].includes(item.status) ? "Rivedi" : "Rientra"}
                     </button>
                   </article>
                 ))}
@@ -438,8 +458,8 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
                 <div key={player.user_id} className={`jumanji-player-row ${player.user_id === game?.current_turn_user_id ? "turn" : ""}`}>
                   <span className="jumanji-player-avatar">{shortName(player.username)}</span>
                   <div className="jumanji-player-info">
-                    <strong>{player.username}{player.user_id === userId ? " · tu" : ""}</strong>
-                    <small>Casella {Number(player.position) + 1} · {player.degree_count || 0}/6 lauree</small>
+                    <strong>{player.username}{player.user_id === userId ? " · tu" : ""}{player.status === "resigned" ? " · ritirato" : ""}</strong>
+                    <small>Casella {Number(player.position) + 1} · {player.degree_count || 0}/6 lauree{player.status === "resigned" ? " · fuori dalla spedizione" : ""}</small>
                     <div className="jumanji-degree-pills">
                       {(player.degrees || []).slice(0, 6).map((degree) => <span key={degree.id} title={degree.title}>{shortName(degree.title)}</span>)}
                     </div>
@@ -459,7 +479,7 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
             </div>
           )}
 
-          {game?.status === "active" && !pending && !feedback && (
+          {game?.status === "active" && me?.status === "active" && !pending && !feedback && (
             <div className="jumanji-action-panel">
               <div>
                 <p className="section-kicker">{isMyTurn ? "IL DADO TI ASPETTA" : "ATTENDI IL TUO TURNO"}</p>
@@ -467,6 +487,22 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
                 <p>{isMyTurn ? "Ogni passo può avvicinarti alla sesta laurea… o metterti nei guai." : "Puoi aggiornare la partita per seguire l'avanzamento."}</p>
               </div>
               {isMyTurn && <button type="button" className="jumanji-primary-button roll-button" onClick={rollDice} disabled={busy}>🎲 Lancia il dado</button>}
+            </div>
+          )}
+
+          {game?.status === "active" && me?.status === "resigned" && (
+            <div className="jumanji-action-panel" role="status">
+              <div><p className="section-kicker">SPEDIZIONE ABBANDONATA</p><strong>Ti sei ritirato dalla partita.</strong><p>Gli altri partecipanti possono continuare. Puoi restare qui per osservarne l'esito.</p></div>
+              <button type="button" className="jumanji-quiet-button" onClick={refreshCurrentGame} disabled={busy}>Aggiorna</button>
+            </div>
+          )}
+
+          {game?.status === "active" && me?.status === "active" && (
+            <div className="jumanji-forfeit-row">
+              <button type="button" className="jumanji-quiet-button" onClick={resignGame} disabled={busy}>
+                {busy ? "Uscita in corso…" : "Abbandona la spedizione"}
+              </button>
+              <small>Il tuo ritiro non blocca gli altri giocatori.</small>
             </div>
           )}
 
@@ -513,6 +549,18 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
             <div className="jumanji-event-card">
               <span>{getSpaceIcon(lastEvent.type)}</span>
               <div><p className="section-kicker">IL TABELLONE HA DECISO</p><strong>{lastEvent.message}</strong></div>
+            </div>
+          )}
+
+          {game?.status === "cancelled" && (
+            <div className="jumanji-victory-panel">
+              <span>🌿</span>
+              <div>
+                <p className="section-kicker">SPEDIZIONE INTERROTTA</p>
+                <h3>La giungla si è richiusa.</h3>
+                <p>Non restano partecipanti attivi nella spedizione.</p>
+              </div>
+              <button type="button" className="jumanji-primary-button" onClick={leaveBoard}>Torna alla lobby</button>
             </div>
           )}
 
