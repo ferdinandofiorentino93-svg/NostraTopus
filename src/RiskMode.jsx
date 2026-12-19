@@ -47,7 +47,7 @@ function RiskWorldMap({ territories, playersBySeat, mySeat, selectedTerritory, g
     let cancelled = false;
     const parts = Array.from({ length: 6 }, (_, index) => index);
     Promise.all(parts.map(async (index) => {
-      const response = await fetch(`/risk-map-parts/${index}.txt`);
+      const response = await fetch(`${import.meta.env.BASE_URL}risk-map-parts/${index}.txt`);
       if (!response.ok) throw new Error("Parte della plancia non disponibile.");
       return response.text();
     }))
