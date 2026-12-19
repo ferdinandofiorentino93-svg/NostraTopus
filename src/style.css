@@ -4345,6 +4345,9 @@ footer.dashboard-footer span { color: #c2a575; }
   gap: 10px;
   margin: 16px 0;
 }
+.massimo-boldi-results .prep-time-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .prep-time-summary > div {
   display: grid;
   gap: 5px;
@@ -4420,6 +4423,7 @@ footer.dashboard-footer span { color: #c2a575; }
 @media (max-width: 680px) {
   .prep-time-player-list { grid-template-columns: 1fr; }
   .prep-time-summary { gap: 7px; }
+  .massimo-boldi-results .prep-time-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .prep-time-summary > div { padding: 11px; }
   .prep-time-summary strong { font-size: 1.15rem; }
 }
