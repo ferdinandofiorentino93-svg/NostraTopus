@@ -2942,7 +2942,7 @@ function App() {
                 <p className="section-kicker">STRUMENTO CONSUMATO · REPORT RISERVATO</p>
                 <h2>Massimo Boldi · Radar degli scudi</h2>
                 <p className="section-hint">
-                  Fotografia delle protezioni ancora valide degli altri Topoloni al momento dell'attivazione.
+                  Fotografia di tutti gli scudi e delle protezioni ancora valide degli altri Topoloni al momento dell'attivazione.
                   {massimoBoldiResults.scanned_at ? ` Rilevazione: ${formatDate(massimoBoldiResults.scanned_at)}.` : ""}
                 </p>
               </div>
@@ -2955,6 +2955,10 @@ function App() {
               <div>
                 <strong>{(massimoBoldiResults.players || []).filter((player) => player.sbugbata_shield_active).length}</strong>
                 <span>con scudo Sbugbata</span>
+              </div>
+              <div>
+                <strong>{(massimoBoldiResults.players || []).filter((player) => player.smarmellata_shield_active).length}</strong>
+                <span>con scudo Smarmellata</span>
               </div>
               <div>
                 <strong>{(massimoBoldiResults.players || []).filter((player) => player.non_e_dignitoso_active).length}</strong>
@@ -2974,6 +2978,13 @@ function App() {
                         <strong>Scudo Sbugbata finale</strong>
                         <span>ATTIVO</span>
                         <small>Valido fino al {formatDate(player.sbugbata_shield_expires_at)}</small>
+                      </div>
+                    )}
+                    {player.smarmellata_shield_active && (
+                      <div className="prep-time-tool-row">
+                        <strong>Scudo Smarmellata</strong>
+                        <span>ATTIVO</span>
+                        <small>Valido fino al {formatDate(player.smarmellata_shield_expires_at)}</small>
                       </div>
                     )}
                     {player.non_e_dignitoso_active && (
