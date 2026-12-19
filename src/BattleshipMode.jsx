@@ -434,6 +434,19 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
                   </div>
                 )}
               </div>
+              <div className="battleship-active-footer">
+                <span>Fase di schieramento</span>
+                <button
+                  type="button"
+                  className="ghost danger"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm("Vuoi terminare la partita? L'avversario vincerà a tavolino e riceverà il piatto.")) {
+                      runGameAction("battleship_resign");
+                    }
+                  }}
+                >Termina la partita</button>
+              </div>
             </div>
           ) : null}
 
