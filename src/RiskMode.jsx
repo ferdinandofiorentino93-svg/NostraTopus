@@ -78,7 +78,7 @@ function RiskWorldMap({ territories, playersBySeat, mySeat, selectedTerritory, g
         <svg
           className="risk-board-hit-layer"
           viewBox="0 0 1536 1024"
-          preserveAspectRatio="none"
+          preserveAspectRatio="xMidYMid meet"
           role="group"
           aria-label="Aree interattive dei ventiquattro territori di Risiko"
         >
@@ -110,6 +110,7 @@ function RiskWorldMap({ territories, playersBySeat, mySeat, selectedTerritory, g
               >
                 <title>{territory.name} · {territory.armies} armate{owner ? " · " + owner.username : ""}</title>
                 <polygon points={area.polygon} className="risk-board-land" />
+                <text x={cx} y={cy + 68} className="risk-board-territory-label">{territory.name}</text>
                 <circle cx={cx} cy={cy} r="36" className="risk-board-army-counter" />
                 <text x={cx} y={cy + 1} className="risk-board-army-count">{territory.armies}</text>
               </g>

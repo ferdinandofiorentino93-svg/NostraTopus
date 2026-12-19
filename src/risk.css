@@ -389,7 +389,7 @@ body.risk-fullscreen-active { overflow:hidden !important; overscroll-behavior:no
   background:#102b32; isolation:isolate;
 }
 .risk-board-image {
-  display:block; width:100%; height:100%; object-fit:fill; user-select:none;
+  display:block; width:100%; height:100%; object-fit:contain; object-position:center; user-select:none;
   -webkit-user-drag:none; pointer-events:none;
 }
 .risk-board-hit-layer { position:absolute; inset:0; display:block; width:100%; height:100%; overflow:visible; }
@@ -428,4 +428,12 @@ body.risk-fullscreen-active { overflow:hidden !important; overscroll-behavior:no
 .risk-game-panel.risk-fullscreen .risk-board-image,
 .risk-game-panel.risk-fullscreen .risk-board-hit-layer {
   width:100%; height:100%;
+}
+
+
+/* Etichette territoriali SVG nitide anche quando la plancia raster viene ridimensionata. */
+.risk-board-territory-label {
+  fill:#fff4dc; font:800 24px system-ui,sans-serif; text-anchor:middle;
+  pointer-events:none; paint-order:stroke; stroke:rgba(7,18,20,.94);
+  stroke-width:7px; stroke-linejoin:round;
 }
