@@ -112,3 +112,13 @@
 .jumanji-footer-note{color:#839287;font-size:.63rem;line-height:1.5;text-align:center}
 @media(max-width:760px){.jumanji-create-panel{grid-template-columns:1fr}.jumanji-board-layout{grid-template-columns:1fr}.jumanji-board-wrap{padding:10px}.jumanji-player-panel{order:2}.jumanji-action-panel,.jumanji-victory-panel{align-items:flex-start;flex-direction:column}.jumanji-answer-options{grid-template-columns:1fr}.jumanji-match-top{align-items:flex-start;flex-direction:column}.jumanji-progress-panel{grid-template-columns:1fr;gap:8px}.jumanji-progress-panel p{grid-column:auto}.jumanji-emblem{flex-basis:82px;width:82px;height:82px}.jumanji-emblem span{font-size:3rem}.jumanji-emblem small{font-size:.34rem}}
 @media(max-width:420px){.jumanji-hero{align-items:flex-start}.jumanji-emblem{display:none}.jumanji-game-card{gap:8px}.jumanji-game-card-status{min-width:58px}.jumanji-game-card-main strong{font-size:.72rem}.jumanji-game-card-main small{font-size:.6rem}.jumanji-game-card .jumanji-primary-button,.jumanji-game-card .jumanji-secondary-button{padding:7px 8px;font-size:.64rem}}
+
+
+.jumanji-answer-timer{display:grid;gap:7px;padding:10px 12px;border:1px solid rgba(197,167,114,.25);border-radius:8px;background:rgba(8,20,18,.48)}
+.jumanji-answer-timer-top{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#b9c3b4;font-size:.62rem;letter-spacing:.08em}
+.jumanji-answer-timer-top strong{color:#ead8b4;font-size:1rem;font-variant-numeric:tabular-nums;letter-spacing:0}
+.jumanji-answer-timer-track{height:5px;overflow:hidden;border-radius:99px;background:rgba(174,184,158,.16)}
+.jumanji-answer-timer-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#78b98b,#d1ad68);transition:width .1s linear}
+.jumanji-answer-timer.urgent{border-color:rgba(207,105,82,.48);background:rgba(88,40,35,.22)}
+.jumanji-answer-timer.urgent .jumanji-answer-timer-top strong{color:#ef9a7f}
+.jumanji-answer-timer.urgent .jumanji-answer-timer-fill{background:#d97861}
