@@ -547,6 +547,7 @@ export default function RiskMode({ session, onWalletUpdate }) {
             <div className="risk-landscape-hint" aria-live="polite">
               <strong>Ruota il telefono</strong>
               <span>Per giocare, tieni lo smartphone in orizzontale.</span>
+              <button type="button" className="risk-fullscreen-button" onClick={toggleRiskFullscreen}>Torna alla pagina</button>
             </div>
           )}
           <div className="risk-game-heading">
