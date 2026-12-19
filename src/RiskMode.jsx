@@ -245,6 +245,8 @@ export default function RiskMode({ session, onWalletUpdate }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [isBoardFullscreen, setIsBoardFullscreen] = useState(false);
+  const riskGamePanelRef = useRef(null);
   const activeGameIdRef = useRef(null);
   const pollInFlightRef = useRef(false);
 
@@ -295,8 +297,32 @@ export default function RiskMode({ session, onWalletUpdate }) {
   }, [refreshLobby]);
 
   useEffect(() => {
+    const syncFullscreenState = () => {
+      const activeElement = document.fullscreenElement || document.webkitFullscreenElement || null;
+      if (activeElement !== riskGamePanelRef.current) setIsBoardFullscreen(false);
+    };
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenState);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreenState);
+      document.removeEventListener("webkitfullscreenchange", syncFullscreenState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isBoardFullscreen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.body.classList.add("risk-fullscreen-active");
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.body.classList.remove("risk-fullscreen-active");
+    };
+  }, [isBoardFullscreen]);
+
+  useEffect(() => {
     setSelectedTerritory("");
-    setReinforceAmount(String(Math.max(1, Number(currentGame?.reinforcements_remaining || 1))));
+    setReinforceAmount(String(Math.max(1, Number(currentGame?.reinforcements_remaining || 1)));
     setAttackDice("3");
     setFortifyAmount("1");
   }, [currentGame?.id, currentGame?.phase, currentGame?.current_seat, currentGame?.reinforcements_remaining]);
@@ -327,6 +353,44 @@ export default function RiskMode({ session, onWalletUpdate }) {
     [currentGame?.players]
   );
   const maxAttackDice = selected ? Math.max(1, Math.min(3, Number(selected.armies || 1) - 1)) : 1;
+
+  async function toggleRiskFullscreen() {
+    const panel = riskGamePanelRef.current;
+    if (!panel) return;
+
+    if (isBoardFullscreen) {
+      const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+      try {
+        if ((document.fullscreenElement || document.webkitFullscreenElement) && exitFullscreen) {
+          await exitFullscreen.call(document);
+        }
+      } catch {
+        // CSS fullscreen fallback remains available.
+      }
+      try {
+        window.screen?.orientation?.unlock?.();
+      } catch {
+        // Orientation unlock is not supported by every mobile browser.
+      }
+      setIsBoardFullscreen(false);
+      return;
+    }
+
+    setIsBoardFullscreen(true);
+    const requestFullscreen = panel.requestFullscreen || panel.webkitRequestFullscreen;
+    if (requestFullscreen) {
+      try {
+        await requestFullscreen.call(panel);
+      } catch {
+        setNotice("Il browser non supporta lo schermo intero nativo: uso la visualizzazione espansa.");
+      }
+    }
+    try {
+      await window.screen?.orientation?.lock?.("landscape");
+    } catch {
+      // Some mobile browsers do not allow orientation locking.
+    }
+  }
 
   async function performAction(rpcName, args = {}, options = {}) {
     if (busy) return null;
@@ -475,14 +539,30 @@ export default function RiskMode({ session, onWalletUpdate }) {
       {loading && !currentGame ? (
         <div className="risk-empty">Preparazione della mappa…</div>
       ) : currentGame ? (
-        <section className="risk-game-panel">
+        <section
+          ref={riskGamePanelRef}
+          className={"risk-game-panel" + (isBoardFullscreen ? " risk-fullscreen" : "")}
+        >
+          {isBoardFullscreen && (
+            <div className="risk-landscape-hint" aria-live="polite">
+              <strong>Ruota il telefono</strong>
+              <span>Per giocare, tieni lo smartphone in orizzontale.</span>
+            </div>
+          )}
           <div className="risk-game-heading">
             <div>
               <p className="section-kicker">{currentGame.mode === "computer" ? "SFIDA CONTRO TRE CPU" : "TAVOLO MULTIPLAYER"}</p>
               <h3>Risiko · Conquista la mappa</h3>
               <p>{currentGame.players?.length || currentGame.target_players} partecipanti · Puntata {money(currentGame.stake)} Aura a testa</p>
             </div>
-            <div className="risk-pot"><small>PIATTO</small><strong>{money(currentGame.pot)} Aura</strong></div>
+            <div className="risk-game-heading-actions">
+              <div className="risk-pot"><small>PIATTO</small><strong>{money(currentGame.pot)} Aura</strong></div>
+              {currentGame.status === "active" && (
+                <button type="button" className="risk-fullscreen-button" onClick={toggleRiskFullscreen}>
+                  {isBoardFullscreen ? "Esci ✕" : "⛶ Schermo intero"}
+                </button>
+              )}
+            </div>
           </div>
 
           {currentGame.mode === "computer" && (
