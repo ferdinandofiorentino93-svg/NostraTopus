@@ -284,3 +284,96 @@
   .risk-map-heading small { font-size: .59rem; }
   .risk-map-legend small { flex-basis: 100%; margin-left: 15px; }
 }
+
+
+/* Risiko mobile landscape: gioco in fullscreen con plancia e controlli affiancati. */
+.risk-game-heading-actions { display:flex; align-items:center; justify-content:flex-end; gap:9px; }
+.risk-fullscreen-button {
+  flex:0 0 auto; border:1px solid rgba(218,190,132,.48); border-radius:7px;
+  padding:8px 11px; color:#f0dfbd;
+  background:linear-gradient(145deg,rgba(110,88,54,.36),rgba(16,35,34,.95));
+  font-size:.68rem; font-weight:750; cursor:pointer; white-space:nowrap;
+}
+.risk-landscape-hint { display:none; }
+.risk-game-panel.risk-fullscreen,
+.risk-game-panel.risk-fullscreen:fullscreen {
+  position:fixed; z-index:2147483000; inset:0; width:100vw; height:100vh; height:100dvh;
+  max-width:none; max-height:none; min-height:0; margin:0;
+  padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  overflow:hidden; border:0; border-radius:0; box-sizing:border-box;
+  background:linear-gradient(135deg,#102725,#111e25);
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,29vw);
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  grid-template-areas:"map heading" "map stats" "map players" "map phase" "map footer";
+  align-items:stretch; gap:6px 10px;
+}
+.risk-game-panel.risk-fullscreen .risk-game-heading { grid-area:heading; min-width:0; align-items:center; padding:2px 0; }
+.risk-game-panel.risk-fullscreen .risk-game-heading > div:first-child { min-width:0; }
+.risk-game-panel.risk-fullscreen .risk-game-heading .section-kicker { margin:0 0 2px; font-size:.49rem; }
+.risk-game-panel.risk-fullscreen .risk-game-heading h3 { font-size:.9rem; line-height:1.1; }
+.risk-game-panel.risk-fullscreen .risk-game-heading p:not(.section-kicker) { display:none; }
+.risk-game-panel.risk-fullscreen .risk-game-heading-actions { flex-direction:column; align-items:flex-end; gap:4px; }
+.risk-game-panel.risk-fullscreen .risk-pot { gap:0; }
+.risk-game-panel.risk-fullscreen .risk-pot small { font-size:.43rem; }
+.risk-game-panel.risk-fullscreen .risk-pot strong { font-size:.77rem; }
+.risk-game-panel.risk-fullscreen .risk-fullscreen-button { padding:5px 7px; font-size:.56rem; }
+.risk-game-panel.risk-fullscreen .risk-game-stats { grid-area:stats; min-width:0; gap:4px; }
+.risk-game-panel.risk-fullscreen .risk-game-stats span { padding:4px 6px; font-size:.55rem; }
+.risk-game-panel.risk-fullscreen .risk-roster {
+  grid-area:players; min-height:0; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:4px;
+}
+.risk-game-panel.risk-fullscreen .risk-player {
+  min-width:0; padding:5px 6px; grid-template-columns:6px minmax(0,1fr); column-gap:5px; row-gap:1px;
+}
+.risk-game-panel.risk-fullscreen .risk-player-dot { width:6px; height:22px; }
+.risk-game-panel.risk-fullscreen .risk-player strong { font-size:.56rem; }
+.risk-game-panel.risk-fullscreen .risk-player small { font-size:.47rem; }
+.risk-game-panel.risk-fullscreen .risk-turn-banner { display:none; }
+.risk-game-panel.risk-fullscreen .risk-world-map-card {
+  grid-area:map; min-width:0; min-height:0; height:100%; padding:5px; gap:4px; overflow:hidden;
+}
+.risk-game-panel.risk-fullscreen .risk-map-heading { flex:0 0 auto; padding:0 2px; }
+.risk-game-panel.risk-fullscreen .risk-map-kicker { font-size:.43rem; }
+.risk-game-panel.risk-fullscreen .risk-map-heading strong { font-size:.8rem; }
+.risk-game-panel.risk-fullscreen .risk-map-heading small { font-size:.48rem; }
+.risk-game-panel.risk-fullscreen .risk-map-compass { width:25px; height:25px; font-size:.45rem; }
+.risk-game-panel.risk-fullscreen .risk-world-map-scroll { min-height:0; height:100%; overflow:hidden; }
+.risk-game-panel.risk-fullscreen .risk-world-map { min-width:0; width:100%; height:100%; object-fit:contain; }
+.risk-game-panel.risk-fullscreen .risk-map-legend { flex:0 0 auto; gap:3px 8px; padding:0 2px; }
+.risk-game-panel.risk-fullscreen .risk-map-legend span { gap:4px; font-size:.5rem; }
+.risk-game-panel.risk-fullscreen .risk-map-legend i { width:7px; height:7px; }
+.risk-game-panel.risk-fullscreen .risk-map-legend small { font-size:.45rem; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card { grid-area:phase; min-height:0; padding:7px; gap:5px; overflow:auto; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card .section-kicker { margin:0; font-size:.46rem; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card h4 { font-size:.7rem; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card > p:not(.section-kicker) { display:none; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card .risk-control-row { display:flex; align-items:end; gap:6px; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card .risk-control-row label { min-width:0; flex:1 1 0; gap:2px; font-size:.52rem; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card input,
+.risk-game-panel.risk-fullscreen > .risk-phase-card select { padding:5px 6px; font-size:.65rem; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card .risk-battle-hint { display:none; }
+.risk-game-panel.risk-fullscreen > .risk-phase-card button { min-height:28px; padding:5px 8px; font-size:.57rem; }
+.risk-game-panel.risk-fullscreen .risk-battle-result,
+.risk-game-panel.risk-fullscreen .risk-last-message { display:none; }
+.risk-game-panel.risk-fullscreen > .risk-actions { grid-area:footer; min-width:0; gap:4px; margin:0; }
+.risk-game-panel.risk-fullscreen > .risk-actions button { min-height:27px; padding:4px 6px; font-size:.54rem; }
+.risk-game-panel.risk-fullscreen + .risk-back-button { display:none; }
+body.risk-fullscreen-active { overflow:hidden !important; overscroll-behavior:none; }
+@media (orientation:portrait) {
+  .risk-game-panel.risk-fullscreen { display:block; }
+  .risk-game-panel.risk-fullscreen .risk-landscape-hint {
+    position:absolute; inset:0; z-index:5; display:grid; place-content:center; justify-items:center;
+    gap:9px; padding:28px; text-align:center; background:rgba(8,20,20,.96);
+  }
+  .risk-game-panel.risk-fullscreen .risk-landscape-hint strong { color:#f0dfbd; font:700 1.4rem Georgia,serif; }
+  .risk-game-panel.risk-fullscreen .risk-landscape-hint span { max-width:250px; color:#b7c3b6; font-size:.82rem; line-height:1.5; }
+}
+@media (max-height:430px) and (orientation:landscape) {
+  .risk-game-panel.risk-fullscreen {
+    grid-template-columns:minmax(0,1fr) minmax(190px,28vw); gap:4px 7px;
+    padding:max(5px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));
+  }
+  .risk-game-panel.risk-fullscreen .risk-game-stats span { padding:3px 5px; }
+  .risk-game-panel.risk-fullscreen .risk-roster { gap:3px; }
+  .risk-game-panel.risk-fullscreen .risk-phase-card { padding:5px; }
+}
