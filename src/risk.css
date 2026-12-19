@@ -104,3 +104,183 @@
 .risk-wallet-strip { gap: 7px; }
 .risk-wallet-strip > div { padding: 9px 11px; }
 .risk-rules { padding: 10px 12px; }
+
+
+/* Plancia geografica Risiko: territori SVG cliccabili su una mappa mondiale. */
+.risk-world-map-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(190, 169, 123, .28);
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(14, 33, 33, .96), rgba(11, 24, 29, .98));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 12px 30px rgba(0,0,0,.2);
+}
+.risk-map-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 3px 4px;
+}
+.risk-map-heading > div { display: grid; gap: 3px; }
+.risk-map-kicker {
+  color: #b7a16f;
+  font-size: .56rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.risk-map-heading strong {
+  color: #f0dfbd;
+  font: 700 1.15rem Georgia, serif;
+  letter-spacing: .01em;
+}
+.risk-map-heading small { color: #91a49c; font-size: .65rem; }
+.risk-map-compass {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(210,186,133,.4);
+  border-radius: 50%;
+  color: #ddc58e;
+  font: 700 .57rem Georgia, serif;
+  line-height: 1;
+  text-align: center;
+}
+.risk-map-compass b { font-size: .8rem; }
+.risk-world-map-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid rgba(190,169,123,.2);
+  border-radius: 10px;
+  background: #102b32;
+  scrollbar-color: #8c7953 rgba(8,18,19,.4);
+  scrollbar-width: thin;
+}
+.risk-world-map {
+  display: block;
+  width: 100%;
+  min-width: 780px;
+  height: auto;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.risk-map-graticule path,.risk-map-graticule ellipse {
+  fill: none;
+  stroke: rgba(174,199,184,.12);
+  stroke-width: 1;
+  stroke-dasharray: 4 9;
+}
+.risk-map-ocean-label {
+  fill: rgba(166,197,185,.18);
+  font: 700 15px Georgia, serif;
+  letter-spacing: .28em;
+}
+.risk-map-sea-routes path {
+  fill: none;
+  stroke: #d7bd7d;
+  stroke-width: 2;
+  stroke-dasharray: 3 8;
+  opacity: .31;
+}
+.risk-continent-outline {
+  fill: url(#risk-land-fill);
+  stroke: rgba(213,190,139,.47);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.risk-continent-title {
+  fill: #e6d0a0;
+  font: 800 12px Georgia, serif;
+  letter-spacing: .12em;
+  paint-order: stroke;
+  stroke: #102b32;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.risk-map-country { outline: none; cursor: pointer; }
+.risk-map-country.disabled { cursor: default; }
+.risk-country-shape {
+  fill: var(--risk-country-color);
+  fill-opacity: .43;
+  stroke: rgba(220,225,199,.72);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill-opacity .14s, stroke .14s, filter .14s;
+}
+.risk-map-country:not(.disabled):hover .risk-country-shape {
+  fill-opacity: .72;
+  stroke: #f6e2ae;
+  stroke-width: 3.2;
+}
+.risk-map-country.selected .risk-country-shape,
+.risk-map-country:focus-visible .risk-country-shape {
+  fill-opacity: .82;
+  stroke: #ffe3a2;
+  stroke-width: 4.5;
+}
+.risk-map-country.disabled .risk-country-shape { fill-opacity: .34; }
+.risk-country-name {
+  fill: #fff3d8;
+  font: 700 10px system-ui, sans-serif;
+  letter-spacing: -.025em;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: rgba(8,20,22,.86);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.risk-army-counter {
+  fill: var(--risk-country-color);
+  stroke: #f4e3bd;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.45));
+  pointer-events: none;
+}
+.risk-army-count {
+  fill: #17211d;
+  font: 900 11px system-ui, sans-serif;
+  pointer-events: none;
+}
+.risk-map-frame rect {
+  fill: none;
+  stroke: rgba(211,188,140,.34);
+  stroke-width: 1.2;
+}
+.risk-map-frame path {
+  stroke: rgba(211,188,140,.55);
+  stroke-width: 2;
+}
+.risk-map-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 13px;
+  padding: 2px 3px 0;
+}
+.risk-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #d7d0bc;
+  font-size: .64rem;
+}
+.risk-map-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 50%;
+}
+.risk-map-legend small {
+  margin-left: auto;
+  color: #879990;
+  font-size: .6rem;
+}
+@media (max-width: 760px) {
+  .risk-world-map-card { padding: 9px; }
+  .risk-map-heading strong { font-size: 1.02rem; }
+  .risk-map-heading small { font-size: .59rem; }
+  .risk-map-legend small { flex-basis: 100%; margin-left: 15px; }
+}
