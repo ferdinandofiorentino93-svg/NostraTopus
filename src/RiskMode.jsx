@@ -13,209 +13,91 @@ const phaseName = (phase) => ({
 })[phase] || phase;
 
 
-const WORLD_CONTINENTS = [
-  {
-    prefix: "i", name: "Impero d’Acciaio", x: 45, y: 66, titleX: 240, titleY: 48,
-    grid: [
-      [[60,22],[170,5],[275,19],[370,55]],
-      [[8,105],[130,88],[265,105],[395,130]],
-      [[62,190],[175,207],[300,190],[355,155]]
-    ]
-  },
-  {
-    prefix: "o", name: "Regno delle Ombre", x: 560, y: 53, titleX: 755, titleY: 35,
-    grid: [
-      [[65,28],[175,0],[285,15],[380,60]],
-      [[5,105],[135,88],[270,108],[395,137]],
-      [[60,195],[180,210],[300,188],[355,152]]
-    ]
-  },
-  {
-    prefix: "v", name: "Valle dei Topoloni", x: 45, y: 367, titleX: 240, titleY: 348,
-    grid: [
-      [[65,25],[170,0],[285,20],[375,65]],
-      [[8,112],[135,90],[265,110],[395,137]],
-      [[65,190],[178,208],[300,185],[355,150]]
-    ]
-  },
-  {
-    prefix: "a", name: "Terre dell’Aura", x: 560, y: 362, titleX: 755, titleY: 343,
-    grid: [
-      [[60,28],[170,0],[280,15],[375,60]],
-      [[5,108],[135,88],[270,107],[395,135]],
-      [[60,192],[178,210],[300,188],[355,155]]
-    ]
-  }
-];
 
-function getWorldCell(continent, number) {
-  const row = number > 3 ? 1 : 0;
-  const col = (number - 1) % 3;
-  const points = [
-    continent.grid[row][col],
-    continent.grid[row][col + 1],
-    continent.grid[row + 1][col + 1],
-    continent.grid[row + 1][col]
-  ];
-  return points.map(([x, y]) => [x + continent.x, y + continent.y]);
-}
-
-function getWorldCenter(points) {
-  return points.reduce((center, point) => [center[0] + point[0] / points.length, center[1] + point[1] / points.length], [0, 0]);
-}
+const RISK_BOARD_AREAS = {
+  i01: { polygon:"24,105 375,105 426,220 372,302 36,285 24,205", center:[348,250] },
+  i02: { polygon:"375,105 690,106 716,272 632,326 426,300 426,220", center:[665,250] },
+  i03: { polygon:"36,285 372,302 410,380 335,462 35,455 24,370", center:[355,350] },
+  i04: { polygon:"35,455 335,462 370,520 35,550 16,505", center:[370,485] },
+  i05: { polygon:"372,302 426,300 632,326 664,410 600,466 335,462 410,380", center:[605,405] },
+  i06: { polygon:"335,462 600,466 664,410 715,495 680,548 370,520", center:[640,490] },
+  o01: { polygon:"790,105 1120,95 1150,190 1085,300 900,300 775,240", center:[1065,278] },
+  o02: { polygon:"1120,95 1340,110 1390,225 1300,310 1150,280 1150,190", center:[1310,275] },
+  o03: { polygon:"1340,110 1515,145 1522,325 1440,390 1390,225", center:[1485,315] },
+  o04: { polygon:"775,240 900,300 1085,300 1105,395 1045,485 800,480 750,375", center:[1010,450] },
+  o05: { polygon:"1085,300 1150,280 1300,310 1345,390 1315,480 1135,500 1045,485 1105,395", center:[1280,470] },
+  o06: { polygon:"1300,310 1390,225 1440,390 1520,325 1520,520 1320,535 1315,480 1345,390", center:[1470,485] },
+  a01: { polygon:"18,535 270,535 298,710 245,795 20,780", center:[230,705] },
+  a02: { polygon:"270,535 475,545 505,740 430,808 245,795 298,710", center:[450,720] },
+  a03: { polygon:"475,545 730,545 750,785 600,812 430,808 505,740", center:[690,720] },
+  a04: { polygon:"20,780 245,795 300,910 255,985 22,965", center:[235,885] },
+  a05: { polygon:"245,795 430,808 600,812 540,965 430,992 255,985 300,910", center:[485,920] },
+  a06: { polygon:"430,808 600,812 750,785 755,930 685,1000 540,965", center:[690,935] },
+  v01: { polygon:"770,520 1120,520 1175,680 1110,760 865,760 750,665", center:[1080,705] },
+  v02: { polygon:"1120,520 1512,520 1530,720 1425,785 1175,680", center:[1450,695] },
+  v03: { polygon:"750,665 865,760 1110,760 1130,875 1025,975 760,940 720,825", center:[990,900] },
+  v04: { polygon:"1110,760 1175,680 1425,785 1405,875 1280,920 1130,875", center:[1290,850] },
+  v05: { polygon:"1025,975 1130,875 1280,920 1325,1000 990,1002", center:[1160,965] },
+  v06: { polygon:"1425,785 1530,720 1530,980 1380,995 1325,1000 1280,920 1405,875", center:[1460,925] }
+};
 
 function RiskWorldMap({ territories, playersBySeat, mySeat, selectedTerritory, getTerritoryDisabled, handleTerritoryClick }) {
-  const geometry = new Map();
-  const continentOutlines = WORLD_CONTINENTS.map((continent) => {
-    const grid = continent.grid;
-    const edge = [
-      ...grid[0], grid[1][3], grid[2][3], grid[2][2], grid[2][1], grid[2][0], grid[1][0]
-    ].map(([x, y]) => [x + continent.x, y + continent.y]);
-    return { ...continent, outline: edge.map(([x, y]) => String(x) + "," + String(y)).join(" ") };
-  });
-
-  for (const continent of WORLD_CONTINENTS) {
-    for (let number = 1; number <= 6; number += 1) {
-      const points = getWorldCell(continent, number);
-      geometry.set(continent.prefix + String(number).padStart(2, "0"), {
-        points, center: getWorldCenter(points)
-      });
-    }
-  }
-
-  const territoryById = new Map(territories.map((territory) => [territory.id, territory]));
-  const seaRoutes = [];
-  const seenRoutes = new Set();
-  for (const territory of territories) {
-    for (const neighborId of territory.neighbors || []) {
-      const neighbor = territoryById.get(neighborId);
-      if (!neighbor || neighbor.continent === territory.continent) continue;
-      const key = [territory.id, neighborId].sort().join(":");
-      if (seenRoutes.has(key)) continue;
-      seenRoutes.add(key);
-      const from = geometry.get(territory.id) && geometry.get(territory.id).center;
-      const to = geometry.get(neighborId) && geometry.get(neighborId).center;
-      if (from && to) {
-        const midX = (from[0] + to[0]) / 2;
-        const midY = (from[1] + to[1]) / 2 - 30;
-        seaRoutes.push({ key, d: "M " + from[0] + " " + from[1] + " Q " + midX + " " + midY + " " + to[0] + " " + to[1] });
-      }
-    }
-  }
-
-  const wrapName = (name) => {
-    const words = String(name || "").split(/\s+/);
-    const lines = [];
-    let line = "";
-    for (const word of words) {
-      if (line && (line + " " + word).length > 13) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = line ? line + " " + word : word;
-      }
-    }
-    if (line) lines.push(line);
-    return lines;
-  };
-
   return (
     <div className="risk-world-map-card">
       <div className="risk-map-heading">
         <div>
           <span className="risk-map-kicker">TEATRO DELLA CONQUISTA</span>
           <strong>Plancia mondiale</strong>
-          <small>24 territori · 4 continenti · confini e rotte di collegamento</small>
+          <small>24 territori · 4 continenti · seleziona direttamente sulla mappa</small>
         </div>
-        <span className="risk-map-compass" aria-hidden="true">N<br/><b>✦</b></span>
       </div>
-      <div className="risk-world-map-scroll">
-        <svg className="risk-world-map" viewBox="0 0 1000 630" role="group" aria-label="Plancia mondiale di Risiko con 24 territori suddivisi in quattro continenti">
-          <defs>
-            <linearGradient id="risk-ocean-fill" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#183a3e"/>
-              <stop offset="55%" stopColor="#102d35"/>
-              <stop offset="100%" stopColor="#0b202a"/>
-            </linearGradient>
-            <linearGradient id="risk-land-fill" x1="0" y1="0" x2="0.8" y2="1">
-              <stop offset="0%" stopColor="#8c9b73" stopOpacity=".18"/>
-              <stop offset="100%" stopColor="#b69a62" stopOpacity=".08"/>
-            </linearGradient>
-            <pattern id="risk-map-grain" width="38" height="38" patternUnits="userSpaceOnUse">
-              <circle cx="4" cy="5" r="1" fill="#d5c69c" opacity=".13"/>
-              <circle cx="25" cy="27" r=".8" fill="#d5c69c" opacity=".1"/>
-            </pattern>
-            <filter id="risk-country-shadow" x="-25%" y="-25%" width="150%" height="150%">
-              <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#020a0b" floodOpacity=".42"/>
-            </filter>
-          </defs>
-          <rect x="0" y="0" width="1000" height="630" rx="18" fill="url(#risk-ocean-fill)"/>
-          <rect x="0" y="0" width="1000" height="630" rx="18" fill="url(#risk-map-grain)"/>
-          <g className="risk-map-graticule" aria-hidden="true">
-            <path d="M 0 315 H 1000 M 500 0 V 630" />
-            <ellipse cx="500" cy="315" rx="410" ry="250"/>
-            <ellipse cx="500" cy="315" rx="240" ry="250"/>
-            <path d="M 0 160 Q 500 210 1000 160 M 0 470 Q 500 420 1000 470"/>
-          </g>
-          <text x="500" y="315" className="risk-map-ocean-label" textAnchor="middle">O C E A N O  T O P O L O N I C O</text>
-          <g className="risk-map-sea-routes" aria-hidden="true">
-            {seaRoutes.map((route) => <path key={route.key} d={route.d}/>)}
-          </g>
-          <g className="risk-map-continents">
-            {continentOutlines.map((continent) => (
-              <g key={continent.prefix}>
-                <polygon points={continent.outline} className="risk-continent-outline"/>
-                <text x={continent.titleX} y={continent.titleY} className="risk-continent-title" textAnchor="middle">{continent.name.toUpperCase()}</text>
+      <div className="risk-board-viewport">
+        <img
+          className="risk-board-image"
+          src="/risk-world-map.webp"
+          alt="Plancia illustrata NostraTopus Risiko con quattro continenti e ventiquattro territori"
+          draggable="false"
+        />
+        <svg
+          className="risk-board-hit-layer"
+          viewBox="0 0 1536 1024"
+          preserveAspectRatio="none"
+          role="group"
+          aria-label="Aree interattive dei ventiquattro territori di Risiko"
+        >
+          {territories.map((territory) => {
+            const area = RISK_BOARD_AREAS[territory.id];
+            if (!area) return null;
+            const owner = playersBySeat.get(Number(territory.owner_seat));
+            const ownerColor = OWNER_COLORS[Number(territory.owner_seat) - 1] || "#8f9b87";
+            const selected = selectedTerritory === territory.id;
+            const disabled = getTerritoryDisabled(territory);
+            const [cx, cy] = area.center;
+            return (
+              <g
+                key={territory.id}
+                className={"risk-board-territory" + (selected ? " selected" : "") + (disabled ? " disabled" : "")}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-label={territory.name + ", " + territory.armies + " armate, " + (owner ? owner.username : "senza proprietario")}
+                aria-pressed={selected}
+                aria-disabled={disabled}
+                onClick={() => { if (!disabled) handleTerritoryClick(territory); }}
+                onKeyDown={(event) => {
+                  if (!disabled && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    handleTerritoryClick(territory);
+                  }
+                }}
+                style={{ "--risk-country-color": ownerColor }}
+              >
+                <title>{territory.name} · {territory.armies} armate{owner ? " · " + owner.username : ""}</title>
+                <polygon points={area.polygon} className="risk-board-land" />
+                <circle cx={cx} cy={cy} r="36" className="risk-board-army-counter" />
+                <text x={cx} y={cy + 1} className="risk-board-army-count">{territory.armies}</text>
               </g>
-            ))}
-          </g>
-          <g className="risk-map-countries">
-            {territories.map((territory) => {
-              const country = geometry.get(territory.id);
-              if (!country) return null;
-              const owner = playersBySeat.get(Number(territory.owner_seat));
-              const ownerColor = OWNER_COLORS[Number(territory.owner_seat) - 1] || "#8f9b87";
-              const selected = selectedTerritory === territory.id;
-              const disabled = getTerritoryDisabled(territory);
-              const lines = wrapName(territory.name);
-              const [cx, cy] = country.center;
-              const labelStart = cy - (lines.length > 2 ? 12 : 6);
-              return (
-                <g
-                  key={territory.id}
-                  className={"risk-map-country" + (selected ? " selected" : "") + (disabled ? " disabled" : "")}
-                  role="button"
-                  tabIndex={disabled ? -1 : 0}
-                  aria-label={territory.name + ", " + territory.armies + " armate, " + (owner ? owner.username : "senza proprietario")}
-                  aria-pressed={selected}
-                  aria-disabled={disabled}
-                  onClick={() => { if (!disabled) handleTerritoryClick(territory); }}
-                  onKeyDown={(event) => {
-                    if (!disabled && (event.key === "Enter" || event.key === " ")) {
-                      event.preventDefault();
-                      handleTerritoryClick(territory);
-                    }
-                  }}
-                  style={{ "--risk-country-color": ownerColor }}
-                >
-                  <polygon
-                    points={country.points.map(([x, y]) => String(x) + "," + String(y)).join(" ")}
-                    className="risk-country-shape"
-                    filter="url(#risk-country-shadow)"
-                  />
-                  <text x={cx} y={labelStart} className="risk-country-name" textAnchor="middle">
-                    {lines.map((line, index) => <tspan key={index} x={cx} dy={index === 0 ? 0 : 11}>{line}</tspan>)}
-                  </text>
-                  <circle cx={cx} cy={cy + 29} r="13" className="risk-army-counter"/>
-                  <text x={cx} y={cy + 33} className="risk-army-count" textAnchor="middle">{territory.armies}</text>
-                </g>
-              );
-            })}
-          </g>
-          <g className="risk-map-frame" aria-hidden="true">
-            <rect x="8" y="8" width="984" height="614" rx="14"/>
-            <path d="M 26 315 H 42 M 958 315 H 974 M 500 26 V 42 M 500 588 V 604"/>
-          </g>
+            );
+          })}
         </svg>
       </div>
       <div className="risk-map-legend">

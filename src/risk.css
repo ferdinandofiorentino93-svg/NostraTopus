@@ -380,3 +380,52 @@ body.risk-fullscreen-active { overflow:hidden !important; overscroll-behavior:no
 
 .risk-game-panel.risk-fullscreen > .risk-cpu-note { display:none; }
 .risk-landscape-hint .risk-fullscreen-button { margin-top:8px; padding:9px 14px; font-size:.72rem; }
+
+
+/* Mappa illustrata originale di NostraTopus Risiko, con hit-area SVG allineate all'immagine. */
+.risk-board-viewport {
+  position:relative; width:100%; aspect-ratio:3/2; min-width:0; overflow:hidden;
+  border:1px solid rgba(190,169,123,.28); border-radius:10px;
+  background:#102b32; isolation:isolate;
+}
+.risk-board-image {
+  display:block; width:100%; height:100%; object-fit:fill; user-select:none;
+  -webkit-user-drag:none; pointer-events:none;
+}
+.risk-board-hit-layer { position:absolute; inset:0; display:block; width:100%; height:100%; overflow:visible; }
+.risk-board-territory { cursor:pointer; outline:none; }
+.risk-board-territory.disabled { cursor:default; }
+.risk-board-land {
+  fill:var(--risk-country-color); fill-opacity:.2; stroke:rgba(255,244,218,.58);
+  stroke-width:4; stroke-linejoin:round; transition:fill-opacity .14s,stroke .14s;
+}
+.risk-board-territory.disabled .risk-board-land { fill-opacity:.1; stroke-opacity:.22; }
+.risk-board-territory:not(.disabled):hover .risk-board-land {
+  fill-opacity:.42; stroke:#ffe5ae; stroke-width:7;
+}
+.risk-board-territory.selected .risk-board-land,
+.risk-board-territory:focus-visible .risk-board-land {
+  fill-opacity:.48; stroke:#ffe3a2; stroke-width:9;
+}
+.risk-board-army-counter {
+  fill:var(--risk-country-color); stroke:#fff0cb; stroke-width:5;
+  filter:drop-shadow(0 3px 4px rgba(0,0,0,.7)); pointer-events:none;
+}
+.risk-board-army-count {
+  fill:#17211d; font:900 31px system-ui,sans-serif; text-anchor:middle;
+  dominant-baseline:middle; pointer-events:none; stroke:rgba(255,255,255,.25);
+  stroke-width:.8px; paint-order:stroke;
+}
+@media (max-width:760px) {
+  .risk-board-viewport { border-radius:8px; }
+}
+.risk-game-panel.risk-fullscreen .risk-world-map-card {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+}
+.risk-game-panel.risk-fullscreen .risk-board-viewport {
+  min-height:0; height:100%; aspect-ratio:auto;
+}
+.risk-game-panel.risk-fullscreen .risk-board-image,
+.risk-game-panel.risk-fullscreen .risk-board-hit-layer {
+  width:100%; height:100%;
+}
