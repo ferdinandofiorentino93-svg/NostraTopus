@@ -428,7 +428,7 @@ export default function UnoMode({ session, onWalletUpdate }) {
                     disabled={busy}
                     onClick={() => {
                       if (window.confirm("Vuoi abbandonare la partita UNO? Il ritiro la concluderà subito e il piatto sarà assegnato agli avversari rimasti; la tua puntata sarà persa.")) {
-                        runGameAction("uno_resign", {}, { refreshWallet: true });
+                        runGameAction("uno_resign");
                       }
                     }}
                   >
