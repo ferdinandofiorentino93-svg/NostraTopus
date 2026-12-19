@@ -585,7 +585,7 @@ export default function TexasHoldemMode({ session, onWalletUpdate }) {
                     disabled={busy}
                     onClick={() => {
                       if (window.confirm("Vuoi ritirarti dal torneo Texas Hold’em? Il ritiro conclude subito la tua partecipazione, perderai il buy-in e il piatto sarà assegnato ai giocatori ancora in gara.")) {
-                        performAction("poker_resign", { p_game_id: currentGame.id }, { refreshWallet: true });
+                        performAction("poker_resign", { p_game_id: currentGame.id });
                       }
                     }}
                   >
