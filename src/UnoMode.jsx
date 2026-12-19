@@ -164,9 +164,9 @@ export default function UnoMode({ session, onWalletUpdate }) {
     await performAction("join_uno_game", { p_game_id: gameId }, { refreshWallet: true });
   }
 
-  async function runGameAction(rpcName, extra = {}) {
-    if (!currentGame?.id) return;
-    await performAction(rpcName, { p_game_id: currentGame.id, ...extra });
+  async function runGameAction(rpcName, extra = {}, options = {}) {
+    if (!currentGame?.id) return null;
+    return performAction(rpcName, { p_game_id: currentGame.id, ...extra }, options);
   }
 
   async function playCard(card, chosenColor = null) {
@@ -419,6 +419,20 @@ export default function UnoMode({ session, onWalletUpdate }) {
                 </section>
 
                 {currentGame.last_message && <p className="uno-last-message">{currentGame.last_message}</p>}
+                <div className="uno-hand-controls uno-forfeit-controls">
+                  <button
+                    type="button"
+                    className="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm("Vuoi abbandonare la partita UNO? Il ritiro la concluderà subito e il piatto sarà assegnato agli avversari rimasti; la tua puntata sarà persa.")) {
+                        runGameAction("uno_resign", {}, { refreshWallet: true });
+                      }
+                    }}
+                  >
+                    Abbandona la partita
+                  </button>
+                </div>
               </section>
             </>
           ) : (
