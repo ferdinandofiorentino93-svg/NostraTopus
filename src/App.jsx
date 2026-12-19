@@ -163,6 +163,7 @@ function App() {
   const [abilityTargets, setAbilityTargets] = useState({});
   const [stalkingResults, setStalkingResults] = useState(null);
   const [prepTimeResults, setPrepTimeResults] = useState(null);
+  const [massimoBoldiResults, setMassimoBoldiResults] = useState(null);
   const [wheelEvent, setWheelEvent] = useState(null);
   const [wheelDataLoading, setWheelDataLoading] = useState(false);
   const [wheelSpins, setWheelSpins] = useState([]);
@@ -256,6 +257,8 @@ function App() {
       setUserAbilities([]);
       setSmarmellataTargets([]);
       setStalkingResults(null);
+      setPrepTimeResults(null);
+      setMassimoBoldiResults(null);
       setWheelEvent(null);
       setWheelDataLoading(false);
       setWheelSpins([]);
@@ -1220,6 +1223,12 @@ function App() {
       if (data?.ability === "stalking" && !data?.blocked) setStalkingResults(data);
       if (data?.ability === "prep_time" && !data?.blocked && Array.isArray(data?.players)) {
         setPrepTimeResults(data);
+        setStalkingResults(null);
+        setMassimoBoldiResults(null);
+      }
+      if (data?.ability === "massimo_boldi" && !data?.blocked && Array.isArray(data?.players)) {
+        setMassimoBoldiResults(data);
+        setPrepTimeResults(null);
         setStalkingResults(null);
       }
       setNotice(data?.message || "Strumento attivato.");
@@ -2832,6 +2841,8 @@ function App() {
                           : ability.ability_code === "macumba" ? "Attiva Macumba"
                           : ability.ability_code === "dignita" ? "Attiva Dignità"
                           : ability.ability_code === "non_e_dignitoso" ? "Attiva protezione"
+                          : ability.ability_code === "massimo_boldi" ? "Scansiona gli scudi"
+                          : ability.ability_code === "prep_time" ? "Attiva Prep Time"
                           : ability.ability_code === "dentro_il_prepuzio" ? "Recupera i punti persi"
                           : ability.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
                           : ability.ability_code === "smarmellata" ? "Annulla la puntata selezionata"
@@ -2921,6 +2932,64 @@ function App() {
                 </div>
               </section>
             )}
+          </section>
+        )}
+
+        {massimoBoldiResults && (
+          <section className="dashboard-section stalking-results prep-time-results massimo-boldi-results">
+            <div className="section-title-row">
+              <div>
+                <p className="section-kicker">STRUMENTO CONSUMATO · REPORT RISERVATO</p>
+                <h2>Massimo Boldi · Radar degli scudi</h2>
+                <p className="section-hint">
+                  Fotografia delle protezioni ancora valide degli altri Topoloni al momento dell'attivazione.
+                  {massimoBoldiResults.scanned_at ? ` Rilevazione: ${formatDate(massimoBoldiResults.scanned_at)}.` : ""}
+                </p>
+              </div>
+            </div>
+            <div className="prep-time-summary">
+              <div>
+                <strong>{(massimoBoldiResults.players || []).length}</strong>
+                <span>Topoloni individuati</span>
+              </div>
+              <div>
+                <strong>{(massimoBoldiResults.players || []).filter((player) => player.sbugbata_shield_active).length}</strong>
+                <span>con scudo Sbugbata</span>
+              </div>
+              <div>
+                <strong>{(massimoBoldiResults.players || []).filter((player) => player.non_e_dignitoso_active).length}</strong>
+                <span>con Non è dignitoso</span>
+              </div>
+            </div>
+            <div className="prep-time-player-list">
+              {(massimoBoldiResults.players || []).map((player) => (
+                <article className="prep-time-player-card" key={player.username}>
+                  <div className="prep-time-player-heading">
+                    <strong>{player.username || "Topolone"}</strong>
+                    <span>{Number(player.shield_count) || 0} {Number(player.shield_count) === 1 ? "protezione" : "protezioni"}</span>
+                  </div>
+                  <div className="prep-time-tool-list">
+                    {player.sbugbata_shield_active && (
+                      <div className="prep-time-tool-row">
+                        <strong>Scudo Sbugbata finale</strong>
+                        <span>ATTIVO</span>
+                        <small>Valido fino al {formatDate(player.sbugbata_shield_expires_at)}</small>
+                      </div>
+                    )}
+                    {player.non_e_dignitoso_active && (
+                      <div className="prep-time-tool-row">
+                        <strong>Non è dignitoso</strong>
+                        <span>ATTIVO</span>
+                        <small>Protezione monouso disponibile</small>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+              {(massimoBoldiResults.players || []).length === 0 && (
+                <p className="muted">Nessun altro Topolone ha uno scudo attivo in questo momento.</p>
+              )}
+            </div>
           </section>
         )}
 
