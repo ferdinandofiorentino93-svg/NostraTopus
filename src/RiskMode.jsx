@@ -42,6 +42,23 @@ const RISK_BOARD_AREAS = {
 };
 
 function RiskWorldMap({ territories, playersBySeat, mySeat, selectedTerritory, getTerritoryDisabled, handleTerritoryClick }) {
+  const [boardImageSrc, setBoardImageSrc] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    const parts = Array.from({ length: 6 }, (_, index) => index);
+    Promise.all(parts.map(async (index) => {
+      const response = await fetch(`/risk-map-parts/${index}.txt`);
+      if (!response.ok) throw new Error("Parte della plancia non disponibile.");
+      return response.text();
+    }))
+      .then((segments) => {
+        if (!cancelled) setBoardImageSrc("data:image/webp;base64," + segments.join(""));
+      })
+      .catch(() => {
+        if (!cancelled) setBoardImageSrc("");
+      });
+    return () => { cancelled = true; };
+  }, []);
   return (
     <div className="risk-world-map-card">
       <div className="risk-map-heading">
@@ -54,7 +71,7 @@ function RiskWorldMap({ territories, playersBySeat, mySeat, selectedTerritory, g
       <div className="risk-board-viewport">
         <img
           className="risk-board-image"
-          src="/risk-world-map.webp"
+          src={boardImageSrc || undefined}
           alt="Plancia illustrata NostraTopus Risiko con quattro continenti e ventiquattro territori"
           draggable="false"
         />
