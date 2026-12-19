@@ -64,7 +64,7 @@ function getWorldCenter(points) {
   return points.reduce((center, point) => [center[0] + point[0] / points.length, center[1] + point[1] / points.length], [0, 0]);
 }
 
-function RiskWorldMap({ territories, playersBySeat, selectedTerritory, getTerritoryDisabled, handleTerritoryClick }) {
+function RiskWorldMap({ territories, playersBySeat, mySeat, selectedTerritory, getTerritoryDisabled, handleTerritoryClick }) {
   const geometry = new Map();
   const continentOutlines = WORLD_CONTINENTS.map((continent) => {
     const grid = continent.grid;
@@ -222,7 +222,7 @@ function RiskWorldMap({ territories, playersBySeat, selectedTerritory, getTerrit
         {Array.from(playersBySeat.values()).sort((a, b) => Number(a.seat) - Number(b.seat)).map((player) => (
           <span key={player.id}>
             <i style={{ background: OWNER_COLORS[Number(player.seat) - 1] || "#8f9b87" }}/>
-            {player.username}
+            {player.username}{Number(player.seat) === Number(mySeat) ? " · Tu" : ""}
           </span>
         ))}
         <small>Seleziona un territorio secondo la fase di gioco.</small>
@@ -467,7 +467,7 @@ export default function RiskMode({ session, onWalletUpdate }) {
       <div className="risk-wallet-strip">
         <div><small>IL TUO PORTAFOGLIO</small><strong>{money(wallet)} Aura</strong></div>
         <div><small>TAVOLI APERTI</small><strong>{lobby.open_games.length}</strong></div>
-        <div><small>TERRITORI</small><strong>24 · 4 regioni</strong></div>
+        <div><small>TERRITORI</small><strong>24 · 4 continenti</strong></div>
       </div>
 
       {notice && <div className="risk-notice" role="status">{notice}</div>}
@@ -552,6 +552,7 @@ export default function RiskMode({ session, onWalletUpdate }) {
                 selectedTerritory={selectedTerritory}
                 getTerritoryDisabled={getTerritoryDisabled}
                 handleTerritoryClick={handleTerritoryClick}
+                mySeat={mySeat}
               />
 
               {isMyTurn && (
