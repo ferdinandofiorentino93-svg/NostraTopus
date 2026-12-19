@@ -251,9 +251,9 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
     if (joined) setNotificationRoom(null);
   }
 
-  async function runDiceAction(rpcName, extra = {}) {
-    if (!currentGame?.id) return;
-    await performAction(rpcName, { p_game_id: currentGame.id, ...extra });
+  async function runDiceAction(rpcName, extra = {}, options = {}) {
+    if (!currentGame?.id) return null;
+    return performAction(rpcName, { p_game_id: currentGame.id, ...extra }, options);
   }
 
   const isMyRoomFull = currentGame
@@ -439,6 +439,20 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
                 )}
               </div>
               {currentGame.last_message && <p className="tokyo-last-message">{currentGame.last_message}</p>}
+              <div className="tokyo-actions">
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm("Vuoi abbandonare Tokyo? La partita terminerà subito e il piatto sarà diviso tra i giocatori rimasti; perderai la tua puntata.")) {
+                      runDiceAction("tokyo_resign", {}, { refreshWallet: true });
+                    }
+                  }}
+                >
+                  Abbandona la partita
+                </button>
+              </div>
             </>
           )}
 
