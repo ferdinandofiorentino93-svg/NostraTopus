@@ -48,7 +48,7 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
     } else {
       const hadActiveGame = Boolean(activeGameIdRef.current);
       activeGameIdRef.current = null;
-      setCurrentGame(null);
+      setCurrentGame((current) => current && ["completed", "cancelled"].includes(current.status) ? current : null);
       if (hadActiveGame) await onWalletUpdate?.();
     }
     return nextLobby;
@@ -218,6 +218,8 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
       await refreshLobby();
       if (options.refreshWallet) await onWalletUpdate?.();
       if (data?.last_message && (data.status === "completed" || data.status === "cancelled")) {
+        setCurrentGame(data);
+        activeGameIdRef.current = null;
         setNotice(data.last_message);
       }
       return data;
