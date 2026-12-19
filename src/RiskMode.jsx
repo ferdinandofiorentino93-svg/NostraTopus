@@ -322,7 +322,7 @@ export default function RiskMode({ session, onWalletUpdate }) {
 
   useEffect(() => {
     setSelectedTerritory("");
-    setReinforceAmount(String(Math.max(1, Number(currentGame?.reinforcements_remaining || 1)));
+    setReinforceAmount(String(Math.max(1, Number(currentGame?.reinforcements_remaining || 1))));
     setAttackDice("3");
     setFortifyAmount("1");
   }, [currentGame?.id, currentGame?.phase, currentGame?.current_seat, currentGame?.reinforcements_remaining]);
