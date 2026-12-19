@@ -84,7 +84,7 @@ export default function UnoMode({ session, onWalletUpdate }) {
     } else {
       const hadActiveGame = Boolean(activeGameIdRef.current);
       activeGameIdRef.current = null;
-      setCurrentGame(null);
+      setCurrentGame((current) => current && ["completed", "cancelled"].includes(current.status) ? current : null);
       setPendingWildCard(null);
       if (hadActiveGame) await onWalletUpdate?.();
     }
@@ -126,6 +126,8 @@ export default function UnoMode({ session, onWalletUpdate }) {
       await refreshLobby();
       if (options.refreshWallet) await onWalletUpdate?.();
       if (data?.last_message && ["completed", "cancelled"].includes(data.status)) {
+        setCurrentGame(data);
+        activeGameIdRef.current = null;
         setNotice(data.last_message);
       }
       return data;
