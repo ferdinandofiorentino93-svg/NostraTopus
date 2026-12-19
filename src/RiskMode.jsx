@@ -432,6 +432,20 @@ export default function RiskMode({ session, onWalletUpdate }) {
                 </div>
               )}
               {currentGame.last_message && <p className="risk-last-message">{currentGame.last_message}</p>}
+              <div className="risk-actions">
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm("Vuoi abbandonare la partita a Risiko? Il ritiro la concluderà subito: il piatto sarà diviso tra i giocatori rimasti e perderai la tua puntata.")) {
+                      runGameAction("risk_resign", {}, { refreshWallet: true });
+                    }
+                  }}
+                >
+                  Abbandona la partita
+                </button>
+              </div>
             </>
           ) : (
             <div className="risk-phase-card">
