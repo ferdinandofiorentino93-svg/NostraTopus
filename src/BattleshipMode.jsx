@@ -480,7 +480,7 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
                     disabled={busy}
                     onClick={() => {
                       if (window.confirm("Vuoi abbandonare la Battaglia Navale? L'avversario vincerà subito la partita e riceverà il piatto.")) {
-                        runGameAction("battleship_resign", {}, { refreshWallet: true });
+                        runGameAction("battleship_resign");
                       }
                     }}
                   >Abbandona la partita</button>
