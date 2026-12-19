@@ -248,14 +248,20 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
   }
 
   async function submitAnswer(answerOverride = null) {
-    const answerIndex = answerOverride === null ? selectedAnswer : answerOverride;
-    if (!activeGameId || answerIndex === null || !pending || busy) return;
+    // React passes a click event to handlers used directly as onClick callbacks.
+    // Only the explicit -1 timeout sentinel may override the selected answer.
+    const answerIndex = answerOverride === -1 ? -1 : selectedAnswer;
+    if (!activeGameId || !pending || busy) return;
+    if (!Number.isInteger(answerIndex) || (answerIndex !== -1 && (answerIndex < 0 || answerIndex > 3))) {
+      setNotice("Seleziona una risposta prima di confermare.");
+      return;
+    }
     setBusy(true);
     setNotice("");
     try {
       const response = await callRpc("jumanji_answer", {
         p_game_id: activeGameId,
-        p_selected_index: Number(answerIndex)
+        p_selected_index: answerIndex
       });
       setFeedback(response?.feedback || null);
       if (response?.state) setGameState(response.state);
@@ -554,7 +560,7 @@ export default function JumanJiPage({ session, onWalletUpdate }) {
                   </button>
                 ))}
               </div>
-              <button type="button" className="jumanji-primary-button" onClick={submitAnswer} disabled={busy || selectedAnswer === null || timeLeft <= 0}>
+              <button type="button" className="jumanji-primary-button" onClick={() => submitAnswer()} disabled={busy || selectedAnswer === null || timeLeft <= 0}>
                 {busy ? "La giungla sta decidendo…" : timeLeft <= 0 ? "Tempo scaduto…" : "Conferma risposta"}
               </button>
             </div>
