@@ -448,7 +448,7 @@ export default function TokyoMode({ session, onWalletUpdate, targetGameId = "", 
                   disabled={busy}
                   onClick={() => {
                     if (window.confirm("Vuoi abbandonare Tokyo? La partita terminerà subito e il piatto sarà diviso tra i giocatori rimasti; perderai la tua puntata.")) {
-                      runDiceAction("tokyo_resign", {}, { refreshWallet: true });
+                      runDiceAction("tokyo_resign");
                     }
                   }}
                 >
