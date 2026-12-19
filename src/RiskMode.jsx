@@ -439,7 +439,7 @@ export default function RiskMode({ session, onWalletUpdate }) {
                   disabled={busy}
                   onClick={() => {
                     if (window.confirm("Vuoi abbandonare la partita a Risiko? Il ritiro la concluderà subito: il piatto sarà diviso tra i giocatori rimasti e perderai la tua puntata.")) {
-                      runGameAction("risk_resign", {}, { refreshWallet: true });
+                      runGameAction("risk_resign");
                     }
                   }}
                 >
