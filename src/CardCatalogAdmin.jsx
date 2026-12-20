@@ -521,6 +521,7 @@ export default function CardCatalogAdmin() {
       internal_id: card.internal_id || "",
       public_number: card.public_number == null ? "" : String(card.public_number),
       rarity_key: card.rarity_key,
+      numbering_mode: card.public_number == null && !["indegna", "special", "forbidden"].includes(card.rarity_key) ? "outnumbered" : "numbered",
       storage_path: card.storage_path || "",
       imageUrl: card.imageUrl || ""
     });
@@ -547,7 +548,8 @@ export default function CardCatalogAdmin() {
     const internalId = draft.internal_id.trim();
     const isIndegna = draft.rarity_key === "indegna";
     const isSpecial = draft.rarity_key === "special";
-    const isUnnumbered = isIndegna || isSpecial;
+    const isOutnumbered = draft.numbering_mode === "outnumbered";
+    const isUnnumbered = isIndegna || isSpecial || isOutnumbered;
     const isForbidden = draft.rarity_key === "forbidden";
     // The database reserves one #91 Forbidden row in advance. When the form
     // starts in "new card" mode, complete that row instead of inserting a duplicate.
@@ -572,7 +574,7 @@ export default function CardCatalogAdmin() {
       return;
     }
     if ((isForbidden && publicNumber !== 91) || (!isUnnumbered && !isForbidden && (!Number.isInteger(publicNumber) || publicNumber < 1 || publicNumber > 90))) {
-      setError("Special e Indegna non hanno numerazione; Forbidden è riservata al numero 91 e le altre tipologie usano i numeri da 1 a 90.");
+      setError("Le carte outnumbered non hanno numero pubblico; Forbidden è riservata al numero 91 e le altre carte numerate usano i numeri da 1 a 90.");
       return;
     }
     if (!RARITIES.some((rarity) => rarity.value === draft.rarity_key)) {
@@ -610,7 +612,7 @@ export default function CardCatalogAdmin() {
         optimizedUpload = optimizedImage.optimized;
         const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
         const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
-        const prefix = isUnnumbered ? (isSpecial ? "special" : "senza-numero") : String(publicNumber).padStart(2, "0");
+        const prefix = isUnnumbered ? (isSpecial ? "special" : isIndegna ? "indegna" : "outnumbered") : String(publicNumber).padStart(2, "0");
         const path = `${draft.rarity_key}/${prefix}-${slugify(name)}-${stamp}.${extension}`;
         const { data: uploaded, error: uploadError } = await supabase.storage
           .from(BUCKET)
@@ -1077,19 +1079,47 @@ export default function CardCatalogAdmin() {
 
           <div className="card-catalog-fields-row">
             <label className="card-catalog-field">
-              <span>{draft.rarity_key === "indegna" || draft.rarity_key === "special" ? "Numerazione" : draft.rarity_key === "forbidden" ? "Numero pubblico riservato" : "Numero pubblico (1–90)"}</span>
-              {draft.rarity_key === "indegna" ? <div className="card-catalog-unnumbered-note">INDEGNA · CARTA NON NUMERATA</div> : draft.rarity_key === "special" ? <div className="card-catalog-unnumbered-note">SPECIAL · FUORI NUMERO · MINI SET ED ESPANSIONI TEMATICHE</div> : draft.rarity_key === "forbidden" ? <div className="card-catalog-unnumbered-note">FORBIDDEN · POSIZIONE ESCLUSIVA #91</div> : <input type="number" min="1" max="90" step="1" value={draft.public_number} onChange={(event) => setDraft((current) => ({ ...current, public_number: event.target.value }))} placeholder="Es. 37" required />}
+              <span>Numerazione</span>
+              {draft.rarity_key === "forbidden" ? (
+                <div className="card-catalog-unnumbered-note">FORBIDDEN · POSIZIONE ESCLUSIVA #91</div>
+              ) : ["indegna", "special"].includes(draft.rarity_key) ? (
+                <div className="card-catalog-unnumbered-note">{draft.rarity_key === "indegna" ? "INDEGNA" : "SPECIAL"} · FUORI NUMERO</div>
+              ) : (
+                <>
+                  <select
+                    value={draft.numbering_mode || "numbered"}
+                    onChange={(event) => setDraft((current) => ({
+                      ...current,
+                      numbering_mode: event.target.value,
+                      public_number: event.target.value === "outnumbered" ? "" : current.public_number
+                    }))}
+                  >
+                    <option value="numbered">Numerata · 1–90</option>
+                    <option value="outnumbered">Outnumbered · senza numero</option>
+                  </select>
+                  {draft.numbering_mode === "outnumbered" ? (
+                    <div className="card-catalog-unnumbered-note">OUTNUMBERED · {draft.rarity_key.toUpperCase()} · NESSUN NUMERO PUBBLICO</div>
+                  ) : (
+                    <input type="number" min="1" max="90" step="1" value={draft.public_number} onChange={(event) => setDraft((current) => ({ ...current, public_number: event.target.value }))} placeholder="Es. 37" required />
+                  )}
+                </>
+              )}
             </label>
             <label className="card-catalog-field">
               <span>Rarità</span>
               <select
                 value={draft.rarity_key}
-                onChange={(event) => setDraft((current) => ({ ...current, rarity_key: event.target.value, public_number: ["indegna", "special"].includes(event.target.value) ? "" : event.target.value === "forbidden" ? "91" : current.rarity_key === "forbidden" ? "" : current.public_number }))}
+                onChange={(event) => setDraft((current) => ({
+                  ...current,
+                  rarity_key: event.target.value,
+                  public_number: ["indegna", "special"].includes(event.target.value) || current.numbering_mode === "outnumbered" ? "" : event.target.value === "forbidden" ? "91" : current.rarity_key === "forbidden" ? "" : current.public_number,
+                  numbering_mode: ["indegna", "special", "forbidden"].includes(event.target.value) ? "numbered" : current.numbering_mode || "numbered"
+                }))}
               >
                 {RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value}>{rarity.label}</option>)}
               </select>
               {draft.rarity_key === "special" && (
-                <small>Le Special non hanno numero pubblico, non occupano le 90 posizioni e non sono incluse nelle bustine. Potrai assegnare loro un pull rate in seguito.</small>
+                <small>Le Special non hanno numero pubblico, non occupano le 90 posizioni e non sono incluse nelle bustine.</small>
               )}
               {draft.rarity_key === "forbidden" && (
                 <small>La posizione unica #91 è già riservata: il salvataggio completerà la carta Forbidden esistente, senza crearne una seconda.</small>
