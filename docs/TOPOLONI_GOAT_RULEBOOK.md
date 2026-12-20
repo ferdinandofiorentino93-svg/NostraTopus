@@ -13,7 +13,7 @@
 - Ogni mazzo deve contenere **esattamente 12 Truppe**, **esattamente 5 Spell** e **da 0 a 3 carte Evento**: il totale è quindi compreso tra **17 e 20 carte**.
 - Ogni giocatore deve inoltre scegliere **1 Commander Profetica Outnumbered**, aggiuntiva rispetto alle carte del mazzo.
 - Tutte le carte, Commander incluso, devono essere presenti nel catalogo personale del giocatore. Non è possibile inserire copie superiori a quelle effettivamente possedute.
-- Le Truppe possono appartenere a tutte le rarità ammesse, esclusi Omega e Alternative. Le Omega costituiscono le Spell; le Alternative costituiscono gli Eventi.
+- Le Truppe possono appartenere a tutte le rarità ammesse, esclusi Omega e Forbidden. Le Omega costituiscono le Spell; soltanto le 12 carte elencate nella sezione 5 sono Eventi.
 
 ## 2. Inizio del turno e Aura
 
@@ -45,9 +45,8 @@ Ogni carta giocabile avrà:
 
 ## 5. Classificazione delle carte
 
-- Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**, escluse le Profetiche che riportano la dicitura **ALTERNATIVE**.
-- Le Profetiche con la dicitura **ALTERNATIVE** sono carte **Evento**.
-- Le **12 carte ALTERNATIVE** individuate nel catalogo possono essere giocate esclusivamente dalla sezione **Carte Evento**. Il procedimento concreto di attivazione verrà definito successivamente.
+- Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**, quando il loro campo `game_type` è `troop`.
+- Le uniche 12 carte **Evento** sono: **Becoming Holmes** (#89), **Salva anche me. Chef** (#78), **You are next, GOAT** (#49), **Scarta la prigione, altrimenti...** (#53), **Ci rivedremo, lo promett** (#52), **Pit. Niente Criminal Cup!** (#51), **Guardare ma non toccare** (#64), **Goffy's Dynasty** (#39), **Furiosa è nei guai!** (#48), **My Secret** (#42), **Momento Game** (#50) e **Who is she?** (#58). Nessun'altra carta è classificata come Evento; il procedimento concreto di attivazione verrà definito successivamente.
 - Tutte le carte **Omega**, sia numerate sia Outnumbered, sono **Spell**: non sono Eventi e non sono Truppe.
 - Le carte Forbidden restano escluse.
 - Il Commander resta una carta aggiuntiva scelta esclusivamente tra le Profetiche Outnumbered e deve essere posseduto nel catalogo personale.
@@ -107,7 +106,7 @@ Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni 
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
-- `game_type`: `troop`, `spell` oppure `event`; le carte Alternative devono essere marcate come Evento (ad esempio con `is_alternative = true`);
+- `game_type`: `troop`, `spell` oppure `event`. Il valore `event` è assegnato esclusivamente alle 12 carte elencate nella sezione 5; non esiste una categoria tecnica generica "Alternative".
 - `aura_cost`;
 - `omega`, per le Truppe;
 - `effect_id`, per collegare gli effetti delle Spell.
