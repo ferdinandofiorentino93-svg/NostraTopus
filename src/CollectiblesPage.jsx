@@ -333,9 +333,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         .createSignedUrls(paths, 3600);
 
       if (!signedError) {
-        for (const item of signedData?.signedUrls || []) {
-          if (item?.path && item?.signedUrl) imageUrlByPath.set(item.path, item.signedUrl);
-        }
+        // Current supabase-js returns the signed-file entries as an array.
+        // Accept the wrapped form too, for compatibility with alternate SDK builds.
+        const signedItems = Array.isArray(signedData)
+          ? signedData
+          : Array.isArray(signedData?.signedUrls)
+            ? signedData.signedUrls
+            : [];
+        signedItems.forEach((item, index) => {
+          const path = item?.path || paths[index];
+          if (path && item?.signedUrl) imageUrlByPath.set(path, item.signedUrl);
+        });
       } else {
         console.warn("Firma multipla delle immagini non disponibile; uso il fallback singolo.", signedError.message);
       }
