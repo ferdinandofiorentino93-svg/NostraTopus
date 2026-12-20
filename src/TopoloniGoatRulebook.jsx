@@ -5,7 +5,7 @@ const sections = [
     number: "01",
     title: "Obiettivo e preparazione",
     body: [
-      `Topoloni Goat si gioca in due. Ogni giocatore comincia con ${GAME_RULES.startingShields} scudi e una mano iniziale di ${GAME_RULES.startingHand} carte. Il motore applica anche la pesca all’apertura del primo turno: il giocatore che inizia pesca subito una carta aggiuntiva.`,
+      `Topoloni Goat si gioca in due. Ogni giocatore comincia con ${GAME_RULES.startingShields} scudi e una mano iniziale di ${GAME_RULES.startingHand} carte. Il primo giocatore viene scelto con il lancio della moneta; anche all'apertura del primo turno chi inizia pesca subito una carta aggiuntiva.`,
       "Per vincere bisogna portare gli scudi dell'avversario a zero. Un danno diretto riduce gli scudi di 1; quando un giocatore arriva a zero, la partita termina."
     ]
   },
@@ -15,7 +15,7 @@ const sections = [
     body: [
       `All'inizio del proprio turno il giocatore pesca 1 carta e guadagna ${GAME_RULES.auraPerTurn} punto Aura.`,
       "L'Aura è la risorsa usata per giocare le carte: ogni carta indica il proprio costo e il giocatore deve avere Aura sufficiente. Quando gioca una carta, paga il relativo costo.",
-      "Nel motore attuale l'Aura non spesa resta disponibile e non è previsto un tetto massimo. Questo comportamento è provvisorio finché non viene confermato."
+      `L'Aura non spesa si conserva tra i turni. Il totale non può superare ${GAME_RULES.maxAura} punti: anche i punti ottenuti tramite effetti rispettano questo limite.`
     ]
   },
   {
@@ -32,7 +32,9 @@ const sections = [
     body: [
       `Le Truppe occupano uno dei ${GAME_RULES.maxTroops} slot disponibili sul campo. Servono ad attaccare le Truppe avversarie e a proteggere gli scudi.`,
       "Quando due Truppe si scontrano, si confrontano i loro valori Omega. La Truppa con Omega superiore distrugge quella con Omega inferiore.",
-      "Non esistono danni cumulativi: non si sottraggono punti Omega e non si conserva un danno parziale. La Truppa che sopravvive mantiene il proprio Omega originale."
+      "Non esistono danni cumulativi: non si sottraggono punti Omega e non si conserva un danno parziale. La Truppa che sopravvive mantiene il proprio Omega originale.",
+      "Se le due Truppe hanno lo stesso Omega, vengono distrutte entrambe.",
+      "Gli scudi possono essere attaccati direttamente soltanto quando il difensore non ha Truppe sul campo. Restano possibili eccezioni dovute a effetti specifici di Truppe o Spell."
     ]
   },
   {
@@ -40,6 +42,7 @@ const sections = [
     title: "Classificazione delle carte",
     body: [
       "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche, escluse le Profetiche che riportano la dicitura ALTERNATIVE: queste ultime sono carte Evento.",
+      "Le 12 carte ALTERNATIVE individuate nel catalogo sono carte Evento e potranno essere giocate esclusivamente dalla sezione Carte Evento; il procedimento concreto di attivazione verrà definito insieme.",
       "Tutte le carte Omega sono Spell, sia quelle numerate sia le Omega Outnumbered. Non sono Eventi e non occupano uno slot Truppa.",
       "Le carte Forbidden restano escluse. La scelta del Commander resta separata: è ammessa esclusivamente una Profetica Outnumbered."
     ]
@@ -69,14 +72,9 @@ const sections = [
 ];
 
 const pendingRules = [
-  "Come si decide chi gioca per primo.",
-  "Cosa accade quando due Truppe hanno lo stesso Omega.",
-  "Come e quando una Truppa può attaccare direttamente gli scudi e come funziona esattamente la difesa/blocco.",
   "Quanti attacchi può dichiarare una Truppa e quali sono le finestre temporali per schierare le Truppe.",
-  "Se l'Aura non spesa si conserva sempre e se esiste un limite massimo.",
-  "Cosa succede quando un giocatore deve pescare ma il mazzo è vuoto.",
   "Quali carte tra le altre sono Truppe o Spell e i relativi costi Aura e valori Omega.",
-  "Gli effetti delle singole Spell, delle carte Evento e le regole della Zona Evento, inclusa la loro collocazione."
+  "Gli effetti delle singole Spell e delle carte Evento e il procedimento concreto di attivazione nella sezione Carte Evento."
 ];
 
 export default function TopoloniGoatRulebook() {
