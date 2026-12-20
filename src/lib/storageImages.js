@@ -4,6 +4,7 @@ const BUCKET = "collectible-cards";
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
 const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
+const PRIVATE_IMAGE_VIRTUAL_PATH = "__nostratopus_private_images__/asset/";
 
 export function getThumbnailPath(path) {
   if (typeof path !== "string" || !path.trim()) return "";
@@ -94,16 +95,15 @@ function clearPersistentUserCache(userId) {
 
 async function postImageCacheMessage(message) {
   if (typeof navigator === "undefined" || !navigator.serviceWorker || typeof MessageChannel === "undefined") {
-    return false;
+    return { ok: false };
   }
 
   try {
     const registration = await navigator.serviceWorker.ready;
     const worker = navigator.serviceWorker.controller || registration.active;
-    if (!worker) return false;
+    if (!worker) return { ok: false };
 
-    // Wait until the worker has persisted the account-to-cache partition.
-    // Without an acknowledgement, the first image request can race this message.
+    // Wait for the worker to finish its CacheStorage operation before continuing.
     return await new Promise((resolve) => {
       const channel = new MessageChannel();
       let settled = false;
@@ -112,25 +112,51 @@ async function postImageCacheMessage(message) {
         settled = true;
         window.clearTimeout(timeout);
         channel.port1.close();
-        resolve(value);
+        resolve(value || { ok: false });
       };
-      const timeout = window.setTimeout(() => finish(false), 3000);
-      channel.port1.onmessage = (event) => finish(Boolean(event.data?.ok));
+      const timeout = window.setTimeout(() => finish({ ok: false, timeout: true }), 5000);
+      channel.port1.onmessage = (event) => finish(event.data);
       try {
         worker.postMessage(message, [channel.port2]);
       } catch {
-        finish(false);
+        finish({ ok: false });
       }
     });
   } catch {
     // Local image caching is an enhancement; it must never block the app.
-    return false;
+    return { ok: false };
   }
 }
 
-function setServiceWorkerImageCacheUser(userId) {
-  if (!userId) return Promise.resolve();
+async function setServiceWorkerImageCacheUser(userId) {
+  if (!userId) return { ok: false };
   return postImageCacheMessage({ type: "SET_IMAGE_CACHE_USER", userId });
+}
+
+async function getPersistentImageUrls(paths, userId) {
+  if (!userId || !Array.isArray(paths) || paths.length === 0) return {};
+  const uniquePaths = [...new Set(paths.filter((path) => typeof path === "string" && path.trim()))];
+  if (!uniquePaths.length) return {};
+
+  const response = await postImageCacheMessage({
+    type: "GET_CACHED_IMAGE_PATHS",
+    userId,
+    paths: uniquePaths
+  });
+  if (!response?.ok || !Array.isArray(response.cachedPaths) || response.cachedPaths.length === 0) {
+    return {};
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const baseUrl = registration?.scope || new URL("./", window.location.href).href;
+    return Object.fromEntries(response.cachedPaths.map((path) => [
+      path,
+      new URL(PRIVATE_IMAGE_VIRTUAL_PATH + encodeURIComponent(path), baseUrl).href
+    ]));
+  } catch {
+    return {};
+  }
 }
 
 function clearServiceWorkerImageCacheUser(userId) {
@@ -277,7 +303,17 @@ export async function getSignedImageUrls(paths) {
   if (uniquePaths.length === 0) return {};
 
   const userId = await getCurrentUserId();
+  if (!userId) return {};
+
   await setServiceWorkerImageCacheUser(userId);
+
+  // After a full app relaunch the in-memory React state is gone. Check the
+  // durable image cache first so an offline launch can render local image URLs
+  // without asking Supabase to mint expired signed URLs.
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return getPersistentImageUrls(uniquePaths, userId);
+  }
+
   const result = {};
   const pathsToSign = [];
 
@@ -323,6 +359,15 @@ export async function getSignedImageUrls(paths) {
     const cachedUrl = getCachedUrl(path, userId);
     if (cachedUrl) result[path] = cachedUrl;
   }));
+
+  // If signing failed (including when Android is offline), use only image
+  // bytes that the service worker confirms are already persisted on this
+  // device. The virtual same-origin URL is resolved from CacheStorage.
+  const missingPaths = uniquePaths.filter((path) => !result[path]);
+  if (missingPaths.length) {
+    const localUrls = await getPersistentImageUrls(missingPaths, userId);
+    Object.assign(result, localUrls);
+  }
 
   return result;
 }
