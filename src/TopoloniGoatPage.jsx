@@ -4,7 +4,18 @@ import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 
 const MAX_CARDS = 20;
-const label = c => Number(c.public_number)>=1&&Number(c.public_number)<=90 ? `#${String(c.public_number).padStart(2,"0")}` : c.rarity_key==="omega" ? "OMEGA OUTNUMBERED" : "PROFETICA OUTNUMBERED";
+const cardType = c => {
+ const rarity=String(c?.rarity_key??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+ if(rarity.includes("omega"))return "spell";
+ if(rarity.includes("profetic")||rarity.includes("dignit")||rarity.includes("indegn"))return "troop";
+ return "";
+};
+const label = c => {
+ const type=cardType(c);
+ const number=Number(c.public_number);
+ const suffix=number>=1&&number<=90 ? ` #${String(number).padStart(2,"0")}` : " OUTNUMBERED";
+ return type==="spell" ? `SPELL · EVENTO${suffix}` : type==="troop" ? `TRUPPA${suffix}` : "CATEGORIA DA VERIFICARE";
+};
 
 export default function TopoloniGoatPage(){
  const[cards,setCards]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
@@ -36,7 +47,7 @@ export default function TopoloniGoatPage(){
   {loading?<div className="topoloni-goat-loading">Caricamento carte e mazzi…</div>:view==="decks"?<div className="topoloni-goat-builder-layout">
    <section className="topoloni-goat-panel"><div className="topoloni-goat-panel-heading"><div><p className="topoloni-goat-eyebrow">DECK BUILDER</p><h2>{editId?"Modifica mazzo":"Crea un mazzo"}</h2></div><span className="topoloni-goat-counter">{count}/20</span></div>
     <label className="topoloni-goat-field">Nome del mazzo<input value={name} maxLength={40} onChange={e=>setName(e.target.value)}/></label><label className="topoloni-goat-field topoloni-goat-commander-picker">Commander · carta aggiuntiva<select value={commanderId} onChange={e=>selectCommander(e.target.value)}><option value="">Seleziona una Profetica Outnumbered…</option>{commanderCards.map(card=><option key={card.id} value={card.id}>{card.name} · possedute: {card.quantity}</option>)}</select><small>Una sola carta, fuori dal limite delle 20. Solo Profetiche Outnumbered.</small></label>{commanderCard&&<div className="topoloni-goat-commander-selected"><div className="topoloni-goat-card-thumb">{commanderCard.storage_path&&images[commanderCard.storage_path]?<img src={images[commanderCard.storage_path]} alt=""/>:"🃏"}</div><div><strong>{commanderCard.name}</strong><small>Abilità passiva · Abilità all'ingresso sul campo</small></div></div>}<div className="topoloni-goat-deck-meter"><span style={{width:`${count/20*100}%`}}/></div>
-    <p className="topoloni-goat-help">Nel mazzo: carte numerate da 1 a 90, Profetiche e Omega Outnumbered. Il Commander è una carta aggiuntiva separata, scelta solo tra le Profetiche Outnumbered. Forbidden è esclusa.</p>
+    <p className="topoloni-goat-help">Nel mazzo: Truppe Non Dignitose, Dignitose CMP e Profetiche; tutte le Omega, numerate e Outnumbered, sono Spell/Eventi. Alcune Profetiche potranno essere riclassificate come Eventi quando saranno indicati i numeri. Il Commander è una carta aggiuntiva separata, scelta solo tra le Profetiche Outnumbered. Forbidden è esclusa.</p>
     <div className="topoloni-goat-owned-list">{cards.map(c=>{const q=Number(draft[c.id])||0,src=c.storage_path?images[c.storage_path]:"";return <article className="topoloni-goat-owned-card" key={c.id}><div className="topoloni-goat-card-thumb">{src?<img src={src} alt=""/>:"🃏"}</div><div className="topoloni-goat-card-copy"><strong>{c.name}</strong><small>{label(c)} · possedute: {c.quantity}</small></div><div className="topoloni-goat-quantity"><button disabled={!q} onClick={()=>setQty(c,q-1)}>−</button><strong>{q}</strong><button disabled={q>=Math.max(0,Number(c.quantity)-(commanderId===c.id?1:0))||count>=20} onClick={()=>setQty(c,q+1)}>+</button></div></article>;})}{!cards.length&&<p className="topoloni-goat-empty">Non possiedi ancora carte ammesse.</p>}</div>
     <div className="topoloni-goat-builder-actions"><button className="topoloni-goat-primary" disabled={saving||count<1||count>20||!name.trim()||!commanderId} onClick={save}>{saving?"Salvataggio…":"Salva mazzo"}</button><button className="topoloni-goat-secondary" onClick={()=>{setDraft({});setCommanderId("");setName("Nuovo mazzo");setEditId(null);}}>Nuovo mazzo</button></div>
    </section>
