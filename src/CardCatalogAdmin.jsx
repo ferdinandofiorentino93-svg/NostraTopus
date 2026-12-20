@@ -281,14 +281,17 @@ export default function CardCatalogAdmin() {
     setPackSuccess("");
     let uploadedPath = "";
     try {
-      const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
+      const optimizedImage = await createWebpVariant(selectedPackFile, 0.9);
+      const uploadBlob = optimizedImage.optimized ? optimizedImage.blob : selectedPackFile;
+      const uploadContentType = optimizedImage.optimized ? "image/webp" : contentType;
+      const extension = uploadContentType === "image/jpeg" ? "jpg" : uploadContentType.split("/")[1];
       const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
       const path = `pack/cover-${stamp}.${extension}`;
       const { data: uploaded, error: uploadError } = await supabase.storage
         .from(BUCKET)
-        .upload(path, selectedPackFile, {
+        .upload(path, uploadBlob, {
           cacheControl: "31536000",
-          contentType,
+          contentType: uploadContentType,
           upsert: false
         });
       if (uploadError) throw uploadError;
@@ -309,7 +312,9 @@ export default function CardCatalogAdmin() {
       setSelectedPackFile(null);
       setPackPreviewUrl("");
       if (packFileInputRef.current) packFileInputRef.current.value = "";
-      setPackSuccess("Immagine della bustina aggiornata. La nuova copertina verrà usata nello sbusto.");
+      setPackSuccess(optimizedImage.optimized
+        ? "Copertina aggiornata e convertita automaticamente in WebP. La nuova versione verrà usata nello sbusto."
+        : "Immagine della bustina aggiornata. La nuova copertina verrà usata nello sbusto.");
       if (previousPath && previousPath !== uploadedPath) {
         const { error: removeError } = await supabase.storage.from(BUCKET).remove([previousPath]);
         if (removeError) setPackSuccess("Nuova immagine attiva. La vecchia copia è rimasta nell'archivio.");
@@ -319,6 +324,70 @@ export default function CardCatalogAdmin() {
         await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
       }
       setPackError(saveError.message || "Non è stato possibile aggiornare l'immagine della bustina.");
+    } finally {
+      setPackSaving(false);
+    }
+  }
+
+  async function optimizeCurrentPackImage() {
+    if (!supabase || packSaving || packLoading || !packImagePath) return;
+
+    if (!/\\.(png|jpe?g)$/i.test(packImagePath)) {
+      setPackSuccess("La copertina attiva è già in un formato ottimizzato.");
+      setPackError("");
+      return;
+    }
+
+    setPackSaving(true);
+    setPackError("");
+    setPackSuccess("");
+    let uploadedPath = "";
+
+    try {
+      const { data: originalBlob, error: downloadError } = await supabase.storage
+        .from(BUCKET)
+        .download(packImagePath);
+      if (downloadError || !originalBlob) {
+        throw downloadError || new Error("Copertina originale non disponibile.");
+      }
+
+      const optimizedImage = await createWebpVariant(originalBlob, 0.9);
+      if (!optimizedImage.optimized) {
+        setPackSuccess("La copertina non può essere ridotta ulteriormente senza aumentare il peso. Nessuna modifica applicata.");
+        return;
+      }
+
+      const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
+      const newPath = `pack/cover-optimized-${stamp}.webp`;
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKET)
+        .upload(newPath, optimizedImage.blob, {
+          cacheControl: "31536000",
+          contentType: "image/webp",
+          upsert: false
+        });
+      if (uploadError) throw uploadError;
+      uploadedPath = newPath;
+
+      const { error: saveError } = await supabase
+        .from("collectible_pack_settings")
+        .upsert({
+          id: 1,
+          storage_path: newPath,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "id" });
+      if (saveError) throw saveError;
+
+      setPackImagePath(newPath);
+      setPackImageUrl(await signedImageUrl(newPath));
+      const savedKb = ((originalBlob.size - optimizedImage.blob.size) / 1024).toFixed(0);
+      setPackSuccess(`Copertina convertita in WebP: ${(optimizedImage.blob.size / 1024).toFixed(0)} KB. Risparmio stimato ${savedKb} KB a ogni download. Il PNG originale è rimasto conservato come backup.`);
+      uploadedPath = "";
+    } catch (optimizationError) {
+      if (uploadedPath) {
+        await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+      }
+      setPackError(optimizationError?.message || "Non è stato possibile ottimizzare la copertina.");
     } finally {
       setPackSaving(false);
     }
@@ -898,6 +967,11 @@ export default function CardCatalogAdmin() {
             <button type="submit" className="primary" disabled={packSaving || packLoading || !selectedPackFile}>
               {packSaving ? "Caricamento in corso…" : "Carica e sostituisci la bustina"}
             </button>
+            {packImagePath && /\\.(png|jpe?g)$/i.test(packImagePath) && (
+              <button type="button" className="ghost small-btn" disabled={packSaving || packLoading} onClick={optimizeCurrentPackImage}>
+                {packSaving ? "Ottimizzazione in corso…" : "Ottimizza copertina attiva in WebP"}
+              </button>
+            )}
           </form>
         </div>
         <div className="card-pack-admin-preview">
