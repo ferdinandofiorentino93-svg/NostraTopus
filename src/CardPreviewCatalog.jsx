@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrls } from "./lib/storageImages";
+import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./card-preview-catalog.css";
 
 const LABEL = {
@@ -80,7 +80,8 @@ export default function CardPreviewCatalog({ profile }) {
       }
       // Keep this exclusion explicit even though the database policy also hides Forbidden.
       const availableCards = sortCards(allRows.filter(card => card.rarity_key !== "forbidden"));
-      const paths = [...new Set(availableCards.map(card => card.storage_path).filter(Boolean))];
+      const sourcePaths = [...new Set(availableCards.map(card => card.storage_path).filter(Boolean))];
+      const paths = [...new Set(sourcePaths.flatMap(path => [path, getThumbnailPath(path)]))];
       const imageUrls = await getSignedImageUrls(paths);
 
       setCards(availableCards);
@@ -213,7 +214,7 @@ export default function CardPreviewCatalog({ profile }) {
             >
               <span className="card-preview-art">
                 {card.storage_path && imageUrls[card.storage_path]
-                  ? <img src={imageUrls[card.storage_path]} alt={card.name} loading="lazy" />
+                  ? <img src={imageUrls[getThumbnailPath(card.storage_path)] || imageUrls[card.storage_path]} alt={card.name} loading="lazy" decoding="async" />
                   : <span className="card-preview-no-art">IMMAGINE<br />NON DISPONIBILE</span>}
               </span>
               <span className="card-preview-info">
