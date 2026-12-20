@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 const CollectiblesPage = lazy(() => import("./CollectiblesPage.jsx"));
 const CardCatalogAdmin = lazy(() => import("./CardCatalogAdmin.jsx"));
 const PersonalCardCatalog = lazy(() => import("./PersonalCardCatalog.jsx"));
@@ -299,7 +300,7 @@ function App() {
     if (!userId || !supabase || tab !== "home") return undefined;
 
     let cancelled = false;
-    const refreshSpecialFindData = async () => {
+    const loadSpecialFindData = async () => {
       const [leaderboardRes, latestRes] = await Promise.all([
         supabase
           .from("special_find_leaderboard")
@@ -321,43 +322,26 @@ function App() {
         );
         return;
       }
+
       const latestFind = latestRes.data || null;
       let latestImageUrl = "";
       if (latestFind?.storage_path) {
-        const { data: signedImage, error: signedImageError } = await supabase
-          .storage.from("collectible-cards")
-          .createSignedUrl(latestFind.storage_path, 3600);
-        if (signedImageError) {
-          console.warn("Immagine dell'ultima Special non disponibile:", signedImageError.message);
-        } else {
-          latestImageUrl = signedImage?.signedUrl || "";
+        try {
+          const imageUrls = await getSignedImageUrls([latestFind.storage_path, getThumbnailPath(latestFind.storage_path)]);
+          latestImageUrl = imageUrls[getThumbnailPath(latestFind.storage_path)] || imageUrls[latestFind.storage_path] || "";
+        } catch (error) {
+          console.warn("Immagine dell'ultima Special non disponibile:", error);
         }
       }
+
       if (cancelled) return;
       setSpecialFindLeaderboard(leaderboardRes.data || []);
       setLatestSpecialFind(latestFind ? { ...latestFind, imageUrl: latestImageUrl } : null);
     };
 
-    refreshSpecialFindData();
-    const intervalId = window.setInterval(refreshSpecialFindData, 15000);
-    const channel = supabase
-      .channel("special-find-home-" + userId)
-      .on("postgres_changes", {
-        event: "*",
-        schema: "public",
-        table: "latest_special_find"
-      }, refreshSpecialFindData)
-      .on("postgres_changes", {
-        event: "*",
-        schema: "public",
-        table: "special_find_leaderboard"
-      }, refreshSpecialFindData)
-      .subscribe();
-
+    loadSpecialFindData();
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
-      supabase.removeChannel(channel);
     };
   }, [session?.user?.id, tab]);
 
@@ -2009,7 +1993,6 @@ function App() {
                 <article className="special-find-latest-card">
                   <div className="special-find-card-heading">
                     <span>ULTIMA SPECIAL SBUSTATA</span>
-                    <span className="special-find-live-indicator"><i /> AGGIORNAMENTO LIVE</span>
                   </div>
                   {latestSpecialFind ? (
                     <div className="special-find-latest-content">

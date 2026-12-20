@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
@@ -26,12 +27,7 @@ const EMPTY_DRAFT = {
 
 async function signedImageUrl(path) {
   if (!path || !supabase) return "";
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
-  if (error) {
-    console.warn("Immagine privata non disponibile:", error.message);
-    return "";
-  }
-  return data?.signedUrl || "";
+  return getSignedImageUrl(path);
 }
 
 function slugify(value) {
@@ -85,6 +81,51 @@ async function createWebpVariant(sourceBlob, quality = 0.9) {
     }
 
     return { blob: webpBlob, optimized: true, width, height };
+  } finally {
+    imageBitmap.close?.();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+async function createWebpThumbnail(sourceBlob, maxDimension = 512, quality = 0.78) {
+  if (typeof createImageBitmap !== "function") {
+    throw new Error("Questo browser non supporta la creazione delle miniature.");
+  }
+
+  const imageBitmap = await createImageBitmap(sourceBlob);
+  const sourceWidth = imageBitmap.width;
+  const sourceHeight = imageBitmap.height;
+  const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  try {
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context) throw new Error("Il browser non ha potuto preparare la miniatura.");
+
+    context.drawImage(imageBitmap, 0, 0, width, height);
+    const thumbnailBlob = await new Promise((resolve) => {
+      canvas.toBlob(resolve, "image/webp", quality);
+    });
+    if (!thumbnailBlob || thumbnailBlob.type !== "image/webp") {
+      throw new Error("Il browser non ha generato un file WebP valido.");
+    }
+    if (thumbnailBlob.size >= sourceBlob.size) {
+      return { blob: null, width, height, skipped: true };
+    }
+
+    const checkBitmap = await createImageBitmap(thumbnailBlob);
+    const dimensionsMatch = checkBitmap.width === width && checkBitmap.height === height;
+    checkBitmap.close?.();
+    if (!dimensionsMatch) {
+      throw new Error("La miniatura generata ha dimensioni non valide.");
+    }
+
+    return { blob: thumbnailBlob, width, height, skipped: false };
   } finally {
     imageBitmap.close?.();
     canvas.width = 0;
@@ -153,6 +194,11 @@ export default function CardCatalogAdmin() {
   const [imageOptimizationMessage, setImageOptimizationMessage] = useState("");
   const [imageOptimizationError, setImageOptimizationError] = useState("");
   const imageOptimizationStopRef = useRef(false);
+  const [thumbnailGenerationBusy, setThumbnailGenerationBusy] = useState(false);
+  const [thumbnailGenerationProgress, setThumbnailGenerationProgress] = useState("");
+  const [thumbnailGenerationMessage, setThumbnailGenerationMessage] = useState("");
+  const [thumbnailGenerationError, setThumbnailGenerationError] = useState("");
+  const thumbnailGenerationStopRef = useRef(false);
 
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
   const packFileInputRef = useRef(null);
@@ -235,14 +281,17 @@ export default function CardCatalogAdmin() {
     setPackSuccess("");
     let uploadedPath = "";
     try {
-      const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
+      const optimizedImage = await createWebpVariant(selectedPackFile, 0.9);
+      const uploadBlob = optimizedImage.optimized ? optimizedImage.blob : selectedPackFile;
+      const uploadContentType = optimizedImage.optimized ? "image/webp" : contentType;
+      const extension = uploadContentType === "image/jpeg" ? "jpg" : uploadContentType.split("/")[1];
       const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
       const path = `pack/cover-${stamp}.${extension}`;
       const { data: uploaded, error: uploadError } = await supabase.storage
         .from(BUCKET)
-        .upload(path, selectedPackFile, {
+        .upload(path, uploadBlob, {
           cacheControl: "31536000",
-          contentType,
+          contentType: uploadContentType,
           upsert: false
         });
       if (uploadError) throw uploadError;
@@ -263,7 +312,9 @@ export default function CardCatalogAdmin() {
       setSelectedPackFile(null);
       setPackPreviewUrl("");
       if (packFileInputRef.current) packFileInputRef.current.value = "";
-      setPackSuccess("Immagine della bustina aggiornata. La nuova copertina verrà usata nello sbusto.");
+      setPackSuccess(optimizedImage.optimized
+        ? "Copertina aggiornata e convertita automaticamente in WebP. La nuova versione verrà usata nello sbusto."
+        : "Immagine della bustina aggiornata. La nuova copertina verrà usata nello sbusto.");
       if (previousPath && previousPath !== uploadedPath) {
         const { error: removeError } = await supabase.storage.from(BUCKET).remove([previousPath]);
         if (removeError) setPackSuccess("Nuova immagine attiva. La vecchia copia è rimasta nell'archivio.");
@@ -273,6 +324,70 @@ export default function CardCatalogAdmin() {
         await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
       }
       setPackError(saveError.message || "Non è stato possibile aggiornare l'immagine della bustina.");
+    } finally {
+      setPackSaving(false);
+    }
+  }
+
+  async function optimizeCurrentPackImage() {
+    if (!supabase || packSaving || packLoading || !packImagePath) return;
+
+    if (!/\.(png|jpe?g)$/i.test(packImagePath)) {
+      setPackSuccess("La copertina attiva è già in un formato ottimizzato.");
+      setPackError("");
+      return;
+    }
+
+    setPackSaving(true);
+    setPackError("");
+    setPackSuccess("");
+    let uploadedPath = "";
+
+    try {
+      const { data: originalBlob, error: downloadError } = await supabase.storage
+        .from(BUCKET)
+        .download(packImagePath);
+      if (downloadError || !originalBlob) {
+        throw downloadError || new Error("Copertina originale non disponibile.");
+      }
+
+      const optimizedImage = await createWebpVariant(originalBlob, 0.9);
+      if (!optimizedImage.optimized) {
+        setPackSuccess("La copertina non può essere ridotta ulteriormente senza aumentare il peso. Nessuna modifica applicata.");
+        return;
+      }
+
+      const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
+      const newPath = `pack/cover-optimized-${stamp}.webp`;
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKET)
+        .upload(newPath, optimizedImage.blob, {
+          cacheControl: "31536000",
+          contentType: "image/webp",
+          upsert: false
+        });
+      if (uploadError) throw uploadError;
+      uploadedPath = newPath;
+
+      const { error: saveError } = await supabase
+        .from("collectible_pack_settings")
+        .upsert({
+          id: 1,
+          storage_path: newPath,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "id" });
+      if (saveError) throw saveError;
+
+      setPackImagePath(newPath);
+      setPackImageUrl(await signedImageUrl(newPath));
+      const savedKb = ((originalBlob.size - optimizedImage.blob.size) / 1024).toFixed(0);
+      setPackSuccess(`Copertina convertita in WebP: ${(optimizedImage.blob.size / 1024).toFixed(0)} KB. Risparmio stimato ${savedKb} KB a ogni download. Il PNG originale è rimasto conservato come backup.`);
+      uploadedPath = "";
+    } catch (optimizationError) {
+      if (uploadedPath) {
+        await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+      }
+      setPackError(optimizationError?.message || "Non è stato possibile ottimizzare la copertina.");
     } finally {
       setPackSaving(false);
     }
@@ -301,11 +416,16 @@ export default function CardCatalogAdmin() {
       const identifierByCardId = new Map(
         (identifiersResult.data || []).map((item) => [item.card_id, item.internal_id])
       );
-      const cardsWithUrls = await Promise.all((cardsResult.data || []).map(async (card) => ({
+      const loadedCards = cardsResult.data || [];
+      const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
+      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [path, getThumbnailPath(path)]))];
+      const imageUrls = await getSignedImageUrls(imagePaths);
+      const cardsWithUrls = loadedCards.map((card) => ({
         ...card,
         internal_id: identifierByCardId.get(card.id) || "",
-        imageUrl: await signedImageUrl(card.storage_path)
-      })));
+        imageUrl: imageUrls[card.storage_path] || "",
+        thumbnailUrl: imageUrls[getThumbnailPath(card.storage_path)] || ""
+      }));
       setCards(cardsWithUrls);
     }
     setLoading(false);
@@ -478,7 +598,7 @@ export default function CardCatalogAdmin() {
   }
 
   async function optimizeCardImages() {
-    if (!supabase || imageOptimizationBusy || loading) return;
+    if (!supabase || imageOptimizationBusy || thumbnailGenerationBusy || loading) return;
 
     const pendingCards = cards.filter((card) =>
       card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path)
@@ -594,6 +714,133 @@ export default function CardCatalogAdmin() {
     }
   }
 
+  async function generateCardThumbnails() {
+    if (!supabase || thumbnailGenerationBusy || imageOptimizationBusy || loading) return;
+
+    const cardsWithImages = cards.filter((card) => card.storage_path);
+    if (!cardsWithImages.length) {
+      setThumbnailGenerationMessage("Non ci sono immagini da cui generare miniature.");
+      setThumbnailGenerationError("");
+      return;
+    }
+
+    // List existing derived assets first so interrupted runs can resume without
+    // downloading and rebuilding thumbnails that are already present.
+    const folderByThumbnailPath = cardsWithImages.map((card) => {
+      const thumbnailPath = getThumbnailPath(card.storage_path);
+      return [thumbnailPath.slice(0, thumbnailPath.lastIndexOf("/")), thumbnailPath];
+    });
+    const folders = [...new Set(folderByThumbnailPath.map(([folder]) => folder))];
+    let folderListings;
+    try {
+      folderListings = await Promise.all(folders.map(async (folder) => {
+        const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
+        if (error) throw error;
+        return [folder, data || []];
+      }));
+    } catch (listingError) {
+      setThumbnailGenerationError(listingError?.message || "Non è stato possibile verificare le miniature già presenti.");
+      return;
+    }
+    const existingThumbnailPaths = new Set();
+    folderListings.forEach(([folder, items]) => {
+      items.forEach((item) => existingThumbnailPaths.add(`${folder}/${item.name}`));
+    });
+
+    const pendingCards = cardsWithImages.filter((card) =>
+      !existingThumbnailPaths.has(getThumbnailPath(card.storage_path))
+    );
+    if (!pendingCards.length) {
+      setThumbnailGenerationMessage("Tutte le miniature sono già presenti: non è stato scaricato nulla.");
+      setThumbnailGenerationError("");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Vuoi generare le ${pendingCards.length} miniature mancanti?\n\nIl dispositivo scaricherà gli originali necessari (fino a circa 76 MB se va creato tutto il catalogo), creerà versioni WebP ridotte a un massimo di 512 pixel sul lato lungo e le caricherà nella cartella thumbs/.\n\nLe miniature già presenti non vengono riscaricate. Le immagini originali, i percorsi nel database e la collezione non verranno modificati. Consiglio di usare il Wi-Fi.`
+    );
+    if (!confirmed) return;
+
+    thumbnailGenerationStopRef.current = false;
+    setThumbnailGenerationBusy(true);
+    setThumbnailGenerationError("");
+    setThumbnailGenerationMessage("");
+    let generatedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    let savedBytes = 0;
+    const failures = [];
+
+    try {
+      for (let index = 0; index < pendingCards.length; index += 1) {
+        if (thumbnailGenerationStopRef.current) break;
+
+        const card = pendingCards[index];
+        const sourcePath = card.storage_path;
+        const thumbnailPath = getThumbnailPath(sourcePath);
+        let uploadedPath = "";
+
+        setThumbnailGenerationProgress(
+          `Miniatura ${index + 1} di ${pendingCards.length}: ${card.name}`
+        );
+
+        try {
+          const { data: originalBlob, error: downloadError } = await supabase.storage
+            .from(BUCKET)
+            .download(sourcePath);
+          if (downloadError || !originalBlob) {
+            throw downloadError || new Error("Immagine originale non disponibile.");
+          }
+
+          const thumbnail = await createWebpThumbnail(originalBlob);
+          if (thumbnail.skipped || !thumbnail.blob) {
+            skippedCount += 1;
+            continue;
+          }
+
+          // Create only the derived thumbnail. Existing variants were filtered
+          // from pendingCards above, and no Storage object is deleted here.
+          const { error: uploadError } = await supabase.storage
+            .from(BUCKET)
+            .upload(thumbnailPath, thumbnail.blob, {
+              cacheControl: "31536000",
+              contentType: "image/webp",
+              upsert: false
+            });
+          if (uploadError) throw uploadError;
+          uploadedPath = thumbnailPath;
+
+          generatedCount += 1;
+          savedBytes += originalBlob.size - thumbnail.blob.size;
+          uploadedPath = "";
+        } catch (thumbnailError) {
+          if (uploadedPath) {
+            await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+          }
+          failedCount += 1;
+          failures.push(`${card.name}: ${thumbnailError?.message || "errore non specificato"}`);
+        }
+
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+
+      const savedMb = (savedBytes / 1024 / 1024).toFixed(1);
+      const wasStopped = thumbnailGenerationStopRef.current;
+      setThumbnailGenerationMessage(
+        `Operazione ${wasStopped ? "interrotta" : "completata"}: ${generatedCount} miniature create, ${skippedCount} già leggere, ${failedCount} errori. Risparmio stimato per ogni miniatura scaricata: ${savedMb} MB rispetto all'originale.`
+      );
+      if (failures.length) {
+        setThumbnailGenerationError(`Alcune miniature non sono state create: ${failures.slice(0, 3).join(" · ")}`);
+      }
+    } catch (thumbnailError) {
+      setThumbnailGenerationError(thumbnailError?.message || "Generazione miniature non riuscita.");
+    } finally {
+      setThumbnailGenerationProgress("");
+      setThumbnailGenerationBusy(false);
+      thumbnailGenerationStopRef.current = false;
+    }
+  }
+
   async function deleteCard(card) {
     if (!supabase || saving || deletingCardId) return;
     if (card.rarity_key === "forbidden") { setError("La posizione Forbidden #91 è riservata e non può essere eliminata."); return; }
@@ -666,12 +913,27 @@ export default function CardCatalogAdmin() {
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
             {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
-            <button type="button" className="primary" disabled={imageOptimizationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
+            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
               {imageOptimizationBusy ? "Ottimizzazione in corso…" : "Ottimizza immagini del catalogo"}
             </button>
             {imageOptimizationBusy && (
               <button type="button" className="ghost small-btn" onClick={() => { imageOptimizationStopRef.current = true; }}>
                 Interrompi dopo l'immagine corrente
+              </button>
+            )}
+            <hr />
+            <p className="card-pack-selected-file">
+              Crea miniature WebP per le griglie del catalogo. Le immagini a schermo intero continueranno a usare gli originali.
+            </p>
+            {thumbnailGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{thumbnailGenerationProgress}</div>}
+            {thumbnailGenerationMessage && <div className="card-catalog-message success" role="status">{thumbnailGenerationMessage}</div>}
+            {thumbnailGenerationError && <div className="card-catalog-message error" role="alert">{thumbnailGenerationError}</div>}
+            <button type="button" className="primary" disabled={thumbnailGenerationBusy || imageOptimizationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardThumbnails}>
+              {thumbnailGenerationBusy ? "Generazione miniature…" : "Genera miniature WebP leggere"}
+            </button>
+            {thumbnailGenerationBusy && (
+              <button type="button" className="ghost small-btn" onClick={() => { thumbnailGenerationStopRef.current = true; }}>
+                Interrompi dopo la miniatura corrente
               </button>
             )}
           </div>
@@ -707,6 +969,11 @@ export default function CardCatalogAdmin() {
             <button type="submit" className="primary" disabled={packSaving || packLoading || !selectedPackFile}>
               {packSaving ? "Caricamento in corso…" : "Carica e sostituisci la bustina"}
             </button>
+            {packImagePath && /\.(png|jpe?g)$/i.test(packImagePath) && (
+              <button type="button" className="ghost small-btn" disabled={packSaving || packLoading} onClick={optimizeCurrentPackImage}>
+                {packSaving ? "Ottimizzazione in corso…" : "Ottimizza copertina attiva in WebP"}
+              </button>
+            )}
           </form>
         </div>
         <div className="card-pack-admin-preview">
@@ -861,7 +1128,7 @@ export default function CardCatalogAdmin() {
                 <article className={draft.id === card.id ? "card-catalog-item selected" : "card-catalog-item"} key={card.id}>
                   <div className="card-catalog-thumb-wrap">
                     {card.storage_path ? (
-                      <img src={card.imageUrl || ""} alt="" className="card-catalog-thumb" />
+                      <img src={card.thumbnailUrl || card.imageUrl || ""} alt="" className="card-catalog-thumb" loading="lazy" decoding="async" />
                     ) : (
                       <span className="card-catalog-thumb-placeholder">?</span>
                     )}

@@ -1,0 +1,321 @@
+import { supabase } from "./supabase";
+
+const BUCKET = "collectible-cards";
+const SIGNED_URL_TTL_SECONDS = 60 * 60;
+const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
+const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
+
+export function getThumbnailPath(path) {
+  if (typeof path !== "string" || !path.trim()) return "";
+  return "thumbs/" + path.replace(/^\/+/, "");
+}
+
+const signedUrlCache = new Map();
+const pendingUrlRequests = new Map();
+const pathGenerations = new Map();
+let cacheGeneration = 0;
+let activeUserId;
+let currentUserIdPromise = null;
+
+function scopedCacheKey(path, userId) {
+  return `${userId || "anonymous"}:${path}`;
+}
+
+function persistentCacheKey(userId, path) {
+  return `${PERSISTENT_CACHE_PREFIX}${userId}:${encodeURIComponent(path)}`;
+}
+
+function readPersistentUrl(path, userId) {
+  if (!userId || typeof window === "undefined") return null;
+
+  try {
+    const key = persistentCacheKey(userId, path);
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+
+    const cached = JSON.parse(raw);
+    if (
+      !cached?.url
+      || !Number.isFinite(cached.expiresAt)
+      || cached.expiresAt - Date.now() <= REFRESH_BEFORE_EXPIRY_MS
+    ) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+
+    return cached;
+  } catch {
+    // Storage can be unavailable in private browsing or under strict policies.
+    return null;
+  }
+}
+
+function persistUrl(path, cached, userId) {
+  if (!userId || typeof window === "undefined") return;
+
+  try {
+    window.localStorage.setItem(
+      persistentCacheKey(userId, path),
+      JSON.stringify(cached)
+    );
+  } catch {
+    // The in-memory cache remains available when persistent storage is full or blocked.
+  }
+}
+
+function removePersistentUrl(path, userId) {
+  if (!userId || typeof window === "undefined") return;
+
+  try {
+    window.localStorage.removeItem(persistentCacheKey(userId, path));
+  } catch {
+    // Ignore storage access failures and continue with the in-memory cache.
+  }
+}
+
+function clearPersistentUserCache(userId) {
+  if (!userId || typeof window === "undefined") return;
+
+  const prefix = `${PERSISTENT_CACHE_PREFIX}${userId}:`;
+  try {
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const key = window.localStorage.key(index);
+      if (key?.startsWith(prefix)) window.localStorage.removeItem(key);
+    }
+  } catch {
+    // A logout must never be blocked by local storage being unavailable.
+  }
+}
+
+async function getCurrentUserId() {
+  if (activeUserId !== undefined) return activeUserId;
+  if (!supabase) {
+    activeUserId = null;
+    return null;
+  }
+
+  if (!currentUserIdPromise) {
+    currentUserIdPromise = (async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (activeUserId === undefined) {
+          activeUserId = data?.session?.user?.id || null;
+        }
+      } catch {
+        if (activeUserId === undefined) activeUserId = null;
+      }
+
+      return activeUserId;
+    })();
+  }
+
+  try {
+    return await currentUserIdPromise;
+  } finally {
+    currentUserIdPromise = null;
+  }
+}
+
+function getCachedUrl(path, userId) {
+  const cacheKey = scopedCacheKey(path, userId);
+  const cached = signedUrlCache.get(cacheKey);
+  if (cached) {
+    if (cached.expiresAt - Date.now() > REFRESH_BEFORE_EXPIRY_MS) {
+      return cached.url;
+    }
+    signedUrlCache.delete(cacheKey);
+  }
+
+  const persisted = readPersistentUrl(path, userId);
+  if (!persisted) return "";
+
+  signedUrlCache.set(cacheKey, { ...persisted, userId });
+  return persisted.url;
+}
+
+async function signPaths(paths, requestGeneration, userId) {
+  const signedByPath = new Map();
+  if (!supabase || paths.length === 0) return signedByPath;
+
+  const generationsAtStart = new Map(
+    paths.map((path) => {
+      const key = scopedCacheKey(path, userId);
+      return [key, pathGenerations.get(key) || 0];
+    })
+  );
+
+  let signedData = null;
+  let signedError = null;
+
+  try {
+    const response = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
+    signedData = response?.data || null;
+    signedError = response?.error || null;
+  } catch (error) {
+    signedError = error;
+  }
+
+  if (signedError) {
+    console.warn("Firma multipla delle immagini non disponibile:", signedError.message || signedError);
+  }
+
+  const signedItems = Array.isArray(signedData)
+    ? signedData
+    : Array.isArray(signedData?.signedUrls)
+      ? signedData.signedUrls
+      : [];
+
+  signedItems.forEach((item, index) => {
+    const path = item?.path || paths[index];
+    if (path && item?.signedUrl) signedByPath.set(path, item.signedUrl);
+  });
+
+  // Recover only missing entries. A partial batch response must not block
+  // the rest of the catalog or force already-signed paths to be signed again.
+  const missingPaths = paths.filter((path) => !signedByPath.has(path) && !path.startsWith("thumbs/"));
+  if (missingPaths.length) {
+    const recovered = await Promise.all(missingPaths.map(async (path) => {
+      try {
+        const { data, error } = await supabase.storage
+          .from(BUCKET)
+          .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+
+        if (error || !data?.signedUrl) {
+          console.warn(
+            "Immagine privata non disponibile:",
+            path,
+            error?.message || "URL firmato non restituito."
+          );
+          return [path, ""];
+        }
+
+        return [path, data.signedUrl];
+      } catch (error) {
+        console.warn("Immagine privata non disponibile:", path, error?.message || error);
+        return [path, ""];
+      }
+    }));
+
+    recovered.forEach(([path, url]) => {
+      if (url) signedByPath.set(path, url);
+    });
+  }
+
+  if (requestGeneration === cacheGeneration) {
+    const expiresAt = Date.now() + SIGNED_URL_TTL_SECONDS * 1000;
+    signedByPath.forEach((url, path) => {
+      const key = scopedCacheKey(path, userId);
+      if ((pathGenerations.get(key) || 0) === generationsAtStart.get(key)) {
+        const cached = { url, expiresAt, userId };
+        signedUrlCache.set(key, cached);
+        persistUrl(path, cached, userId);
+      }
+    });
+  }
+
+  return signedByPath;
+}
+
+export async function getSignedImageUrls(paths) {
+  if (!supabase || !Array.isArray(paths) || paths.length === 0) return {};
+
+  const uniquePaths = [...new Set(paths.filter((path) => typeof path === "string" && path.trim()))];
+  if (uniquePaths.length === 0) return {};
+
+  const userId = await getCurrentUserId();
+  const result = {};
+  const pathsToSign = [];
+
+  uniquePaths.forEach((path) => {
+    const key = scopedCacheKey(path, userId);
+    const cachedUrl = getCachedUrl(path, userId);
+    if (cachedUrl) {
+      result[path] = cachedUrl;
+    } else if (!pendingUrlRequests.has(key)) {
+      pathsToSign.push(path);
+    }
+  });
+
+  if (pathsToSign.length) {
+    const requestGeneration = cacheGeneration;
+    const batchPromise = signPaths(pathsToSign, requestGeneration, userId);
+
+    pathsToSign.forEach((path) => {
+      const key = scopedCacheKey(path, userId);
+      let pathPromise;
+      pathPromise = batchPromise
+        .then((signedByPath) => signedByPath.get(path) || "")
+        .finally(() => {
+          if (pendingUrlRequests.get(key) === pathPromise) {
+            pendingUrlRequests.delete(key);
+          }
+        });
+      pendingUrlRequests.set(key, pathPromise);
+    });
+  }
+
+  await Promise.all(uniquePaths.map(async (path) => {
+    if (result[path]) return;
+
+    const pending = pendingUrlRequests.get(scopedCacheKey(path, userId));
+    if (pending) {
+      const url = await pending;
+      if (url) result[path] = url;
+      return;
+    }
+
+    // Another request may have completed while this batch was being prepared.
+    const cachedUrl = getCachedUrl(path, userId);
+    if (cachedUrl) result[path] = cachedUrl;
+  }));
+
+  return result;
+}
+
+export async function getSignedImageUrl(path) {
+  if (!path) return "";
+  const urls = await getSignedImageUrls([path]);
+  return urls[path] || "";
+}
+
+export async function refreshSignedImageUrl(path) {
+  if (!path || !supabase) return "";
+
+  const userId = await getCurrentUserId();
+  const key = scopedCacheKey(path, userId);
+  pathGenerations.set(key, (pathGenerations.get(key) || 0) + 1);
+  signedUrlCache.delete(key);
+  removePersistentUrl(path, userId);
+  pendingUrlRequests.delete(key);
+
+  return getSignedImageUrl(path);
+}
+
+export function clearSignedImageUrlCache() {
+  cacheGeneration += 1;
+  signedUrlCache.clear();
+  pendingUrlRequests.clear();
+  pathGenerations.clear();
+}
+
+// Signed URLs are bearer links. Keep their local cache scoped to the logged-in
+// account, and erase that account's persisted URLs on logout.
+supabase?.auth.onAuthStateChange((event, session) => {
+  const nextUserId = session?.user?.id || null;
+  const previousUserId = activeUserId;
+
+  if (event === "SIGNED_OUT") {
+    clearPersistentUserCache(previousUserId);
+  } else if (previousUserId && nextUserId && previousUserId !== nextUserId) {
+    clearPersistentUserCache(previousUserId);
+  }
+
+  if (event === "SIGNED_IN" || event === "SIGNED_OUT" || previousUserId !== nextUserId) {
+    clearSignedImageUrlCache();
+  }
+
+  activeUserId = nextUserId;
+});
