@@ -6,7 +6,7 @@ const sections = [
     title: "Obiettivo e preparazione",
     body: [
       `Topoloni Goat si gioca in due. Ogni giocatore comincia con ${GAME_RULES.startingShields} scudi e una mano iniziale di ${GAME_RULES.startingHand} carte. Il primo giocatore viene scelto con il lancio della moneta; anche all'apertura del primo turno chi inizia pesca subito una carta aggiuntiva.`,
-      "Per vincere bisogna portare gli scudi dell'avversario a zero. Un danno diretto riduce gli scudi di 1; quando un giocatore arriva a zero, la partita termina."
+      "Per vincere bisogna portare gli scudi dell'avversario a zero. Un danno diretto riduce gli scudi di 1; quando un giocatore arriva a zero, la partita termina. Se un solo mazzo è esaurito, quel giocatore salta la pescata ma continua normalmente; quando entrambi i mazzi sono vuoti, vince chi ha più scudi. A parità di scudi la partita finisce in pareggio."
     ]
   },
   {
