@@ -100,6 +100,24 @@ async function postImageCacheMessage(message) {
 
   try {
     const registration = await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller && registration.active) {
+      // The first Android launch can install the worker after the WebView page
+      // has started. Wait for clients.claim() so the initial image downloads
+      // are intercepted and persisted, instead of only cached in page memory.
+      await new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timeout);
+          navigator.serviceWorker.removeEventListener("controllerchange", finish);
+          resolve();
+        };
+        const timeout = window.setTimeout(finish, 4000);
+        navigator.serviceWorker.addEventListener("controllerchange", finish, { once: true });
+        if (navigator.serviceWorker.controller) finish();
+      });
+    }
     const worker = navigator.serviceWorker.controller || registration.active;
     if (!worker) return { ok: false };
 
