@@ -88,3 +88,44 @@ L'indirizzo previsto del sito sarà:
 ## Nota sulla sicurezza
 
 La chiave anon/public di Supabase è destinata all'uso nel browser e può essere presente nel bundle. La sicurezza dei dati dipende dalle policy RLS incluse nello schema. Non pubblicare mai password, token privati o la chiave `service_role`.
+
+
+## App Android (APK)
+
+NostraTopus può essere compilato anche come app Android con Capacitor, riutilizzando la stessa interfaccia React e lo stesso progetto Supabase.
+
+### Requisiti per compilare in locale
+
+- Node.js 24 o superiore.
+- Android Studio 2026.1.4 o superiore.
+- Android SDK API 37 e Java 21 (Android Studio include il JDK richiesto).
+
+### Creazione del progetto Android
+
+Dopo `npm install`, esegui una sola volta:
+
+```bash
+npm run android:init
+```
+
+Per aggiornare il progetto Android dopo modifiche al sito:
+
+```bash
+npm run android:sync
+```
+
+Per aprirlo in Android Studio:
+
+```bash
+npm run android:open
+```
+
+La cartella `android/` viene generata localmente da Capacitor e non viene versionata; il workflow GitHub la ricrea a ogni build.
+
+### APK automatico
+
+Il workflow **Build NostraTopus Android APK** compila un APK di debug su ogni pull request che modifica l'app e dopo le modifiche pertinenti su `main`. Il file `NostraTopus-debug.apk` è disponibile come artifact della relativa esecuzione GitHub Actions per 14 giorni. È firmato con la chiave debug automatica e può essere installato per i test; non è ancora una release firmata per Google Play.
+
+### Memoria delle immagini
+
+Nell'app Android la cache delle immagini usa il profilo WebView locale, isolato dagli altri browser e dalle altre app sul dispositivo. Mantiene la cache per account già introdotta nel Service Worker, con limite di 220 MiB e pulizia al logout. Il bucket Supabase resta privato; autenticazione, dati di gioco e operazioni online continuano a usare Supabase.
