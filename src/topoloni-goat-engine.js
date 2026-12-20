@@ -53,7 +53,7 @@ function cardType(card) {
   if (explicit === "excluded") return "excluded";
   if (explicit) return "";
   const rarity = String(card?.rarity_key ?? card?.rarity ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
-  if (rarity.includes("omega")) return "spell";
+  if (rarity.includes("omega")) return "event";
   if (rarity.includes("forbidden")) return "";
   return rarity ? "troop" : "";
 }
