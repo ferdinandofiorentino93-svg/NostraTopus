@@ -51,7 +51,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
    const imageUrlByPath=await getSignedImageUrls(imagePaths);
    retriedImagePaths.current.clear();
    retryingImagePaths.current.clear();
-   setImageUrls(Object.fromEntries(imageUrlByPath));
+   setImageUrls(imageUrlByPath);
    setCards(allCards);
    setCopies(b.data||[]);
    setReservedCounts(Object.fromEntries(reserved));
