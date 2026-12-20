@@ -110,3 +110,51 @@
  .topoloni-goat-card-effect{margin-top:10px;padding:9px}
  .topoloni-goat-card-effect p{font-size:.68rem}
 }
+
+
+/* Sessione locale collegata al motore Topoloni Goat. */
+.topoloni-goat-match-start{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;gap:8px;align-items:end;margin:12px 0;padding:12px;border:1px solid #3c4565;border-radius:10px;background:linear-gradient(120deg,#131b30,#11182a)}
+.topoloni-goat-match-start label{display:grid;gap:5px;color:#c5cce2;font-size:.58rem;font-weight:900;letter-spacing:.07em}
+.topoloni-goat-match-start select{width:100%;min-width:0;padding:9px;border:1px solid #4d5276;border-radius:7px;color:#eeeaff;background:#11182a;font:inherit;font-size:.68rem}
+.topoloni-goat-match-start button{min-height:36px;white-space:nowrap;font-size:.65rem}
+.topoloni-goat-match-start p{grid-column:1/-1;margin:0;color:#9daac5;font-size:.62rem;line-height:1.45}
+.topoloni-goat-live-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid #5b557b;border-radius:10px;background:radial-gradient(circle at 90% 0%,#2d4d55,transparent 45%),linear-gradient(125deg,#191d3a,#10192b)}
+.topoloni-goat-live-header h3{margin:2px 0 3px;color:#f5f0ff;font-size:1rem}
+.topoloni-goat-live-header>div:first-child>span{color:#a9c7d4;font-size:.66rem}
+.topoloni-goat-live-actions{display:flex;flex-wrap:wrap;gap:7px}
+.topoloni-goat-live-actions button,.topoloni-goat-card-action button{padding:9px 11px;border:1px solid #76659d;border-radius:7px;color:#fff;background:linear-gradient(120deg,#4d437c,#245f69);font-size:.67rem;font-weight:850}
+.topoloni-goat-live-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.topoloni-goat-live-field{display:grid;gap:9px;min-width:0;padding:11px;border:1px solid #38435f;border-radius:10px;background:linear-gradient(145deg,#17223a,#0d1525)}
+.topoloni-goat-live-field.is-active{border-color:#9c8655;box-shadow:inset 0 0 0 1px #8f7645}
+.topoloni-goat-live-field>header{display:grid;gap:8px}
+.topoloni-goat-live-field>header>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.topoloni-goat-live-field h4{margin:0;color:#f1edff;font-size:.83rem}
+.topoloni-goat-live-field>header small{color:#98a6c2;font-size:.57rem}
+.topoloni-goat-live-metrics{display:flex;flex-wrap:wrap;gap:6px}
+.topoloni-goat-live-metrics span{padding:5px 7px;border:1px solid #334961;border-radius:6px;color:#9fcfce;background:#112535;font-size:.52rem;font-weight:800}
+.topoloni-goat-live-metrics b{color:#fff0b8;margin-left:3px}
+.topoloni-goat-live-commander{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border:1px dashed #98794d;border-radius:7px;background:#28241e}
+.topoloni-goat-live-commander>span{color:#f0d7a4;font-size:.56rem;font-weight:950;letter-spacing:.1em}
+.topoloni-goat-live-commander button{max-width:70%;overflow:hidden;border:0;color:#f1dfbd;background:transparent;text-align:right;text-overflow:ellipsis;white-space:nowrap;font-size:.61rem}
+.topoloni-goat-live-commander small{color:#aa9a7c;font-size:.58rem}
+.topoloni-goat-live-troops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.topoloni-goat-live-troop{display:grid;align-content:center;justify-items:center;gap:6px;min-width:0;min-height:85px;padding:6px;border:1px dashed #4a777b;border-radius:7px;background:#132b36;text-align:center}
+.topoloni-goat-live-troop.empty{border-color:#3a465e;background:#111a2b}
+.topoloni-goat-live-troop> b,.topoloni-goat-live-troop>small{color:#9eacc7;font-size:.55rem}
+.topoloni-goat-live-troop-card{display:grid;gap:5px;max-width:100%;border:0;color:#f2efff;background:transparent;font-size:.62rem;font-weight:850}
+.topoloni-goat-live-troop-card span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topoloni-goat-live-troop-card small{color:#f0d59a;font-size:.53rem}
+.topoloni-goat-select-attacker,.topoloni-goat-target-actions button{padding:5px 7px;border:1px solid #645c90;border-radius:6px;color:#e3ddff;background:#262442;font-size:.54rem;font-weight:800}
+.topoloni-goat-target-actions{display:flex;flex-wrap:wrap;gap:6px;padding:7px;border:1px solid #775d62;border-radius:7px;background:#281a28}
+.topoloni-goat-live-priority{margin:8px 0 0;color:#f0d49b;font-size:.66rem;font-weight:800}
+.topoloni-goat-card-action{display:grid;gap:6px;margin-top:12px}
+.topoloni-goat-card-action button:disabled{opacity:.42;cursor:not-allowed}
+.topoloni-goat-card-action small{color:#d7b78e;font-size:.62rem;line-height:1.45}
+@media(max-width:760px){
+ .topoloni-goat-match-start{grid-template-columns:1fr 1fr}
+ .topoloni-goat-match-start button{width:100%}
+ .topoloni-goat-live-fields{grid-template-columns:1fr}
+ .topoloni-goat-live-header{align-items:flex-start;flex-direction:column}
+ .topoloni-goat-live-actions{width:100%}
+ .topoloni-goat-live-actions button{flex:1}
+}
