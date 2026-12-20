@@ -43,7 +43,7 @@ function getPrivateImageCacheKey(requestUrl, userId) {
   if (!url.pathname.startsWith(prefix)) return null;
 
   const relativePath = url.pathname.slice(prefix.length);
-  if (!relativePath || !/\\.(?:webp|avif|jpe?g|png)$/i.test(relativePath)) return null;
+  if (!relativePath || !/\.(?:webp|avif|jpe?g|png)$/i.test(relativePath)) return null;
 
   // The key deliberately excludes the short-lived signed token. The user ID
   // partitions private images so one account never reuses another account's cache.
