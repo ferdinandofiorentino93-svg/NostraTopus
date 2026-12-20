@@ -33,6 +33,7 @@ const SPELL_EFFECTS = new Map();
 const COMMANDER_PASSIVE_EFFECTS = new Map();
 const COMMANDER_ENTER_EFFECTS = new Map();
 const TROOP_SHIELD_DESTROYED_EFFECTS = new Map();
+const TROOP_ENTER_EFFECTS = new Map();
 
 function fail(code, message) {
   throw new GameRuleError(code, message);
@@ -394,6 +395,40 @@ export function registerTroopShieldDestroyedEffect(id, handler) {
   return () => TROOP_SHIELD_DESTROYED_EFFECTS.delete(key);
 }
 
+export function registerTroopEnterEffect(id, handler) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") {
+    fail("INVALID_TROOP_ENTER_EFFECT_REGISTRATION", "Per registrare un effetto all'ingresso di una Truppa servono un ID e una funzione.");
+  }
+  TROOP_ENTER_EFFECTS.set(key, handler);
+  return () => TROOP_ENTER_EFFECTS.delete(key);
+}
+
+registerTroopEnterEffect("future_bera_recover_spell", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const availableSpells = player.graveyard.filter((candidate) => cardType(candidate) === "spell");
+  if (!availableSpells.length) {
+    addLog(state, "Future Bera entra in campo, ma nel cimitero non ci sono Spell da recuperare.", "effect", {
+      phase: "effect", playerId, sourceCard: card
+    });
+    return;
+  }
+
+  const selectedId = String(entryPayment?.graveyardSpellInstanceId ?? "");
+  const selectedIndex = player.graveyard.findIndex((candidate) =>
+    candidate.instanceId === selectedId && cardType(candidate) === "spell"
+  );
+  if (selectedIndex < 0) {
+    fail("GRAVEYARD_SPELL_REQUIRED", "Per risolvere l'effetto di Future Bera devi scegliere una Spell dal tuo cimitero.");
+  }
+
+  const [recoveredSpell] = player.graveyard.splice(selectedIndex, 1);
+  player.hand.push(recoveredSpell);
+  addLog(state, `${player.name} aggiunge ${recoveredSpell.name || "una Spell"} dal cimitero alla mano grazie a Future Bera.`, "effect", {
+    phase: "effect", playerId, card: recoveredSpell, sourceCard: card
+  });
+});
+
 registerTroopShieldDestroyedEffect("criminal_moriarty_shield_omega", ({ state, playerId, card, shieldsDestroyed }) => {
   const before = omegaValue(card);
   card.omega = before + shieldsDestroyed;
@@ -748,6 +783,12 @@ export function playTroop(state, playerId, instanceId, slotIndex = null, entryPa
   addLog(next, `${player.name} evoca ${playedCard.name || "una Truppa"} nello slot ${destinationSlot + 1}.`, "card_played", {
     phase: "main", playerId, card: playedCard
   });
+  const enterEffectKey = effectId(playedCard);
+  const enterEffect = enterEffectKey ? TROOP_ENTER_EFFECTS.get(enterEffectKey) : null;
+  if (enterEffect) enterEffect({ state: next, playerId, card: playedCard, entryPayment });
+  else if (enterEffectKey && playedCard.effect_id === "future_bera_recover_spell") {
+    fail("TROOP_ENTER_EFFECT_NOT_REGISTERED", `L'effetto all'ingresso della Truppa "${playedCard.name || playedCard.id}" non è implementato.`);
+  }
   return next;
 }
 
