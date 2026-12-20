@@ -73,6 +73,46 @@ function imageContentType(file) {
   return "";
 }
 
+async function createWebpVariant(sourceBlob, quality = 0.9) {
+  if (typeof createImageBitmap !== "function") {
+    return { blob: sourceBlob, optimized: false, width: 0, height: 0 };
+  }
+
+  const imageBitmap = await createImageBitmap(sourceBlob);
+  const width = imageBitmap.width;
+  const height = imageBitmap.height;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  try {
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context) throw new Error("Il browser non ha potuto preparare l'immagine.");
+
+    context.drawImage(imageBitmap, 0, 0);
+    const webpBlob = await new Promise((resolve) => {
+      canvas.toBlob(resolve, "image/webp", quality);
+    });
+
+    if (!webpBlob || webpBlob.type !== "image/webp" || webpBlob.size >= sourceBlob.size) {
+      return { blob: sourceBlob, optimized: false, width, height };
+    }
+
+    const checkBitmap = await createImageBitmap(webpBlob);
+    const dimensionsMatch = checkBitmap.width === width && checkBitmap.height === height;
+    checkBitmap.close?.();
+    if (!dimensionsMatch) {
+      return { blob: sourceBlob, optimized: false, width, height };
+    }
+
+    return { blob: webpBlob, optimized: true, width, height };
+  } finally {
+    imageBitmap.close?.();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 function getAlphaFrameBounds(image, columns, rows, alphaThreshold = 16) {
   const frameWidth = image.naturalWidth / columns;
   const frameHeight = image.naturalHeight / rows;
@@ -129,6 +169,11 @@ export default function CardCatalogAdmin() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const fileInputRef = useRef(null);
+  const [imageOptimizationBusy, setImageOptimizationBusy] = useState(false);
+  const [imageOptimizationProgress, setImageOptimizationProgress] = useState("");
+  const [imageOptimizationMessage, setImageOptimizationMessage] = useState("");
+  const [imageOptimizationError, setImageOptimizationError] = useState("");
+  const imageOptimizationStopRef = useRef(false);
 
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
   const packFileInputRef = useRef(null);
@@ -554,17 +599,22 @@ export default function CardCatalogAdmin() {
     setError("");
     setSuccess("");
     let uploadedPath = "";
+    let optimizedUpload = false;
     try {
       let nextPath = draft.storage_path || existingForbidden?.storage_path || null;
       if (selectedFile) {
-        const contentType = imageContentType(selectedFile);
+        const originalContentType = imageContentType(selectedFile);
+        const optimizedImage = await createWebpVariant(selectedFile, 0.9);
+        const uploadBlob = optimizedImage.optimized ? optimizedImage.blob : selectedFile;
+        const contentType = optimizedImage.optimized ? "image/webp" : originalContentType;
+        optimizedUpload = optimizedImage.optimized;
         const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
         const stamp = globalThis.crypto?.randomUUID?.() || Date.now().toString(36);
         const prefix = isUnnumbered ? (isSpecial ? "special" : "senza-numero") : String(publicNumber).padStart(2, "0");
         const path = `${draft.rarity_key}/${prefix}-${slugify(name)}-${stamp}.${extension}`;
         const { data: uploaded, error: uploadError } = await supabase.storage
           .from(BUCKET)
-          .upload(path, selectedFile, {
+          .upload(path, uploadBlob, {
             cacheControl: "31536000",
             contentType,
             upsert: false
@@ -590,11 +640,12 @@ export default function CardCatalogAdmin() {
       }
 
       await loadCards();
-      setSuccess(isForbidden
+      const successMessage = isForbidden
         ? "Carta Forbidden #91 caricata correttamente."
         : isSpecial
           ? "Carta Special aggiunta al catalogo: fuori numerazione e non estraibile."
-          : draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo.");
+          : draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo.";
+      setSuccess(successMessage + (optimizedUpload ? " Illustrazione convertita automaticamente in WebP." : ""));
       setDraft(EMPTY_DRAFT);
       setSelectedFile(null);
       setPreviewUrl("");
@@ -615,6 +666,123 @@ export default function CardCatalogAdmin() {
       }
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function optimizeCardImages() {
+    if (!supabase || imageOptimizationBusy || loading) return;
+
+    const pendingCards = cards.filter((card) =>
+      card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path)
+    );
+    if (!pendingCards.length) {
+      setImageOptimizationMessage("Tutte le immagini delle carte sono già in WebP.");
+      setImageOptimizationError("");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Vuoi ottimizzare ${pendingCards.length} immagini del catalogo?\n\nIl dispositivo scaricherà temporaneamente gli originali (circa 352 MB complessivi), li convertirà in WebP e caricherà versioni più leggere. Gli originali resteranno conservati come copia di sicurezza.\n\nConsiglio: esegui l'operazione sotto Wi-Fi e lascia aperta questa schermata.`
+    );
+    if (!confirmed) return;
+
+    imageOptimizationStopRef.current = false;
+    setImageOptimizationBusy(true);
+    setImageOptimizationError("");
+    setImageOptimizationMessage("");
+    let optimizedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    let savedBytes = 0;
+    const failures = [];
+
+    try {
+      for (let index = 0; index < pendingCards.length; index += 1) {
+        if (imageOptimizationStopRef.current) break;
+
+        const card = pendingCards[index];
+        const oldPath = card.storage_path;
+        const newPath = oldPath.replace(/\.(png|jpe?g)$/i, ".webp");
+        let uploadedPath = "";
+
+        setImageOptimizationProgress(
+          `Immagine ${index + 1} di ${pendingCards.length}: ${card.name}`
+        );
+
+        try {
+          const { data: originalBlob, error: downloadError } = await supabase.storage
+            .from(BUCKET)
+            .download(oldPath);
+          if (downloadError || !originalBlob) {
+            throw downloadError || new Error("File originale non disponibile.");
+          }
+
+          const converted = await createWebpVariant(originalBlob, 0.9);
+          if (!converted.optimized) {
+            skippedCount += 1;
+            continue;
+          }
+
+          // A previous interrupted run may have left an unreferenced WebP variant.
+          await supabase.storage.from(BUCKET).remove([newPath]);
+          const { error: uploadError } = await supabase.storage.from(BUCKET).upload(
+            newPath,
+            converted.blob,
+            { cacheControl: "31536000", contentType: "image/webp", upsert: false }
+          );
+          if (uploadError) throw uploadError;
+          uploadedPath = newPath;
+
+          const { data: storedBlob, error: verifyError } = await supabase.storage
+            .from(BUCKET)
+            .download(newPath);
+          if (verifyError || !storedBlob) {
+            throw verifyError || new Error("Non è stato possibile verificare l'immagine ottimizzata.");
+          }
+          const storedBitmap = await createImageBitmap(storedBlob);
+          const validDimensions = storedBitmap.width === converted.width
+            && storedBitmap.height === converted.height;
+          storedBitmap.close?.();
+          if (!validDimensions) {
+            throw new Error("Le dimensioni della versione WebP non corrispondono all'originale.");
+          }
+
+          const { error: pathError } = await supabase.rpc("update_collectible_card_storage_path", {
+            p_card_id: card.id,
+            p_storage_path: newPath
+          });
+          if (pathError) throw pathError;
+
+          uploadedPath = "";
+          optimizedCount += 1;
+          savedBytes += originalBlob.size - converted.blob.size;
+        } catch (optimizationError) {
+          if (uploadedPath) {
+            await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+          }
+          failedCount += 1;
+          failures.push(`${card.name}: ${optimizationError?.message || "errore non specificato"}`);
+        }
+
+        // Let the browser repaint the progress before processing the next large file.
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+
+      await loadCards();
+      const savedMb = (savedBytes / 1024 / 1024).toFixed(1);
+      const wasStopped = imageOptimizationStopRef.current;
+      setImageOptimizationMessage(
+        `Operazione ${wasStopped ? "interrotta" : "completata"}: ${optimizedCount} immagini ottimizzate, ${skippedCount} già leggere, ${failedCount} errori. Riduzione totale: ${savedMb} MB. Gli originali sono rimasti archiviati.`
+      );
+      if (failures.length) {
+        setImageOptimizationError(`Alcune immagini non sono state aggiornate: ${failures.slice(0, 3).join(" · ")}`);
+      }
+    } catch (optimizationError) {
+      setImageOptimizationError(optimizationError?.message || "Ottimizzazione non riuscita.");
+    } finally {
+      setImageOptimizationProgress("");
+      setImageOptimizationBusy(false);
+      imageOptimizationStopRef.current = false;
     }
   }
 
@@ -677,6 +845,37 @@ export default function CardCatalogAdmin() {
           <small>POSIZIONI NUMERATE · {cards.filter((card) => card.rarity_key === "special").length} CARTE SPECIAL FUORI NUMERO</small>
         </div>
       </div>
+
+      <section className="card-pack-admin">
+        <div className="card-pack-admin-copy">
+          <span className="card-catalog-step">OTTIMIZZAZIONE IMMAGINI</span>
+          <h3>Alleggerisci il catalogo delle carte</h3>
+          <p>Converte le immagini PNG e JPG in WebP, mantenendo le stesse dimensioni. Le versioni originali restano conservate: se qualcosa non è comprimibile, viene saltato senza modifiche.</p>
+          <div className="card-pack-admin-form">
+            <p className="card-pack-selected-file">
+              {cards.filter((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path)).length} immagini ancora da ottimizzare · conversione una alla volta · qualità 90%.
+            </p>
+            {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
+            {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
+            {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
+            <button type="button" className="primary" disabled={imageOptimizationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
+              {imageOptimizationBusy ? "Ottimizzazione in corso…" : "Ottimizza immagini del catalogo"}
+            </button>
+            {imageOptimizationBusy && (
+              <button type="button" className="ghost small-btn" onClick={() => { imageOptimizationStopRef.current = true; }}>
+                Interrompi dopo l'immagine corrente
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="card-pack-admin-preview">
+          <span>FORMATO RISULTATO</span>
+          <div className="card-pack-admin-image-frame">
+            <strong style={{ color: "#b7b2ff", fontSize: "2rem" }}>WEBP</strong>
+          </div>
+          <small>Gli originali restano disponibili per il ripristino.</small>
+        </div>
+      </section>
 
       <section className="card-pack-admin">
         <div className="card-pack-admin-copy">
@@ -906,7 +1105,7 @@ export default function CardCatalogAdmin() {
               accept="image/png,image/jpeg,image/webp"
               onChange={handleFileChange}
             />
-            <small>PNG, JPG o WEBP · massimo 20 MB. La cornice dell'immagine resta parte dell'illustrazione caricata.</small>
+            <small>PNG, JPG o WEBP · massimo 20 MB. Le immagini PNG/JPG vengono convertite in WebP quando il risultato è più leggero; la cornice resta parte dell'illustrazione.</small>
           </label>
 
           {previewUrl && (
