@@ -4346,7 +4346,7 @@ footer.dashboard-footer span { color: #c2a575; }
   margin: 16px 0;
 }
 .massimo-boldi-results .prep-time-summary {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .prep-time-summary > div {
   display: grid;
