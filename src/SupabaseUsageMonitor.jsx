@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+function formatQuantity(value) {
+  if (!Number.isFinite(Number(value))) return "—";
+  return new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 }).format(Number(value));
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return date.toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function getMetricTone(percent) {
+  if (!Number.isFinite(percent)) return "";
+  if (percent >= 90) return "is-danger";
+  if (percent >= 70) return "is-warning";
+  return "";
+}
+
+export default function SupabaseUsageMonitor({ supabase }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!supabase) {
+      setError("Connessione Supabase non disponibile.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const result = await supabase.functions.invoke("nostratopus-usage-monitor");
+      if (result.error) {
+        const message = result.error.message || "Impossibile leggere i consumi.";
+        throw new Error(message);
+      }
+      if (!result.data?.ok) {
+        if (result.data?.code === "MANAGEMENT_TOKEN_MISSING") {
+          setData(result.data);
+          return;
+        }
+        throw new Error(result.data?.message || "Risposta non valida dal monitor Supabase.");
+      }
+      setData(result.data);
+    } catch (caught) {
+      setError(caught?.message || "Errore durante l'aggiornamento dei consumi.");
+    } finally {
+      setLoading(false);
+    }
+  }, [supabase]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const metrics = useMemo(() => {
+    const rows = Array.isArray(data?.metrics) ? [...data.metrics] : [];
+    return rows.sort((a, b) => {
+      const aPriority = a.meter === "egress" ? 0 : 1;
+      const bPriority = b.meter === "egress" ? 0 : 1;
+      if (aPriority !== bPriority) return aPriority - bPriority;
+      return String(a.displayName || "").localeCompare(String(b.displayName || ""), "it");
+    });
+  }, [data]);
+
+  return (
+    <section className="panel supabase-usage-panel" aria-label="Monitor consumi Supabase">
+      <div className="supabase-usage-heading">
+        <div>
+          <p className="eyebrow">STATO DEL PIANO · MONITORAGGIO</p>
+          <h2>Consumi Supabase</h2>
+          <p>Quote incluse e utilizzo aggiornato del ciclo di fatturazione.</p>
+        </div>
+        <button type="button" className="ghost refresh-button" onClick={refresh} disabled={loading}>
+          {loading ? "Lettura…" : "↻ Aggiorna"}
+        </button>
+      </div>
+
+      {loading && !data && !error && <div className="loading-panel">Sto leggendo i consumi da Supabase…</div>}
+      {error && <p className="supabase-usage-error" role="alert">{error}</p>}
+
+      {data?.code === "MANAGEMENT_TOKEN_MISSING" && (
+        <div className="supabase-usage-setup">
+          **Configurazione necessaria per leggere i consumi reali.**
+          <ol>
+            <li>Crea un token personale Supabase con accesso limitato alla sola organizzazione NostraTopus e permesso <code>billing_read</code>.</li>
+            <li>Nel progetto Supabase apri <strong>Edge Functions → Secrets</strong>.</li>
+            <li>Aggiungi il segreto <code>SUPABASE_MANAGEMENT_API_TOKEN</code> con il valore del token.</li>
+            <li>Torna qui e premi <strong>Aggiorna</strong>.</li>
+          </ol>
+          <p>Il token rimane sul server Supabase: non viene inserito nell'APK, nel browser o nel repository.</p>
+        </div>
+      )}
+
+      {data?.ok && (
+        <>
+          <div className="supabase-usage-meta">
+            <span>Piano: <strong>{data.planName || data.planId || "—"}</strong></span>
+            <span>Ciclo: {formatDate(data.cycle?.start)} – {formatDate(data.cycle?.end)}</span>
+            <span>Aggiornato: {formatDate(data.refreshedAt)}</span>
+          </div>
+
+          {metrics.length > 0 ? (
+            <div className="supabase-usage-grid">
+              {metrics.map((metric, index) => {
+                const percent = Number(metric.percent);
+                const tone = getMetricTone(percent);
+                const progress = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0;
+                return (
+                  <article className={`supabase-usage-card ${tone}`} key={metric.key || `${metric.meter}-${metric.variant || "all"}-${index}`}>
+                    <h3>{metric.displayName}{metric.variantLabel ? ` · ${metric.variantLabel}` : ""}</h3>
+                    {metric.error ? (
+                      <p className="supabase-usage-error">Dato non disponibile: {metric.error}</p>
+                    ) : (
+                      <>
+                        <div className="usage-values">
+                          <strong>{formatQuantity(metric.used)}</strong>
+                          <span>/ {formatQuantity(metric.quota)} {metric.unit}</span>
+                        </div>
+                        <div className="supabase-usage-progress" aria-label={`Consumo ${Number.isFinite(percent) ? formatQuantity(percent) + "%" : "non disponibile"}`}>
+                          <span style={{ width: `${progress}%` }} />
+                        </div>
+                        <p className="supabase-usage-footnote">
+                          {Number.isFinite(percent) ? `${formatQuantity(percent)}% della quota inclusa` : "Quota non confrontabile"}
+                          {metric.scope ? ` · ${metric.scope === "project" ? "per progetto" : "organizzazione"}` : ""}
+                        </p>
+                      </>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="supabase-usage-note">Supabase non ha restituito quote incluse leggibili per questo piano.</p>
+          )}
+
+          <p className="supabase-usage-note">
+            Fonte: contatori ufficiali della Management API Supabase. L'interfaccia dei consumi è sperimentale e i dati possono avere un breve ritardo di aggiornamento; il confronto usa il ciclo di fatturazione effettivo dell'organizzazione.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
