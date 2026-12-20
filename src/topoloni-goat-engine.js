@@ -191,7 +191,40 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
   if (!handler) {
     fail("SPELL_EFFECT_NOT_REGISTERED", `L'effetto della Spell "${card.name || card.id}" non è ancora implementato.`);
   }
-  handler(state, { card, controllerId, targets: targets || {}, battle: battle || null });
+  handler(state, {
+    card,
+    controllerId,
+    targets: targets || {},
+    battle: battle || null,
+    helpers: {
+      dealDirectDamage: (targetPlayerId, amount = 1) =>
+        applyDirectDamageMutable(state, targetPlayerId, amount, controllerId),
+      gainAura: (targetPlayerId, amount = 1) => {
+        const value = Number(amount);
+        if (!Number.isInteger(value) || value < 0) fail("INVALID_AURA_CHANGE", "La variazione di Aura deve essere un intero non negativo.");
+        getPlayer(state, targetPlayerId).aura += value;
+      },
+      drawCards: (targetPlayerId, amount = 1) => {
+        const value = Number(amount);
+        if (!Number.isInteger(value) || value < 0) fail("INVALID_DRAW_COUNT", "Il numero di carte da pescare deve essere un intero non negativo.");
+        const target = getPlayer(state, targetPlayerId);
+        for (let index = 0; index < value; index += 1) {
+          if (!target.deck.length) {
+            addLog(state, `${target.name} non può pescare: il mazzo è vuoto.`, "warning");
+            break;
+          }
+          target.hand.push(target.deck.shift());
+          addLog(state, `${target.name} pesca una carta per effetto Spell.`);
+        }
+      },
+      destroyTroop: (targetPlayerId, slotIndex) => {
+        if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
+          fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'effetto non è valido.");
+        }
+        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex);
+      }
+    }
+  });
 }
 
 export function createGameState({ players, cardsById = {}, random = Math.random }) {
@@ -272,7 +305,7 @@ export function playSpell(state, playerId, instanceId, targets = {}) {
   payAura(player, card);
   removeFromHand(player, index);
   executeSpellEffect(next, card, playerId, targets, null);
-  player.graveyard.push(card);
+  getPlayer(next, playerId).graveyard.push(card);
   addLog(next, `${player.name} gioca la Spell ${card.name || card.id}.`);
   return next;
 }
