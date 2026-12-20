@@ -51,6 +51,18 @@ Ogni carta giocabile avrà:
 - Le carte Forbidden restano escluse.
 - Il Commander resta una carta aggiuntiva scelta esclusivamente tra le Profetiche Outnumbered e deve essere posseduto nel catalogo personale.
 
+## 5.1 Keyword di evocazione e famiglie
+
+Le 18 famiglie-personaggio riconosciute dal catalogo sono: **Josh, Iaio, Bisio, Furiosa, Mary, Ferdi, Bera, Kuma, Giorgia, Vullo, Criminal, Chef, Ste, Samu, Pit, Marchett, Enry e Ivan**. Ogni carta del ciclo principale ha il campo esplicito `character_family`; l'associazione non si basa su una ricerca approssimativa del testo del nome.
+
+- **Dignitosa:** per entrare in campo deve rivelare una carta della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero. La carta rivelata non viene consumata.
+- **CMP:** per entrare in campo deve rivelare una versione **Dignitosa** o **Non Dignitosa** della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero. La carta rivelata non viene consumata.
+- **Profetica:** per entrare in campo deve scegliere due carte della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero; entrambe vengono rimescolate nel proprio mazzo.
+- La carta **Ivan e Giorgia Conti di giardini sul cielo (#36)** appartiene alla famiglia **Ivan**.
+- Le carte Special sono escluse dal raggruppamento delle 18 famiglie e non soddisfano queste condizioni. Le Profetiche Outnumbered sono classificate come Commander, non come Truppe. **Reiner che caga** è esclusa dal gioco.
+
+Le condizioni sono controllate dal motore al momento dell'evocazione. Le carte richieste devono appartenere al giocatore che sta evocando e devono trovarsi in una delle tre zone indicate. Un Commander nella propria zona dedicata non conta come carta in mano, terreno o cimitero.
+
 ## 6. Spell
 
 - Le Spell non sono Truppe.
@@ -106,7 +118,8 @@ Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni 
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
-- `game_type`: `troop`, `spell` oppure `event`. Il valore `event` è assegnato esclusivamente alle 12 carte elencate nella sezione 5; non esiste una categoria tecnica generica "Alternative".
+- `game_type`: `troop`, `spell`, `event`, `commander` oppure `excluded`. Il valore `event` è assegnato esclusivamente alle 12 carte elencate nella sezione 5; non esiste una categoria tecnica generica "Alternative". Le Profetiche Outnumbered sono `commander`; Reiner che caga è `excluded`.
+- `character_family`: una delle 18 famiglie di personaggi, valorizzata soltanto sulle 72 carte del ciclo principale; resta NULL per Special, Commander, Eventi e carte non incluse nelle famiglie.
 - `aura_cost`;
 - `omega`, per le Truppe;
 - `effect_id`, per collegare gli effetti delle Spell.
@@ -120,7 +133,7 @@ Il modulo rappresenta il motore di regole lato client. La creazione e il salvata
 
 ### Commander nel motore
 
-La creazione dello stato richiede un Commander distinto dalle voci del mazzo, passato come `player.commander` o `player.commander_card_id` insieme alla mappa delle definizioni carte. Il motore accetta soltanto una carta con `rarity_key = "profetica"` e `public_number = null`. Il Commander si trova inizialmente nella zona dedicata e non viene mescolato né pescato nel mazzo da 20.
+La creazione dello stato richiede un Commander distinto dalle voci del mazzo, passato come `player.commander` o `player.commander_card_id` insieme alla mappa delle definizioni carte. Il motore accetta soltanto una carta con `game_type = "commander"`, riservato alle Profetiche Outnumbered. Il Commander si trova inizialmente nella zona dedicata e non viene mescolato né pescato nel mazzo da 20.
 
 Le abilità vengono collegate alla definizione della carta con due identificativi:
 - `commander_passive_effect_id` (o `passive_effect_id`): identifica l'abilità passiva.
