@@ -86,7 +86,7 @@ begin
     raise exception 'Could not locate Massimo Boldi JumanJi join anchor.';
   end if;
   v_definition := pg_catalog.replace(v_definition, v_anchor,
-    E'    ) smarmellata on true\n    left join lateral (\n      select\n        pg_catalog.max(jp.sbugbata_shield_until) filter (where jp.sbugbata_shield_until > pg_catalog.now()) as sbugbata_shield_until,\n        pg_catalog.max(jp.smarmellata_shield_until) filter (where jp.smarmellata_shield_until > pg_catalog.now()) as smarmellata_shield_until\n      from public.jumanji_players jp\n      where jp.user_id = player.id\n    ) jumanji on true\n    where player.id <> v_user_id');
+    E'    ) smarmellata on true\n    left join lateral (\n      select\n        pg_catalog.max(jp.sbugbata_shield_until) filter (where jp.sbugbata_shield_until > pg_catalog.now()) as sbugbata_shield_until,\n        pg_catalog.max(jp.smarmellata_shield_until) filter (where jp.smarmellata_shield_until > pg_catalog.now()) as smarmellata_shield_until\n      from public.jumanji_players jp\n      join public.jumanji_games game on game.id = jp.game_id and game.status = 'active'\n      where jp.user_id = player.id\n    ) jumanji on true\n    where player.id <> v_user_id');
 
   v_anchor := E'        or smarmellata.last_hit_at is not null\n      );';
   if pg_catalog.strpos(v_definition, v_anchor) = 0 then
