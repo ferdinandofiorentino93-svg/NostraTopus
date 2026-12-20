@@ -432,14 +432,16 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
  * La regola di costo/tempo di schieramento non è ancora stata definita:
  * questa funzione rappresenta il passaggio di zona e attiva l'effetto ETB.
  */
-export function deployCommander(state, playerId) {
+export function commanderEntersField(state, playerId) {
   const next = cloneState(state);
-  ensureMainPhase(next, playerId);
+  ensureActiveGame(next);
   const player = getPlayer(next, playerId);
   if (!player.commander || player.commander.zone !== "commander") {
     fail("COMMANDER_NOT_IN_COMMAND_ZONE", "Il Commander non è disponibile nella sua zona dedicata.");
   }
 
+  // This is the zone-change/entry event only. Aura cost and timing rules
+  // are intentionally not enforced until the game designer defines them.
   player.commander.zone = "field";
   addLog(next, `${player.name} porta ${player.commander.card.name || "il Commander"} sul campo.`);
   executeCommanderEnterEffect(next, playerId);
