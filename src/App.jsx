@@ -1203,13 +1203,19 @@ function App() {
         !window.confirm("Attivare Sbugbata finale? Tutti gli altri utenti non protetti perderanno metà dei loro punti.")) {
       return;
     }
-    if (["macumba", "stalking"].includes(item.ability_code) && !targetUserId) {
+    if (["macumba", "stalking", "pioggia_di_tunori"].includes(item.ability_code) && !targetUserId) {
       setNotice("Seleziona prima il Topolone da bersagliare.");
       return;
     }
     if (item.ability_code === "smarmellata" && !targetEntryId) {
       setNotice("Seleziona prima la puntata da annullare.");
       return;
+    }
+    if (item.ability_code === "pioggia_di_tunori") {
+      const targetName = leaderboard.find((player) => player.user_id === targetUserId)?.username || "il Topolone selezionato";
+      if (!window.confirm(`Attivare Pioggia di tunori su ${targetName}? Tutti i suoi scudi attivi, compresi quelli di JumanJi, verranno disattivati.`)) {
+        return;
+      }
     }
     setBusy(true);
     setNotice("");
@@ -2792,7 +2798,7 @@ function App() {
                       <div className="ability-active-note">Protezione pronta: il prossimo effetto di un'abilità diretto contro di te verrà annullato.</div>
                     )}
 
-                    {ability.status === "purchased" && ["macumba", "stalking"].includes(ability.ability_code) && (
+                    {ability.status === "purchased" && ["macumba", "stalking", "pioggia_di_tunori"].includes(ability.ability_code) && (
                       <label className="ability-target-select">Scegli il Topolone
                         <select value={targetId} disabled={busy || macumbaWaitingForExpiration || leaderboard.filter((player) => player.user_id !== session.user.id).length === 0} onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}>
                           <option value="">Seleziona un giocatore</option>
@@ -2828,11 +2834,11 @@ function App() {
                         className="primary prediction-submit"
                         disabled={busy ||
                           macumbaWaitingForExpiration ||
-                          (["macumba", "stalking"].includes(ability.ability_code) && !targetId) ||
+                          (["macumba", "stalking", "pioggia_di_tunori"].includes(ability.ability_code) && !targetId) ||
                           (ability.ability_code === "smarmellata" && !(abilityTargets[ability.id] || ""))}
                         onClick={() => activateAbility(
                           ability,
-                          ["macumba", "stalking"].includes(ability.ability_code) ? targetId || null : null,
+                          ["macumba", "stalking", "pioggia_di_tunori"].includes(ability.ability_code) ? targetId || null : null,
                           ability.ability_code === "smarmellata" ? abilityTargets[ability.id] || null : null
                         )}
                       >
@@ -2842,6 +2848,7 @@ function App() {
                           : ability.ability_code === "dignita" ? "Attiva Dignità"
                           : ability.ability_code === "non_e_dignitoso" ? "Attiva protezione"
                           : ability.ability_code === "massimo_boldi" ? "Scansiona gli scudi"
+                          : ability.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
                           : ability.ability_code === "prep_time" ? "Attiva Prep Time"
                           : ability.ability_code === "dentro_il_prepuzio" ? "Recupera i punti persi"
                           : ability.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
@@ -2942,7 +2949,7 @@ function App() {
                 <p className="section-kicker">STRUMENTO CONSUMATO · REPORT RISERVATO</p>
                 <h2>Massimo Boldi · Radar degli scudi</h2>
                 <p className="section-hint">
-                  Fotografia di tutti gli scudi e delle protezioni ancora valide degli altri Topoloni al momento dell'attivazione.
+                  Fotografia di tutte le protezioni globali e degli scudi temporanei nelle partite di JumanJi ancora attivi al momento dell'attivazione.
                   {massimoBoldiResults.scanned_at ? ` Rilevazione: ${formatDate(massimoBoldiResults.scanned_at)}.` : ""}
                 </p>
               </div>
@@ -2963,6 +2970,14 @@ function App() {
               <div>
                 <strong>{(massimoBoldiResults.players || []).filter((player) => player.non_e_dignitoso_active).length}</strong>
                 <span>con Non è dignitoso</span>
+              </div>
+              <div>
+                <strong>{(massimoBoldiResults.players || []).filter((player) => player.jumanji_sbugbata_shield_active).length}</strong>
+                <span>con scudo JumanJi Sbugbata</span>
+              </div>
+              <div>
+                <strong>{(massimoBoldiResults.players || []).filter((player) => player.jumanji_smarmellata_shield_active).length}</strong>
+                <span>con scudo JumanJi Smarmellata</span>
               </div>
             </div>
             <div className="prep-time-player-list">
@@ -2992,6 +3007,20 @@ function App() {
                         <strong>Non è dignitoso</strong>
                         <span>ATTIVO</span>
                         <small>Protezione monouso disponibile</small>
+                      </div>
+                    )}
+                    {player.jumanji_sbugbata_shield_active && (
+                      <div className="prep-time-tool-row">
+                        <strong>Scudo JumanJi · Sbugbata</strong>
+                        <span>ATTIVO</span>
+                        <small>Valido fino al {formatDate(player.jumanji_sbugbata_shield_expires_at)}</small>
+                      </div>
+                    )}
+                    {player.jumanji_smarmellata_shield_active && (
+                      <div className="prep-time-tool-row">
+                        <strong>Scudo JumanJi · Smarmellata</strong>
+                        <span>ATTIVO</span>
+                        <small>Valido fino al {formatDate(player.jumanji_smarmellata_shield_expires_at)}</small>
                       </div>
                     )}
                   </div>
