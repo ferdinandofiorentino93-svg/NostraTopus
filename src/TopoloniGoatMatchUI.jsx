@@ -13,17 +13,20 @@ function cardDescription(card) {
 }
 
 function cardType(card) {
-  const type = String(card?.gameType ?? card?.game_type ?? card?.type ?? "").toLowerCase();
+  const type = String(card?.gameType ?? card?.game_type ?? card?.type ?? "").trim().toLowerCase();
   if (type === "troop" || type === "truppa") return "troop";
   if (type === "spell") return "spell";
   if (type === "event" || type === "evento") return "event";
-  if (card?.is_alternative) return "event";
+  if (type === "commander") return "commander";
+  if (type === "excluded") return "excluded";
+  if (type) return "";
   if (String(card?.rarity_key || "").toLowerCase().includes("omega")) return "spell";
-  return "troop";
+  if (String(card?.rarity_key || "").toLowerCase() === "forbidden") return "";
+  return card?.rarity_key ? "troop" : "";
 }
 
 function cardTypeLabel(card) {
-  return ({ troop: "Truppa", spell: "Spell", event: "Evento" })[cardType(card)] || "Carta";
+  return ({ troop: "Truppa", spell: "Spell", event: "Evento", commander: "Commander", excluded: "Esclusa" })[cardType(card)] || "Carta";
 }
 
 function cardNumber(card) {
@@ -38,7 +41,43 @@ function cardImage(card, imageUrls) {
   return path ? imageUrls?.[path] || "" : "";
 }
 
-function CardDetailDialog({ card, imageUrls, onClose, canPlayTroop, onPlayTroop }) {
+function entryRequirement(card) {
+  const rarity = String(card?.rarity_key ?? "").trim().toLowerCase();
+  const family = String(card?.character_family ?? card?.characterFamily ?? "").trim();
+  if (!family) return null;
+  if (rarity === "dignitosa") return { mode: "reveal", title: "Dignitosa", description: "Rivela una carta della stessa famiglia-personaggio da mano, terreno o cimitero.", allowedRarities: null };
+  if (rarity === "cmp") return { mode: "reveal", title: "CMP", description: "Rivela una versione Dignitosa o Non Dignitosa della stessa famiglia da mano, terreno o cimitero.", allowedRarities: ["dignitosa", "non-dignitosa"] };
+  if (rarity === "profetica") return { mode: "recycle", title: "Profetica", description: "Scegli due carte della stessa famiglia da mano, terreno o cimitero: verranno rimescolate nel tuo mazzo.", allowedRarities: null };
+  return null;
+}
+
+function familyZoneCandidates(player, card, requirement) {
+  if (!player || !card || !requirement) return [];
+  const family = String(card.character_family ?? card.characterFamily ?? "").trim();
+  if (!family) return [];
+  const entries = [
+    ...(player.hand || []).map((item) => ({ card: item, zone: "Mano" })),
+    ...(player.troops || []).flatMap((item, index) => item ? [{ card: item, zone: "Terreno · slot " + (index + 1) }] : []),
+    ...(player.graveyard || []).map((item) => ({ card: item, zone: "Cimitero" }))
+  ];
+  return entries.filter(({ card: candidate }) => {
+    if (!candidate || candidate.instanceId === card.instanceId) return false;
+    if (cardType(candidate) !== "troop") return false;
+    if (String(candidate.character_family ?? candidate.characterFamily ?? "").trim() !== family) return false;
+    if (requirement.allowedRarities && !requirement.allowedRarities.includes(String(candidate.rarity_key ?? "").trim().toLowerCase())) return false;
+    return true;
+  });
+}
+
+function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPlayTroop }) {
+  const [revealInstanceId, setRevealInstanceId] = useState("");
+  const [returnInstanceIds, setReturnInstanceIds] = useState([]);
+
+  useEffect(() => {
+    setRevealInstanceId("");
+    setReturnInstanceIds([]);
+  }, [card?.instanceId, card?.id]);
+
   useEffect(() => {
     if (!card) return undefined;
     const previousOverflow = document.body.style.overflow;
@@ -50,13 +89,27 @@ function CardDetailDialog({ card, imageUrls, onClose, canPlayTroop, onPlayTroop 
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [card, onClose]);
-  if (!card) return null;
+
   const description = cardDescription(card);
   const src = cardImage(card, imageUrls);
-  const aura = card.auraCost ?? card.aura_cost;
-  const omega = card.omega;
-  const rarity = card.rarityLabel || card.rarity_key || card.rarity || "";
+  const aura = card?.auraCost ?? card?.aura_cost;
+  const omega = card?.omega;
+  const rarity = card?.rarityLabel || card?.rarity_key || card?.rarity || "";
   const troop = cardType(card) === "troop";
+  const requirement = entryRequirement(card);
+  const candidates = useMemo(() => familyZoneCandidates(player, card, requirement), [player, card, requirement?.mode, requirement?.title]);
+  const selectedReturnCandidates = candidates.filter(({ card: candidate }) => returnInstanceIds.includes(candidate.instanceId));
+  const hasFreeSlot = Boolean(player?.troops?.some(slot => !slot));
+  const returnsFieldCard = selectedReturnCandidates.some(({ zone }) => zone.startsWith("Terreno"));
+  const slotWillBeAvailable = hasFreeSlot || (requirement?.mode === "recycle" && returnsFieldCard);
+  const requirementReady = !requirement
+    ? true
+    : requirement.mode === "reveal"
+      ? candidates.some(({ card: candidate }) => candidate.instanceId === revealInstanceId)
+      : returnInstanceIds.length === 2 && selectedReturnCandidates.length === 2;
+  const canCompleteEvocation = Boolean(canPlayTroop && slotWillBeAvailable && requirementReady);
+
+  if (!card) return null;
   return (
     <div className="topoloni-goat-card-dialog" role="dialog" aria-modal="true" aria-label={"Dettaglio carta " + (card.name || "Topoloni Goat")} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="topoloni-goat-card-dialog-shell">
@@ -71,7 +124,7 @@ function CardDetailDialog({ card, imageUrls, onClose, canPlayTroop, onPlayTroop 
           <aside className="topoloni-goat-card-dialog-info">
             <p className="topoloni-goat-card-dialog-kicker">SCHEDA DELLA CARTA</p>
             <h2>{card.name || "Carta senza nome"}</h2>
-            <div className="topoloni-goat-card-dialog-meta"><span>{cardTypeLabel(card)}</span><span>{cardNumber(card)}</span>{rarity ? <span>{rarity}</span> : null}</div>
+            <div className="topoloni-goat-card-dialog-meta"><span>{cardTypeLabel(card)}</span><span>{cardNumber(card)}</span>{rarity ? <span>{rarity}</span> : null}{card.character_family ? <span>Famiglia: {card.character_family}</span> : null}</div>
             <div className="topoloni-goat-card-stats">
               {aura != null ? <div><small>COSTO AURA</small><strong>{aura}</strong></div> : null}
               {omega != null ? <div><small>OMEGA</small><strong>{omega}</strong></div> : null}
@@ -80,7 +133,48 @@ function CardDetailDialog({ card, imageUrls, onClose, canPlayTroop, onPlayTroop 
               <h3>Effetto della carta</h3>
               <p>{description || "La descrizione dell’effetto non è ancora stata inserita nel catalogo Topoloni Goat. La carta resta consultabile, ma il suo effetto non viene inventato né dedotto automaticamente."}</p>
             </section>
-            {troop && onPlayTroop ? <div className="topoloni-goat-card-action"><button type="button" disabled={!canPlayTroop} onClick={() => { onPlayTroop(card.instanceId); onClose(); }}>Evoca Truppa</button>{!canPlayTroop ? <small>Per evocarla servono costo Aura, valore Omega, Aura sufficiente e uno slot libero. I dati mancanti devono essere completati nel catalogo.</small> : null}</div> : null}
+
+            {troop && requirement ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+              <h3>Condizione di evocazione · {requirement.title}</h3>
+              <p>{requirement.description}</p>
+              {requirement.mode === "reveal" ? (
+                candidates.length ? <div className="topoloni-goat-entry-options">
+                  {candidates.map(({ card: candidate, zone }) => (
+                    <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
+                      <input type="radio" name={"reveal-" + card.instanceId} checked={revealInstanceId === candidate.instanceId} onChange={() => setRevealInstanceId(candidate.instanceId)} />
+                      <span><strong>{candidate.name}</strong><small>{zone} · {candidate.rarity_key}</small></span>
+                    </label>
+                  ))}
+                </div> : <small>Non hai in mano, sul terreno o nel cimitero una versione valida di {card.character_family}.</small>
+              ) : (
+                candidates.length >= 2 ? <div className="topoloni-goat-entry-options">
+                  <p>Selezionate: {returnInstanceIds.length}/2</p>
+                  {candidates.map(({ card: candidate, zone }) => {
+                    const checked = returnInstanceIds.includes(candidate.instanceId);
+                    const disabled = !checked && returnInstanceIds.length >= 2;
+                    return <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
+                      <input type="checkbox" checked={checked} disabled={disabled} onChange={() => setReturnInstanceIds(current => checked ? current.filter(id => id !== candidate.instanceId) : current.length < 2 ? [...current, candidate.instanceId] : current)} />
+                      <span><strong>{candidate.name}</strong><small>{zone} · {candidate.rarity_key}</small></span>
+                    </label>;
+                  })}
+                </div> : <small>Servono due carte della famiglia {card.character_family} tra mano, terreno e cimitero. Al momento ne sono disponibili {candidates.length}.</small>
+              )}
+              {requirement.mode === "recycle" && !hasFreeSlot && !returnsFieldCard ? <small>Per evocare questa carta devi anche liberare uno slot Truppa: seleziona almeno una carta attualmente sul terreno.</small> : null}
+            </section> : null}
+
+            {troop && onPlayTroop ? <div className="topoloni-goat-card-action">
+              <button type="button" disabled={!canCompleteEvocation} onClick={() => {
+                const payment = requirement?.mode === "reveal"
+                  ? { revealInstanceId }
+                  : requirement?.mode === "recycle"
+                    ? { returnInstanceIds }
+                    : {};
+                onPlayTroop(card.instanceId, payment);
+                onClose();
+              }}>Evoca Truppa</button>
+              {!canPlayTroop ? <small>Per evocarla servono Aura sufficiente e i valori Aura/Omega della carta. Se non hai uno slot libero, la Profetica può liberarlo rimescolando una Truppa del terreno.</small> : null}
+              {canPlayTroop && !requirementReady ? <small>Completa la condizione di evocazione per continuare.</small> : null}
+            </div> : null}
           </aside>
         </div>
       </div>
@@ -108,7 +202,7 @@ export default function TopoloniGoatMatchUI({
   const canPlayTroop = Boolean(
     selectedCard && player && isActivePlayer && isMainPhase
     && cardType(selectedCard) === "troop"
-    && player.troops?.some(slot => !slot)
+    && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && selectedCard.omega != null
     && Number.isFinite(Number(selectedCard.aura_cost))
     && Number.isFinite(Number(selectedCard.omega))
@@ -202,7 +296,7 @@ export default function TopoloniGoatMatchUI({
         <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">REGISTRO DELLA PARTITA</p><h3>Cronaca turno per turno</h3></div><span>{gameState ? log.length + " eventi" : "Pronta per la partita"}</span></div>
         {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => openCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => openCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
       </section>
-      <CardDetailDialog card={selectedCard} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} />
+      <CardDetailDialog card={selectedCard} player={player} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} />
     </section>
   );
 }
