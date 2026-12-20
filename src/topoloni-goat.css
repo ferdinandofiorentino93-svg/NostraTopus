@@ -37,3 +37,15 @@
 .topoloni-goat-pending-rules ul{display:grid;gap:7px;margin:0;padding-left:18px;color:#c6b89f;font-size:.72rem;line-height:1.45}
 .topoloni-goat-rulebook-note{margin:0;padding:11px 13px;border-left:3px solid #8876bf;border-radius:0 7px 7px 0;color:#aaa9c9;background:#17172b;font-size:.72rem;line-height:1.5}
 @media(max-width:680px){.topoloni-goat-rules-grid{grid-template-columns:1fr}.topoloni-goat-aura-bar{grid-template-columns:auto auto minmax(25px,1fr);gap:6px;padding:6px 7px}.topoloni-goat-aura-bar>small{grid-column:1/-1;text-align:left}.topoloni-goat-rulebook-hero{padding:14px}.topoloni-goat-rulebook-hero h2{font-size:1.3rem}}
+
+
+/* Selezione del Commander separata dal conteggio del mazzo. */
+.topoloni-goat-commander-picker select{width:100%;padding:10px;border:1px solid #8a7047;border-radius:8px;color:#f4dfb7;background:#1f1b26;font:inherit;font-size:.74rem}
+.topoloni-goat-commander-picker small{color:#b4a58c;font-size:.62rem;font-weight:500;line-height:1.45}
+.topoloni-goat-commander-selected{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #816943;border-radius:9px;background:linear-gradient(110deg,#352b26,#24243a)}
+.topoloni-goat-commander-selected .topoloni-goat-card-thumb{flex-basis:42px}
+.topoloni-goat-commander-selected>div:last-child{display:grid;gap:4px;min-width:0}
+.topoloni-goat-commander-selected strong{overflow:hidden;color:#f6dfb4;font-size:.74rem;text-overflow:ellipsis;white-space:nowrap}
+.topoloni-goat-commander-selected small{color:#bba985;font-size:.6rem;line-height:1.4}
+.topoloni-goat-commander-slot strong{max-width:100%;overflow:hidden;color:#ffe4b2;font-size:.61rem;text-overflow:ellipsis;white-space:nowrap}
+.topoloni-goat-saved-deck>div:first-child small{display:block;max-width:100%;line-height:1.4}
