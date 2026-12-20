@@ -13,7 +13,7 @@
 - Ogni mazzo deve contenere **esattamente 12 Truppe**, **esattamente 5 Spell** e **da 0 a 3 carte Evento**: il totale è quindi compreso tra **17 e 20 carte**.
 - Ogni giocatore deve inoltre scegliere **1 Commander Profetica Outnumbered**, aggiuntiva rispetto alle carte del mazzo.
 - Tutte le carte, Commander incluso, devono essere presenti nel catalogo personale del giocatore. Non è possibile inserire copie superiori a quelle effettivamente possedute.
-- Le Truppe possono appartenere a tutte le rarità ammesse, esclusi Omega e Forbidden. Le Omega costituiscono le Spell; soltanto le 12 carte elencate nella sezione 5 sono Eventi.
+- La rarità Omega identifica le carte Evento, sia numerate sia Outnumbered. Le 12 carte Alternative sono Spell. Le Truppe sono le carte esplicitamente classificate `game_type = troop`; le Forbidden restano escluse.
 
 ## 2. Inizio del turno e Aura
 
@@ -31,6 +31,7 @@ L'Aura è la risorsa necessaria per giocare le carte. Ogni carta avrà un costo 
 
 Ogni carta giocabile avrà:
 - **Aura:** costo per giocarla.
+- **Omega di combattimento:** valore delle Truppe, distinto dalla rarità Omega che identifica gli Eventi.
 - **Omega:** valore unico delle Truppe, che rappresenta sia attacco sia costituzione/vita.
 
 ## 4. Truppe
@@ -46,10 +47,10 @@ Ogni carta giocabile avrà:
 ## 5. Classificazione delle carte
 
 - Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**, quando il loro campo `game_type` è `troop`.
-- Le uniche 12 carte **Evento** sono: **Becoming Holmes** (#89), **Salva anche me. Chef** (#78), **You are next, GOAT** (#49), **Scarta la prigione, altrimenti...** (#53), **Ci rivedremo, lo promett** (#52), **Pit. Niente Criminal Cup!** (#51), **Guardare ma non toccare** (#64), **Goffy's Dynasty** (#39), **Furiosa è nei guai!** (#48), **My Secret** (#42), **Momento Game** (#50) e **Who is she?** (#58). Nessun'altra carta è classificata come Evento; il procedimento concreto di attivazione verrà definito successivamente.
-- Tutte le carte **Omega**, sia numerate sia Outnumbered, sono **Spell**: non sono Eventi e non sono Truppe.
+- Le 12 carte **Evento** sono tutte quelle di rarità Omega, numerate e Outnumbered: **I Am The Blade** (#41), **Final Battle** (#54), **Lesbian Love** (#56), **Mai far arrabbiare la sposa** (#66), **Ti presto 5 euro** (#79), **Giavengers** (#80), **L'ascensione** (Omega Outnumbered), **L'inizio della fine** (Omega Outnumbered), **Mary Holmes vs ???** (Omega Outnumbered), **My secret Parte 2** (Omega Outnumbered), **Non si molla** (Omega Outnumbered) e **Possessione** (Omega Outnumbered).
+- Le 12 carte **Alternative** sono **Spell**: **Goffy's Dynasty** (#39), **My Secret** (#42), **Furiosa è nei guai!** (#48), **You are next, GOAT** (#49), **Momento Game** (#50), **Pit. Niente Criminal Cup!** (#51), **Ci rivedremo, lo promett** (#52), **Scarta la prigione, altrimenti...** (#53), **Who is she?** (#58), **Guardare ma non toccare** (#64), **Salva anche me. Chef** (#78) e **Becoming Holmes** (#89).
 - Le carte Forbidden restano escluse.
-- Il Commander resta una carta aggiuntiva scelta esclusivamente tra le Profetiche Outnumbered e deve essere posseduto nel catalogo personale.
+- Le Omega Outnumbered sono Eventi, non Commander. Le 10 **Profetiche Outnumbered** restano invece i Commander: questa categoria è separata dalla rarità Omega.
 
 ## 5.1 Keyword di evocazione e famiglie
 
@@ -65,7 +66,7 @@ Le condizioni sono controllate dal motore al momento dell'evocazione. Le carte r
 
 ## 6. Spell
 
-- Le Spell non sono Truppe.
+- Le Spell sono le dodici carte Alternative: non sono Truppe.
 - Per giocarle bisogna pagare il loro costo Aura.
 - Producono effetti specifici, che saranno definiti carta per carta.
 - Fuori dalla finestra di combattimento, il giocatore attivo può giocare Spell durante il proprio turno quando vuole, se ha Aura sufficiente.
@@ -85,7 +86,7 @@ La chiusura con due passaggi consecutivi è la convenzione tecnica adottata nell
 ## 8. Commander e Zona Evento
 
 - Durante la costruzione del mazzo, ogni giocatore sceglie **1 Commander aggiuntivo**, separato dalle 20 carte del mazzo.
-- Possono essere Commander esclusivamente le **Profetiche Outnumbered** (carte con rarità Profetica non numerate). Le Profetiche numerate, le Omega Outnumbered e le altre carte non sono ammesse come Commander.
+- Possono essere Commander esclusivamente le **Profetiche Outnumbered**. Le Omega Outnumbered sono Eventi, non Commander.
 - Ogni Commander possiede due abilità:
   1. **Abilità passiva:** resta attiva finché il Commander non si trova nel cimitero. È quindi attiva anche quando il Commander si trova nella sua zona dedicata.
   2. **Abilità all'ingresso:** si attiva quando il Commander entra sul campo di gioco. È un effetto di ingresso, non un effetto passivo continuo.
@@ -107,7 +108,7 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 ## 11. Regole ancora da definire
 
 - Numero di attacchi consentiti per Truppa e tempistiche di schieramento.
-- Classificazione delle altre carte, con relativi costi Aura e valori Omega.
+- Costi Aura, valori Omega di combattimento ed effetti delle singole Truppe, Spell ed Eventi ancora da definire.
 - Effetti specifici delle abilità dei Commander e delle singole Spell.
 - Procedimento concreto di attivazione delle carte Evento e funzionamento operativo della Zona Evento.
 
@@ -118,10 +119,10 @@ Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni 
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
-- `game_type`: `troop`, `spell`, `event`, `commander` oppure `excluded`. Il valore `event` è assegnato esclusivamente alle 12 carte elencate nella sezione 5; non esiste una categoria tecnica generica "Alternative". Le Profetiche Outnumbered sono `commander`; Reiner che caga è `excluded`.
+- `game_type`: `troop`, `spell`, `event`, `commander` oppure `excluded`. Tutte le carte con rarità `omega`, comprese le Omega Outnumbered, hanno `game_type = event`; le 12 carte Alternative hanno `game_type = spell`. Le 10 Profetiche Outnumbered restano `commander`; Reiner che caga è `excluded`.
 - `character_family`: una delle 18 famiglie di personaggi, valorizzata soltanto sulle 72 carte del ciclo principale; resta NULL per Special, Commander, Eventi e carte non incluse nelle famiglie.
 - `aura_cost`;
-- `omega`, per le Truppe;
+- `omega`, come valore di combattimento per le Truppe; non va confuso con `rarity_key = omega`, che identifica le carte Evento.
 - `effect_id`, per collegare gli effetti delle Spell.
 
 Gli effetti vengono registrati tramite `registerSpellEffect(effectId, handler)`. Il gestore riceve lo stato e funzioni di supporto per danno diretto, incremento Aura, pesca e distruzione di una Truppa. Al momento non sono registrati effetti specifici, perché le singole carte non sono ancora state definite.
