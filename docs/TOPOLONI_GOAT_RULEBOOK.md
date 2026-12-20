@@ -31,8 +31,7 @@ L'Aura è la risorsa necessaria per giocare le carte. Ogni carta avrà un costo 
 
 Ogni carta giocabile avrà:
 - **Aura:** costo per giocarla.
-- **Omega di combattimento:** valore delle Truppe, distinto dalla rarità Omega che identifica gli Eventi.
-- **Omega:** valore unico delle Truppe, che rappresenta sia attacco sia costituzione/vita.
+- **Omega:** valore unico di combattimento delle Truppe, che rappresenta attacco e costituzione/vita. La rarità `omega` è distinta e identifica le carte Evento.
 
 ## 4. Truppe
 
