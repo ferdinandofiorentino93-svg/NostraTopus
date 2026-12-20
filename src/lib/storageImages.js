@@ -10,6 +10,11 @@ const pendingUrlRequests = new Map();
 const pathGenerations = new Map();
 let cacheGeneration = 0;
 let activeUserId;
+let currentUserIdPromise = null;
+
+function scopedCacheKey(path, userId) {
+  return `${userId || "anonymous"}:${path}`;
+}
 
 function persistentCacheKey(userId, path) {
   return `${PERSISTENT_CACHE_PREFIX}${userId}:${encodeURIComponent(path)}`;
@@ -84,30 +89,43 @@ async function getCurrentUserId() {
     return null;
   }
 
-  try {
-    const { data, error } = await supabase.auth.getSession();
-    if (error) throw error;
-    activeUserId = data?.session?.user?.id || null;
-  } catch {
-    activeUserId = null;
+  if (!currentUserIdPromise) {
+    currentUserIdPromise = (async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (activeUserId === undefined) {
+          activeUserId = data?.session?.user?.id || null;
+        }
+      } catch {
+        if (activeUserId === undefined) activeUserId = null;
+      }
+
+      return activeUserId;
+    })();
   }
 
-  return activeUserId;
+  try {
+    return await currentUserIdPromise;
+  } finally {
+    currentUserIdPromise = null;
+  }
 }
 
 function getCachedUrl(path, userId) {
-  const cached = signedUrlCache.get(path);
+  const cacheKey = scopedCacheKey(path, userId);
+  const cached = signedUrlCache.get(cacheKey);
   if (cached) {
     if (cached.expiresAt - Date.now() > REFRESH_BEFORE_EXPIRY_MS) {
       return cached.url;
     }
-    signedUrlCache.delete(path);
+    signedUrlCache.delete(cacheKey);
   }
 
   const persisted = readPersistentUrl(path, userId);
   if (!persisted) return "";
 
-  signedUrlCache.set(path, persisted);
+  signedUrlCache.set(cacheKey, { ...persisted, userId });
   return persisted.url;
 }
 
@@ -116,7 +134,10 @@ async function signPaths(paths, requestGeneration, userId) {
   if (!supabase || paths.length === 0) return signedByPath;
 
   const generationsAtStart = new Map(
-    paths.map((path) => [path, pathGenerations.get(path) || 0])
+    paths.map((path) => {
+      const key = scopedCacheKey(path, userId);
+      return [key, pathGenerations.get(key) || 0];
+    })
   );
 
   let signedData = null;
@@ -181,9 +202,10 @@ async function signPaths(paths, requestGeneration, userId) {
   if (requestGeneration === cacheGeneration) {
     const expiresAt = Date.now() + SIGNED_URL_TTL_SECONDS * 1000;
     signedByPath.forEach((url, path) => {
-      if ((pathGenerations.get(path) || 0) === generationsAtStart.get(path)) {
-        const cached = { url, expiresAt };
-        signedUrlCache.set(path, cached);
+      const key = scopedCacheKey(path, userId);
+      if ((pathGenerations.get(key) || 0) === generationsAtStart.get(key)) {
+        const cached = { url, expiresAt, userId };
+        signedUrlCache.set(key, cached);
         persistUrl(path, cached, userId);
       }
     });
@@ -203,10 +225,11 @@ export async function getSignedImageUrls(paths) {
   const pathsToSign = [];
 
   uniquePaths.forEach((path) => {
+    const key = scopedCacheKey(path, userId);
     const cachedUrl = getCachedUrl(path, userId);
     if (cachedUrl) {
       result[path] = cachedUrl;
-    } else if (!pendingUrlRequests.has(path)) {
+    } else if (!pendingUrlRequests.has(key)) {
       pathsToSign.push(path);
     }
   });
@@ -216,22 +239,23 @@ export async function getSignedImageUrls(paths) {
     const batchPromise = signPaths(pathsToSign, requestGeneration, userId);
 
     pathsToSign.forEach((path) => {
+      const key = scopedCacheKey(path, userId);
       let pathPromise;
       pathPromise = batchPromise
         .then((signedByPath) => signedByPath.get(path) || "")
         .finally(() => {
-          if (pendingUrlRequests.get(path) === pathPromise) {
-            pendingUrlRequests.delete(path);
+          if (pendingUrlRequests.get(key) === pathPromise) {
+            pendingUrlRequests.delete(key);
           }
         });
-      pendingUrlRequests.set(path, pathPromise);
+      pendingUrlRequests.set(key, pathPromise);
     });
   }
 
   await Promise.all(uniquePaths.map(async (path) => {
     if (result[path]) return;
 
-    const pending = pendingUrlRequests.get(path);
+    const pending = pendingUrlRequests.get(scopedCacheKey(path, userId));
     if (pending) {
       const url = await pending;
       if (url) result[path] = url;
@@ -256,10 +280,11 @@ export async function refreshSignedImageUrl(path) {
   if (!path || !supabase) return "";
 
   const userId = await getCurrentUserId();
-  pathGenerations.set(path, (pathGenerations.get(path) || 0) + 1);
-  signedUrlCache.delete(path);
+  const key = scopedCacheKey(path, userId);
+  pathGenerations.set(key, (pathGenerations.get(key) || 0) + 1);
+  signedUrlCache.delete(key);
   removePersistentUrl(path, userId);
-  pendingUrlRequests.delete(path);
+  pendingUrlRequests.delete(key);
 
   return getSignedImageUrl(path);
 }
