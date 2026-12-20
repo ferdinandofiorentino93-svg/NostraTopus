@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath } from "./lib/storageImages";
 import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
@@ -88,9 +88,9 @@ async function createWebpVariant(sourceBlob, quality = 0.9) {
   }
 }
 
-async function createWebpThumbnail(sourceBlob, maxDimension = 512, quality = 0.78) {
+async function createWebpRendition(sourceBlob, maxDimension, quality, label) {
   if (typeof createImageBitmap !== "function") {
-    throw new Error("Questo browser non supporta la creazione delle miniature.");
+    throw new Error("Questo browser non supporta la creazione delle versioni WebP.");
   }
 
   const imageBitmap = await createImageBitmap(sourceBlob);
@@ -105,32 +105,40 @@ async function createWebpThumbnail(sourceBlob, maxDimension = 512, quality = 0.7
 
   try {
     const context = canvas.getContext("2d", { alpha: true });
-    if (!context) throw new Error("Il browser non ha potuto preparare la miniatura.");
+    if (!context) throw new Error("Il browser non ha potuto preparare " + label + ".");
 
     context.drawImage(imageBitmap, 0, 0, width, height);
-    const thumbnailBlob = await new Promise((resolve) => {
+    const webpBlob = await new Promise((resolve) => {
       canvas.toBlob(resolve, "image/webp", quality);
     });
-    if (!thumbnailBlob || thumbnailBlob.type !== "image/webp") {
-      throw new Error("Il browser non ha generato un file WebP valido.");
+    if (!webpBlob || webpBlob.type !== "image/webp") {
+      throw new Error("Il browser non ha generato un file WebP valido per " + label + ".");
     }
-    if (thumbnailBlob.size >= sourceBlob.size) {
+    if (webpBlob.size >= sourceBlob.size) {
       return { blob: null, width, height, skipped: true };
     }
 
-    const checkBitmap = await createImageBitmap(thumbnailBlob);
+    const checkBitmap = await createImageBitmap(webpBlob);
     const dimensionsMatch = checkBitmap.width === width && checkBitmap.height === height;
     checkBitmap.close?.();
     if (!dimensionsMatch) {
-      throw new Error("La miniatura generata ha dimensioni non valide.");
+      throw new Error("La versione WebP generata ha dimensioni non valide.");
     }
 
-    return { blob: thumbnailBlob, width, height, skipped: false };
+    return { blob: webpBlob, width, height, skipped: false };
   } finally {
     imageBitmap.close?.();
     canvas.width = 0;
     canvas.height = 0;
   }
+}
+
+async function createWebpThumbnail(sourceBlob, maxDimension = 512, quality = 0.78) {
+  return createWebpRendition(sourceBlob, maxDimension, quality, "la miniatura");
+}
+
+async function createWebpMedium(sourceBlob, maxDimension = 1024, quality = 0.84) {
+  return createWebpRendition(sourceBlob, maxDimension, quality, "la versione media");
 }
 
 function getAlphaFrameBounds(image, columns, rows, alphaThreshold = 16) {
@@ -199,6 +207,11 @@ export default function CardCatalogAdmin() {
   const [thumbnailGenerationMessage, setThumbnailGenerationMessage] = useState("");
   const [thumbnailGenerationError, setThumbnailGenerationError] = useState("");
   const thumbnailGenerationStopRef = useRef(false);
+  const [mediumGenerationBusy, setMediumGenerationBusy] = useState(false);
+  const [mediumGenerationProgress, setMediumGenerationProgress] = useState("");
+  const [mediumGenerationMessage, setMediumGenerationMessage] = useState("");
+  const [mediumGenerationError, setMediumGenerationError] = useState("");
+  const mediumGenerationStopRef = useRef(false);
 
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
   const packFileInputRef = useRef(null);
@@ -418,12 +431,16 @@ export default function CardCatalogAdmin() {
       );
       const loadedCards = cardsResult.data || [];
       const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
-      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [path, getThumbnailPath(path)]))];
+      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [getMediumImagePath(path), getThumbnailPath(path)]))];
       const imageUrls = await getSignedImageUrls(imagePaths);
+      const missingMediumPaths = sourcePaths.filter((path) => !imageUrls[getMediumImagePath(path)]);
+      const fallbackUrls = missingMediumPaths.length
+        ? await getSignedImageUrls(missingMediumPaths)
+        : {};
       const cardsWithUrls = loadedCards.map((card) => ({
         ...card,
         internal_id: identifierByCardId.get(card.id) || "",
-        imageUrl: imageUrls[card.storage_path] || "",
+        imageUrl: imageUrls[getMediumImagePath(card.storage_path)] || fallbackUrls[card.storage_path] || "",
         thumbnailUrl: imageUrls[getThumbnailPath(card.storage_path)] || ""
       }));
       setCards(cardsWithUrls);
@@ -527,6 +544,9 @@ export default function CardCatalogAdmin() {
     setError("");
     setSuccess("");
     let uploadedPath = "";
+    const uploadedVariantPaths = [];
+    const variantWarnings = [];
+    let generatedVariantCount = 0;
     let optimizedUpload = false;
     try {
       let nextPath = draft.storage_path || existingForbidden?.storage_path || null;
@@ -550,6 +570,31 @@ export default function CardCatalogAdmin() {
         if (uploadError) throw uploadError;
         uploadedPath = uploaded.path;
         nextPath = uploaded.path;
+
+        // New card assets immediately receive the two responsive renditions.
+        // A rendition failure must not block saving the original card image.
+        const renditionJobs = [
+          [getThumbnailPath(uploaded.path), createWebpThumbnail],
+          [getMediumImagePath(uploaded.path), createWebpMedium]
+        ];
+        for (const [renditionPath, createRendition] of renditionJobs) {
+          try {
+            const rendition = await createRendition(uploadBlob);
+            if (rendition.skipped || !rendition.blob) continue;
+            const { error: renditionUploadError } = await supabase.storage
+              .from(BUCKET)
+              .upload(renditionPath, rendition.blob, {
+                cacheControl: "31536000",
+                contentType: "image/webp",
+                upsert: false
+              });
+            if (renditionUploadError) throw renditionUploadError;
+            uploadedVariantPaths.push(renditionPath);
+            generatedVariantCount += 1;
+          } catch (renditionError) {
+            variantWarnings.push(renditionError?.message || "una variante non è stata creata");
+          }
+        }
       }
 
       const { data: savedCardId, error: saveError } = await supabase.rpc("save_collectible_card", {
@@ -573,7 +618,13 @@ export default function CardCatalogAdmin() {
         : isSpecial
           ? "Carta Special aggiunta al catalogo: fuori numerazione e non estraibile."
           : draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo.";
-      setSuccess(successMessage + (optimizedUpload ? " Illustrazione convertita automaticamente in WebP." : ""));
+      const renditionMessage = generatedVariantCount
+        ? " Generate automaticamente " + generatedVariantCount + " varianti WebP per le diverse dimensioni."
+        : "";
+      const renditionWarning = variantWarnings.length
+        ? " Attenzione: " + variantWarnings.length + " varianti non sono state create; puoi recuperarle dal comando di generazione massiva."
+        : "";
+      setSuccess(successMessage + (optimizedUpload ? " Illustrazione convertita automaticamente in WebP." : "") + renditionMessage + renditionWarning);
       setDraft(EMPTY_DRAFT);
       setSelectedFile(null);
       setPreviewUrl("");
@@ -581,6 +632,9 @@ export default function CardCatalogAdmin() {
     } catch (saveError) {
       if (uploadedPath) {
         await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+      }
+      if (uploadedVariantPaths.length) {
+        await supabase.storage.from(BUCKET).remove(uploadedVariantPaths).catch(() => {});
       }
       if (saveError.code === "23505") {
         const detail = (saveError.message || "") + " " + (saveError.details || "");
@@ -598,7 +652,7 @@ export default function CardCatalogAdmin() {
   }
 
   async function optimizeCardImages() {
-    if (!supabase || imageOptimizationBusy || thumbnailGenerationBusy || loading) return;
+    if (!supabase || imageOptimizationBusy || thumbnailGenerationBusy || mediumGenerationBusy || loading) return;
 
     const pendingCards = cards.filter((card) =>
       card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path)
@@ -715,7 +769,7 @@ export default function CardCatalogAdmin() {
   }
 
   async function generateCardThumbnails() {
-    if (!supabase || thumbnailGenerationBusy || imageOptimizationBusy || loading) return;
+    if (!supabase || thumbnailGenerationBusy || imageOptimizationBusy || mediumGenerationBusy || loading) return;
 
     const cardsWithImages = cards.filter((card) => card.storage_path);
     if (!cardsWithImages.length) {
@@ -841,6 +895,128 @@ export default function CardCatalogAdmin() {
     }
   }
 
+  async function generateCardMediumImages() {
+    if (!supabase || mediumGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || loading) return;
+
+    const cardsWithImages = cards.filter((card) => card.storage_path);
+    if (!cardsWithImages.length) {
+      setMediumGenerationMessage("Non ci sono immagini da cui generare versioni intermedie.");
+      setMediumGenerationError("");
+      return;
+    }
+
+    const folderByMediumPath = cardsWithImages.map((card) => {
+      const mediumPath = "medium/" + card.storage_path;
+      return [mediumPath.slice(0, mediumPath.lastIndexOf("/")), mediumPath];
+    });
+    const folders = [...new Set(folderByMediumPath.map(([folder]) => folder))];
+    let folderListings;
+    try {
+      folderListings = await Promise.all(folders.map(async (folder) => {
+        const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
+        if (error) throw error;
+        return [folder, data || []];
+      }));
+    } catch (listingError) {
+      setMediumGenerationError(listingError?.message || "Non è stato possibile verificare le versioni medie già presenti.");
+      return;
+    }
+
+    const existingPaths = new Set();
+    folderListings.forEach(([folder, items]) => {
+      items.forEach((item) => existingPaths.add(folder + "/" + item.name));
+    });
+    const pendingCards = cardsWithImages.filter((card) =>
+      !existingPaths.has("medium/" + card.storage_path)
+    );
+    if (!pendingCards.length) {
+      setMediumGenerationMessage("Tutte le versioni intermedie sono già presenti: non è stato scaricato nulla.");
+      setMediumGenerationError("");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Vuoi generare " + pendingCards.length + " versioni WebP intermedie?\n\nIl dispositivo scaricherà temporaneamente gli originali (fino a circa 80 MB se va creato tutto il catalogo), creerà immagini con lato lungo massimo 1024 pixel e qualità 84%, poi le caricherà in medium/.\n\nLe miniature da 512 px e gli originali non verranno modificati. Le versioni già presenti vengono saltate. Consiglio di usare il Wi-Fi."
+    );
+    if (!confirmed) return;
+
+    mediumGenerationStopRef.current = false;
+    setMediumGenerationBusy(true);
+    setMediumGenerationError("");
+    setMediumGenerationMessage("");
+    let generatedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    let savedBytes = 0;
+    const failures = [];
+
+    try {
+      for (let index = 0; index < pendingCards.length; index += 1) {
+        if (mediumGenerationStopRef.current) break;
+
+        const card = pendingCards[index];
+      const mediumPath = "medium/" + card.storage_path;
+        let uploadedPath = "";
+
+        setMediumGenerationProgress("Versione media " + (index + 1) + " di " + pendingCards.length + ": " + card.name);
+
+        try {
+          const { data: originalBlob, error: downloadError } = await supabase.storage
+            .from(BUCKET)
+            .download(card.storage_path);
+          if (downloadError || !originalBlob) {
+            throw downloadError || new Error("Immagine originale non disponibile.");
+          }
+
+          const medium = await createWebpMedium(originalBlob);
+          if (medium.skipped || !medium.blob) {
+            skippedCount += 1;
+            continue;
+          }
+
+          const { error: uploadError } = await supabase.storage
+            .from(BUCKET)
+            .upload(mediumPath, medium.blob, {
+              cacheControl: "31536000",
+              contentType: "image/webp",
+              upsert: false
+            });
+          if (uploadError) throw uploadError;
+
+          uploadedPath = mediumPath;
+          generatedCount += 1;
+          savedBytes += originalBlob.size - medium.blob.size;
+          uploadedPath = "";
+        } catch (mediumError) {
+          if (uploadedPath) {
+            await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+          }
+          failedCount += 1;
+          failures.push(card.name + ": " + (mediumError?.message || "errore non specificato"));
+        }
+
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+
+      const savedMb = (savedBytes / 1024 / 1024).toFixed(1);
+      const wasStopped = mediumGenerationStopRef.current;
+      setMediumGenerationMessage(
+        "Operazione " + (wasStopped ? "interrotta" : "completata") + ": " +
+        generatedCount + " versioni medie create, " + skippedCount + " già leggere, " +
+        failedCount + " errori. Riduzione stimata per i file creati: " + savedMb + " MB rispetto agli originali."
+      );
+      if (failures.length) {
+        setMediumGenerationError("Alcune versioni medie non sono state create: " + failures.slice(0, 3).join(" · "));
+      }
+    } catch (mediumError) {
+      setMediumGenerationError(mediumError?.message || "Generazione delle versioni intermedie non riuscita.");
+    } finally {
+      setMediumGenerationProgress("");
+      setMediumGenerationBusy(false);
+      mediumGenerationStopRef.current = false;
+    }
+  }
+
   async function deleteCard(card) {
     if (!supabase || saving || deletingCardId) return;
     if (card.rarity_key === "forbidden") { setError("La posizione Forbidden #91 è riservata e non può essere eliminata."); return; }
@@ -913,7 +1089,7 @@ export default function CardCatalogAdmin() {
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
             {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
-            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
+            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
               {imageOptimizationBusy ? "Ottimizzazione in corso…" : "Ottimizza immagini del catalogo"}
             </button>
             {imageOptimizationBusy && (
@@ -928,12 +1104,24 @@ export default function CardCatalogAdmin() {
             {thumbnailGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{thumbnailGenerationProgress}</div>}
             {thumbnailGenerationMessage && <div className="card-catalog-message success" role="status">{thumbnailGenerationMessage}</div>}
             {thumbnailGenerationError && <div className="card-catalog-message error" role="alert">{thumbnailGenerationError}</div>}
-            <button type="button" className="primary" disabled={thumbnailGenerationBusy || imageOptimizationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardThumbnails}>
+            <button type="button" className="primary" disabled={thumbnailGenerationBusy || imageOptimizationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardThumbnails}>
               {thumbnailGenerationBusy ? "Generazione miniature…" : "Genera miniature WebP leggere"}
             </button>
             {thumbnailGenerationBusy && (
               <button type="button" className="ghost small-btn" onClick={() => { thumbnailGenerationStopRef.current = true; }}>
                 Interrompi dopo la miniatura corrente
+              </button>
+            )}
+            <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px: lo sbusto e i dettagli delle carte useranno queste immagini; gli originali verranno richiesti soltanto per la visualizzazione a schermo intero.</p>
+            {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
+            {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
+            {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}
+            <button type="button" className="primary" disabled={mediumGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardMediumImages}>
+              {mediumGenerationBusy ? "Generazione versioni medie…" : "Genera versioni WebP medie · 1024 px"}
+            </button>
+            {mediumGenerationBusy && (
+              <button type="button" className="ghost small-btn" onClick={() => { mediumGenerationStopRef.current = true; }}>
+                Interrompi dopo la versione corrente
               </button>
             )}
           </div>

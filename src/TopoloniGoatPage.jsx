@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { getSignedImageUrls, getThumbnailPath, getMediumImagePath } from "./lib/storageImages";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI from "./TopoloniGoatMatchUI.jsx";
@@ -46,8 +46,17 @@ export default function TopoloniGoatPage(){
    if(a.error)throw a.error;if(b.error)throw b.error;
    setCards(a.data||[]);const nextDecks=b.data||[];setDecks(nextDecks);setMatchDeckId(current=>current||nextDecks[0]?.id||"");setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
    const sourcePaths=[...new Set((a.data||[]).filter(c=>c.storage_path).map(c=>c.storage_path))];
-   const paths=[...new Set(sourcePaths.flatMap(path=>[path,getThumbnailPath(path)]))];
-   if(paths.length)setImages(await getSignedImageUrls(paths));else setImages({});
+   const paths=[...new Set(sourcePaths.flatMap(path=>[getThumbnailPath(path),getMediumImagePath(path)]))];
+   if(paths.length){
+    const variantUrls=await getSignedImageUrls(paths);
+    const nextImages={...variantUrls};
+    sourcePaths.forEach(path=>{
+      const mediumUrl=variantUrls[getMediumImagePath(path)];
+      const thumbnailUrl=variantUrls[getThumbnailPath(path)];
+      if(mediumUrl||thumbnailUrl)nextImages[path]=mediumUrl||thumbnailUrl;
+     });
+    setImages(nextImages);
+   }else setImages({});
   }catch(e){setError(e.message||"Errore caricamento carte e mazzi.");}finally{setLoading(false);}
  },[]);
  useEffect(()=>{load();},[load]);
