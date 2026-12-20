@@ -29,6 +29,7 @@ const TopoloniLibrary = lazy(() => import("./TopoloniLibrary.jsx"));
 const TopoloniGoatPage = lazy(() => import("./TopoloniGoatPage.jsx"));
 const LoungeChat = lazy(() => import("./LoungeChat.jsx"));
 const JumanJiPage = lazy(() => import("./JumanJiPage.jsx"));
+const SupabaseUsageMonitor = lazy(() => import("./SupabaseUsageMonitor.jsx"));
 
 function PageLoadingFallback() {
   return (
@@ -3267,6 +3268,9 @@ function App() {
 
         {!loading && tab === "admin" && profile?.role === "admin" && (
           <section className="admin-layout">
+            <Suspense fallback={<PageLoadingFallback />}>
+              <SupabaseUsageMonitor supabase={supabase} />
+            </Suspense>
             <details className="panel admin-fold admin-fold-wide">
               <summary className="admin-fold-summary">
                 <span className="admin-fold-heading">
