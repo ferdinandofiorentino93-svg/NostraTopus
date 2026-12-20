@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
-import { getSignedImageUrls } from "./lib/storageImages";
+import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 const CollectiblesPage = lazy(() => import("./CollectiblesPage.jsx"));
 const CardCatalogAdmin = lazy(() => import("./CardCatalogAdmin.jsx"));
 const PersonalCardCatalog = lazy(() => import("./PersonalCardCatalog.jsx"));
@@ -327,8 +327,8 @@ function App() {
       let latestImageUrl = "";
       if (latestFind?.storage_path) {
         try {
-          const imageUrls = await getSignedImageUrls([latestFind.storage_path]);
-          latestImageUrl = imageUrls[latestFind.storage_path] || "";
+          const imageUrls = await getSignedImageUrls([latestFind.storage_path, getThumbnailPath(latestFind.storage_path)]);
+          latestImageUrl = imageUrls[getThumbnailPath(latestFind.storage_path)] || imageUrls[latestFind.storage_path] || "";
         } catch (error) {
           console.warn("Immagine dell'ultima Special non disponibile:", error);
         }
