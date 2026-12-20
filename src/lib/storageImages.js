@@ -5,6 +5,11 @@ const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
 const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
 
+export function getThumbnailPath(path) {
+  if (typeof path !== "string" || !path.trim()) return "";
+  return `thumbs/${path.replace(/^\\/+/, "")}`;
+}
+
 const signedUrlCache = new Map();
 const pendingUrlRequests = new Map();
 const pathGenerations = new Map();
