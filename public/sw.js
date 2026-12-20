@@ -4,6 +4,35 @@ const PRIVATE_IMAGE_CACHE_MAX_BYTES = 220 * 1024 * 1024;
 const PRIVATE_IMAGE_CACHE_MAX_ENTRIES = 180;
 const privateImageCacheUsers = new Map();
 
+function getPrivateImageCacheClientKey(clientId) {
+  return new Request(new URL(
+    "__nostratopus_private_images__/__clients__/" + encodeURIComponent(clientId),
+    self.registration.scope
+  ).href, { method: "GET" });
+}
+
+async function setPrivateImageCacheUser(clientId, userId) {
+  privateImageCacheUsers.set(clientId, userId);
+  const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+  await cache.put(getPrivateImageCacheClientKey(clientId), new Response(userId));
+}
+
+async function getPrivateImageCacheUser(clientId) {
+  if (!clientId) return null;
+  const inMemoryUserId = privateImageCacheUsers.get(clientId);
+  if (inMemoryUserId) return inMemoryUserId;
+
+  try {
+    const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+    const saved = await cache.match(getPrivateImageCacheClientKey(clientId));
+    const userId = saved ? await saved.text() : "";
+    if (userId) privateImageCacheUsers.set(clientId, userId);
+    return userId || null;
+  } catch {
+    return null;
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
@@ -25,13 +54,19 @@ self.addEventListener("message", (event) => {
   const clientId = event.source?.id;
 
   if (message.type === "SET_IMAGE_CACHE_USER" && clientId && typeof message.userId === "string" && message.userId) {
-    privateImageCacheUsers.set(clientId, message.userId);
+    event.waitUntil(setPrivateImageCacheUser(clientId, message.userId));
     return;
   }
 
   if (message.type === "CLEAR_IMAGE_CACHE_USER" && typeof message.userId === "string" && message.userId) {
     if (clientId) privateImageCacheUsers.delete(clientId);
-    event.waitUntil(clearPrivateImageCacheForUser(message.userId));
+    event.waitUntil((async () => {
+      if (clientId) {
+        const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+        await cache.delete(getPrivateImageCacheClientKey(clientId));
+      }
+      await clearPrivateImageCacheForUser(message.userId);
+    })());
   }
 });
 
@@ -205,10 +240,11 @@ self.addEventListener("fetch", (event) => {
 
   if (url.hostname !== "fwnayovvcdqrxtlkpevf.supabase.co") return;
 
-  const userId = privateImageCacheUsers.get(event.clientId);
-  if (!userId) return;
-
-  event.respondWith(handlePrivateImageRequest(request, userId));
+  event.respondWith((async () => {
+    const userId = await getPrivateImageCacheUser(event.clientId);
+    if (!userId) return fetch(request);
+    return handlePrivateImageRequest(request, userId);
+  })());
 });
 
 self.addEventListener("push", (event) => {
