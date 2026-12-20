@@ -3,7 +3,7 @@
  *
  * Le funzioni restituiscono un nuovo stato: non mutano lo stato ricevuto.
  * Per usare le carte occorre normalizzare i dati catalogo con:
- * { id, name, game_type: "troop" | "spell", aura_cost, omega, effect_id }.
+ * { id, name, game_type: "troop" | "spell" | "event", aura_cost, omega, effect_id }.
  * Il Commander è un parametro separato ed è una Profetica Outnumbered.
  * Le abilità Spell e Commander hanno registri indipendenti.
  */
