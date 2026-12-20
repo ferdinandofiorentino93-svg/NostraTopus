@@ -648,15 +648,41 @@ export default function CardCatalogAdmin() {
   async function generateCardThumbnails() {
     if (!supabase || thumbnailGenerationBusy || imageOptimizationBusy || loading) return;
 
-    const pendingCards = cards.filter((card) => card.storage_path);
-    if (!pendingCards.length) {
+    const cardsWithImages = cards.filter((card) => card.storage_path);
+    if (!cardsWithImages.length) {
       setThumbnailGenerationMessage("Non ci sono immagini da cui generare miniature.");
       setThumbnailGenerationError("");
       return;
     }
 
+    // List existing derived assets first so interrupted runs can resume without
+    // downloading and rebuilding thumbnails that are already present.
+    const folderByThumbnailPath = cardsWithImages.map((card) => {
+      const thumbnailPath = getThumbnailPath(card.storage_path);
+      return [thumbnailPath.slice(0, thumbnailPath.lastIndexOf("/")), thumbnailPath];
+    });
+    const folders = [...new Set(folderByThumbnailPath.map(([folder]) => folder))];
+    const folderListings = await Promise.all(folders.map(async (folder) => {
+      const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
+      if (error) throw error;
+      return [folder, data || []];
+    }));
+    const existingThumbnailPaths = new Set();
+    folderListings.forEach(([folder, items]) => {
+      items.forEach((item) => existingThumbnailPaths.add(`${folder}/${item.name}`));
+    });
+
+    const pendingCards = cardsWithImages.filter((card) =>
+      !existingThumbnailPaths.has(getThumbnailPath(card.storage_path))
+    );
+    if (!pendingCards.length) {
+      setThumbnailGenerationMessage("Tutte le miniature sono già presenti: non è stato scaricato nulla.");
+      setThumbnailGenerationError("");
+      return;
+    }
+
     const confirmed = window.confirm(
-      `Vuoi generare le miniature per ${pendingCards.length} carte?\\n\\nIl dispositivo scaricherà temporaneamente gli originali (circa 76 MB), creerà versioni WebP ridotte a un massimo di 512 pixel sul lato lungo e le caricherà nella cartella thumbs/.\\n\\nLe immagini originali, i percorsi nel database e la collezione non verranno modificati. Le miniature occuperanno spazio Storage aggiuntivo. Consiglio di usare il Wi-Fi.`
+      `Vuoi generare le ${pendingCards.length} miniature mancanti?\\n\\nIl dispositivo scaricherà gli originali necessari (fino a circa 76 MB se va creato tutto il catalogo), creerà versioni WebP ridotte a un massimo di 512 pixel sul lato lungo e le caricherà nella cartella thumbs/.\\n\\nLe miniature già presenti non vengono riscaricate. Le immagini originali, i percorsi nel database e la collezione non verranno modificati. Consiglio di usare il Wi-Fi.`
     );
     if (!confirmed) return;
 
