@@ -5,7 +5,7 @@ import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 
 const MAX_CARDS = 20;
 const cardType = c => {
- const rarity=String(c?.rarity_key??"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+ const rarity=String(c?.rarity_key??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  if(rarity.includes("omega"))return "spell";
  if(rarity.includes("profetic")||rarity.includes("dignit")||rarity.includes("indegn"))return "troop";
  return "";
