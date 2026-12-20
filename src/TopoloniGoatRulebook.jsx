@@ -70,6 +70,18 @@ const sections = [
       "Quando il Commander viene distrutto e passa al cimitero, la sua abilità passiva si disattiva. Gli effetti specifici delle due abilità verranno definiti per ciascuna carta.",
       "La Zona Evento è condivisa dai due giocatori. Le sue regole e i suoi eventuali effetti non sono ancora stati stabiliti."
     ]
+  },
+  {
+    number: "08",
+    title: "Keyword di evocazione e famiglie",
+    body: [
+      "Le 18 famiglie di personaggi usate per riconoscere le versioni sono: Josh, Iaio, Bisio, Furiosa, Mary, Ferdi, Bera, Kuma, Giorgia, Vullo, Criminal, Chef, Ste, Samu, Pit, Marchett, Enry e Ivan. La famiglia è un'associazione esplicita del catalogo, non una semplice ricerca nel nome stampato.",
+      "Keyword Dignitosa: per entrare in campo deve rivelare una carta della stessa famiglia-personaggio che si trovi nella propria mano, sul proprio terreno o nel proprio cimitero. La carta rivelata non viene consumata.",
+      "Keyword CMP: per entrare in campo deve rivelare una versione Dignitosa o Non Dignitosa della stessa famiglia, dalla propria mano, dal proprio terreno o dal proprio cimitero. La carta rivelata non viene consumata.",
+      "Keyword Profetica: per entrare in campo deve scegliere due carte della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero; entrambe vengono rimescolate nel proprio mazzo.",
+      "Le carte Special non fanno parte delle 18 famiglie e non soddisfano queste condizioni. Le Profetiche Outnumbered sono Commander, non Truppe del mazzo. Reiner che caga è esclusa dal gioco.",
+      "La carta Ivan e Giorgia Conti di giardini sul cielo (#36) appartiene alla famiglia Ivan."
+    ]
   }
 ];
 
