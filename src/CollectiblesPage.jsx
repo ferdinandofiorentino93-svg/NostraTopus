@@ -367,16 +367,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       return;
     }
 
-    const existingUrl = fullCardImageUrls[currentCard.storage_path];
-    if (existingUrl) {
-      setShowCardFullscreen(true);
-      return;
-    }
-
+    const storagePath = currentCard.storage_path;
     try {
-      const signedUrl = await getSignedImageUrl(currentCard.storage_path);
+      // The shared cache checks expiry each time the full-size view is opened.
+      const signedUrl = await getSignedImageUrl(storagePath);
       if (signedUrl) {
-        setFullCardImageUrls((current) => ({ ...current, [currentCard.storage_path]: signedUrl }));
+        setFullCardImageUrls((current) => ({ ...current, [storagePath]: signedUrl }));
       }
     } catch (error) {
       console.warn("Originale ad alta risoluzione non disponibile:", error);
