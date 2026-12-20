@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath } from "./lib/storageImages";
 import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
@@ -431,12 +431,16 @@ export default function CardCatalogAdmin() {
       );
       const loadedCards = cardsResult.data || [];
       const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
-      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [path, getThumbnailPath(path)]))];
+      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [getMediumImagePath(path), getThumbnailPath(path)]))];
       const imageUrls = await getSignedImageUrls(imagePaths);
+      const missingMediumPaths = sourcePaths.filter((path) => !imageUrls[getMediumImagePath(path)]);
+      const fallbackUrls = missingMediumPaths.length
+        ? await getSignedImageUrls(missingMediumPaths)
+        : {};
       const cardsWithUrls = loadedCards.map((card) => ({
         ...card,
         internal_id: identifierByCardId.get(card.id) || "",
-        imageUrl: imageUrls[card.storage_path] || "",
+        imageUrl: imageUrls[getMediumImagePath(card.storage_path)] || fallbackUrls[card.storage_path] || "",
         thumbnailUrl: imageUrls[getThumbnailPath(card.storage_path)] || ""
       }));
       setCards(cardsWithUrls);
