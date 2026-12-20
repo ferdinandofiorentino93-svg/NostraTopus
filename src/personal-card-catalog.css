@@ -495,3 +495,16 @@
 .personal-catalog-burn-group.rarity-cmp{border-color:rgba(108,158,203,.42)}
 .personal-catalog-burn-group.rarity-profetica{border-color:rgba(205,164,103,.48)}
 @media(max-width:620px){.personal-catalog-burn-groups{gap:9px}.personal-catalog-burn-group{padding:9px}.personal-catalog-burn-group-heading h4{font-size:.92rem}}
+
+
+/* Outnumbered editions are catalogued separately from the 90 numbered slots. */
+.personal-catalog-outnumbered{margin-top:8px}
+.personal-catalog-outnumbered-note{margin:0 0 12px;color:#b6a9bc;font-size:.68rem;line-height:1.45}
+.personal-catalog-outnumbered-grid{grid-template-columns:repeat(6,minmax(0,1fr));align-items:start;gap:13px}
+.personal-catalog-outnumbered-grid .personal-catalog-card-slot{min-width:0}
+.personal-catalog-outnumbered-grid .personal-catalog-card-info{min-height:84px}
+.personal-catalog-outnumbered-grid .personal-catalog-card-slot.rarity-profetica{border-color:rgba(205,164,103,.42)}
+.personal-catalog-outnumbered-grid .personal-catalog-card-slot.rarity-omega{border-color:rgba(235,218,153,.42)}
+.personal-catalog-outnumbered-grid .personal-catalog-card-slot.missing .personal-catalog-empty-art{background:radial-gradient(ellipse at 50% 40%,rgba(97,72,117,.16),transparent 65%),#15101f}
+@media(max-width:1050px){.personal-catalog-outnumbered-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
+@media(max-width:600px){.personal-catalog-outnumbered-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}}
