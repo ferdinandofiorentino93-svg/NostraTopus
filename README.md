@@ -96,9 +96,9 @@ NostraTopus può essere compilato anche come app Android con Capacitor, riutiliz
 
 ### Requisiti per compilare in locale
 
-- Node.js 24 o superiore.
-- Android Studio 2026.1.4 o superiore.
-- Android SDK API 37 e Java 21 (Android Studio include il JDK richiesto).
+- Node.js 22 o superiore.
+- Android Studio 2025.2.1 o superiore.
+- Android SDK API 36 e Java 21 (Android Studio include il JDK richiesto).
 
 ### Creazione del progetto Android
 
