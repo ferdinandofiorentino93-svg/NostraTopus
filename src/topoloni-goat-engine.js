@@ -41,16 +41,7 @@ function cloneState(state) {
   return JSON.parse(JSON.stringify(state));
 }
 
-function isAlternativeCard(card) {
-  return card?.is_alternative === true
-    || card?.isAlternative === true
-    || card?.alternative === true
-    || String(card?.card_variant ?? card?.variant ?? "").trim().toLowerCase() === "alternative"
-    || (Array.isArray(card?.tags) && card.tags.some((tag) => String(tag).toLowerCase() === "alternative"));
-}
-
 function cardType(card) {
-  if (isAlternativeCard(card)) return "event";
   const explicit = String(card?.game_type ?? card?.topoloni_goat_type ?? card?.type ?? "").trim().toLowerCase();
   if (explicit === "troop" || explicit === "truppa") return "troop";
   if (explicit === "spell") return "spell";
