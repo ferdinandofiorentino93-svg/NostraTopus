@@ -37,6 +37,15 @@ const sections = [
   },
   {
     number: "05",
+    title: "Classificazione delle carte",
+    body: [
+      "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche. Le Profetiche sono considerate Truppe in via generale, ma alcune verranno riclassificate come carte Evento quando saranno comunicati i rispettivi numeri.",
+      "Tutte le carte Omega sono Spell/Eventi, sia quelle numerate sia le Omega Outnumbered. Non occupano uno slot Truppa e seguono le regole delle Spell.",
+      "Le carte Forbidden restano escluse. La scelta del Commander resta separata: è ammessa esclusivamente una Profetica Outnumbered."
+    ]
+  },
+  {
+    number: "06",
     title: "Spell e catena di risposta",
     body: [
       "Le Spell non sono Truppe: consumano Aura e producono effetti specifici. Gli effetti delle singole carte verranno implementati quando saranno definiti.",
@@ -46,7 +55,7 @@ const sections = [
     ]
   },
   {
-    number: "06",
+    number: "07",
     title: "Commander e Zona Evento",
     body: [
       "Durante la costruzione del mazzo, ogni giocatore sceglie 1 Commander aggiuntivo: non occupa uno dei 20 posti del mazzo.",
