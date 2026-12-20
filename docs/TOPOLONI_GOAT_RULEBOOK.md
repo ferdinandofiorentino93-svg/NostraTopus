@@ -101,12 +101,12 @@ Il modulo rappresenta il motore di regole lato client. La creazione e il salvata
 
 ### Commander nel motore
 
-La creazione dello stato richiede un Commander distinto dalle voci del mazzo. Il motore accetta soltanto una carta con `rarity_key = "profetica"` e `public_number = null`. Il Commander si trova inizialmente nella zona dedicata e non viene mescolato né pescato nel mazzo da 20.
+La creazione dello stato richiede un Commander distinto dalle voci del mazzo, passato come `player.commander` o `player.commander_card_id` insieme alla mappa delle definizioni carte. Il motore accetta soltanto una carta con `rarity_key = "profetica"` e `public_number = null`. Il Commander si trova inizialmente nella zona dedicata e non viene mescolato né pescato nel mazzo da 20.
 
 Le abilità vengono collegate alla definizione della carta con due identificativi:
 - `commander_passive_effect_id` (o `passive_effect_id`): identifica l'abilità passiva.
 - `commander_enter_effect_id` (o `enter_effect_id`): identifica l'abilità che si attiva all'ingresso sul campo.
 
-Le funzioni `registerCommanderPassiveEffect(id, handler)` e `registerCommanderEnterEffect(id, handler)` registrano i rispettivi effetti. `evaluateCommanderPassives(state, context)` restituisce i modificatori forniti dalle abilità passive dei Commander che non sono nel cimitero. `deployCommander(state, playerId)` sposta il Commander sul campo e attiva l'effetto di ingresso; `destroyCommander(state, playerId)` lo sposta nel cimitero e quindi disattiva la passiva.
+Le funzioni `registerCommanderPassiveEffect(id, handler)` e `registerCommanderEnterEffect(id, handler)` registrano i rispettivi effetti. `evaluateCommanderPassives(state, context)` restituisce i modificatori forniti dalle abilità passive dei Commander che non sono nel cimitero. `commanderEntersField(state, playerId)` rappresenta il cambio di zona verso il campo e attiva l'effetto di ingresso; `destroyCommander(state, playerId)` lo sposta nel cimitero e quindi disattiva la passiva.
 
 Il costo e la finestra temporale per portare il Commander sul campo non sono ancora stati definiti. La funzione di ingresso rappresenta soltanto il cambio di zona e la relativa attivazione, senza aggiungere un costo Aura non specificato.
