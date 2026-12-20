@@ -24,6 +24,8 @@ export class GameRuleError extends Error {
 }
 
 const SPELL_EFFECTS = new Map();
+const COMMANDER_PASSIVE_EFFECTS = new Map();
+const COMMANDER_ENTER_EFFECTS = new Map();
 
 function fail(code, message) {
   throw new GameRuleError(code, message);
@@ -60,6 +62,24 @@ function omegaValue(card) {
 
 function effectId(card) {
   return String(card?.effect_id ?? card?.effectId ?? card?.ability_effect_id ?? "").trim();
+}
+
+function commanderPassiveEffectId(card) {
+  return String(
+    card?.commander_passive_effect_id
+      ?? card?.passive_effect_id
+      ?? card?.commander_abilities?.passive
+      ?? ""
+  ).trim();
+}
+
+function commanderEnterEffectId(card) {
+  return String(
+    card?.commander_enter_effect_id
+      ?? card?.enter_effect_id
+      ?? card?.commander_abilities?.on_enter
+      ?? ""
+  ).trim();
 }
 
 function getOtherPlayerId(state, playerId) {
@@ -120,6 +140,14 @@ function moveTroopToGraveyard(player, slotIndex) {
   return card;
 }
 
+function moveCommanderToGraveyard(player) {
+  if (!player.commander || player.commander.zone === "graveyard") return null;
+  const card = player.commander.card;
+  player.commander.zone = "graveyard";
+  player.graveyard.push(card);
+  return card;
+}
+
 function beginTurnMutable(state, playerId) {
   const player = getPlayer(state, playerId);
   player.aura += GAME_RULES.auraPerTurn;
@@ -176,6 +204,38 @@ function buildDeck(player, cardsById, random) {
   return cards;
 }
 
+function buildCommander(player, cardsById) {
+  const selection = player.commander ?? player.commander_card_id ?? player.commanderCardId;
+  if (!selection) {
+    fail("COMMANDER_REQUIRED", `Il mazzo di ${player.name || player.id} deve avere un Commander.`);
+  }
+
+  const cardId = typeof selection === "string"
+    ? selection
+    : String(selection.card_id ?? selection.cardId ?? selection.id ?? "");
+  const definition = cardsById instanceof Map
+    ? cardsById.get(cardId)
+    : cardsById?.[cardId];
+  const base = definition || (typeof selection === "object" ? selection.card || selection : null);
+
+  if (!cardId || !base) {
+    fail("COMMANDER_NOT_FOUND", "La carta Commander selezionata non è presente nel catalogo fornito al motore.");
+  }
+  if (base.rarity_key !== "profetica" || base.public_number !== null) {
+    fail("INVALID_COMMANDER", "Può essere Commander soltanto una Profetica Outnumbered.");
+  }
+
+  return {
+    card: {
+      ...base,
+      id: base.id ?? cardId,
+      cardId,
+      instanceId: `${player.id}:${cardId}:commander`
+    },
+    zone: "commander"
+  };
+}
+
 export function registerSpellEffect(id, handler) {
   const key = String(id || "").trim();
   if (!key || typeof handler !== "function") {
@@ -183,6 +243,100 @@ export function registerSpellEffect(id, handler) {
   }
   SPELL_EFFECTS.set(key, handler);
   return () => SPELL_EFFECTS.delete(key);
+}
+
+export function registerCommanderPassiveEffect(id, handler) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") {
+    fail("INVALID_COMMANDER_PASSIVE_REGISTRATION", "Per registrare l'abilità passiva servono un ID e una funzione.");
+  }
+  COMMANDER_PASSIVE_EFFECTS.set(key, handler);
+  return () => COMMANDER_PASSIVE_EFFECTS.delete(key);
+}
+
+export function registerCommanderEnterEffect(id, handler) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") {
+    fail("INVALID_COMMANDER_ENTER_REGISTRATION", "Per registrare l'abilità all'ingresso servono un ID e una funzione.");
+  }
+  COMMANDER_ENTER_EFFECTS.set(key, handler);
+  return () => COMMANDER_ENTER_EFFECTS.delete(key);
+}
+
+/**
+ * Le abilità passive restano attive finché il Commander non è nel cimitero.
+ * Ogni handler restituisce modificatori di regola, che il livello partita
+ * potrà applicare al contesto dell'azione in corso.
+ */
+export function evaluateCommanderPassives(state, context = {}) {
+  return state.players.flatMap((player) => {
+    const commander = player.commander;
+    if (!commander || commander.zone === "graveyard") return [];
+
+    const id = commanderPassiveEffectId(commander.card);
+    if (!id) return [];
+
+    const handler = COMMANDER_PASSIVE_EFFECTS.get(id);
+    return [{
+      playerId: player.id,
+      card: commander.card,
+      effectId: id,
+      registered: Boolean(handler),
+      modifiers: handler
+        ? handler({ state, playerId: player.id, commander: commander.card, context })
+        : null
+    }];
+  });
+}
+
+function executeCommanderEnterEffect(state, playerId) {
+  const player = getPlayer(state, playerId);
+  const commander = player.commander;
+  const id = commanderEnterEffectId(commander?.card);
+  if (!id) return;
+
+  const handler = COMMANDER_ENTER_EFFECTS.get(id);
+  if (!handler) {
+    fail("COMMANDER_ENTER_EFFECT_NOT_REGISTERED", `L'abilità all'ingresso del Commander "${commander.card.name || commander.card.id}" non è ancora implementata.`);
+  }
+
+  handler(state, {
+    card: commander.card,
+    controllerId: playerId,
+    helpers: {
+      dealDirectDamage: (targetPlayerId, amount = 1) =>
+        applyDirectDamageMutable(state, targetPlayerId, amount, playerId),
+      gainAura: (targetPlayerId, amount = 1) => {
+        const value = Number(amount);
+        if (!Number.isInteger(value) || value < 0) fail("INVALID_AURA_CHANGE", "La variazione di Aura deve essere un intero non negativo.");
+        getPlayer(state, targetPlayerId).aura += value;
+      },
+      drawCards: (targetPlayerId, amount = 1) => {
+        const value = Number(amount);
+        if (!Number.isInteger(value) || value < 0) fail("INVALID_DRAW_COUNT", "Il numero di carte da pescare deve essere un intero non negativo.");
+        const target = getPlayer(state, targetPlayerId);
+        for (let index = 0; index < value; index += 1) {
+          if (!target.deck.length) {
+            addLog(state, `${target.name} non può pescare: il mazzo è vuoto.`, "warning");
+            break;
+          }
+          target.hand.push(target.deck.shift());
+          addLog(state, `${target.name} pesca una carta per abilità Commander.`);
+        }
+      },
+      destroyTroop: (targetPlayerId, slotIndex) => {
+        if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
+          fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'abilità Commander non è valido.");
+        }
+        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex);
+      },
+      destroyCommander: (targetPlayerId) => {
+        const target = getPlayer(state, targetPlayerId);
+        const destroyed = moveCommanderToGraveyard(target);
+        if (destroyed) addLog(state, `Il Commander di ${target.name} viene distrutto: la sua abilità passiva si disattiva.`, "combat");
+      }
+    }
+  });
 }
 
 function executeSpellEffect(state, card, controllerId, targets, battle) {
@@ -235,6 +389,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
   const prepared = players.map((player) => {
     if (!player?.id) fail("PLAYER_ID_REQUIRED", "Ogni giocatore deve avere un ID.");
     const deck = buildDeck(player, cardsById, random);
+    const commander = buildCommander(player, cardsById);
     return {
       id: player.id,
       name: player.name || String(player.id),
@@ -242,7 +397,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
       hand: [],
       graveyard: [],
       troops: Array(GAME_RULES.maxTroops).fill(null),
-      commander: null,
+      commander,
       shields: GAME_RULES.startingShields,
       aura: 0
     };
@@ -270,6 +425,36 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
   addLog(state, `Inizia la partita: tocca a ${prepared[0].name}.`);
   beginTurnMutable(state, prepared[0].id);
   return state;
+}
+
+/**
+ * Porta il Commander dalla sua zona dedicata al campo.
+ * La regola di costo/tempo di schieramento non è ancora stata definita:
+ * questa funzione rappresenta il passaggio di zona e attiva l'effetto ETB.
+ */
+export function deployCommander(state, playerId) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  const player = getPlayer(next, playerId);
+  if (!player.commander || player.commander.zone !== "commander") {
+    fail("COMMANDER_NOT_IN_COMMAND_ZONE", "Il Commander non è disponibile nella sua zona dedicata.");
+  }
+
+  player.commander.zone = "field";
+  addLog(next, `${player.name} porta ${player.commander.card.name || "il Commander"} sul campo.`);
+  executeCommanderEnterEffect(next, playerId);
+  return next;
+}
+
+/** Distrugge il Commander e disattiva la sua abilità passiva. */
+export function destroyCommander(state, playerId) {
+  const next = cloneState(state);
+  ensureActiveGame(next);
+  const player = getPlayer(next, playerId);
+  const destroyed = moveCommanderToGraveyard(player);
+  if (!destroyed) fail("COMMANDER_ALREADY_IN_GRAVEYARD", "Il Commander è già nel cimitero.");
+  addLog(next, `Il Commander di ${player.name} viene distrutto: la sua abilità passiva non è più attiva.`, "combat");
+  return next;
 }
 
 export function playTroop(state, playerId, instanceId, slotIndex) {
