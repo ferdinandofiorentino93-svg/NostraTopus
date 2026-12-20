@@ -39,9 +39,9 @@ Ogni carta giocabile avrà:
 
 ## 5. Classificazione delle carte
 
-- Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**.
-- Le Profetiche sono considerate Truppe in via generale; alcune saranno riclassificate come carte Evento quando verranno comunicati i rispettivi numeri.
-- Tutte le carte **Omega**, sia numerate sia Outnumbered, sono **Spell/Eventi** e non Truppe.
+- Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**, escluse le Profetiche che riportano la dicitura **ALTERNATIVE**.
+- Le Profetiche con la dicitura **ALTERNATIVE** sono carte **Evento**.
+- Tutte le carte **Omega**, sia numerate sia Outnumbered, sono **Spell**: non sono Eventi e non sono Truppe.
 - Le carte Forbidden restano escluse.
 - Il Commander resta una carta aggiuntiva scelta esclusivamente tra le Profetiche Outnumbered.
 
@@ -87,8 +87,9 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 - Numero di attacchi consentiti e tempistiche di schieramento delle Truppe.
 - Permanenza dell'Aura non spesa e possibile limite massimo.
 - Regola di pesca quando il mazzo è vuoto.
-- Classificazione delle altre carte come Truppa o Spell, e relativi valori Aura/Omega.
-- Effetti specifici delle abilità dei Commander, effetti delle singole Spell e funzionamento della Zona Evento.
+- Individuazione delle Profetiche con dicitura ALTERNATIVE e classificazione come Eventi.
+- Regole, effetti e collocazione delle carte Evento.
+- Effetti specifici delle abilità dei Commander, effetti delle singole Spell e delle carte Evento, e funzionamento della Zona Evento.
 
 
 ## 11. Struttura tecnica del motore
@@ -97,7 +98,7 @@ Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni 
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
-- `game_type`: `troop` oppure `spell`;
+- `game_type`: `troop`, `spell` oppure `event`;
 - `aura_cost`;
 - `omega`, per le Truppe;
 - `effect_id`, per collegare gli effetti delle Spell.
