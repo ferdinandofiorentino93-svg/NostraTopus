@@ -865,7 +865,7 @@ export default function CardCatalogAdmin() {
     }
 
     const folderByMediumPath = cardsWithImages.map((card) => {
-      const mediumPath = "medium/" + card.storage_path.replace(/^\\/+/, "");
+      const mediumPath = "medium/" + card.storage_path;
       return [mediumPath.slice(0, mediumPath.lastIndexOf("/")), mediumPath];
     });
     const folders = [...new Set(folderByMediumPath.map(([folder]) => folder))];
@@ -886,7 +886,7 @@ export default function CardCatalogAdmin() {
       items.forEach((item) => existingPaths.add(folder + "/" + item.name));
     });
     const pendingCards = cardsWithImages.filter((card) =>
-      !existingPaths.has("medium/" + card.storage_path.replace(/^\\/+/, ""))
+      !existingPaths.has("medium/" + card.storage_path)
     );
     if (!pendingCards.length) {
       setMediumGenerationMessage("Tutte le versioni intermedie sono già presenti: non è stato scaricato nulla.");
@@ -914,7 +914,7 @@ export default function CardCatalogAdmin() {
         if (mediumGenerationStopRef.current) break;
 
         const card = pendingCards[index];
-        const mediumPath = "medium/" + card.storage_path.replace(/^\\/+/, "");
+      const mediumPath = "medium/" + card.storage_path;
         let uploadedPath = "";
 
         setMediumGenerationProgress("Versione media " + (index + 1) + " di " + pendingCards.length + ": " + card.name);
