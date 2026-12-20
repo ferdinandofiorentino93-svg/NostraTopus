@@ -93,14 +93,38 @@ function clearPersistentUserCache(userId) {
 }
 
 async function postImageCacheMessage(message) {
-  if (typeof navigator === "undefined" || !navigator.serviceWorker) return;
+  if (typeof navigator === "undefined" || !navigator.serviceWorker || typeof MessageChannel === "undefined") {
+    return false;
+  }
 
   try {
     const registration = await navigator.serviceWorker.ready;
     const worker = navigator.serviceWorker.controller || registration.active;
-    worker?.postMessage(message);
+    if (!worker) return false;
+
+    // Wait until the worker has persisted the account-to-cache partition.
+    // Without an acknowledgement, the first image request can race this message.
+    return await new Promise((resolve) => {
+      const channel = new MessageChannel();
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        channel.port1.close();
+        resolve(value);
+      };
+      const timeout = window.setTimeout(() => finish(false), 3000);
+      channel.port1.onmessage = (event) => finish(Boolean(event.data?.ok));
+      try {
+        worker.postMessage(message, [channel.port2]);
+      } catch {
+        finish(false);
+      }
+    });
   } catch {
     // Local image caching is an enhancement; it must never block the app.
+    return false;
   }
 }
 
