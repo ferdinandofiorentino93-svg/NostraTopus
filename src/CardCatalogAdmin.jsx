@@ -4,27 +4,6 @@ import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
-const FIGHTER_SPRITE_MIN_CELL_SIZE = 16;
-const FIGHTER_ANIMATIONS = [
-  { value: "guard", label: "Guardia / posizione ferma" },
-  { value: "walk-forward", label: "Camminata in avanti" },
-  { value: "walk-backward", label: "Camminata all'indietro" },
-  { value: "run", label: "Corsa in avanti" },
-  { value: "run-backward", label: "Corsa all'indietro" },
-  { value: "jump", label: "Salto" },
-  { value: "special", label: "Mossa speciale" },
-  { value: "custom", label: "Altra animazione…" }
-];
-const EMPTY_FIGHTER_ASSET_FORM = {
-  characterName: "Mary Holmes",
-  animationKey: "guard",
-  customAnimationName: "",
-  customAnimationKey: "",
-  layout: "static",
-  columns: "1",
-  rows: "1"
-};
-
 const RARITIES = [
   { value: "non-dignitosa", label: "Non Dignitosa" },
   { value: "dignitosa", label: "Dignitosa" },
@@ -185,19 +164,9 @@ export default function CardCatalogAdmin() {
   const [packSaving, setPackSaving] = useState(false);
   const [packError, setPackError] = useState("");
   const [packSuccess, setPackSuccess] = useState("");
-  const fighterSpriteInputRef = useRef(null);
-  const [fighterSpriteFile, setFighterSpriteFile] = useState(null);
-  const [fighterSpritePreviewUrl, setFighterSpritePreviewUrl] = useState("");
-  const [fighterSpriteSaving, setFighterSpriteSaving] = useState(false);
-  const [fighterSpriteError, setFighterSpriteError] = useState("");
-  const [fighterSpriteSuccess, setFighterSpriteSuccess] = useState("");
-  const [fighterSpriteAssets, setFighterSpriteAssets] = useState([]);
-  const [fighterSpriteForm, setFighterSpriteForm] = useState(EMPTY_FIGHTER_ASSET_FORM);
-
   useEffect(() => {
     loadCards();
     loadPackSettings();
-    loadFighterSpriteAssets();
   }, []);
 
   useEffect(() => {
@@ -211,12 +180,6 @@ export default function CardCatalogAdmin() {
       if (packPreviewUrl.startsWith("blob:")) URL.revokeObjectURL(packPreviewUrl);
     };
   }, [packPreviewUrl]);
-
-  useEffect(() => {
-    return () => {
-      if (fighterSpritePreviewUrl.startsWith("blob:")) URL.revokeObjectURL(fighterSpritePreviewUrl);
-    };
-  }, [fighterSpritePreviewUrl]);
 
   async function loadPackSettings() {
     if (!supabase) {
@@ -312,163 +275,6 @@ export default function CardCatalogAdmin() {
       setPackError(saveError.message || "Non è stato possibile aggiornare l'immagine della bustina.");
     } finally {
       setPackSaving(false);
-    }
-  }
-
-  async function loadFighterSpriteAssets() {
-    if (!supabase) {
-      setFighterSpriteError("Connessione a Supabase non disponibile.");
-      return;
-    }
-    const { data, error: assetsError } = await supabase
-      .from("fighter_sprite_assets")
-      .select("id,character_key,character_name,animation_key,animation_name,storage_path,layout,columns,rows,frame_count,image_width,image_height,frame_width,frame_height,content_type,updated_at")
-      .order("character_name", { ascending: true })
-      .order("animation_name", { ascending: true });
-    if (assetsError) {
-      setFighterSpriteError(assetsError.message || "Non è stato possibile leggere gli asset dei combattenti.");
-      return;
-    }
-    const assetsWithUrls = await Promise.all((data || []).map(async (asset) => ({
-      ...asset,
-      imageUrl: await signedImageUrl(asset.storage_path)
-    })));
-    setFighterSpriteAssets(assetsWithUrls);
-  }
-
-  function handleFighterSpriteFileChange(event) {
-    const file = event.target.files?.[0] || null;
-    setFighterSpriteFile(file);
-    setFighterSpriteError("");
-    setFighterSpriteSuccess("");
-    setFighterSpritePreviewUrl(file ? URL.createObjectURL(file) : "");
-  }
-
-  function updateFighterSpriteForm(field, value) {
-    setFighterSpriteForm((current) => ({ ...current, [field]: value }));
-  }
-
-  async function handleFighterSpriteUpload(event) {
-    event.preventDefault();
-    if (!supabase || fighterSpriteSaving || !fighterSpriteFile) {
-      if (!fighterSpriteFile) setFighterSpriteError("Seleziona prima un'immagine del combattente.");
-      return;
-    }
-
-    const characterName = fighterSpriteForm.characterName.trim();
-    const characterKey = slugify(characterName);
-    const isCustomAnimation = fighterSpriteForm.animationKey === "custom";
-    const animationKey = isCustomAnimation
-      ? slugify(fighterSpriteForm.customAnimationKey || fighterSpriteForm.customAnimationName)
-      : fighterSpriteForm.animationKey;
-    const animationName = isCustomAnimation
-      ? fighterSpriteForm.customAnimationName.trim()
-      : FIGHTER_ANIMATIONS.find((item) => item.value === fighterSpriteForm.animationKey)?.label || fighterSpriteForm.animationKey;
-
-    if (!characterName || !animationKey || !animationName) {
-      setFighterSpriteError("Inserisci il nome del personaggio e dell'animazione.");
-      return;
-    }
-
-    const contentType = imageContentType(fighterSpriteFile);
-    if (!["image/png", "image/webp", "image/jpeg"].includes(contentType)) {
-      setFighterSpriteError("Formato non supportato. Usa PNG, WEBP o JPG.");
-      return;
-    }
-    if (fighterSpriteFile.size > MAX_FILE_SIZE) {
-      setFighterSpriteError("L'immagine supera il limite di 20 MB.");
-      return;
-    }
-
-    const layout = fighterSpriteForm.layout;
-    const columns = layout === "static" ? 1 : Number(fighterSpriteForm.columns);
-    const rows = layout === "grid" ? Number(fighterSpriteForm.rows) : 1;
-    if (!Number.isInteger(columns) || columns < 1 || columns > 64 || !Number.isInteger(rows) || rows < 1 || rows > 64) {
-      setFighterSpriteError("Numero di colonne o righe non valido (1–64).");
-      return;
-    }
-
-    setFighterSpriteSaving(true);
-    setFighterSpriteError("");
-    setFighterSpriteSuccess("");
-    try {
-      const probeUrl = URL.createObjectURL(fighterSpriteFile);
-      const dimensions = await new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve({
-          width: image.naturalWidth,
-          height: image.naturalHeight,
-          frameBounds: getAlphaFrameBounds(image, columns, rows)
-        }),
-        image.onerror = () => reject(new Error("L'immagine selezionata non è leggibile."));
-        image.src = probeUrl;
-      }).finally(() => URL.revokeObjectURL(probeUrl));
-
-      const frameWidth = dimensions.width / columns;
-      const frameHeight = dimensions.height / rows;
-      if (
-        !Number.isInteger(frameWidth) ||
-        !Number.isInteger(frameHeight) ||
-        frameWidth < FIGHTER_SPRITE_MIN_CELL_SIZE ||
-        frameHeight < FIGHTER_SPRITE_MIN_CELL_SIZE
-      ) {
-        throw new Error(`Dimensioni non compatibili con il formato scelto. Ogni fotogramma deve essere divisibile e misurare almeno ${FIGHTER_SPRITE_MIN_CELL_SIZE}×${FIGHTER_SPRITE_MIN_CELL_SIZE} pixel.`);
-      }
-
-      const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
-      const storagePath = `fighter/${characterKey}/${animationKey}.${extension}`;
-      const frameCount = layout === "static" ? 1 : columns * rows;
-      const metadata = {
-        character_key: characterKey,
-        character_name: characterName,
-        animation_key: animationKey,
-        animation_name: animationName,
-        storage_path: storagePath,
-        layout,
-        columns,
-        rows,
-        frame_count: frameCount,
-        image_width: dimensions.width,
-        image_height: dimensions.height,
-        frame_width: frameWidth,
-        frame_height: frameHeight,
-        frame_bounds: dimensions.frameBounds,
-        content_type: contentType,
-        updated_at: new Date().toISOString()
-      };
-
-      const { error: uploadError } = await supabase.storage
-        .from(BUCKET)
-        .upload(storagePath, fighterSpriteFile, {
-          cacheControl: "0",
-          contentType,
-          upsert: true
-        });
-      if (uploadError) throw uploadError;
-
-      const { data: savedAsset, error: metadataError } = await supabase
-        .from("fighter_sprite_assets")
-        .upsert(metadata, { onConflict: "character_key,animation_key" })
-        .select("id,character_key,character_name,animation_key,animation_name,storage_path,layout,columns,rows,frame_count,image_width,image_height,frame_width,frame_height,frame_bounds,content_type,updated_at")
-        .single();
-      if (metadataError) throw metadataError;
-
-      setFighterSpriteSuccess(`Asset caricato: ${characterName} · ${animationName}. Riapri il Fighter per ricaricare l'animazione.`);
-      setFighterSpriteFile(null);
-      setFighterSpritePreviewUrl("");
-      if (fighterSpriteInputRef.current) fighterSpriteInputRef.current.value = "";
-      const savedAssetWithUrl = {
-        ...savedAsset,
-        imageUrl: await signedImageUrl(savedAsset.storage_path)
-      };
-      setFighterSpriteAssets((current) => [
-        ...current.filter((item) => !(item.character_key === characterKey && item.animation_key === animationKey)),
-        savedAssetWithUrl
-      ].sort((a, b) => a.character_name.localeCompare(b.character_name) || a.animation_name.localeCompare(b.animation_name)));
-    } catch (uploadError) {
-      setFighterSpriteError(uploadError.message || "Non è stato possibile caricare l'asset del combattente.");
-    } finally {
-      setFighterSpriteSaving(false);
     }
   }
 
@@ -910,133 +716,6 @@ export default function CardCatalogAdmin() {
             />
           </div>
           <small>{packLoading ? "Caricamento immagine…" : packImagePath ? "Immagine personalizzata attiva" : "Immagine predefinita attiva"}</small>
-        </div>
-      </section>
-
-      <section className="card-pack-admin fighter-sprite-admin fighter-assets-admin">
-        <div className="fighter-assets-heading">
-          <span className="card-catalog-step">NOSTRATOPUS FIGHTER · ARCHIVIO CONDIVISO</span>
-          <h3>Gestione sprite dei combattenti</h3>
-          <p>Un unico caricatore per tutti i personaggi e tutte le animazioni. Puoi caricare un'immagine statica, una striscia orizzontale o una griglia: il file originale viene conservato nello spazio immagini di NostraTopus.</p>
-        </div>
-        <div className="fighter-assets-layout">
-          <form onSubmit={handleFighterSpriteUpload} className="card-pack-admin-form fighter-assets-form">
-            <label className="card-catalog-field">
-              <span>Personaggio</span>
-              <input
-                value={fighterSpriteForm.characterName}
-                onChange={(event) => updateFighterSpriteForm("characterName", event.target.value)}
-                placeholder="Es. Mary Holmes, Vullo Fem Boy…"
-                maxLength={80}
-                required
-              />
-              <small>Il nome crea automaticamente una cartella dedicata per il personaggio.</small>
-            </label>
-            <label className="card-catalog-field">
-              <span>Animazione</span>
-              <select
-                value={fighterSpriteForm.animationKey}
-                onChange={(event) => updateFighterSpriteForm("animationKey", event.target.value)}
-              >
-                {FIGHTER_ANIMATIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </label>
-            {fighterSpriteForm.animationKey === "custom" && (
-              <div className="fighter-assets-fields">
-                <label className="card-catalog-field">
-                  <span>Nome animazione</span>
-                  <input value={fighterSpriteForm.customAnimationName} onChange={(event) => updateFighterSpriteForm("customAnimationName", event.target.value)} placeholder="Es. Schivata" maxLength={60} required />
-                </label>
-                <label className="card-catalog-field">
-                  <span>Chiave animazione</span>
-                  <input value={fighterSpriteForm.customAnimationKey} onChange={(event) => updateFighterSpriteForm("customAnimationKey", event.target.value)} placeholder="Es. dodge (facoltativa)" maxLength={48} />
-                </label>
-              </div>
-            )}
-            <label className="card-catalog-field">
-              <span>Formato del file</span>
-              <select
-                value={fighterSpriteForm.layout}
-                onChange={(event) => {
-                  const layout = event.target.value;
-                  setFighterSpriteForm((current) => ({
-                    ...current,
-                    layout,
-                    columns: layout === "static" ? "1" : layout === "horizontal" ? "6" : "4",
-                    rows: layout === "grid" ? "4" : "1"
-                  }));
-                }}
-              >
-                <option value="static">Immagine statica · 1 fotogramma</option>
-                <option value="horizontal">Striscia orizzontale · una riga</option>
-                <option value="grid">Griglia · righe e colonne personalizzate</option>
-              </select>
-            </label>
-            {fighterSpriteForm.layout !== "static" && (
-              <div className="fighter-assets-fields">
-                <label className="card-catalog-field">
-                  <span>Colonne / fotogrammi per riga</span>
-                  <input type="number" min="1" max="64" step="1" value={fighterSpriteForm.columns} onChange={(event) => updateFighterSpriteForm("columns", event.target.value)} required />
-                </label>
-                {fighterSpriteForm.layout === "grid" ? (
-                  <label className="card-catalog-field">
-                    <span>Righe</span>
-                    <input type="number" min="1" max="64" step="1" value={fighterSpriteForm.rows} onChange={(event) => updateFighterSpriteForm("rows", event.target.value)} required />
-                  </label>
-                ) : (
-                  <div className="fighter-assets-static-note"><span>Righe</span><strong>1</strong></div>
-                )}
-              </div>
-            )}
-            <label className="card-catalog-field">
-              <span>Immagine o spritesheet</span>
-              <input
-                ref={fighterSpriteInputRef}
-                type="file"
-                accept="image/png,image/webp,image/jpeg,.png,.webp,.jpg,.jpeg"
-                onChange={handleFighterSpriteFileChange}
-              />
-              <small>PNG, WEBP o JPG · massimo 20 MB. Formato statico, striscia orizzontale o griglia; nessun ridimensionamento o ritaglio in fase di caricamento.</small>
-            </label>
-            {fighterSpriteFile && <p className="card-pack-selected-file">Selezionata: <strong>{fighterSpriteFile.name}</strong></p>}
-            {fighterSpriteError && <div className="card-catalog-message error" role="alert">{fighterSpriteError}</div>}
-            {fighterSpriteSuccess && <div className="card-catalog-message success" role="status">{fighterSpriteSuccess}</div>}
-            <button type="submit" className="primary" disabled={fighterSpriteSaving || !fighterSpriteFile}>
-              {fighterSpriteSaving ? "Caricamento asset…" : "Carica asset del personaggio"}
-            </button>
-          </form>
-          <div className="card-pack-admin-preview fighter-assets-preview">
-            <span>ANTEPRIMA</span>
-            <div className="card-pack-admin-image-frame fighter-sprite-preview-frame">
-              {fighterSpritePreviewUrl ? (
-                <img src={fighterSpritePreviewUrl} alt="Anteprima dell'immagine selezionata" />
-              ) : (
-                <small>Seleziona un file per vedere l'anteprima</small>
-              )}
-            </div>
-            <small>{fighterSpritePreviewUrl ? "Anteprima del file originale" : "Il file verrà mantenuto nelle dimensioni originali"}</small>
-          </div>
-        </div>
-        <div className="fighter-assets-library">
-          <div className="fighter-assets-library-heading">
-            <strong>Asset già archiviati</strong>
-            <span>{fighterSpriteAssets.length} elementi</span>
-          </div>
-          {fighterSpriteAssets.length ? (
-            <div className="fighter-assets-list">
-              {fighterSpriteAssets.map((asset) => (
-                <div className="fighter-assets-row" key={asset.id}>
-                  <img src={asset.imageUrl || ""} alt="" />
-                  <div className="fighter-assets-row-copy">
-                    <strong>{asset.character_name} · {asset.animation_name}</strong>
-                    <small>{asset.layout === "static" ? "Immagine statica" : asset.layout === "horizontal" ? "Striscia orizzontale" : "Griglia"} · {asset.frame_count} fotogrammi · {asset.image_width}×{asset.image_height}px</small>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="fighter-assets-empty">Non ci sono ancora asset caricati. Il primo sarà la posizione di guardia di Mary Holmes.</p>
-          )}
         </div>
       </section>
 
