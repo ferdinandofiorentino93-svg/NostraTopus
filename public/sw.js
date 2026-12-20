@@ -54,18 +54,30 @@ self.addEventListener("message", (event) => {
   const clientId = event.source?.id;
 
   if (message.type === "SET_IMAGE_CACHE_USER" && clientId && typeof message.userId === "string" && message.userId) {
-    event.waitUntil(setPrivateImageCacheUser(clientId, message.userId));
+    event.waitUntil((async () => {
+      try {
+        await setPrivateImageCacheUser(clientId, message.userId);
+        event.ports?.[0]?.postMessage({ ok: true });
+      } catch {
+        event.ports?.[0]?.postMessage({ ok: false });
+      }
+    })());
     return;
   }
 
   if (message.type === "CLEAR_IMAGE_CACHE_USER" && typeof message.userId === "string" && message.userId) {
     if (clientId) privateImageCacheUsers.delete(clientId);
     event.waitUntil((async () => {
-      if (clientId) {
-        const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-        await cache.delete(getPrivateImageCacheClientKey(clientId));
+      try {
+        if (clientId) {
+          const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+          await cache.delete(getPrivateImageCacheClientKey(clientId));
+        }
+        await clearPrivateImageCacheForUser(message.userId);
+        event.ports?.[0]?.postMessage({ ok: true });
+      } catch {
+        event.ports?.[0]?.postMessage({ ok: false });
       }
-      await clearPrivateImageCacheForUser(message.userId);
     })());
   }
 });

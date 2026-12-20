@@ -1,0 +1,12 @@
+{
+  "appId": "it.nostratopus.app",
+  "appName": "NostraTopus",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0b1114",
+    "allowMixedContent": false
+  }
+}
