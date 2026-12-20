@@ -141,8 +141,50 @@ function payAura(player, card) {
   player.aura -= cost;
 }
 
-function addLog(state, message, type = "info") {
-  state.log.push({ turn: state.turnNumber, type, message, at: new Date().toISOString() });
+const LOG_PHASE_LABELS = {
+  setup: "Preparazione", turn_start: "Inizio turno", resource: "Fase Aura",
+  draw: "Fase di pescata", main: "Fase principale", battle_response: "Finestra di risposta",
+  combat: "Combattimento", resolution: "Risoluzione", turn_end: "Fine turno",
+  result: "Esito della partita", effect: "Risoluzione effetto"
+};
+
+function cardLogSnapshot(card) {
+  if (!card) return null;
+  const description = String(card.goat_effect_description ?? card.effect_description
+    ?? card.effect_text ?? card.ability_description ?? card.rules_text
+    ?? card.oracle_text ?? card.description ?? "").trim();
+  return {
+    id: card.cardId ?? card.id ?? null,
+    instanceId: card.instanceId ?? null,
+    name: card.name ?? "Carta senza nome",
+    gameType: card.game_type ?? card.type ?? null,
+    publicNumber: card.public_number ?? null,
+    rarity_key: card.rarity_key ?? null,
+    auraCost: card.aura_cost ?? card.auraCost ?? null,
+    omega: card.omega ?? null,
+    storagePath: card.storage_path ?? null,
+    description
+  };
+}
+
+function addLog(state, message, type = "info", metadata = {}) {
+  const phase = metadata.phase ?? state.phase ?? "main";
+  const actor = metadata.playerId
+    ? state.players?.find((player) => player.id === metadata.playerId)
+    : null;
+  const entry = {
+    id: `${state.turnNumber}-${state.log.length + 1}`,
+    turn: state.turnNumber, phase,
+    phaseLabel: LOG_PHASE_LABELS[phase] ?? phase,
+    type, message, at: new Date().toISOString()
+  };
+  if (metadata.playerId) entry.playerId = metadata.playerId;
+  if (actor?.name) entry.playerName = actor.name;
+  if (metadata.card) entry.card = cardLogSnapshot(metadata.card);
+  if (metadata.sourceCard) entry.sourceCard = cardLogSnapshot(metadata.sourceCard);
+  if (Array.isArray(metadata.cards)) entry.cards = metadata.cards.map(cardLogSnapshot);
+  if (metadata.target) entry.target = metadata.target;
+  state.log.push(entry);
 }
 
 function gainAuraMutable(state, targetPlayerId, amount) {
@@ -155,7 +197,7 @@ function gainAuraMutable(state, targetPlayerId, amount) {
   const before = Math.min(GAME_RULES.maxAura, Math.max(0, Number(player.aura) || 0));
   player.aura = Math.min(GAME_RULES.maxAura, before + value);
   const gained = player.aura - before;
-  addLog(state, `${player.name} guadagna ${gained} Aura (totale: ${player.aura}/${GAME_RULES.maxAura}).`, "resource");
+  addLog(state, `${player.name} guadagna ${gained} Aura (totale: ${player.aura}/${GAME_RULES.maxAura}).`, "resource", { phase: "resource", playerId: targetPlayerId });
   return gained;
 }
 
@@ -204,18 +246,18 @@ function moveCommanderToGraveyard(player) {
 
 function beginTurnMutable(state, playerId) {
   const player = getPlayer(state, playerId);
+  addLog(state, `${player.name}: inizia il turno ${state.turnNumber}.`, "phase", { phase: "turn_start", playerId });
   gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
-
   if (player.deck.length) {
     const card = player.deck.shift();
     player.hand.push(card);
-    addLog(state, `${player.name} pesca una carta.`);
+    addLog(state, `${player.name} pesca ${card.name || "una carta"}.`, "draw", { phase: "draw", playerId, card });
   } else {
-    addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning");
+    addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning", { phase: "draw", playerId });
   }
-
   state.phase = "main";
   state.battle = null;
+  addLog(state, `${player.name}: inizia la fase principale.`, "phase", { phase: "main", playerId });
   finishWhenBothDecksEmptyMutable(state);
 }
 
@@ -421,7 +463,7 @@ function executeCommanderEnterEffect(state, playerId) {
             break;
           }
           target.hand.push(target.deck.shift());
-          addLog(state, `${target.name} pesca una carta per abilità Commander.`);
+          addLog(state, `${target.name} pesca ${target.hand[target.hand.length - 1]?.name || "una carta"} per abilità Commander.`, "draw", { phase: "effect", playerId: targetPlayerId, card: target.hand[target.hand.length - 1], sourceCard: commander.card });
         }
       },
       destroyTroop: (targetPlayerId, slotIndex) => {
@@ -467,7 +509,7 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
             break;
           }
           target.hand.push(target.deck.shift());
-          addLog(state, `${target.name} pesca una carta per effetto Spell.`);
+          addLog(state, `${target.name} pesca ${target.hand[target.hand.length - 1]?.name || "una carta"} per effetto Spell.`, "draw", { phase: "effect", playerId: targetPlayerId, card: target.hand[target.hand.length - 1], sourceCard: card });
         }
       },
       destroyTroop: (targetPlayerId, slotIndex) => {
@@ -527,10 +569,10 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     for (let index = 0; index < GAME_RULES.startingHand; index += 1) {
       player.hand.push(player.deck.shift());
     }
-    addLog(state, `${player.name} inizia con 4 carte e 3 scudi.`);
+    addLog(state, `${player.name} inizia con 4 carte e 3 scudi.`, "phase", { phase: "setup", playerId: player.id, cards: player.hand });
   });
 
-  addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}.`);
+  addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}.`, "phase", { phase: "setup", playerId: coinTossWinner.id });
   beginTurnMutable(state, coinTossWinner.id);
   return state;
 }
@@ -582,7 +624,7 @@ export function playTroop(state, playerId, instanceId, slotIndex) {
   omegaValue(card);
   payAura(player, card);
   player.troops[slotIndex] = removeFromHand(player, index);
-  addLog(next, `${player.name} evoca ${card.name || "una Truppa"} nello slot ${slotIndex + 1}.`);
+  addLog(next, `${player.name} evoca ${card.name || "una Truppa"} nello slot ${slotIndex + 1}.`, "card_played", { phase: "main", playerId, card });
   return next;
 }
 
@@ -599,9 +641,9 @@ export function playSpell(state, playerId, instanceId, targets = {}) {
 
   payAura(player, card);
   removeFromHand(player, index);
+  addLog(next, `${player.name} gioca la Spell ${card.name || card.id}.`, "card_played", { phase: "main", playerId, card });
   executeSpellEffect(next, card, playerId, targets, null);
   getPlayer(next, playerId).graveyard.push(card);
-  addLog(next, `${player.name} gioca la Spell ${card.name || card.id}.`);
   return next;
 }
 
@@ -640,7 +682,7 @@ export function declareAttack(state, attackerId, troopSlotIndex, target) {
     priorityPlayerId: defenderId,
     lastPassedBy: null
   };
-  addLog(next, `${attacker.name} dichiara un attacco: il difensore riceve la priorità sulle Spell.`);
+  addLog(next, `${attacker.name} dichiara un attacco con ${attackingCard.name || "una Truppa"}: il difensore riceve la priorità sulle Spell.`, "combat", { phase: "battle_response", playerId: attackerId, card: attackingCard, target });
   return next;
 }
 
@@ -667,7 +709,7 @@ export function playBattleSpell(state, playerId, instanceId, targets = {}) {
   next.battle.stack.push({ card, controllerId: playerId, targets });
   next.battle.priorityPlayerId = getOtherPlayerId(next, playerId);
   next.battle.lastPassedBy = null;
-  addLog(next, `${player.name} aggiunge ${card.name || "una Spell"} alla catena.`);
+  addLog(next, `${player.name} aggiunge ${card.name || "una Spell"} alla catena.`, "card_played", { phase: "battle_response", playerId, card });
   return next;
 }
 
@@ -744,7 +786,7 @@ function resolveBattleMutable(state) {
     if (state.status !== "active") return;
     executeSpellEffect(state, item.card, item.controllerId, item.targets, battle.attack);
     getPlayer(state, item.controllerId).graveyard.push(item.card);
-    addLog(state, `Si risolve la Spell ${item.card.name || item.card.id}.`);
+    addLog(state, `Si risolve la Spell ${item.card.name || item.card.id}.`, "card_resolved", { phase: "resolution", playerId: item.controllerId, card: item.card });
   });
 
   if (state.status === "active") resolveDeclaredAttackMutable(state, battle.attack);
@@ -802,7 +844,7 @@ export function endTurn(state, playerId) {
   const nextPlayerId = getOtherPlayerId(next, playerId);
   next.activePlayerId = nextPlayerId;
   next.turnNumber += 1;
-  addLog(next, `Termina il turno di ${getPlayer(next, playerId).name}.`);
+  addLog(next, `Termina il turno di ${getPlayer(next, playerId).name}.`, "phase", { phase: "turn_end", playerId });
   beginTurnMutable(next, nextPlayerId);
   return next;
 }
