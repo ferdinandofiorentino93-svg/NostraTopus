@@ -37,12 +37,13 @@ function cloneState(state) {
 }
 
 function cardType(card) {
-  const value = String(card?.game_type ?? card?.topoloni_goat_type ?? card?.type ?? "")
-    .trim()
-    .toLowerCase();
-  if (value === "troop" || value === "truppa") return "troop";
-  if (value === "spell") return "spell";
-  return value;
+  const explicit = String(card?.game_type ?? card?.topoloni_goat_type ?? card?.type ?? "").trim().toLowerCase();
+  if (explicit === "troop" || explicit === "truppa") return "troop";
+  if (explicit === "spell" || explicit === "evento" || explicit === "event") return "spell";
+  const rarity = String(card?.rarity_key ?? card?.rarity ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+  if (rarity.includes("omega")) return "spell";
+  if (rarity.includes("profetic") || rarity.includes("dignit") || rarity.includes("indegn")) return "troop";
+  return "";
 }
 
 function auraCost(card) {
@@ -181,9 +182,14 @@ function buildDeck(player, cardsById, random) {
       ? cardsById.get(cardId)
       : cardsById?.[cardId];
     const base = definition || entry.card || entry;
+    const gameType = cardType(base);
+    if (!["troop", "spell"].includes(gameType)) {
+      fail("CARD_NOT_ALLOWED_IN_DECK", `La carta "${base.name || cardId}" non appartiene a una categoria ammessa per Topoloni Goat.`);
+    }
     for (let copy = 0; copy < quantity; copy += 1) {
       cards.push({
         ...base,
+        game_type: gameType,
         id: base.id ?? cardId,
         cardId,
         instanceId: `${player.id}:${cardId}:${cards.length}`
