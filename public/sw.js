@@ -1,16 +1,213 @@
+const PRIVATE_IMAGE_CACHE = "nostratopus:private-image-bytes:v1";
+const PRIVATE_IMAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const PRIVATE_IMAGE_CACHE_MAX_BYTES = 220 * 1024 * 1024;
+const PRIVATE_IMAGE_CACHE_MAX_ENTRIES = 180;
+const privateImageCacheUsers = new Map();
+
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    // Remove only caches created by this app; leave unrelated site caches untouched.
+    // Preserve the private image cache across app updates. Remove only obsolete
+    // app caches, never caches belonging to unrelated sites or applications.
     const cacheNames = await caches.keys();
     await Promise.all(cacheNames
-      .filter((name) => name.toLowerCase().includes("nostratopus"))
+      .filter((name) => name.toLowerCase().includes("nostratopus") && name !== PRIVATE_IMAGE_CACHE)
       .map((name) => caches.delete(name)));
     await self.clients.claim();
   })());
+});
+
+self.addEventListener("message", (event) => {
+  const message = event.data || {};
+  const clientId = event.source?.id;
+
+  if (message.type === "SET_IMAGE_CACHE_USER" && clientId && typeof message.userId === "string" && message.userId) {
+    privateImageCacheUsers.set(clientId, message.userId);
+    return;
+  }
+
+  if (message.type === "CLEAR_IMAGE_CACHE_USER" && typeof message.userId === "string" && message.userId) {
+    if (clientId) privateImageCacheUsers.delete(clientId);
+    event.waitUntil(clearPrivateImageCacheForUser(message.userId));
+  }
+});
+
+function getPrivateImageCacheKey(requestUrl, userId) {
+  if (!userId) return null;
+
+  const url = new URL(requestUrl);
+  const prefix = "/storage/v1/object/sign/collectible-cards/";
+  if (!url.pathname.startsWith(prefix)) return null;
+
+  const relativePath = url.pathname.slice(prefix.length);
+  if (!relativePath || !/\\.(?:webp|avif|jpe?g|png)$/i.test(relativePath)) return null;
+
+  // The key deliberately excludes the short-lived signed token. The user ID
+  // partitions private images so one account never reuses another account's cache.
+  return new Request(new URL(
+    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/" + relativePath,
+    self.registration.scope
+  ).href, { method: "GET" });
+}
+
+async function clearPrivateImageCacheForUser(userId) {
+  const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+  const prefix = new URL(
+    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
+    self.registration.scope
+  ).pathname;
+  const keys = await cache.keys();
+  await Promise.all(keys
+    .filter((key) => new URL(key.url).pathname.startsWith(prefix))
+    .map((key) => cache.delete(key)));
+}
+
+async function updatePrivateImageCacheUsage(cache, key, response) {
+  try {
+    const body = await response.clone().arrayBuffer();
+    const headers = new Headers(response.headers);
+    headers.set("x-nt-cache-size", String(body.byteLength));
+    headers.set("x-nt-cache-stored-at", String(Date.now()));
+    headers.set("x-nt-cache-accessed-at", String(Date.now()));
+    await cache.put(key, new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    }));
+  } catch {
+    // If a browser cannot persist an image, the network response still works.
+  }
+}
+
+async function trimPrivateImageCache(cache, userId) {
+  const prefix = new URL(
+    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
+    self.registration.scope
+  ).pathname;
+  const keys = await cache.keys();
+  const entries = [];
+
+  for (const key of keys) {
+    if (!new URL(key.url).pathname.startsWith(prefix)) continue;
+    const response = await cache.match(key);
+    if (!response) continue;
+    const size = Number(response.headers.get("x-nt-cache-size")) || 0;
+    const storedAt = Number(response.headers.get("x-nt-cache-stored-at")) || 0;
+    const accessedAt = Number(response.headers.get("x-nt-cache-accessed-at")) || storedAt;
+    entries.push({ key, size, storedAt, accessedAt });
+  }
+
+  const now = Date.now();
+  for (const entry of entries) {
+    if (!entry.storedAt || now - entry.storedAt > PRIVATE_IMAGE_CACHE_TTL_MS) {
+      await cache.delete(entry.key);
+    }
+  }
+
+  const retained = entries
+    .filter((entry) => entry.storedAt && now - entry.storedAt <= PRIVATE_IMAGE_CACHE_TTL_MS)
+    .sort((a, b) => a.accessedAt - b.accessedAt);
+  let totalBytes = retained.reduce((sum, entry) => sum + entry.size, 0);
+  let totalEntries = retained.length;
+
+  while (totalBytes > PRIVATE_IMAGE_CACHE_MAX_BYTES || totalEntries > PRIVATE_IMAGE_CACHE_MAX_ENTRIES) {
+    const oldest = retained.shift();
+    if (!oldest) break;
+    await cache.delete(oldest.key);
+    totalBytes -= oldest.size;
+    totalEntries -= 1;
+  }
+}
+
+async function handlePrivateImageRequest(request, userId) {
+  const key = getPrivateImageCacheKey(request.url, userId);
+  if (!key) return fetch(request);
+
+  const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+  const cached = await cache.match(key);
+  if (cached) {
+    const storedAt = Number(cached.headers.get("x-nt-cache-stored-at")) || 0;
+    if (storedAt && Date.now() - storedAt <= PRIVATE_IMAGE_CACHE_TTL_MS) {
+      // Refresh LRU metadata without making another Supabase request.
+      const body = await cached.clone().arrayBuffer();
+      const headers = new Headers(cached.headers);
+      headers.set("x-nt-cache-accessed-at", String(Date.now()));
+      const refreshed = new Response(body, {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers
+      });
+      return refreshed;
+    }
+    await cache.delete(key);
+  }
+
+  // Supabase signed Storage URLs support CORS. Fetch as CORS so the worker can
+  // inspect and bound the local cache size. If CORS is unavailable, fall back
+  // to the browser's original image request without caching it.
+  let response;
+  try {
+    response = await fetch(new Request(request.url, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      redirect: "follow"
+    }));
+  } catch {
+    return fetch(request);
+  }
+
+  if (!response.ok || response.type === "opaque" || !response.headers.get("content-type")?.startsWith("image/")) {
+    return response;
+  }
+
+  const contentLength = Number(response.headers.get("content-length")) || 0;
+  if (contentLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) return response;
+
+  const copy = response.clone();
+  const body = await copy.arrayBuffer();
+  if (body.byteLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) return response;
+
+  const headers = new Headers(response.headers);
+  const now = Date.now();
+  headers.set("x-nt-cache-size", String(body.byteLength));
+  headers.set("x-nt-cache-stored-at", String(now));
+  headers.set("x-nt-cache-accessed-at", String(now));
+
+  try {
+    await cache.put(key, new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    }));
+    await trimPrivateImageCache(cache, userId);
+  } catch {
+    // Quota exhaustion or a browser storage restriction must not break images.
+  }
+
+  return response;
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET" || request.destination !== "image") return;
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+
+  if (url.hostname !== "fwnayovvcdqrxtlkpevf.supabase.co") return;
+
+  const userId = privateImageCacheUsers.get(event.clientId);
+  if (!userId) return;
+
+  event.respondWith(handlePrivateImageRequest(request, userId));
 });
 
 self.addEventListener("push", (event) => {
