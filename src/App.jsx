@@ -9,6 +9,7 @@ const ChallengePage = lazy(() => import("./ChallengePage.jsx"));
 const BingoPage = lazy(() => import("./BingoPage.jsx"));
 const MovieCorner = lazy(() => import("./MovieCorner.jsx"));
 const TopoloniLibrary = lazy(() => import("./TopoloniLibrary.jsx"));
+const TopoloniGoatPage = lazy(() => import("./TopoloniGoatPage.jsx"));
 const LoungeChat = lazy(() => import("./LoungeChat.jsx"));
 const JumanJiPage = lazy(() => import("./JumanJiPage.jsx"));
 
@@ -206,7 +207,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "admin", "preview"].includes(requestedTab)) {
+    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "topoloni-goat", "admin", "preview"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -286,6 +287,12 @@ function App() {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!loading && tab === "topoloni-goat" && profile?.role !== "admin") {
+      setTab("home");
+    }
+  }, [loading, profile?.role, tab]);
 
   useEffect(() => {
     const userId = session?.user?.id;
@@ -1771,6 +1778,11 @@ function App() {
           <button type="button" className={tab === "jumanji" ? "selected" : ""} aria-current={tab === "jumanji" ? "page" : undefined} onClick={() => setTab("jumanji")}>
             <span className="nav-icon" aria-hidden="true">🎲</span><span className="nav-copy"><strong>JumanJi</strong><small>Il gioco dell'oca dei Topoloni</small></span>
           </button>
+          {profile?.role === "admin" && (
+            <button type="button" className={tab === "topoloni-goat" ? "selected" : ""} aria-current={tab === "topoloni-goat" ? "page" : undefined} onClick={() => setTab("topoloni-goat")}>
+              <span className="nav-icon" aria-hidden="true">🃏</span><span className="nav-copy"><strong>Topoloni Goat</strong><small>TCG · Modalità in sviluppo</small></span>
+            </button>
+          )}
 
           <details className={tab === "store" || tab === "lab" ? "nav-group has-active" : "nav-group"}>
             <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
@@ -1848,6 +1860,11 @@ function App() {
         {!loading && tab === "jumanji" && (
           <Suspense fallback={<PageLoadingFallback />}>
             <JumanJiPage session={session} onWalletUpdate={refreshDashboardData} />
+          </Suspense>
+        )}
+        {!loading && tab === "topoloni-goat" && profile?.role === "admin" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <TopoloniGoatPage />
           </Suspense>
         )}
         {!loading && tab === "cards" && (
@@ -1929,7 +1946,7 @@ function App() {
               </div>
 
               <div className="home-hub-group">
-                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>3 sezioni</span></div>
+                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>{profile?.role === "admin" ? "4 sezioni" : "3 sezioni"}</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("watch")}>
                     <span className="home-hub-icon">🎬</span><span className="home-hub-copy"><strong>Cosa guardo stasera?</strong><small>Consiglia film e serie, vota i film visti</small></span><span className="home-hub-arrow">↗</span>
@@ -1940,6 +1957,11 @@ function App() {
                   <button type="button" className="home-hub-card" onClick={() => setTab("jumanji")}>
                     <span className="home-hub-icon">🎲</span><span className="home-hub-copy"><strong>JumanJi</strong><small>Conquista 6 lauree nel tabellone della giungla</small></span><span className="home-hub-arrow">↗</span>
                   </button>
+                  {profile?.role === "admin" && (
+                    <button type="button" className="home-hub-card topoloni-goat-hub-card" onClick={() => setTab("topoloni-goat")}>
+                      <span className="home-hub-icon">🃏</span><span className="home-hub-copy"><strong>Topoloni Goat</strong><small>Il TCG dei Topoloni · Area riservata in sviluppo</small></span><span className="home-hub-arrow">↗</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
