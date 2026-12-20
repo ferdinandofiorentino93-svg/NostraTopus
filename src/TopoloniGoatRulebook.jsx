@@ -49,7 +49,11 @@ const sections = [
     number: "06",
     title: "Commander e Zona Evento",
     body: [
-      "Ogni giocatore dispone di una zona Commander per una carta specifica, destinata ad attribuire abilità particolari. Solo determinate carte potranno essere collocate lì: l'elenco e il funzionamento saranno definiti successivamente.",
+      "Durante la costruzione del mazzo, ogni giocatore sceglie 1 Commander aggiuntivo: non occupa uno dei 20 posti del mazzo.",
+      "Possono essere scelti come Commander esclusivamente le carte Profetiche Outnumbered. Le altre Profetiche, le Omega Outnumbered e le carte numerate non sono ammesse in questa zona.",
+      "Ogni Commander ha due abilità distinte. La prima è un'abilità passiva: resta attiva finché il Commander non si trova nel cimitero, quindi funziona anche mentre si trova nella sua zona dedicata.",
+      "La seconda abilità si attiva quando il Commander entra sul campo di gioco. È un effetto di ingresso, non un'abilità passiva continua.",
+      "Quando il Commander viene distrutto e passa al cimitero, la sua abilità passiva si disattiva. Gli effetti specifici delle due abilità verranno definiti per ciascuna carta.",
       "La Zona Evento è condivisa dai due giocatori. Le sue regole e i suoi eventuali effetti non sono ancora stati stabiliti."
     ]
   }
@@ -62,7 +66,7 @@ const pendingRules = [
   "Quanti attacchi può dichiarare una Truppa e quali sono le finestre temporali per schierare le Truppe.",
   "Se l'Aura non spesa si conserva sempre e se esiste un limite massimo.",
   "Cosa succede quando un giocatore deve pescare ma il mazzo è vuoto.",
-  "Quali carte sono Truppe, Spell o Commander e i relativi costi Aura e valori Omega.",
+  "Quali carte tra le altre sono Truppe o Spell e i relativi costi Aura e valori Omega.",
   "Gli effetti delle singole Spell, le abilità delle carte e le regole della Zona Evento."
 ];
 
@@ -94,7 +98,7 @@ export default function TopoloniGoatRulebook() {
       </aside>
 
       <p className="topoloni-goat-rulebook-note">
-        Le abilità specifiche delle carte potranno modificare o sovrascrivere le regole generali. Il motore prevede un sistema di effetti registrabili per gestire queste eccezioni.
+        Le abilità specifiche delle carte, incluse quelle passive e di ingresso dei Commander, potranno modificare o sovrascrivere le regole generali. Il motore prevede registri di effetti separati per Spell e Commander.
       </p>
     </section>
   );
