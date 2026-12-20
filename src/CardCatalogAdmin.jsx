@@ -348,13 +348,14 @@ export default function CardCatalogAdmin() {
         (identifiersResult.data || []).map((item) => [item.card_id, item.internal_id])
       );
       const loadedCards = cardsResult.data || [];
-      const imageUrls = await getSignedImageUrls(
-        loadedCards.map((card) => card.storage_path)
-      );
+      const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
+      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [path, getThumbnailPath(path)]))];
+      const imageUrls = await getSignedImageUrls(imagePaths);
       const cardsWithUrls = loadedCards.map((card) => ({
         ...card,
         internal_id: identifierByCardId.get(card.id) || "",
-        imageUrl: imageUrls[card.storage_path] || ""
+        imageUrl: imageUrls[card.storage_path] || "",
+        thumbnailUrl: imageUrls[getThumbnailPath(card.storage_path)] || ""
       }));
       setCards(cardsWithUrls);
     }
@@ -1025,7 +1026,7 @@ export default function CardCatalogAdmin() {
                 <article className={draft.id === card.id ? "card-catalog-item selected" : "card-catalog-item"} key={card.id}>
                   <div className="card-catalog-thumb-wrap">
                     {card.storage_path ? (
-                      <img src={card.imageUrl || ""} alt="" className="card-catalog-thumb" />
+                      <img src={card.thumbnailUrl || card.imageUrl || ""} alt="" className="card-catalog-thumb" loading="lazy" decoding="async" />
                     ) : (
                       <span className="card-catalog-thumb-placeholder">?</span>
                     )}
