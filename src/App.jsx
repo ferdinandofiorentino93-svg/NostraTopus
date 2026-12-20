@@ -1,16 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
-import CollectiblesPage from "./CollectiblesPage.jsx";
-import CardCatalogAdmin from "./CardCatalogAdmin.jsx";
-import PersonalCardCatalog from "./PersonalCardCatalog.jsx";
-import CardPreviewCatalog from "./CardPreviewCatalog.jsx";
-import Bacheca from "./Bacheca.jsx";
-import ChallengePage from "./ChallengePage.jsx";
-import BingoPage from "./BingoPage.jsx";
-import MovieCorner from "./MovieCorner.jsx";
-import TopoloniLibrary from "./TopoloniLibrary.jsx";
-import LoungeChat from "./LoungeChat.jsx";
-import JumanJiPage from "./JumanJiPage.jsx";
+const CollectiblesPage = lazy(() => import("./CollectiblesPage.jsx"));
+const CardCatalogAdmin = lazy(() => import("./CardCatalogAdmin.jsx"));
+const PersonalCardCatalog = lazy(() => import("./PersonalCardCatalog.jsx"));
+const CardPreviewCatalog = lazy(() => import("./CardPreviewCatalog.jsx"));
+const Bacheca = lazy(() => import("./Bacheca.jsx"));
+const ChallengePage = lazy(() => import("./ChallengePage.jsx"));
+const BingoPage = lazy(() => import("./BingoPage.jsx"));
+const MovieCorner = lazy(() => import("./MovieCorner.jsx"));
+const TopoloniLibrary = lazy(() => import("./TopoloniLibrary.jsx"));
+const LoungeChat = lazy(() => import("./LoungeChat.jsx"));
+const JumanJiPage = lazy(() => import("./JumanJiPage.jsx"));
+
+function PageLoadingFallback() {
+  return (
+    <div className="loading-panel" role="status">
+      <span className="loading-spinner" />
+      Sto aprendo la schermata…
+    </div>
+  );
+}
 
 const emptyQuestion = {
   title: "",
@@ -192,6 +201,7 @@ function App() {
   const [pushBusy, setPushBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const loadDataRef = useRef(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -444,7 +454,7 @@ function App() {
         supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
         supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
         supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false }),
-        supabase.from("user_notifications").select("*").order("created_at", { ascending: false }).limit(40),
+        supabase.from("user_notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(40),
         supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
       ]);
       if (qRes.error) throw qRes.error;
@@ -483,6 +493,13 @@ function App() {
       if (!quiet) setLoading(false);
     }
   }
+
+  loadDataRef.current = loadData;
+  const refreshDashboardData = useCallback(() => loadDataRef.current?.(true), []);
+  const handleCollectiblesWalletUpdate = useCallback((walletBalance) => {
+    const nextBalance = Number(walletBalance);
+    if (Number.isFinite(nextBalance)) setBetWalletBalance(nextBalance);
+  }, []);
 
   async function loadArchiveData() {
     setArchiveLoading(true);
@@ -1814,20 +1831,45 @@ function App() {
         {notice && <div className="notice banner"><span>{notice}</span><button onClick={() => setNotice("")}>×</button></div>}
         {loading && <div className="loading-panel"><span className="loading-spinner" /> Sto caricando la tua aura…</div>}
 
-        {!loading && tab === "bacheca" && <Bacheca session={session} onWalletUpdate={() => loadData(true)} />}
-        {!loading && tab === "watch" && <MovieCorner session={session} onWalletUpdate={() => loadData(true)} />}
-        {!loading && tab === "topoloni" && <TopoloniLibrary />}
-        {!loading && tab === "jumanji" && <JumanJiPage session={session} onWalletUpdate={() => loadData(true)} />}
-        {!loading && tab === "cards" && (
-          <CollectiblesPage onWalletUpdate={(walletBalance) => {
-            const nextBalance = Number(walletBalance);
-            if (Number.isFinite(nextBalance)) setBetWalletBalance(nextBalance);
-          }} />
+        {!loading && tab === "bacheca" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <Bacheca session={session} onWalletUpdate={refreshDashboardData} />
+          </Suspense>
         )}
-        {!loading && tab === "collection" && <PersonalCardCatalog onWalletUpdate={() => loadData(true)} />}
-        {!loading && tab === "preview" && <CardPreviewCatalog profile={profile} />}
+        {!loading && tab === "watch" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <MovieCorner session={session} onWalletUpdate={refreshDashboardData} />
+          </Suspense>
+        )}
+        {!loading && tab === "topoloni" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <TopoloniLibrary />
+          </Suspense>
+        )}
+        {!loading && tab === "jumanji" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <JumanJiPage session={session} onWalletUpdate={refreshDashboardData} />
+          </Suspense>
+        )}
+        {!loading && tab === "cards" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <CollectiblesPage onWalletUpdate={handleCollectiblesWalletUpdate} />
+          </Suspense>
+        )}
+        {!loading && tab === "collection" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <PersonalCardCatalog onWalletUpdate={refreshDashboardData} />
+          </Suspense>
+        )}
+        {!loading && tab === "preview" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <CardPreviewCatalog profile={profile} />
+          </Suspense>
+        )}
         {!loading && tab === "challenges" && (
-          <ChallengePage session={session} profile={profile} onWalletUpdate={() => loadData(true)} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
+          <Suspense fallback={<PageLoadingFallback />}>
+            <ChallengePage session={session} profile={profile} onWalletUpdate={refreshDashboardData} initialMode={challengeInitialMode} initialRoomId={tokyoTargetGameId} onTokyoInviteHandled={clearTokyoInvite} />
+          </Suspense>
         )}
 
         {!loading && tab === "home" && (
@@ -2011,7 +2053,9 @@ function App() {
               </div>
             </section>
 
-            <LoungeChat session={session} profile={profile} />
+            <Suspense fallback={<PageLoadingFallback />}>
+              <LoungeChat session={session} profile={profile} />
+            </Suspense>
 
             <div className="home-activity-heading">
               <div><p className="section-kicker">PANORAMICA</p><h2>Risultati del circolo</h2></div>
@@ -2440,11 +2484,13 @@ function App() {
         )}
 
         {!loading && tab === "bingo" && (
-          <BingoPage
-            session={session}
-            profile={profile}
-            onWalletUpdate={() => loadData(true)}
-          />
+          <Suspense fallback={<PageLoadingFallback />}>
+            <BingoPage
+              session={session}
+              profile={profile}
+              onWalletUpdate={refreshDashboardData}
+            />
+          </Suspense>
         )}
 
         {!loading && tab === "bets" && (
@@ -3303,7 +3349,9 @@ function App() {
                 <span className="admin-fold-indicator" aria-hidden="true" />
               </summary>
               <div className="admin-fold-content">
-                <CardCatalogAdmin />
+                <Suspense fallback={<PageLoadingFallback />}>
+                  <CardCatalogAdmin />
+                </Suspense>
               </div>
             </details>
 
