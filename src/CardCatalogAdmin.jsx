@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { getSignedImageUrl, getSignedImageUrls } from "./lib/storageImages";
 import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
@@ -26,12 +27,7 @@ const EMPTY_DRAFT = {
 
 async function signedImageUrl(path) {
   if (!path || !supabase) return "";
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
-  if (error) {
-    console.warn("Immagine privata non disponibile:", error.message);
-    return "";
-  }
-  return data?.signedUrl || "";
+  return getSignedImageUrl(path);
 }
 
 function slugify(value) {
@@ -301,11 +297,15 @@ export default function CardCatalogAdmin() {
       const identifierByCardId = new Map(
         (identifiersResult.data || []).map((item) => [item.card_id, item.internal_id])
       );
-      const cardsWithUrls = await Promise.all((cardsResult.data || []).map(async (card) => ({
+      const loadedCards = cardsResult.data || [];
+      const imageUrls = await getSignedImageUrls(
+        loadedCards.map((card) => card.storage_path)
+      );
+      const cardsWithUrls = loadedCards.map((card) => ({
         ...card,
         internal_id: identifierByCardId.get(card.id) || "",
-        imageUrl: await signedImageUrl(card.storage_path)
-      })));
+        imageUrl: imageUrls[card.storage_path] || ""
+      }));
       setCards(cardsWithUrls);
     }
     setLoading(false);
