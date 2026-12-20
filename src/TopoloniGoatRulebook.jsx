@@ -53,7 +53,7 @@ const sections = [
     number: "06",
     title: "Spell e catena di risposta",
     body: [
-      "Le Spell non sono Truppe: le dodici carte Alternative consumano Aura e producono effetti specifici. Gli effetti delle singole carte verranno implementati quando saranno definiti."
+      "Le Spell non sono Truppe: le dodici carte Alternative consumano Aura e producono effetti specifici. Gli effetti delle singole carte verranno implementati quando saranno definiti.",
       "Durante il proprio turno, fuori dalla finestra di combattimento, il giocatore attivo può giocare le Spell quando vuole, purché abbia Aura sufficiente.",
       "Quando viene dichiarato un attacco si apre una finestra di risposta: ha priorità prima il difensore, poi l'attaccante; i giocatori continuano ad alternarsi. Ogni Spell giocata consuma subito la propria Aura.",
       "Quando entrambi passano consecutivamente, la catena si risolve in ordine inverso: prima l'ultima Spell giocata, poi le precedenti. Questa regola dei due passaggi consecutivi è la modalità tecnica adottata dal motore per chiudere la finestra."
@@ -64,7 +64,7 @@ const sections = [
     title: "Commander e Zona Evento",
     body: [
       "Durante la costruzione del mazzo, ogni giocatore sceglie 1 Commander aggiuntivo: non occupa uno dei 20 posti del mazzo.",
-      "Possono essere scelti come Commander esclusivamente le carte Profetiche Outnumbered. Le Omega Outnumbered sono Eventi, non Commander; le altre Profetiche e le carte numerate non sono ammesse in questa zona."
+      "Possono essere scelti come Commander esclusivamente le carte Profetiche Outnumbered. Le Omega Outnumbered sono Eventi, non Commander; le altre Profetiche e le carte numerate non sono ammesse in questa zona.",
       "Ogni Commander ha due abilità distinte. La prima è un'abilità passiva: resta attiva finché il Commander non si trova nel cimitero, quindi funziona anche mentre si trova nella sua zona dedicata.",
       "La seconda abilità si attiva quando il Commander entra sul campo di gioco. È un effetto di ingresso, non un'abilità passiva continua.",
       "Quando il Commander viene distrutto e passa al cimitero, la sua abilità passiva si disattiva. Gli effetti specifici delle due abilità verranno definiti per ciascuna carta.",
@@ -87,7 +87,7 @@ const sections = [
 
 const pendingRules = [
   "Quanti attacchi può dichiarare una Truppa e quali sono le finestre temporali per schierare le Truppe.",
-  "I costi Aura e i valori Omega delle Truppe e gli effetti specifici delle singole carte."
+  "I costi Aura e i valori Omega delle Truppe e gli effetti specifici delle singole carte.",
   "Gli effetti delle singole Spell e delle carte Evento e il procedimento concreto di attivazione nella sezione Carte Evento."
 ];
 
