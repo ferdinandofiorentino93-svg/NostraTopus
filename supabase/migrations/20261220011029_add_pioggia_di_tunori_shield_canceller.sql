@@ -19,6 +19,10 @@ set name = excluded.name,
     price = excluded.price,
     sort_order = excluded.sort_order;
 
+update public.ability_catalog
+set description = 'Rivela quali altri Topoloni hanno attivo lo scudo automatico di Sbugbata finale (3 giorni), lo scudo automatico di Smarmellata (3 giorni), la protezione monouso Non è dignitoso e gli scudi temporanei di Sbugbata/Smarmellata nelle partite di JumanJi. Mostra soltanto le protezioni ancora valide al momento della scansione.'
+where code = 'massimo_boldi';
+
 do $migration$
 declare
   v_definition text;
