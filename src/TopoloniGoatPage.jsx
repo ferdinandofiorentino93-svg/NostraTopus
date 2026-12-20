@@ -3,6 +3,7 @@ import { supabase } from "./lib/supabase";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI from "./TopoloniGoatMatchUI.jsx";
+import { createGameState, playTroop as enginePlayTroop, declareAttack as engineDeclareAttack, passBattlePriority as enginePassBattlePriority, endTurn as engineEndTurn } from "./topoloni-goat-engine.js";
 
 const MAX_CARDS = 20;
 const REQUIRED_TROOPS = 12;
@@ -29,6 +30,7 @@ const label = c => {
 
 export default function TopoloniGoatPage(){
  const[cards,setCards]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
+ const[matchState,setMatchState]=useState(null),[matchDeckId,setMatchDeckId]=useState(""),[opponentDeckId,setOpponentDeckId]=useState(""),[viewerPlayerId,setViewerPlayerId]=useState(null);
  const count=useMemo(()=>Object.values(draft).reduce((s,n)=>s+Number(n||0),0),[draft]);
  const composition=useMemo(()=>cards.reduce((tot,c)=>{const q=Number(draft[c.id])||0;const type=cardType(c);if(type==="troop")tot.troops+=q;if(type==="spell")tot.spells+=q;if(type==="event")tot.events+=q;return tot;},{troops:0,spells:0,events:0}),[cards,draft]);
  const compositionValid=composition.troops===REQUIRED_TROOPS&&composition.spells===REQUIRED_SPELLS&&composition.events<=MAX_EVENTS&&count>=17&&count<=MAX_CARDS;
@@ -40,7 +42,7 @@ export default function TopoloniGoatPage(){
   try{
    const[a,b]=await Promise.all([supabase.rpc("get_topoloni_goat_owned_cards"),supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false})]);
    if(a.error)throw a.error;if(b.error)throw b.error;
-   setCards(a.data||[]);setDecks(b.data||[]);
+   setCards(a.data||[]);const nextDecks=b.data||[];setDecks(nextDecks);setMatchDeckId(current=>current||nextDecks[0]?.id||"");setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
    const paths=[...new Set((a.data||[]).filter(c=>c.storage_path).map(c=>c.storage_path))];
    if(paths.length){const{data}=await supabase.storage.from("collectible-cards").createSignedUrls(paths,3600);const next={};(data||[]).forEach((x,i)=>{if(x?.signedUrl)next[x.path||paths[i]]=x.signedUrl;});setImages(next);}else setImages({});
   }catch(e){setError(e.message||"Errore caricamento carte e mazzi.");}finally{setLoading(false);}
@@ -51,7 +53,57 @@ export default function TopoloniGoatPage(){
  function selectCommander(id){setCommanderId(id);if(!id)return;const card=cards.find(c=>c.id===id);if(!card)return;setDraft(old=>{const next={...old};const max=Math.max(0,Number(card.quantity)-1);if(Number(next[id])>max){if(max>0)next[id]=max;else delete next[id];}return next;});}
  async function save(){if(!compositionValid||!commanderId||!commanderCard)return;setSaving(true);setError("");setNotice("");try{const{error:e}=await supabase.rpc("save_topoloni_goat_deck",{p_name:name,p_cards:selected.map(c=>({card_id:c.id,quantity:Number(draft[c.id])})),p_deck_id:editId,p_commander_card_id:commanderId});if(e)throw e;setNotice("Mazzo salvato e verificato rispetto alla tua collezione.");setEditId(null);await load();}catch(e){setError(e.message||"Salvataggio non riuscito.");}finally{setSaving(false);}}
  async function remove(id){if(!window.confirm("Eliminare questo mazzo?"))return;const{error:e}=await supabase.rpc("delete_topoloni_goat_deck",{p_deck_id:id});if(e)setError(e.message);else{setNotice("Mazzo eliminato.");await load();}}
- function openBoard(deck){setDraft(Object.fromEntries((deck.cards||[]).map(x=>[x.card_id,Number(x.quantity)])));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setView("board");}
+ function openBoard(deck){setDraft(Object.fromEntries((deck.cards||[]).map(x=>[x.card_id,Number(x.quantity)])));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setMatchDeckId(deck.id);setOpponentDeckId(current=>current||decks.find(x=>x.id!==deck.id)?.id||deck.id);setView("board");}
+ function startLocalMatch(){
+  const firstDeck=decks.find(d=>d.id===matchDeckId),secondDeck=decks.find(d=>d.id===opponentDeckId);
+  if(!firstDeck||!secondDeck){setError("Salva prima due mazzi validi, oppure seleziona lo stesso mazzo per entrambi i posti di test.");return;}
+  if(!Array.isArray(firstDeck.cards)||!Array.isArray(secondDeck.cards)){setError("La composizione di uno dei mazzi non è leggibile.");return;}
+  try{
+   const cardsById=Object.fromEntries(cards.map(c=>[c.id,{
+    ...c,game_type:cardType(c),public_number:c.public_number,rarity_key:c.rarity_key,
+    is_alternative:c.is_alternative===true,aura_cost:c.aura_cost,omega:c.omega,effect_id:c.effect_id,
+    goat_effect_description:c.goat_effect_description,
+    commander_passive_effect_id:c.commander_passive_effect_id,
+    commander_enter_effect_id:c.commander_enter_effect_id
+   }]));
+   const ownedCards=cards.map(c=>({card_id:c.id,quantity:Number(c.quantity)||0}));
+   const makePlayer=(deck,id,name)=>({
+    id,name,ownedCards,
+    deck:deck.cards.map(x=>({card_id:x.card_id??x.cardId??x.id,quantity:Number(x.quantity)})),
+    commander:deck.commander_card_id
+   });
+   const next=createGameState({
+    players:[makePlayer(firstDeck,"local-player-1","Giocatore 1 · "+firstDeck.name),makePlayer(secondDeck,"local-player-2","Giocatore 2 · "+secondDeck.name)],
+    cardsById
+   });
+   setMatchState(next);setViewerPlayerId(next.activePlayerId);setError("");setNotice("Sessione locale avviata: la mano e la cronaca sono ora collegate al motore Topoloni Goat.");
+  }catch(e){setError(e.message||"Impossibile avviare la partita.");}
+ }
+ function handleGameAction(action,resolveViewer){
+  if(!matchState)return;
+  try{
+   const next=action(matchState);setMatchState(next);
+   setViewerPlayerId(resolveViewer?resolveViewer(next):(next.battle?.priorityPlayerId||next.activePlayerId));
+   setError("");
+  }catch(e){setError(e.message||"Azione non valida.");}
+ }
+ function handlePlayTroop(instanceId){
+  handleGameAction(state=>{
+   const player=state.players.find(p=>p.id===state.activePlayerId);
+   const slotIndex=player?.troops.findIndex(slot=>!slot);
+   if(slotIndex==null||slotIndex<0)throw new Error("Non ci sono slot Truppa liberi.");
+   return enginePlayTroop(state,state.activePlayerId,instanceId,slotIndex);
+  });
+ }
+ function handleAttack(slotIndex,target){
+  handleGameAction(state=>engineDeclareAttack(state,state.activePlayerId,slotIndex,target),next=>next.battle?.priorityPlayerId||next.activePlayerId);
+ }
+ function handlePassPriority(){
+  handleGameAction(state=>enginePassBattlePriority(state,viewerPlayerId),next=>next.battle?.priorityPlayerId||next.activePlayerId);
+ }
+ function handleEndTurn(){
+  handleGameAction(state=>engineEndTurn(state,state.activePlayerId),next=>next.activePlayerId);
+ }
  return <section className="topoloni-goat-page">
   <header className="topoloni-goat-hero"><div className="topoloni-goat-emblem"><span>♛</span><small>TCG</small></div><div className="topoloni-goat-hero-copy"><p className="section-kicker">NOSTRATOPUS · AREA RISERVATA</p><h1>Topoloni <span>Goat</span></h1><p>Il TCG dei Topoloni. Costruiamo il gioco un tassello alla volta.</p><div className="topoloni-goat-status"><span/> IN SVILUPPO · SOLO AMMINISTRATORE E VULEX</div></div></header>
   <nav className="topoloni-goat-tabs"><button className={view==="decks"?"active":""} onClick={()=>setView("decks")}>I miei mazzi</button><button className={view==="board"?"active":""} onClick={()=>setView("board")}>Plancia di gioco</button><button className={view==="rules"?"active":""} onClick={()=>setView("rules")}>Regolamento</button></nav>
@@ -67,10 +119,18 @@ export default function TopoloniGoatPage(){
    <aside className="topoloni-goat-panel topoloni-goat-saved-panel"><div className="topoloni-goat-panel-heading"><div><p className="topoloni-goat-eyebrow">COLLEZIONE PERSONALE</p><h2>Mazzi salvati</h2></div><span className="topoloni-goat-counter">{decks.length}</span></div>
     {decks.map(d=><article className="topoloni-goat-saved-deck" key={d.id}><div><strong>{d.name}</strong><small>{d.card_count} carte · Commander: {cards.find(c=>c.id===d.commander_card_id)?.name || (d.commander_card_id?"Profetica Outnumbered":"da scegliere")}</small></div><div className="topoloni-goat-saved-actions"><button onClick={()=>openBoard(d)}>Apri</button><button onClick={()=>edit(d)}>Modifica</button><button onClick={()=>remove(d.id)}>Elimina</button></div></article>)}{!decks.length&&<p className="topoloni-goat-empty">Nessun mazzo salvato.</p>}
    </aside>
-  </div>:view==="board"?<section className="topoloni-goat-board-wrap"><div className="topoloni-goat-board-heading"><div><p className="topoloni-goat-eyebrow">TAVOLO DI GIOCO</p><h2>Plancia Topoloni Goat</h2></div><span>ANTEPRIMA STRUTTURALE</span></div><div className="topoloni-goat-board">
+  </div>:view==="board"?<section className="topoloni-goat-board-wrap"><div className="topoloni-goat-board-heading"><div><p className="topoloni-goat-eyebrow">TAVOLO DI GIOCO</p><h2>Plancia Topoloni Goat</h2></div><span>{matchState?"PARTITA ATTIVA":"ANTEPRIMA STRUTTURALE"}</span></div>
+  <div className="topoloni-goat-match-start">
+   <label>MAZZO · GIOCATORE 1<select value={matchDeckId} onChange={e=>setMatchDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+   <label>MAZZO · GIOCATORE 2<select value={opponentDeckId} onChange={e=>setOpponentDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+   <button type="button" className="topoloni-goat-primary" disabled={!decks.length} onClick={startLocalMatch}>{matchState?"Riavvia partita locale":"Avvia partita locale"}</button>
+   {matchState?<button type="button" className="topoloni-goat-secondary" onClick={()=>{setMatchState(null);setViewerPlayerId(null);setNotice("Sessione locale chiusa.");}}>Chiudi sessione</button>:null}
+   <p>Modalità di test a due giocatori sullo stesso dispositivo. Ogni volta che cambia la priorità, la schermata passa alla mano del giocatore che deve agire. Non è ancora una partita online tra account diversi.</p>
+  </div>
+  {!matchState && <div className="topoloni-goat-board">
    <section className="topoloni-goat-field opponent"><div className="topoloni-goat-field-title">AVVERSARIO</div><div className="topoloni-goat-aura-bar"><span>AURA</span><strong>0</strong><div className="topoloni-goat-aura-track"><i /></div><small>punti disponibili · anteprima</small></div><div className="topoloni-goat-upper-row"><div className="topoloni-goat-deck-column"><div className="topoloni-goat-graveyard"><span>CIMITERO</span><strong>0</strong></div><div className="topoloni-goat-deck-pile"><span>MAZZO</span><strong>20</strong><small>Pesca</small></div></div><div className="topoloni-goat-special-zones"><div className="topoloni-goat-commander-slot"><span>COMMANDER</span><small>Zona avversario · passiva + ingresso</small></div><div className="topoloni-goat-shields" role="img" aria-label="Tre scudi del giocatore" title="Tre scudi"><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg></div></div></div><div className="topoloni-goat-troop-row">{[1,2,3].map(n=><div className="topoloni-goat-troop-slot" key={n}><strong>{n}</strong><span>TRUPPA</span></div>)}</div><div className="topoloni-goat-spell-slot"><span>SPELL</span><small>Slot spell</small></div><div className="topoloni-goat-board-caption">3 slot truppe · 1 slot spell · 1 Commander · 3 scudi</div></section>
    <div className="topoloni-goat-event-zone"><span>ZONA EVENTO</span><small>Zona condivisa tra i due giocatori</small></div>
    <section className="topoloni-goat-field player"><div className="topoloni-goat-field-title">IL TUO CAMPO</div><div className="topoloni-goat-aura-bar"><span>AURA</span><strong>0</strong><div className="topoloni-goat-aura-track"><i /></div><small>punti disponibili · anteprima</small></div><div className="topoloni-goat-upper-row"><div className="topoloni-goat-deck-column"><div className="topoloni-goat-graveyard"><span>CIMITERO</span><strong>0</strong></div><div className="topoloni-goat-deck-pile"><span>MAZZO</span><strong>20</strong><small>Pesca</small></div></div><div className="topoloni-goat-special-zones"><div className="topoloni-goat-commander-slot"><span>COMMANDER</span><strong>{commanderCard?.name||"Da selezionare"}</strong><small>Passiva + abilità all'ingresso</small></div><div className="topoloni-goat-shields" role="img" aria-label="Tre scudi del giocatore" title="Tre scudi"><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg></div></div></div><div className="topoloni-goat-troop-row">{[1,2,3].map(n=><div className="topoloni-goat-troop-slot" key={n}><strong>{n}</strong><span>TRUPPA</span></div>)}</div><div className="topoloni-goat-spell-slot"><span>SPELL</span><small>Slot spell</small></div><div className="topoloni-goat-board-caption">3 slot truppe · 1 slot spell · 1 Commander · 3 scudi</div></section>
-  </div><p className="topoloni-goat-help">Questa è l’anteprima della plancia. Le barre Aura qui mostrano un valore dimostrativo; durante una partita saranno alimentate dallo stato del motore.</p><TopoloniGoatMatchUI gameState={null} imageUrls={images} /></section>:<TopoloniGoatRulebook />}
+  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}<TopoloniGoatMatchUI gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onPlayTroop={handlePlayTroop} onEndTurn={handleEndTurn} onAttack={handleAttack} onPassPriority={handlePassPriority} /></section>:<TopoloniGoatRulebook />}
  </section>;
 }
