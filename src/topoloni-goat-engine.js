@@ -168,7 +168,7 @@ function cardLogSnapshot(card) {
 }
 
 function addLog(state, message, type = "info", metadata = {}) {
-  const phase = metadata.phase ?? state.phase ?? "main";
+  const phase = metadata.phase ?? (type === "result" ? "result" : type === "combat" ? "combat" : state.phase ?? "main");
   const actor = metadata.playerId
     ? state.players?.find((player) => player.id === metadata.playerId)
     : null;
