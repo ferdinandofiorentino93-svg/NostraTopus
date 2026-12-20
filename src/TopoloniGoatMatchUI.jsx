@@ -72,11 +72,13 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const [revealInstanceId, setRevealInstanceId] = useState("");
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
   const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
+  const [graveyardEventInstanceId, setGraveyardEventInstanceId] = useState("");
 
   useEffect(() => {
     setRevealInstanceId("");
     setReturnInstanceIds([]);
     setGraveyardSpellInstanceId("");
+    setGraveyardEventInstanceId("");
   }, [card?.instanceId, card?.id]);
 
   useEffect(() => {
@@ -100,11 +102,17 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const requirement = entryRequirement(card);
   const candidates = useMemo(() => familyZoneCandidates(player, card, requirement), [player, card, requirement?.mode, requirement?.title]);
   const hasFutureBeraEffect = troop && String(card?.effect_id ?? "") === "future_bera_recover_spell";
+  const hasIaioAiMasterEffect = troop && String(card?.effect_id ?? "") === "iaio_ai_master_replace_event";
   const graveyardSpellCandidates = useMemo(
     () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "spell"),
     [player?.graveyard]
   );
   const validGraveyardSpellSelected = graveyardSpellCandidates.some(candidate => candidate.instanceId === graveyardSpellInstanceId);
+  const graveyardEventCandidates = useMemo(
+    () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "event"),
+    [player?.graveyard]
+  );
+  const validGraveyardEventSelected = graveyardEventCandidates.some(candidate => candidate.instanceId === graveyardEventInstanceId);
   const selectedReturnCandidates = candidates.filter(({ card: candidate }) => returnInstanceIds.includes(candidate.instanceId));
   const hasFreeSlot = Boolean(player?.troops?.some(slot => !slot));
   const returnsFieldCard = selectedReturnCandidates.some(({ zone }) => zone.startsWith("Terreno"));
@@ -117,7 +125,10 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const graveyardSpellReady = !hasFutureBeraEffect
     || graveyardSpellCandidates.length === 0
     || validGraveyardSpellSelected;
-  const requirementReady = keywordRequirementReady && graveyardSpellReady;
+  const graveyardEventReady = !hasIaioAiMasterEffect
+    || graveyardEventCandidates.length === 0
+    || validGraveyardEventSelected;
+  const requirementReady = keywordRequirementReady && graveyardSpellReady && graveyardEventReady;
   const canCompleteEvocation = Boolean(canPlayTroop && slotWillBeAvailable && requirementReady);
 
   if (!card) return null;
@@ -144,6 +155,24 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               <h3>Effetto della carta</h3>
               <p>{description || "La descrizione dell’effetto non è ancora stata inserita nel catalogo Topoloni Goat. La carta resta consultabile, ma il suo effetto non viene inventato né dedotto automaticamente."}</p>
             </section>
+
+            {hasIaioAiMasterEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+              <h3>Effetto all'ingresso · Sostituzione Evento</h3>
+              <p>L'Evento attualmente in gioco, se presente, viene distrutto e mandato nel cimitero del suo proprietario. Poi scegli un Evento dal tuo cimitero da mettere in gioco.</p>
+              {graveyardEventCandidates.length ? <div className="topoloni-goat-entry-options">
+                {graveyardEventCandidates.map(candidate => (
+                  <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
+                    <input
+                      type="radio"
+                      name={"iaio-ai-master-event-" + card.instanceId}
+                      checked={graveyardEventInstanceId === candidate.instanceId}
+                      onChange={() => setGraveyardEventInstanceId(candidate.instanceId)}
+                    />
+                    <span><strong>{candidate.name || "Evento senza nome"}</strong><small>Nel tuo cimitero · Evento</small></span>
+                  </label>
+                ))}
+              </div> : <small>Non hai Eventi nel cimitero: Iaio AI Master distruggerà comunque l'Evento in gioco, se presente, ma non ne metterà uno nuovo.</small>}
+            </section> : null}
 
             {hasFutureBeraEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Effetto all'ingresso · Recupero Spell</h3>
@@ -198,6 +227,9 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
                   ...(requirement?.mode === "recycle" ? { returnInstanceIds } : {}),
                   ...(hasFutureBeraEffect && graveyardSpellCandidates.length
                     ? { graveyardSpellInstanceId }
+                    : {}),
+                  ...(hasIaioAiMasterEffect && graveyardEventCandidates.length
+                    ? { graveyardEventInstanceId }
                     : {})
                 };
                 onPlayTroop(card.instanceId, payment);
@@ -278,6 +310,16 @@ export default function TopoloniGoatMatchUI({
             {canEndTurn ? <button type="button" onClick={onEndTurn}>Termina turno</button> : null}
           </div>
         </header>
+
+        <section className="topoloni-goat-live-event-zone">
+          <span>ZONA EVENTO</span>
+          {gameState.eventZone?.card
+            ? <div>
+                <button type="button" onClick={() => openCard(gameState.eventZone.card)}>{gameState.eventZone.card.name || "Evento in gioco"}</button>
+                <small>Controllato da {gameState.players?.find(item => item.id === gameState.eventZone.controllerId)?.name || "giocatore"}</small>
+              </div>
+            : <small>Nessun Evento attualmente in gioco</small>}
+        </section>
 
         <div className="topoloni-goat-live-fields">
           {(gameState.players || []).map(fieldPlayer => {
