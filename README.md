@@ -129,3 +129,13 @@ Il workflow **Build NostraTopus Android APK** compila un APK di debug su ogni pu
 ### Memoria delle immagini
 
 Nell'app Android la cache delle immagini usa il profilo WebView locale, isolato dagli altri browser e dalle altre app sul dispositivo. Mantiene la cache per account già introdotta nel Service Worker, con limite di 220 MiB e pulizia al logout. Il bucket Supabase resta privato; autenticazione, dati di gioco e operazioni online continuano a usare Supabase.
+
+## Monitor dei consumi Supabase
+
+Il pannello **Admin → Consumi Supabase** legge il ciclo di fatturazione e le quote incluse dalla Management API ufficiale. Per abilitarlo:
+
+1. Crea un token personale Supabase con accesso limitato all'organizzazione NostraTopus e autorizzazione di sola lettura **billing_read**.
+2. Nel progetto Supabase apri **Edge Functions → Secrets** e aggiungi `SUPABASE_MANAGEMENT_API_TOKEN`.
+3. Apri il pannello Admin e premi **Aggiorna**.
+
+Il token è letto esclusivamente dalla Edge Function `nostratopus-usage-monitor`, che verifica la sessione e il ruolo amministratore prima di interrogare la Management API. Non viene inserito nel client o nel bundle Android. I contatori di utilizzo della Management API sono attualmente sperimentali e possono essere soggetti a modifiche.
