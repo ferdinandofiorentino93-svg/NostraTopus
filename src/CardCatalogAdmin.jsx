@@ -757,7 +757,7 @@ export default function CardCatalogAdmin() {
     }
 
     const confirmed = window.confirm(
-      `Vuoi generare le ${pendingCards.length} miniature mancanti?\\n\\nIl dispositivo scaricherà gli originali necessari (fino a circa 76 MB se va creato tutto il catalogo), creerà versioni WebP ridotte a un massimo di 512 pixel sul lato lungo e le caricherà nella cartella thumbs/.\\n\\nLe miniature già presenti non vengono riscaricate. Le immagini originali, i percorsi nel database e la collezione non verranno modificati. Consiglio di usare il Wi-Fi.`
+      `Vuoi generare le ${pendingCards.length} miniature mancanti?\n\nIl dispositivo scaricherà gli originali necessari (fino a circa 76 MB se va creato tutto il catalogo), creerà versioni WebP ridotte a un massimo di 512 pixel sul lato lungo e le caricherà nella cartella thumbs/.\\n\\nLe miniature già presenti non vengono riscaricate. Le immagini originali, i percorsi nel database e la collezione non verranno modificati. Consiglio di usare il Wi-Fi.`
     );
     if (!confirmed) return;
 
