@@ -1075,6 +1075,7 @@ export default function CardCatalogAdmin() {
                 Interrompi dopo la miniatura corrente
               </button>
             )}
+            <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px: lo sbusto e i dettagli delle carte useranno queste immagini; gli originali verranno richiesti soltanto per la visualizzazione a schermo intero.</p>
             {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
             {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
             {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}
