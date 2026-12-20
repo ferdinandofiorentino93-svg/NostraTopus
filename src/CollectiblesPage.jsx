@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { getSignedImageUrl, getSignedImageUrls } from "./lib/storageImages";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -196,12 +197,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   async function signedCardImageUrl(path) {
     if (!path || !supabase) return "";
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
-    if (error) {
-      console.warn("Immagine carta privata non disponibile:", error.message);
-      return "";
-    }
-    return data?.signedUrl || "";
+    return getSignedImageUrl(path);
   }
 
   async function fetchCatalogCards() {
@@ -323,44 +319,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
 
-    // One Storage request signs every distinct card image in the pack instead
-    // of making five separate network round-trips.
+    // Reuse any valid URLs already signed in this browser session.
     const paths = [...new Set(drawnCards.map((card) => card.storage_path).filter(Boolean))];
-    const imageUrlByPath = new Map();
-    if (paths.length) {
-      const { data: signedData, error: signedError } = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrls(paths, 3600);
-
-      if (!signedError) {
-        // Current supabase-js returns the signed-file entries as an array.
-        // Accept the wrapped form too, for compatibility with alternate SDK builds.
-        const signedItems = Array.isArray(signedData)
-          ? signedData
-          : Array.isArray(signedData?.signedUrls)
-            ? signedData.signedUrls
-            : [];
-        signedItems.forEach((item, index) => {
-          const path = item?.path || paths[index];
-          if (path && item?.signedUrl) imageUrlByPath.set(path, item.signedUrl);
-        });
-      } else {
-        console.warn("Firma multipla delle immagini non disponibile; uso il fallback singolo.", signedError.message);
-      }
-
-      // Recover only missing paths. This also keeps cards with an unusual
-      // Storage response from preventing the pack from opening.
-      const missingPaths = paths.filter((path) => !imageUrlByPath.has(path));
-      if (missingPaths.length) {
-        const fallbackEntries = await Promise.all(missingPaths.map(async (path) => [
-          path,
-          await signedCardImageUrl(path)
-        ]));
-        for (const [path, url] of fallbackEntries) {
-          if (url) imageUrlByPath.set(path, url);
-        }
-      }
-    }
+    const imageUrlByPath = new Map(
+      Object.entries(await getSignedImageUrls(paths))
+    );
 
     const newIds = new Set((newCardIds || []).map((id) => String(id)));
     const seenCardIds = new Set();
@@ -495,7 +458,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const matchingCards = cardsWithImage.filter((card) => card.rarity_key === rarity.id);
       const pickRandom = (items) => items[Math.floor(Math.random() * items.length)];
       const featuredBase = pickRandom(matchingCards.length ? matchingCards : cardsWithImage);
-      const featuredImageUrl = await signedCardImageUrl(featuredBase.storage_path);
+      const otherBases = cardsWithImage
+        .filter((card) => card.id !== featuredBase.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 4);
+      const previewBases = [featuredBase, ...otherBases];
+      while (previewBases.length < 5) previewBases.push(pickRandom(cardsWithImage));
+
+      const imageUrlByPath = await getSignedImageUrls(
+        previewBases.map((card) => card.storage_path)
+      );
+      const featuredImageUrl = imageUrlByPath[featuredBase.storage_path] || "";
       if (!featuredImageUrl) throw new Error("Non è stato possibile autorizzare l'anteprima delle carte.");
 
       const featuredCard = {
@@ -507,27 +480,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         imageUrl: featuredImageUrl
       };
 
-      const otherCards = await Promise.all(cardsWithImage
-        .filter((card) => card.id !== featuredBase.id)
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 4)
-        .map(async (card, index) => ({
-          ...card,
-          id: `${card.id}-admin-sample-${index}`,
-          rarity: RARITIES.find((item) => item.id === card.rarity_key) || RARITIES[1],
-          imageUrl: await signedCardImageUrl(card.storage_path)
-        })));
+      const otherCards = previewBases.slice(1).map((card, index) => ({
+        ...card,
+        id: `${card.id}-admin-sample-${index}`,
+        rarity: RARITIES.find((item) => item.id === card.rarity_key) || RARITIES[1],
+        imageUrl: imageUrlByPath[card.storage_path] || ""
+      }));
 
       const previewPack = [featuredCard, ...otherCards];
-      while (previewPack.length < 5) {
-        const fallbackCard = pickRandom(cardsWithImage);
-        previewPack.push({
-          ...fallbackCard,
-          id: `${fallbackCard.id}-admin-sample-${previewPack.length}`,
-          rarity: RARITIES.find((item) => item.id === fallbackCard.rarity_key) || RARITIES[1],
-          imageUrl: await signedCardImageUrl(fallbackCard.storage_path)
-        });
-      }
       if (previewPack.some((card) => !card.imageUrl)) throw new Error("Non è stato possibile autorizzare tutte le immagini dell'anteprima.");
 
       setPackCards(previewPack);
