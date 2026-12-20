@@ -251,7 +251,7 @@ function beginTurnMutable(state, playerId) {
   if (player.deck.length) {
     const card = player.deck.shift();
     player.hand.push(card);
-    addLog(state, `${player.name} pesca ${card.name || "una carta"}.`, "draw", { phase: "draw", playerId, card });
+    addLog(state, `${player.name} pesca una carta.`, "draw", { phase: "draw", playerId });
   } else {
     addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning", { phase: "draw", playerId });
   }
@@ -463,7 +463,7 @@ function executeCommanderEnterEffect(state, playerId) {
             break;
           }
           target.hand.push(target.deck.shift());
-          addLog(state, `${target.name} pesca ${target.hand[target.hand.length - 1]?.name || "una carta"} per abilità Commander.`, "draw", { phase: "effect", playerId: targetPlayerId, card: target.hand[target.hand.length - 1], sourceCard: commander.card });
+          addLog(state, `${target.name} pesca una carta per abilità Commander.`, "draw", { phase: "effect", playerId: targetPlayerId, sourceCard: commander.card });
         }
       },
       destroyTroop: (targetPlayerId, slotIndex) => {
@@ -509,7 +509,7 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
             break;
           }
           target.hand.push(target.deck.shift());
-          addLog(state, `${target.name} pesca ${target.hand[target.hand.length - 1]?.name || "una carta"} per effetto Spell.`, "draw", { phase: "effect", playerId: targetPlayerId, card: target.hand[target.hand.length - 1], sourceCard: card });
+          addLog(state, `${target.name} pesca una carta per effetto Spell.`, "draw", { phase: "effect", playerId: targetPlayerId, sourceCard: card });
         }
       },
       destroyTroop: (targetPlayerId, slotIndex) => {
@@ -569,7 +569,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     for (let index = 0; index < GAME_RULES.startingHand; index += 1) {
       player.hand.push(player.deck.shift());
     }
-    addLog(state, `${player.name} inizia con 4 carte e 3 scudi.`, "phase", { phase: "setup", playerId: player.id, cards: player.hand });
+    addLog(state, `${player.name} inizia con 4 carte e 3 scudi.`, "phase", { phase: "setup", playerId: player.id });
   });
 
   addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}.`, "phase", { phase: "setup", playerId: coinTossWinner.id });
