@@ -6,7 +6,8 @@
 
 - Partita per due giocatori.
 - Ogni giocatore inizia con **4 carte in mano** e **3 scudi**.
-- Il motore applica la pesca anche all'apertura del primo turno: il giocatore che inizia pesca subito una quinta carta. Questa è l'interpretazione attualmente implementata della regola "ogni turno".
+- Il primo giocatore viene scelto con il **lancio della moneta**.
+- Anche all'apertura del primo turno si applica la pescata: chi inizia pesca subito una quinta carta.
 - La vittoria si ottiene portando gli scudi dell'avversario a **zero**.
 - Un danno diretto rimuove 1 scudo. A zero scudi, la partita termina.
 - I mazzi possono contenere fino a 20 carte, secondo le regole di costruzione già definite.
@@ -19,7 +20,9 @@ All'inizio del proprio turno il giocatore:
 
 L'Aura è la risorsa necessaria per giocare le carte. Ogni carta avrà un costo Aura e il giocatore deve avere punti sufficienti per pagarlo. Il costo viene sottratto quando la carta viene giocata.
 
-**Implementazione provvisoria:** i punti Aura non spesi restano nel totale e il motore aggiunge 1 punto a ogni nuovo turno. Non è stato ancora indicato un limite massimo né se l'Aura debba essere azzerata o ricaricata in altro modo.
+- I punti Aura non spesi si conservano tra i turni.
+- All'inizio di ogni turno si guadagna 1 Aura.
+- L'Aura ha un limite massimo di **10 punti**. Anche gli incrementi generati da abilità o effetti non possono superare il limite.
 
 ## 3. Valori delle carte
 
@@ -34,13 +37,14 @@ Ogni carta giocabile avrà:
 - In uno scontro tra due Truppe si confrontano i rispettivi valori Omega.
 - La Truppa con Omega superiore distrugge quella con Omega inferiore.
 - Non esistono danni cumulativi: non si sottraggono punti Omega e non si conserva danno residuo. La Truppa che sopravvive mantiene il proprio Omega originale.
-
-**Regola aperta:** l'esito di uno scontro con Omega identico non è ancora stato definito. Il motore sospende la risoluzione di quel singolo scontro e attende la regola definitiva.
+- Se le due Truppe hanno lo stesso Omega, **vengono distrutte entrambe**.
+- Gli scudi possono essere attaccati direttamente soltanto quando il difensore non ha Truppe sul campo. Effetti specifici di Truppe o Spell possono costituire eccezioni e infliggere danno diretto.
 
 ## 5. Classificazione delle carte
 
 - Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**, escluse le Profetiche che riportano la dicitura **ALTERNATIVE**.
 - Le Profetiche con la dicitura **ALTERNATIVE** sono carte **Evento**.
+- Le **12 carte ALTERNATIVE** individuate nel catalogo possono essere giocate esclusivamente dalla sezione **Carte Evento**. Il procedimento concreto di attivazione verrà definito successivamente.
 - Tutte le carte **Omega**, sia numerate sia Outnumbered, sono **Spell**: non sono Eventi e non sono Truppe.
 - Le carte Forbidden restano escluse.
 - Il Commander resta una carta aggiuntiva scelta esclusivamente tra le Profetiche Outnumbered.
@@ -79,20 +83,22 @@ La chiusura con due passaggi consecutivi è la convenzione tecnica adottata nell
 
 Le abilità specifiche delle carte possono modificare o sovrascrivere le regole generali. Il motore prevede un registro di effetti Spell: quando vengono definite le carte, si implementa il relativo effetto e lo si collega alla carta.
 
-## 10. Regole ancora da definire
+## 10. Esaurimento dei mazzi e conclusione della partita
 
-- Criterio per stabilire quale giocatore inizia.
-- Esito degli scontri con Omega identico.
-- Condizioni e procedura esatta per attaccare direttamente gli scudi e per bloccare gli attacchi con le Truppe.
-- Numero di attacchi consentiti e tempistiche di schieramento delle Truppe.
-- Permanenza dell'Aura non spesa e possibile limite massimo.
-- Regola di pesca quando il mazzo è vuoto.
-- Individuazione delle Profetiche con dicitura ALTERNATIVE e classificazione come Eventi.
-- Regole, effetti e collocazione delle carte Evento.
-- Effetti specifici delle abilità dei Commander, effetti delle singole Spell e delle carte Evento, e funzionamento della Zona Evento.
+- Se un giocatore esaurisce il proprio mazzo, la partita continua: quel giocatore salta soltanto la fase di pescata, ma svolge normalmente il resto del turno e continua a guadagnare Aura.
+- La partita termina quando **entrambi i mazzi sono vuoti**.
+- A quel punto si confrontano gli scudi rimasti: vince chi ne ha di più; se il numero è uguale, la partita termina in pareggio.
+- La sconfitta immediata per perdita di tutti gli scudi resta valida.
+
+## 11. Regole ancora da definire
+
+- Numero di attacchi consentiti per Truppa e tempistiche di schieramento.
+- Classificazione delle altre carte, con relativi costi Aura e valori Omega.
+- Effetti specifici delle abilità dei Commander e delle singole Spell.
+- Procedimento concreto di attivazione delle carte Evento e funzionamento operativo della Zona Evento.
 
 
-## 11. Struttura tecnica del motore
+## 12. Struttura tecnica del motore
 
 Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale con Commander separato, giocare una Truppa, giocare una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno, gestire uno scontro Omega in parità e spostare il Commander dalla sua zona al campo o al cimitero.
 
