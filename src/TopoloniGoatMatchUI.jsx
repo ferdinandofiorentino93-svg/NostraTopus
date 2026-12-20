@@ -71,10 +71,12 @@ function familyZoneCandidates(player, card, requirement) {
 function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPlayTroop }) {
   const [revealInstanceId, setRevealInstanceId] = useState("");
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
+  const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
 
   useEffect(() => {
     setRevealInstanceId("");
     setReturnInstanceIds([]);
+    setGraveyardSpellInstanceId("");
   }, [card?.instanceId, card?.id]);
 
   useEffect(() => {
@@ -97,15 +99,25 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const troop = cardType(card) === "troop";
   const requirement = entryRequirement(card);
   const candidates = useMemo(() => familyZoneCandidates(player, card, requirement), [player, card, requirement?.mode, requirement?.title]);
+  const hasFutureBeraEffect = troop && String(card?.effect_id ?? "") === "future_bera_recover_spell";
+  const graveyardSpellCandidates = useMemo(
+    () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "spell"),
+    [player?.graveyard]
+  );
+  const validGraveyardSpellSelected = graveyardSpellCandidates.some(candidate => candidate.instanceId === graveyardSpellInstanceId);
   const selectedReturnCandidates = candidates.filter(({ card: candidate }) => returnInstanceIds.includes(candidate.instanceId));
   const hasFreeSlot = Boolean(player?.troops?.some(slot => !slot));
   const returnsFieldCard = selectedReturnCandidates.some(({ zone }) => zone.startsWith("Terreno"));
   const slotWillBeAvailable = hasFreeSlot || (requirement?.mode === "recycle" && returnsFieldCard);
-  const requirementReady = !requirement
+  const keywordRequirementReady = !requirement
     ? true
     : requirement.mode === "reveal"
       ? candidates.some(({ card: candidate }) => candidate.instanceId === revealInstanceId)
       : returnInstanceIds.length === 2 && selectedReturnCandidates.length === 2;
+  const graveyardSpellReady = !hasFutureBeraEffect
+    || graveyardSpellCandidates.length === 0
+    || validGraveyardSpellSelected;
+  const requirementReady = keywordRequirementReady && graveyardSpellReady;
   const canCompleteEvocation = Boolean(canPlayTroop && slotWillBeAvailable && requirementReady);
 
   if (!card) return null;
@@ -132,6 +144,24 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               <h3>Effetto della carta</h3>
               <p>{description || "La descrizione dell’effetto non è ancora stata inserita nel catalogo Topoloni Goat. La carta resta consultabile, ma il suo effetto non viene inventato né dedotto automaticamente."}</p>
             </section>
+
+            {hasFutureBeraEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+              <h3>Effetto all'ingresso · Recupero Spell</h3>
+              <p>Scegli una Spell dal tuo cimitero per aggiungerla alla mano.</p>
+              {graveyardSpellCandidates.length ? <div className="topoloni-goat-entry-options">
+                {graveyardSpellCandidates.map(candidate => (
+                  <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
+                    <input
+                      type="radio"
+                      name={"future-bera-spell-" + card.instanceId}
+                      checked={graveyardSpellInstanceId === candidate.instanceId}
+                      onChange={() => setGraveyardSpellInstanceId(candidate.instanceId)}
+                    />
+                    <span><strong>{candidate.name || "Spell senza nome"}</strong><small>Nel cimitero · Spell</small></span>
+                  </label>
+                ))}
+              </div> : <small>Non hai Spell nel cimitero: Future Bera potrà comunque essere evocata, ma l'effetto non recupererà alcuna carta.</small>}
+            </section> : null}
 
             {troop && requirement ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Condizione di evocazione · {requirement.title}</h3>
@@ -163,11 +193,13 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
 
             {troop && onPlayTroop ? <div className="topoloni-goat-card-action">
               <button type="button" disabled={!canCompleteEvocation} onClick={() => {
-                const payment = requirement?.mode === "reveal"
-                  ? { revealInstanceId }
-                  : requirement?.mode === "recycle"
-                    ? { returnInstanceIds }
-                    : {};
+                const payment = {
+                  ...(requirement?.mode === "reveal" ? { revealInstanceId } : {}),
+                  ...(requirement?.mode === "recycle" ? { returnInstanceIds } : {}),
+                  ...(hasFutureBeraEffect && graveyardSpellCandidates.length
+                    ? { graveyardSpellInstanceId }
+                    : {})
+                };
                 onPlayTroop(card.instanceId, payment);
                 onClose();
               }}>Evoca Truppa</button>
