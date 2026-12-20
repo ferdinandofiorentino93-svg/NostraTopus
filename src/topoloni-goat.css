@@ -199,3 +199,9 @@
 .topoloni-goat-entry-requirement {
   margin-top: 1rem;
 }
+
+.topoloni-goat-live-event-zone{display:grid;place-items:center;gap:7px;min-height:58px;padding:10px;border:1px dashed #a9824b;border-radius:9px;color:#f3d49e;background:#332818;text-align:center}
+.topoloni-goat-live-event-zone>span{font-size:.68rem;font-weight:950;letter-spacing:.15em}
+.topoloni-goat-live-event-zone>div{display:grid;gap:3px}
+.topoloni-goat-live-event-zone button{border:0;color:#ffe4b2;background:transparent;font-weight:850}
+.topoloni-goat-live-event-zone small{color:#b6a57f;font-size:.62rem}
