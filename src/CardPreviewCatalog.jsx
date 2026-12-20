@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { getSignedImageUrls } from "./lib/storageImages";
 import "./card-preview-catalog.css";
 
-const BUCKET = "collectible-cards";
 const LABEL = {
   "non-dignitosa": "Non Dignitosa",
   dignitosa: "Dignitosa",
@@ -81,19 +81,10 @@ export default function CardPreviewCatalog({ profile }) {
       // Keep this exclusion explicit even though the database policy also hides Forbidden.
       const availableCards = sortCards(allRows.filter(card => card.rarity_key !== "forbidden"));
       const paths = [...new Set(availableCards.map(card => card.storage_path).filter(Boolean))];
-      const imageEntries = await Promise.all(paths.map(async path => {
-        const { data: signed, error: signedError } = await supabase.storage
-          .from(BUCKET)
-          .createSignedUrl(path, 3600);
-        if (signedError) {
-          console.warn("Preview immagine non disponibile:", path, signedError.message);
-          return [path, ""];
-        }
-        return [path, signed?.signedUrl || ""];
-      }));
+      const imageUrls = await getSignedImageUrls(paths);
 
       setCards(availableCards);
-      setImageUrls(Object.fromEntries(imageEntries.filter(([, url]) => Boolean(url))));
+      setImageUrls(imageUrls);
     } catch (loadError) {
       setError(loadError?.message || "Errore durante il caricamento della preview.");
       setCards([]);
