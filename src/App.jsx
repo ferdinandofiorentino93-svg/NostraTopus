@@ -652,7 +652,7 @@ function App() {
     if (tab !== "admin" || profile?.role !== "admin" || (!maintenanceEnded && session?.user?.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadAdminSettlementData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, profile?.role, session?.user?.id]);
+  }, [tab, profile?.role, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
     if (tab !== "store" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return undefined;
@@ -672,26 +672,26 @@ function App() {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [tab, session?.user?.id]);
+  }, [tab, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
     if (tab !== "wheel" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadWheelData();
     refreshAbilityStore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, session?.user?.id]);
+  }, [tab, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
     if (tab !== "lab" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadLabData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, session?.user?.id]);
+  }, [tab, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
     if (tab !== "archive" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadArchiveData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, session?.user?.id]);
+  }, [tab, session?.user?.id, maintenanceEnded]);
 
   async function handleAuth(event) {
     event.preventDefault();
