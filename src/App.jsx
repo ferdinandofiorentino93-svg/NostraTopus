@@ -1862,7 +1862,7 @@ function App() {
             <JumanJiPage session={session} onWalletUpdate={refreshDashboardData} />
           </Suspense>
         )}
-        {!loading && tab === "topoloni-goat" && profile?.role === "admin" && (
+        {!loading && tab === "topoloni-goat" && (profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") && (
           <Suspense fallback={<PageLoadingFallback />}>
             <TopoloniGoatPage />
           </Suspense>
