@@ -4,6 +4,19 @@ import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 
 const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
 const MAINTENANCE_END_AT = new Date("2026-12-21T00:00:00+01:00").getTime();
+const DASHBOARD_REQUEST_TIMEOUT_MS = 12_000;
+
+function withDashboardRequestTimeout(request) {
+  if (
+    typeof AbortSignal === "undefined"
+    || typeof AbortSignal.timeout !== "function"
+  ) {
+    return request;
+  }
+
+  return request.abortSignal(AbortSignal.timeout(DASHBOARD_REQUEST_TIMEOUT_MS));
+}
+
 const CollectiblesPage = lazy(() => import("./CollectiblesPage.jsx"));
 const CardCatalogAdmin = lazy(() => import("./CardCatalogAdmin.jsx"));
 const PersonalCardCatalog = lazy(() => import("./PersonalCardCatalog.jsx"));
@@ -472,18 +485,20 @@ function App() {
     try {
       // Fetch the profile and dashboard data together: the previous flow waited
       // for the profile request before even starting the other dashboard requests.
+      // Bound each initial dashboard request so a single stalled API call cannot
+      // keep the entire application on the loading screen indefinitely.
       const [profileRes, qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, abilitiesRes, notificationsRes, pushConfigRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-        supabase.from("questions").select("*").order("created_at", { ascending: false }),
-        supabase.from("answers").select("*").eq("user_id", userId),
-        supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
-        supabase.from("betting_questions").select("*").order("created_at", { ascending: false }),
-        supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }),
-        supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle(),
-        supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
-        supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false }),
-        supabase.from("user_notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(40),
-        supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
+        withDashboardRequestTimeout(supabase.from("profiles").select("*").eq("id", userId).maybeSingle()),
+        withDashboardRequestTimeout(supabase.from("questions").select("*").order("created_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("answers").select("*").eq("user_id", userId)),
+        withDashboardRequestTimeout(supabase.from("leaderboard").select("*").order("total_points", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("betting_questions").select("*").order("created_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle()),
+        withDashboardRequestTimeout(supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30)),
+        withDashboardRequestTimeout(supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("user_notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(40)),
+        withDashboardRequestTimeout(supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle())
       ]);
       if (profileRes.error) throw profileRes.error;
       const userProfile = profileRes.data;
@@ -509,10 +524,9 @@ function App() {
       setBetTransactions(transactionsRes.data || []);
       setUserAbilities(abilitiesRes.data || []);
       if (userProfile?.role === "admin") {
-        const { data: people, error: peopleError } = await supabase
-          .from("profiles")
-          .select("id,username")
-          .order("username");
+        const { data: people, error: peopleError } = await withDashboardRequestTimeout(
+          supabase.from("profiles").select("id,username").order("username")
+        );
         if (peopleError) throw peopleError;
         setProfiles(people || []);
       } else {
