@@ -62,16 +62,24 @@ export default function CardPreviewCatalog({ profile }) {
         throw new Error("Questa modalità è riservata all'utente Vullex.");
       }
 
-      const { data, error: cardsError } = await supabase
-        .from("collectible_cards")
-        .select("id,name,public_number,rarity_key,storage_path")
-        .neq("rarity_key", "forbidden")
-        .order("public_number", { ascending: true, nullsFirst: false })
-        .order("name", { ascending: true });
-      if (cardsError) throw cardsError;
-
+      // Fetch the complete non-Forbidden archive in pages. PostgREST commonly caps
+      // responses at 1,000 rows; explicit ranges prevent silent catalog truncation.
+      const pageSize = 500;
+      const allRows = [];
+      for (let from = 0; ; from += pageSize) {
+        const { data: page, error: cardsError } = await supabase
+          .from("collectible_cards")
+          .select("id,name,public_number,rarity_key,storage_path")
+          .neq("rarity_key", "forbidden")
+          .order("public_number", { ascending: true, nullsFirst: false })
+          .order("name", { ascending: true })
+          .range(from, from + pageSize - 1);
+        if (cardsError) throw cardsError;
+        allRows.push(...(page || []));
+        if (!page || page.length < pageSize) break;
+      }
       // Keep this exclusion explicit even though the database policy also hides Forbidden.
-      const availableCards = sortCards((data || []).filter(card => card.rarity_key !== "forbidden"));
+      const availableCards = sortCards(allRows.filter(card => card.rarity_key !== "forbidden"));
       const paths = [...new Set(availableCards.map(card => card.storage_path).filter(Boolean))];
       const imageEntries = await Promise.all(paths.map(async path => {
         const { data: signed, error: signedError } = await supabase.storage
