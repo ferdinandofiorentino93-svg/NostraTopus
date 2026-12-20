@@ -62,7 +62,15 @@ export default function PersonalCardCatalog({onWalletUpdate}){
    let reservations={};
    let usedOfflineSnapshot=false;
 
-   try{
+   if(typeof navigator!=="undefined"&&navigator.onLine===false){
+    const snapshot=readPersonalCatalogSnapshot(userId);
+    if(!snapshot)throw new Error("Nessuna copia offline della collezione è ancora disponibile. Collegati a Internet una volta per salvarla su questo dispositivo.");
+    allCards=snapshot.cards;
+    copiesData=snapshot.copies;
+    reservations=snapshot.reservedCounts;
+    usedOfflineSnapshot=true;
+    setNotice("Modalità offline · collezione locale aggiornata al "+new Date(snapshot.savedAt||Date.now()).toLocaleString("it-IT"));
+   } else try{
     const[a,b,auctions,tradeListings,tradeOffers,outnumberedCatalog]=await Promise.all([
      supabase.from("collectible_cards").select("id,name,public_number,rarity_key,storage_path").order("public_number"),
      supabase.from("user_collectible_cards").select("card_id,quantity").eq("user_id",userId),
@@ -92,7 +100,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     // the 220 MB account-partitioned CacheStorage managed by the service worker.
     savePersonalCatalogSnapshot(userId,{cards:allCards,copies:copiesData,reservedCounts:reservations});
     setNotice("");
-   }catch(syncError){
+   catch(syncError){
     const snapshot=readPersonalCatalogSnapshot(userId);
     if(!snapshot)throw syncError;
     allCards=snapshot.cards;
