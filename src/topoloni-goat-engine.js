@@ -490,6 +490,11 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     if (!player?.id) fail("PLAYER_ID_REQUIRED", "Ogni giocatore deve avere un ID.");
     const deck = buildDeck(player, cardsById, random);
     const commander = buildCommander(player, cardsById);
+    const ownedCounts = getOwnedCardCounts(player);
+    const commanderCopiesInDeck = deck.filter((card) => card.cardId === commander.card.cardId).length;
+    if (commanderCopiesInDeck + 1 > Number(ownedCounts.get(commander.card.cardId) || 0)) {
+      fail("COMMANDER_COPY_NOT_AVAILABLE", "Una copia deve restare disponibile per il Commander: non puoi usare nel mazzo tutte le copie che possiedi.");
+    }
     return {
       id: player.id,
       name: player.name || String(player.id),
