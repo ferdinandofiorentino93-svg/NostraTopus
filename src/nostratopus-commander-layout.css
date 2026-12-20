@@ -508,3 +508,149 @@ html body .app-shell .special-find-dashboard {
   html body .app-shell .home-hub-card { transition: none; }
   html body .app-shell .home-hub-card:hover { transform: none; }
 }
+
+/* Mobile Admin page: keep the tall grouped navigation in normal document flow.
+   This prevents the sticky nav layer from covering the first admin accordion. */
+@media (max-width: 760px) {
+  html body .app-shell .dashboard-tabs.home-nav-menu {
+    position: relative !important;
+    top: auto !important;
+    z-index: 1;
+    margin-bottom: 24px;
+  }
+  html body .app-shell .admin-layout {
+    position: relative;
+    z-index: 0;
+    margin-top: 16px;
+    min-width: 0;
+  }
+}
+
+/* Supabase usage monitor, displayed at the top of the Admin workspace. */
+html body .app-shell .admin-layout > .supabase-usage-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid rgba(112, 130, 255, .34);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(20, 25, 67, .94), rgba(31, 20, 54, .97));
+}
+.supabase-usage-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.supabase-usage-heading h2 {
+  margin: 3px 0 4px;
+  color: #f0eaff;
+  font: 600 1.25rem/1.2 Georgia, serif;
+}
+.supabase-usage-heading p {
+  margin: 0;
+  color: #aeb8db;
+  font-size: .72rem;
+  line-height: 1.45;
+}
+.supabase-usage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 10px 0 13px;
+}
+.supabase-usage-meta span {
+  padding: 5px 8px;
+  border: 1px solid rgba(121, 145, 255, .2);
+  border-radius: 999px;
+  background: rgba(82, 86, 174, .12);
+  color: #c3c9e8;
+  font-size: .62rem;
+}
+.supabase-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.supabase-usage-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(119, 137, 255, .2);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(30, 39, 93, .54), rgba(18, 19, 51, .82));
+}
+.supabase-usage-card h3 {
+  margin: 0 0 8px;
+  color: #e9e5ff;
+  font-size: .76rem;
+  line-height: 1.3;
+}
+.supabase-usage-card .usage-values {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: #aeb9df;
+  font-size: .67rem;
+}
+.supabase-usage-card .usage-values strong {
+  color: #fff;
+  font-size: 1rem;
+}
+.supabase-usage-progress {
+  height: 7px;
+  margin: 9px 0 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(155, 168, 214, .15);
+}
+.supabase-usage-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #5dbce8, #8b75f4);
+}
+.supabase-usage-card.is-warning .supabase-usage-progress span {
+  background: linear-gradient(90deg, #f1c56e, #f08a69);
+}
+.supabase-usage-card.is-danger .supabase-usage-progress span {
+  background: linear-gradient(90deg, #ed947a, #e85d89);
+}
+.supabase-usage-footnote,
+.supabase-usage-note {
+  color: #a7b0d1;
+  font-size: .65rem;
+  line-height: 1.45;
+}
+.supabase-usage-note {
+  margin-top: 12px;
+  padding: 10px 11px;
+  border: 1px solid rgba(130, 152, 255, .2);
+  border-radius: 9px;
+  background: rgba(70, 76, 158, .1);
+}
+.supabase-usage-setup {
+  padding: 12px;
+  border: 1px solid rgba(223, 186, 114, .28);
+  border-radius: 10px;
+  background: rgba(137, 98, 44, .1);
+  color: #ead9b9;
+  font-size: .72rem;
+  line-height: 1.5;
+}
+.supabase-usage-setup ol { margin: 8px 0 0; padding-left: 20px; }
+.supabase-usage-setup code {
+  color: #f2d89e;
+  overflow-wrap: anywhere;
+}
+.supabase-usage-error {
+  color: #f0b4b8;
+  font-size: .72rem;
+}
+@media (max-width: 640px) {
+  html body .app-shell .admin-layout { gap: 12px; }
+  .supabase-usage-grid { grid-template-columns: minmax(0, 1fr); }
+  html body .app-shell .admin-layout > .supabase-usage-panel { padding: 13px; }
+  .supabase-usage-heading h2 { font-size: 1.12rem; }
+}
