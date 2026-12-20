@@ -140,6 +140,7 @@ async function handlePrivateImageRequest(request, userId) {
         statusText: cached.statusText,
         headers
       });
+      await cache.put(key, refreshed.clone());
       return refreshed;
     }
     await cache.delete(key);
