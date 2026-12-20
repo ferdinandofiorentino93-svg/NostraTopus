@@ -528,7 +528,7 @@ export default function CardCatalogAdmin() {
   }
 
   async function optimizeCardImages() {
-    if (!supabase || imageOptimizationBusy || loading) return;
+    if (!supabase || imageOptimizationBusy || thumbnailGenerationBusy || loading) return;
 
     const pendingCards = cards.filter((card) =>
       card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path)
@@ -815,7 +815,7 @@ export default function CardCatalogAdmin() {
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
             {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
-            <button type="button" className="primary" disabled={imageOptimizationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
+            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
               {imageOptimizationBusy ? "Ottimizzazione in corso…" : "Ottimizza immagini del catalogo"}
             </button>
             {imageOptimizationBusy && (
