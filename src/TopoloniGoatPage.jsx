@@ -51,9 +51,10 @@ export default function TopoloniGoatPage(){
     const variantUrls=await getSignedImageUrls(paths);
     const nextImages={...variantUrls};
     sourcePaths.forEach(path=>{
-     const mediumUrl=variantUrls[getMediumImagePath(path)];
-     if(mediumUrl)nextImages[path]=mediumUrl;
-    });
+      const mediumUrl=variantUrls[getMediumImagePath(path)];
+      const thumbnailUrl=variantUrls[getThumbnailPath(path)];
+      if(mediumUrl||thumbnailUrl)nextImages[path]=mediumUrl||thumbnailUrl;
+     });
     setImages(nextImages);
    }else setImages({});
   }catch(e){setError(e.message||"Errore caricamento carte e mazzi.");}finally{setLoading(false);}
