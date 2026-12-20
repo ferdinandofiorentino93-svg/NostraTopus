@@ -223,7 +223,7 @@ export default function CardPreviewCatalog({ profile }) {
               aria-label={"Apri anteprima di " + card.name}
             >
               <span className="card-preview-art">
-                {card.storage_path && imageUrls[card.storage_path]
+                {card.storage_path && (imageUrls[getThumbnailPath(card.storage_path)] || imageUrls[card.storage_path])
                   ? <img src={imageUrls[getThumbnailPath(card.storage_path)] || imageUrls[card.storage_path]} alt={card.name} loading="lazy" decoding="async" />
                   : <span className="card-preview-no-art">IMMAGINE<br />NON DISPONIBILE</span>}
               </span>
