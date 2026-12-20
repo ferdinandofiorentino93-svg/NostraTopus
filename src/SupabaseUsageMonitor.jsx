@@ -89,7 +89,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
           <ol>
             <li>Crea un token personale Supabase con accesso limitato alla sola organizzazione NostraTopus e permesso <code>billing_read</code>.</li>
             <li>Nel progetto Supabase apri <strong>Edge Functions → Secrets</strong>.</li>
-            <li>Aggiungi il segreto <code>SUPABASE_MANAGEMENT_API_TOKEN</code> con il valore del token.</li>
+            <li>Aggiungi il segreto <code>NOSTRATOPUS_MANAGEMENT_API_TOKEN</code> con il valore del token.</li>
             <li>Torna qui e premi <strong>Aggiorna</strong>.</li>
           </ol>
           <p>Il token rimane sul server Supabase: non viene inserito nell'APK, nel browser o nel repository.</p>
