@@ -322,9 +322,41 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
+
+    // One Storage request signs every distinct card image in the pack instead
+    // of making five separate network round-trips.
+    const paths = [...new Set(drawnCards.map((card) => card.storage_path).filter(Boolean))];
+    const imageUrlByPath = new Map();
+    if (paths.length) {
+      const { data: signedData, error: signedError } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrls(paths, 3600);
+
+      if (!signedError) {
+        for (const item of signedData?.signedUrls || []) {
+          if (item?.path && item?.signedUrl) imageUrlByPath.set(item.path, item.signedUrl);
+        }
+      } else {
+        console.warn("Firma multipla delle immagini non disponibile; uso il fallback singolo.", signedError.message);
+      }
+
+      // Recover only missing paths. This also keeps cards with an unusual
+      // Storage response from preventing the pack from opening.
+      const missingPaths = paths.filter((path) => !imageUrlByPath.has(path));
+      if (missingPaths.length) {
+        const fallbackEntries = await Promise.all(missingPaths.map(async (path) => [
+          path,
+          await signedCardImageUrl(path)
+        ]));
+        for (const [path, url] of fallbackEntries) {
+          if (url) imageUrlByPath.set(path, url);
+        }
+      }
+    }
+
     const newIds = new Set((newCardIds || []).map((id) => String(id)));
     const seenCardIds = new Set();
-    return Promise.all(drawnCards.map(async (card) => {
+    const preparedCards = drawnCards.map((card) => {
       const rarity = RARITIES.find((item) => item.id === card.rarity_key);
       if (!rarity || !card.storage_path) {
         throw new Error("Una delle carte estratte non è completa nel catalogo.");
@@ -332,10 +364,25 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const cardId = String(card.id);
       const isNew = newIds.has(cardId) && !seenCardIds.has(cardId);
       seenCardIds.add(cardId);
-      const imageUrl = await signedCardImageUrl(card.storage_path);
-      if (!imageUrl) throw new Error("Non è stato possibile autorizzare la visualizzazione di una carta estratta.");
+      const imageUrl = imageUrlByPath.get(card.storage_path) || "";
+      if (!imageUrl) {
+        throw new Error("Non è stato possibile autorizzare la visualizzazione di una carta estratta.");
+      }
       return { ...card, rarity, isNew, imageUrl };
-    }));
+    });
+
+    // Start downloading all five already-authorized images while the player
+    // sees the sealed-pack / tearing animation, so later reveals feel instant.
+    if (typeof Image !== "undefined") {
+      preparedCards.forEach((card, index) => {
+        const image = new Image();
+        image.decoding = "async";
+        if ("fetchPriority" in image) image.fetchPriority = index === 0 ? "high" : "low";
+        image.src = card.imageUrl;
+      });
+    }
+
+    return preparedCards;
   }
 
   async function prepareOfficialPack() {
@@ -360,7 +407,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   async function startPackOpening() {
-    if (cardsLoading || packBusy || showOpening) return;
+    if (packBusy || showOpening) return;
     setOpeningError("");
     setPackReceipt(null);
     setAdminForcedPreview(false);
@@ -618,18 +665,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             <div><strong>1–90</strong><span>NUMERI PER IL BINGO</span></div>
           </div>
           <div className="collectible-actions">
-            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || cardsLoading || packBusy || cannotAffordPack}>
-              {cardsLoading
-                ? "Caricamento catalogo…"
-                : packBusy
-                  ? "Preparo la bustina…"
-                  : showOpening
-                  ? "Sbusto in corso…"
-                  : freePacksRemaining > 0
-                    ? `Apri gratis · ${freePacksRemaining} rimaste`
-                    : cannotAffordPack
-                      ? "Aura insufficiente"
-                      : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
+            <button type="button" className="primary collectible-open-button" onClick={startPackOpening} disabled={showOpening || packBusy || cannotAffordPack}>
+              {packBusy
+                ? "Preparo la bustina…"
+                : freePacksRemaining > 0
+                  ? `Apri gratis · ${freePacksRemaining} rimaste`
+                  : cannotAffordPack
+                    ? "Aura insufficiente"
+                    : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
               {catalogCards.length} tue carte con immagine · catalogo numerato 1–90 + Forbidden #91 · Special fuori numerazione e non estraibili
