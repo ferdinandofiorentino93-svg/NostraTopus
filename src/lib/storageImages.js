@@ -3,25 +3,115 @@ import { supabase } from "./supabase";
 const BUCKET = "collectible-cards";
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
+const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
 
 const signedUrlCache = new Map();
 const pendingUrlRequests = new Map();
 const pathGenerations = new Map();
 let cacheGeneration = 0;
+let activeUserId;
 
-function getCachedUrl(path) {
-  const cached = signedUrlCache.get(path);
-  if (!cached) return "";
-
-  if (cached.expiresAt - Date.now() <= REFRESH_BEFORE_EXPIRY_MS) {
-    signedUrlCache.delete(path);
-    return "";
-  }
-
-  return cached.url;
+function persistentCacheKey(userId, path) {
+  return `${PERSISTENT_CACHE_PREFIX}${userId}:${encodeURIComponent(path)}`;
 }
 
-async function signPaths(paths, requestGeneration) {
+function readPersistentUrl(path, userId) {
+  if (!userId || typeof window === "undefined") return null;
+
+  try {
+    const key = persistentCacheKey(userId, path);
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+
+    const cached = JSON.parse(raw);
+    if (
+      !cached?.url
+      || !Number.isFinite(cached.expiresAt)
+      || cached.expiresAt - Date.now() <= REFRESH_BEFORE_EXPIRY_MS
+    ) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+
+    return cached;
+  } catch {
+    // Storage can be unavailable in private browsing or under strict policies.
+    return null;
+  }
+}
+
+function persistUrl(path, cached, userId) {
+  if (!userId || typeof window === "undefined") return;
+
+  try {
+    window.localStorage.setItem(
+      persistentCacheKey(userId, path),
+      JSON.stringify(cached)
+    );
+  } catch {
+    // The in-memory cache remains available when persistent storage is full or blocked.
+  }
+}
+
+function removePersistentUrl(path, userId) {
+  if (!userId || typeof window === "undefined") return;
+
+  try {
+    window.localStorage.removeItem(persistentCacheKey(userId, path));
+  } catch {
+    // Ignore storage access failures and continue with the in-memory cache.
+  }
+}
+
+function clearPersistentUserCache(userId) {
+  if (!userId || typeof window === "undefined") return;
+
+  const prefix = `${PERSISTENT_CACHE_PREFIX}${userId}:`;
+  try {
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const key = window.localStorage.key(index);
+      if (key?.startsWith(prefix)) window.localStorage.removeItem(key);
+    }
+  } catch {
+    // A logout must never be blocked by local storage being unavailable.
+  }
+}
+
+async function getCurrentUserId() {
+  if (activeUserId !== undefined) return activeUserId;
+  if (!supabase) {
+    activeUserId = null;
+    return null;
+  }
+
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    activeUserId = data?.session?.user?.id || null;
+  } catch {
+    activeUserId = null;
+  }
+
+  return activeUserId;
+}
+
+function getCachedUrl(path, userId) {
+  const cached = signedUrlCache.get(path);
+  if (cached) {
+    if (cached.expiresAt - Date.now() > REFRESH_BEFORE_EXPIRY_MS) {
+      return cached.url;
+    }
+    signedUrlCache.delete(path);
+  }
+
+  const persisted = readPersistentUrl(path, userId);
+  if (!persisted) return "";
+
+  signedUrlCache.set(path, persisted);
+  return persisted.url;
+}
+
+async function signPaths(paths, requestGeneration, userId) {
   const signedByPath = new Map();
   if (!supabase || paths.length === 0) return signedByPath;
 
@@ -92,7 +182,9 @@ async function signPaths(paths, requestGeneration) {
     const expiresAt = Date.now() + SIGNED_URL_TTL_SECONDS * 1000;
     signedByPath.forEach((url, path) => {
       if ((pathGenerations.get(path) || 0) === generationsAtStart.get(path)) {
-        signedUrlCache.set(path, { url, expiresAt });
+        const cached = { url, expiresAt };
+        signedUrlCache.set(path, cached);
+        persistUrl(path, cached, userId);
       }
     });
   }
@@ -106,11 +198,12 @@ export async function getSignedImageUrls(paths) {
   const uniquePaths = [...new Set(paths.filter((path) => typeof path === "string" && path.trim()))];
   if (uniquePaths.length === 0) return {};
 
+  const userId = await getCurrentUserId();
   const result = {};
   const pathsToSign = [];
 
   uniquePaths.forEach((path) => {
-    const cachedUrl = getCachedUrl(path);
+    const cachedUrl = getCachedUrl(path, userId);
     if (cachedUrl) {
       result[path] = cachedUrl;
     } else if (!pendingUrlRequests.has(path)) {
@@ -120,7 +213,7 @@ export async function getSignedImageUrls(paths) {
 
   if (pathsToSign.length) {
     const requestGeneration = cacheGeneration;
-    const batchPromise = signPaths(pathsToSign, requestGeneration);
+    const batchPromise = signPaths(pathsToSign, requestGeneration, userId);
 
     pathsToSign.forEach((path) => {
       let pathPromise;
@@ -146,7 +239,7 @@ export async function getSignedImageUrls(paths) {
     }
 
     // Another request may have completed while this batch was being prepared.
-    const cachedUrl = getCachedUrl(path);
+    const cachedUrl = getCachedUrl(path, userId);
     if (cachedUrl) result[path] = cachedUrl;
   }));
 
@@ -162,8 +255,10 @@ export async function getSignedImageUrl(path) {
 export async function refreshSignedImageUrl(path) {
   if (!path || !supabase) return "";
 
+  const userId = await getCurrentUserId();
   pathGenerations.set(path, (pathGenerations.get(path) || 0) + 1);
   signedUrlCache.delete(path);
+  removePersistentUrl(path, userId);
   pendingUrlRequests.delete(path);
 
   return getSignedImageUrl(path);
@@ -176,9 +271,21 @@ export function clearSignedImageUrlCache() {
   pathGenerations.clear();
 }
 
-// Signed URLs are bearer links. Never reuse one across different login sessions.
-supabase?.auth.onAuthStateChange((event) => {
-  if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+// Signed URLs are bearer links. Keep their local cache scoped to the logged-in
+// account, and erase that account's persisted URLs on logout.
+supabase?.auth.onAuthStateChange((event, session) => {
+  const nextUserId = session?.user?.id || null;
+  const previousUserId = activeUserId;
+
+  if (event === "SIGNED_OUT") {
+    clearPersistentUserCache(previousUserId);
+  } else if (previousUserId && nextUserId && previousUserId !== nextUserId) {
+    clearPersistentUserCache(previousUserId);
+  }
+
+  if (event === "SIGNED_IN" || event === "SIGNED_OUT" || previousUserId !== nextUserId) {
     clearSignedImageUrlCache();
   }
+
+  activeUserId = nextUserId;
 });
