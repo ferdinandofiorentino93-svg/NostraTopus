@@ -14,6 +14,10 @@ export const GAME_RULES = Object.freeze({
   auraPerTurn: 1,
   maxAura: 10,
   maxTroops: 3,
+  requiredDeckTroops: 12,
+  requiredDeckSpells: 5,
+  maxDeckEvents: 3,
+  minDeckSize: 17,
   maxDeckSize: 20
 });
 
@@ -37,15 +41,24 @@ function cloneState(state) {
   return JSON.parse(JSON.stringify(state));
 }
 
+function isAlternativeCard(card) {
+  return card?.is_alternative === true
+    || card?.isAlternative === true
+    || card?.alternative === true
+    || String(card?.card_variant ?? card?.variant ?? "").trim().toLowerCase() === "alternative"
+    || (Array.isArray(card?.tags) && card.tags.some((tag) => String(tag).toLowerCase() === "alternative"));
+}
+
 function cardType(card) {
+  if (isAlternativeCard(card)) return "event";
   const explicit = String(card?.game_type ?? card?.topoloni_goat_type ?? card?.type ?? "").trim().toLowerCase();
   if (explicit === "troop" || explicit === "truppa") return "troop";
   if (explicit === "spell") return "spell";
   if (explicit === "event" || explicit === "evento") return "event";
-  const rarity = String(card?.rarity_key ?? card?.rarity ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  const rarity = String(card?.rarity_key ?? card?.rarity ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
   if (rarity.includes("omega")) return "spell";
-  if (rarity.includes("profetic") || rarity.includes("dignit") || rarity.includes("indegn")) return "troop";
-  return "";
+  if (rarity.includes("forbidden")) return "";
+  return rarity ? "troop" : "";
 }
 
 function auraCost(card) {
@@ -206,25 +219,58 @@ function beginTurnMutable(state, playerId) {
   finishWhenBothDecksEmptyMutable(state);
 }
 
+function getOwnedCardCounts(player) {
+  const collection = player.ownedCards ?? player.collection ?? player.owned_cards;
+  if (!collection) {
+    fail("OWNED_COLLECTION_REQUIRED", `Per ${player.name || player.id} è necessario fornire il catalogo personale delle carte possedute.`);
+  }
+  const counts = new Map();
+  if (Array.isArray(collection)) {
+    collection.forEach((item) => {
+      const id = String(item.card_id ?? item.cardId ?? item.id ?? "");
+      const quantity = Number(item.quantity ?? item.count ?? 1);
+      if (id && Number.isInteger(quantity) && quantity > 0) counts.set(id, (counts.get(id) || 0) + quantity);
+    });
+  } else if (collection instanceof Map) {
+    collection.forEach((quantity, id) => counts.set(String(id), Number(quantity)));
+  } else if (typeof collection === "object") {
+    Object.entries(collection).forEach(([id, quantity]) => counts.set(String(id), Number(typeof quantity === "object" ? quantity.quantity : quantity)));
+  }
+  return counts;
+}
+
 function buildDeck(player, cardsById, random) {
   const entries = Array.isArray(player.deck) ? player.deck : player.deck?.cards;
   if (!Array.isArray(entries)) fail("INVALID_DECK", `Mazzo non valido per ${player.name || player.id}.`);
 
+  const ownedCounts = getOwnedCardCounts(player);
+  const usedCounts = new Map();
   const cards = [];
+  let troopCount = 0;
+  let spellCount = 0;
+  let eventCount = 0;
+
   entries.forEach((entry) => {
     const cardId = String(entry.card_id ?? entry.cardId ?? entry.id ?? "");
     const quantity = Number(entry.quantity ?? 1);
     if (!cardId || !Number.isInteger(quantity) || quantity < 1) {
       fail("INVALID_DECK_CARD", "Una voce del mazzo ha ID o quantità non validi.");
     }
-    const definition = cardsById instanceof Map
-      ? cardsById.get(cardId)
-      : cardsById?.[cardId];
+    const definition = cardsById instanceof Map ? cardsById.get(cardId) : cardsById?.[cardId];
     const base = definition || entry.card || entry;
     const gameType = cardType(base);
     if (!["troop", "spell", "event"].includes(gameType)) {
       fail("CARD_NOT_ALLOWED_IN_DECK", `La carta "${base.name || cardId}" non appartiene a una categoria ammessa per Topoloni Goat.`);
     }
+    const nextUsed = (usedCounts.get(cardId) || 0) + quantity;
+    if (!ownedCounts.has(cardId) || nextUsed > Number(ownedCounts.get(cardId))) {
+      fail("CARD_NOT_OWNED", `La carta "${base.name || cardId}" non è posseduta in quantità sufficiente nel catalogo personale.`);
+    }
+    usedCounts.set(cardId, nextUsed);
+    if (gameType === "troop") troopCount += quantity;
+    if (gameType === "spell") spellCount += quantity;
+    if (gameType === "event") eventCount += quantity;
+
     for (let copy = 0; copy < quantity; copy += 1) {
       cards.push({
         ...base,
@@ -236,11 +282,17 @@ function buildDeck(player, cardsById, random) {
     }
   });
 
-  if (cards.length < GAME_RULES.startingHand) {
-    fail("DECK_TOO_SMALL", `Il mazzo di ${player.name || player.id} deve contenere almeno 4 carte.`);
+  if (troopCount !== GAME_RULES.requiredDeckTroops) {
+    fail("INVALID_TROOP_COUNT", `Il mazzo deve contenere esattamente 12 Truppe; ne hai selezionate ${troopCount}.`);
   }
-  if (cards.length > GAME_RULES.maxDeckSize) {
-    fail("DECK_TOO_LARGE", `Il mazzo di ${player.name || player.id} supera il limite di 20 carte.`);
+  if (spellCount !== GAME_RULES.requiredDeckSpells) {
+    fail("INVALID_SPELL_COUNT", `Il mazzo deve contenere esattamente 5 Spell; ne hai selezionate ${spellCount}.`);
+  }
+  if (eventCount > GAME_RULES.maxDeckEvents) {
+    fail("TOO_MANY_EVENTS", `Puoi inserire al massimo 3 carte Evento; ne hai selezionate ${eventCount}.`);
+  }
+  if (cards.length < GAME_RULES.minDeckSize || cards.length > GAME_RULES.maxDeckSize) {
+    fail("INVALID_DECK_SIZE", "Il mazzo deve contenere da 17 a 20 carte: 12 Truppe, 5 Spell e da 0 a 3 Eventi.");
   }
 
   for (let index = cards.length - 1; index > 0; index -= 1) {
@@ -269,6 +321,10 @@ function buildCommander(player, cardsById) {
   }
   if (base.rarity_key !== "profetica" || base.public_number !== null) {
     fail("INVALID_COMMANDER", "Può essere Commander soltanto una Profetica Outnumbered.");
+  }
+  const ownedCounts = getOwnedCardCounts(player);
+  if (!ownedCounts.has(cardId) || Number(ownedCounts.get(cardId)) < 1) {
+    fail("COMMANDER_NOT_OWNED", "Il Commander deve essere presente nel catalogo personale del giocatore.");
   }
 
   return {
