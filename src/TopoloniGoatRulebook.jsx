@@ -1,9 +1,11 @@
+import { GAME_RULES } from "./topoloni-goat-engine.js";
+
 const sections = [
   {
     number: "01",
     title: "Obiettivo e preparazione",
     body: [
-      "Topoloni Goat si gioca in due. Ogni giocatore comincia con 3 scudi e una mano iniziale di 4 carte. Il motore applica anche la pesca all’apertura del primo turno: il giocatore che inizia pesca subito una quinta carta.",
+      "Topoloni Goat si gioca in due. Ogni giocatore comincia con ${GAME_RULES.startingShields} scudi e una mano iniziale di ${GAME_RULES.startingHand} carte. Il motore applica anche la pesca all’apertura del primo turno: il giocatore che inizia pesca subito una carta aggiuntiva.`,,
       "Per vincere bisogna portare gli scudi dell'avversario a zero. Un danno diretto riduce gli scudi di 1; quando un giocatore arriva a zero, la partita termina."
     ]
   },
@@ -11,7 +13,7 @@ const sections = [
     number: "02",
     title: "Turno e Aura",
     body: [
-      "All'inizio del proprio turno il giocatore pesca 1 carta e guadagna 1 punto Aura.",
+      "All'inizio del proprio turno il giocatore pesca 1 carta e guadagna ${GAME_RULES.auraPerTurn} punto Aura.`,,
       "L'Aura è la risorsa usata per giocare le carte: ogni carta indica il proprio costo e il giocatore deve avere Aura sufficiente. Quando gioca una carta, paga il relativo costo.",
       "Nel motore attuale l'Aura non spesa resta disponibile e non è previsto un tetto massimo. Questo comportamento è provvisorio finché non viene confermato."
     ]
@@ -28,7 +30,7 @@ const sections = [
     number: "04",
     title: "Truppe",
     body: [
-      "Le Truppe occupano uno dei 3 slot disponibili sul campo. Servono ad attaccare le Truppe avversarie e a proteggere gli scudi.",
+      "Le Truppe occupano uno dei ${GAME_RULES.maxTroops} slot disponibili sul campo. Servono ad attaccare le Truppe avversarie e a proteggere gli scudi.`,,
       "Quando due Truppe si scontrano, si confrontano i loro valori Omega. La Truppa con Omega superiore distrugge quella con Omega inferiore.",
       "Non esistono danni cumulativi: non si sottraggono punti Omega e non si conserva un danno parziale. La Truppa che sopravvive mantiene il proprio Omega originale."
     ]
