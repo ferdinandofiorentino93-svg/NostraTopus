@@ -109,7 +109,6 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     usedOfflineSnapshot=true;
     setNotice("Modalità offline · collezione locale aggiornata al "+new Date(snapshot.savedAt||Date.now()).toLocaleString("it-IT"));
    }
-   }
 
    const ownedIds=new Set(copiesData.filter(row=>Number(row.quantity)>0).map(row=>row.card_id));
    const sourcePaths=[...new Set(allCards
