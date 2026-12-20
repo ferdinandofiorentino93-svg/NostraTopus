@@ -10,7 +10,10 @@
 - Anche all'apertura del primo turno si applica la pescata: chi inizia pesca subito una quinta carta.
 - La vittoria si ottiene portando gli scudi dell'avversario a **zero**.
 - Un danno diretto rimuove 1 scudo. A zero scudi, la partita termina.
-- I mazzi possono contenere fino a 20 carte, secondo le regole di costruzione già definite.
+- Ogni mazzo deve contenere **esattamente 12 Truppe**, **esattamente 5 Spell** e **da 0 a 3 carte Evento**: il totale è quindi compreso tra **17 e 20 carte**.
+- Ogni giocatore deve inoltre scegliere **1 Commander Profetica Outnumbered**, aggiuntiva rispetto alle carte del mazzo.
+- Tutte le carte, Commander incluso, devono essere presenti nel catalogo personale del giocatore. Non è possibile inserire copie superiori a quelle effettivamente possedute.
+- Le Truppe possono appartenere a tutte le rarità ammesse, esclusi Omega e Alternative. Le Omega costituiscono le Spell; le Alternative costituiscono gli Eventi.
 
 ## 2. Inizio del turno e Aura
 
@@ -47,7 +50,7 @@ Ogni carta giocabile avrà:
 - Le **12 carte ALTERNATIVE** individuate nel catalogo possono essere giocate esclusivamente dalla sezione **Carte Evento**. Il procedimento concreto di attivazione verrà definito successivamente.
 - Tutte le carte **Omega**, sia numerate sia Outnumbered, sono **Spell**: non sono Eventi e non sono Truppe.
 - Le carte Forbidden restano escluse.
-- Il Commander resta una carta aggiuntiva scelta esclusivamente tra le Profetiche Outnumbered.
+- Il Commander resta una carta aggiuntiva scelta esclusivamente tra le Profetiche Outnumbered e deve essere posseduto nel catalogo personale.
 
 ## 6. Spell
 
@@ -104,12 +107,14 @@ Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni 
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
-- `game_type`: `troop`, `spell` oppure `event`;
+- `game_type`: `troop`, `spell` oppure `event`; le carte Alternative devono essere marcate come Evento (ad esempio con `is_alternative = true`);
 - `aura_cost`;
 - `omega`, per le Truppe;
 - `effect_id`, per collegare gli effetti delle Spell.
 
 Gli effetti vengono registrati tramite `registerSpellEffect(effectId, handler)`. Il gestore riceve lo stato e funzioni di supporto per danno diretto, incremento Aura, pesca e distruzione di una Truppa. Al momento non sono registrati effetti specifici, perché le singole carte non sono ancora state definite.
+
+Il motore verifica la composizione 12/5/0–3, la presenza del Commander e la proprietà di tutte le copie selezionate attraverso la collezione personale fornita al giocatore (`ownedCards`, `collection` o `owned_cards`).
 
 Il modulo rappresenta il motore di regole lato client. La creazione e il salvataggio di partite online tra utenti, la sincronizzazione in tempo reale e l'interfaccia di gioco interattiva saranno fasi successive.
 
