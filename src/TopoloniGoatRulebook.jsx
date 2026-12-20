@@ -25,7 +25,7 @@ const sections = [
     title: "Valori delle carte",
     body: [
       "Aura indica il costo necessario per giocare una carta.",
-      "Omega è il valore unico delle Truppe: rappresenta contemporaneamente attacco e costituzione/vita. Il valore viene confrontato durante gli scontri tra Truppe."
+      "Omega è il valore di combattimento delle Truppe: rappresenta contemporaneamente attacco e costituzione/vita. La rarità Omega delle carte è un concetto distinto e identifica la tipologia Evento."
     ]
   },
   {
@@ -44,8 +44,8 @@ const sections = [
     title: "Classificazione delle carte",
     body: [
       "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche, esclusi i tipi carta classificati come Spell o Evento.",
-      "Le uniche 12 carte Evento sono: Becoming Holmes (#89), Salva anche me. Chef (#78), You are next, GOAT (#49), Scarta la prigione, altrimenti... (#53), Ci rivedremo, lo promett (#52), Pit. Niente Criminal Cup! (#51), Guardare ma non toccare (#64), Goffy's Dynasty (#39), Furiosa è nei guai! (#48), My Secret (#42), Momento Game (#50) e Who is she? (#58). Nessun'altra carta appartiene alla categoria Evento; il procedimento concreto di attivazione verrà definito insieme.",
-      "Tutte le carte Omega sono Spell, sia quelle numerate sia le Omega Outnumbered. Non sono Eventi e non occupano uno slot Truppa.",
+      "Le 12 carte Evento sono tutte quelle di rarità Omega, numerate e Outnumbered: I Am The Blade (#41), Final Battle (#54), Lesbian Love (#56), Mai far arrabbiare la sposa (#66), Ti presto 5 euro (#79), Giavengers (#80), L'ascensione (Omega Outnumbered), L'inizio della fine (Omega Outnumbered), Mary Holmes vs ??? (Omega Outnumbered), My secret Parte 2 (Omega Outnumbered), Non si molla (Omega Outnumbered) e Possessione (Omega Outnumbered). Le Omega Outnumbered sono Eventi, non Commander."
+      "Le 12 carte Alternative sono Spell: Goffy's Dynasty (#39), My Secret (#42), Furiosa è nei guai! (#48), You are next, GOAT (#49), Momento Game (#50), Pit. Niente Criminal Cup! (#51), Ci rivedremo, lo promett (#52), Scarta la prigione, altrimenti... (#53), Who is she? (#58), Guardare ma non toccare (#64), Salva anche me. Chef (#78) e Becoming Holmes (#89). Le Spell non sono Truppe."
       "Le carte Forbidden restano escluse. La scelta del Commander resta separata: è ammessa esclusivamente una Profetica Outnumbered."
     ]
   },
@@ -53,7 +53,7 @@ const sections = [
     number: "06",
     title: "Spell e catena di risposta",
     body: [
-      "Le Spell non sono Truppe: consumano Aura e producono effetti specifici. Gli effetti delle singole carte verranno implementati quando saranno definiti.",
+      "Le Spell non sono Truppe: le dodici carte Alternative consumano Aura e producono effetti specifici. Gli effetti delle singole carte verranno implementati quando saranno definiti."
       "Durante il proprio turno, fuori dalla finestra di combattimento, il giocatore attivo può giocare le Spell quando vuole, purché abbia Aura sufficiente.",
       "Quando viene dichiarato un attacco si apre una finestra di risposta: ha priorità prima il difensore, poi l'attaccante; i giocatori continuano ad alternarsi. Ogni Spell giocata consuma subito la propria Aura.",
       "Quando entrambi passano consecutivamente, la catena si risolve in ordine inverso: prima l'ultima Spell giocata, poi le precedenti. Questa regola dei due passaggi consecutivi è la modalità tecnica adottata dal motore per chiudere la finestra."
@@ -64,7 +64,7 @@ const sections = [
     title: "Commander e Zona Evento",
     body: [
       "Durante la costruzione del mazzo, ogni giocatore sceglie 1 Commander aggiuntivo: non occupa uno dei 20 posti del mazzo.",
-      "Possono essere scelti come Commander esclusivamente le carte Profetiche Outnumbered. Le altre Profetiche, le Omega Outnumbered e le carte numerate non sono ammesse in questa zona.",
+      "Possono essere scelti come Commander esclusivamente le carte Profetiche Outnumbered. Le Omega Outnumbered sono Eventi, non Commander; le altre Profetiche e le carte numerate non sono ammesse in questa zona."
       "Ogni Commander ha due abilità distinte. La prima è un'abilità passiva: resta attiva finché il Commander non si trova nel cimitero, quindi funziona anche mentre si trova nella sua zona dedicata.",
       "La seconda abilità si attiva quando il Commander entra sul campo di gioco. È un effetto di ingresso, non un'abilità passiva continua.",
       "Quando il Commander viene distrutto e passa al cimitero, la sua abilità passiva si disattiva. Gli effetti specifici delle due abilità verranno definiti per ciascuna carta.",
@@ -87,7 +87,7 @@ const sections = [
 
 const pendingRules = [
   "Quanti attacchi può dichiarare una Truppa e quali sono le finestre temporali per schierare le Truppe.",
-  "Quali carte tra le altre sono Truppe o Spell e i relativi costi Aura e valori Omega.",
+  "I costi Aura e i valori Omega delle Truppe e gli effetti specifici delle singole carte."
   "Gli effetti delle singole Spell e delle carte Evento e il procedimento concreto di attivazione nella sezione Carte Evento."
 ];
 
