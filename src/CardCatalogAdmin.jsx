@@ -544,6 +544,9 @@ export default function CardCatalogAdmin() {
     setError("");
     setSuccess("");
     let uploadedPath = "";
+    const uploadedVariantPaths = [];
+    const variantWarnings = [];
+    let generatedVariantCount = 0;
     let optimizedUpload = false;
     try {
       let nextPath = draft.storage_path || existingForbidden?.storage_path || null;
@@ -567,6 +570,31 @@ export default function CardCatalogAdmin() {
         if (uploadError) throw uploadError;
         uploadedPath = uploaded.path;
         nextPath = uploaded.path;
+
+        // New card assets immediately receive the two responsive renditions.
+        // A rendition failure must not block saving the original card image.
+        const renditionJobs = [
+          [getThumbnailPath(uploaded.path), createWebpThumbnail],
+          [getMediumImagePath(uploaded.path), createWebpMedium]
+        ];
+        for (const [renditionPath, createRendition] of renditionJobs) {
+          try {
+            const rendition = await createRendition(uploadBlob);
+            if (rendition.skipped || !rendition.blob) continue;
+            const { error: renditionUploadError } = await supabase.storage
+              .from(BUCKET)
+              .upload(renditionPath, rendition.blob, {
+                cacheControl: "31536000",
+                contentType: "image/webp",
+                upsert: false
+              });
+            if (renditionUploadError) throw renditionUploadError;
+            uploadedVariantPaths.push(renditionPath);
+            generatedVariantCount += 1;
+          } catch (renditionError) {
+            variantWarnings.push(renditionError?.message || "una variante non è stata creata");
+          }
+        }
       }
 
       const { data: savedCardId, error: saveError } = await supabase.rpc("save_collectible_card", {
@@ -590,7 +618,13 @@ export default function CardCatalogAdmin() {
         : isSpecial
           ? "Carta Special aggiunta al catalogo: fuori numerazione e non estraibile."
           : draft.id ? "Carta aggiornata correttamente." : "Carta aggiunta al catalogo.";
-      setSuccess(successMessage + (optimizedUpload ? " Illustrazione convertita automaticamente in WebP." : ""));
+      const renditionMessage = generatedVariantCount
+        ? " Generate automaticamente " + generatedVariantCount + " varianti WebP per le diverse dimensioni."
+        : "";
+      const renditionWarning = variantWarnings.length
+        ? " Attenzione: " + variantWarnings.length + " varianti non sono state create; puoi recuperarle dal comando di generazione massiva."
+        : "";
+      setSuccess(successMessage + (optimizedUpload ? " Illustrazione convertita automaticamente in WebP." : "") + renditionMessage + renditionWarning);
       setDraft(EMPTY_DRAFT);
       setSelectedFile(null);
       setPreviewUrl("");
@@ -598,6 +632,9 @@ export default function CardCatalogAdmin() {
     } catch (saveError) {
       if (uploadedPath) {
         await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+      }
+      if (uploadedVariantPaths.length) {
+        await supabase.storage.from(BUCKET).remove(uploadedVariantPaths).catch(() => {});
       }
       if (saveError.code === "23505") {
         const detail = (saveError.message || "") + " " + (saveError.details || "");
