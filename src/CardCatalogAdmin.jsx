@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
@@ -88,6 +88,51 @@ async function createWebpVariant(sourceBlob, quality = 0.9) {
   }
 }
 
+async function createWebpThumbnail(sourceBlob, maxDimension = 512, quality = 0.78) {
+  if (typeof createImageBitmap !== "function") {
+    throw new Error("Questo browser non supporta la creazione delle miniature.");
+  }
+
+  const imageBitmap = await createImageBitmap(sourceBlob);
+  const sourceWidth = imageBitmap.width;
+  const sourceHeight = imageBitmap.height;
+  const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  try {
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context) throw new Error("Il browser non ha potuto preparare la miniatura.");
+
+    context.drawImage(imageBitmap, 0, 0, width, height);
+    const thumbnailBlob = await new Promise((resolve) => {
+      canvas.toBlob(resolve, "image/webp", quality);
+    });
+    if (!thumbnailBlob || thumbnailBlob.type !== "image/webp") {
+      throw new Error("Il browser non ha generato un file WebP valido.");
+    }
+    if (thumbnailBlob.size >= sourceBlob.size) {
+      return { blob: null, width, height, skipped: true };
+    }
+
+    const checkBitmap = await createImageBitmap(thumbnailBlob);
+    const dimensionsMatch = checkBitmap.width === width && checkBitmap.height === height;
+    checkBitmap.close?.();
+    if (!dimensionsMatch) {
+      throw new Error("La miniatura generata ha dimensioni non valide.");
+    }
+
+    return { blob: thumbnailBlob, width, height, skipped: false };
+  } finally {
+    imageBitmap.close?.();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 function getAlphaFrameBounds(image, columns, rows, alphaThreshold = 16) {
   const frameWidth = image.naturalWidth / columns;
   const frameHeight = image.naturalHeight / rows;
@@ -149,6 +194,11 @@ export default function CardCatalogAdmin() {
   const [imageOptimizationMessage, setImageOptimizationMessage] = useState("");
   const [imageOptimizationError, setImageOptimizationError] = useState("");
   const imageOptimizationStopRef = useRef(false);
+  const [thumbnailGenerationBusy, setThumbnailGenerationBusy] = useState(false);
+  const [thumbnailGenerationProgress, setThumbnailGenerationProgress] = useState("");
+  const [thumbnailGenerationMessage, setThumbnailGenerationMessage] = useState("");
+  const [thumbnailGenerationError, setThumbnailGenerationError] = useState("");
+  const thumbnailGenerationStopRef = useRef(false);
 
   const fallbackPackImage = import.meta.env.BASE_URL + "before-the-ko-pack.jpg";
   const packFileInputRef = useRef(null);
@@ -594,6 +644,105 @@ export default function CardCatalogAdmin() {
     }
   }
 
+  async function generateCardThumbnails() {
+    if (!supabase || thumbnailGenerationBusy || imageOptimizationBusy || loading) return;
+
+    const pendingCards = cards.filter((card) => card.storage_path);
+    if (!pendingCards.length) {
+      setThumbnailGenerationMessage("Non ci sono immagini da cui generare miniature.");
+      setThumbnailGenerationError("");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Vuoi generare le miniature per ${pendingCards.length} carte?\\n\\nIl dispositivo scaricherà temporaneamente gli originali (circa 76 MB), creerà versioni WebP ridotte a un massimo di 512 pixel sul lato lungo e le caricherà nella cartella thumbs/.\\n\\nLe immagini originali, i percorsi nel database e la collezione non verranno modificati. Le miniature occuperanno spazio Storage aggiuntivo. Consiglio di usare il Wi-Fi.`
+    );
+    if (!confirmed) return;
+
+    thumbnailGenerationStopRef.current = false;
+    setThumbnailGenerationBusy(true);
+    setThumbnailGenerationError("");
+    setThumbnailGenerationMessage("");
+    let generatedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    let savedBytes = 0;
+    const failures = [];
+
+    try {
+      for (let index = 0; index < pendingCards.length; index += 1) {
+        if (thumbnailGenerationStopRef.current) break;
+
+        const card = pendingCards[index];
+        const sourcePath = card.storage_path;
+        const thumbnailPath = getThumbnailPath(sourcePath);
+        let uploadedPath = "";
+
+        setThumbnailGenerationProgress(
+          `Miniatura ${index + 1} di ${pendingCards.length}: ${card.name}`
+        );
+
+        try {
+          const { data: originalBlob, error: downloadError } = await supabase.storage
+            .from(BUCKET)
+            .download(sourcePath);
+          if (downloadError || !originalBlob) {
+            throw downloadError || new Error("Immagine originale non disponibile.");
+          }
+
+          const thumbnail = await createWebpThumbnail(originalBlob);
+          if (thumbnail.skipped || !thumbnail.blob) {
+            skippedCount += 1;
+            continue;
+          }
+
+          // Rebuild only the derived thumbnail. The original source is never changed.
+          const { error: removeError } = await supabase.storage
+            .from(BUCKET)
+            .remove([thumbnailPath]);
+          if (removeError) throw removeError;
+
+          const { error: uploadError } = await supabase.storage
+            .from(BUCKET)
+            .upload(thumbnailPath, thumbnail.blob, {
+              cacheControl: "31536000",
+              contentType: "image/webp",
+              upsert: false
+            });
+          if (uploadError) throw uploadError;
+          uploadedPath = thumbnailPath;
+
+          generatedCount += 1;
+          savedBytes += originalBlob.size - thumbnail.blob.size;
+          uploadedPath = "";
+        } catch (thumbnailError) {
+          if (uploadedPath) {
+            await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
+          }
+          failedCount += 1;
+          failures.push(`${card.name}: ${thumbnailError?.message || "errore non specificato"}`);
+        }
+
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+
+      const savedMb = (savedBytes / 1024 / 1024).toFixed(1);
+      const wasStopped = thumbnailGenerationStopRef.current;
+      setThumbnailGenerationMessage(
+        `Operazione ${wasStopped ? "interrotta" : "completata"}: ${generatedCount} miniature create, ${skippedCount} già leggere, ${failedCount} errori. Risparmio stimato per ogni miniatura scaricata: ${savedMb} MB rispetto all'originale.`
+      );
+      if (failures.length) {
+        setThumbnailGenerationError(`Alcune miniature non sono state create: ${failures.slice(0, 3).join(" · ")}`);
+      }
+    } catch (thumbnailError) {
+      setThumbnailGenerationError(thumbnailError?.message || "Generazione miniature non riuscita.");
+    } finally {
+      setThumbnailGenerationProgress("");
+      setThumbnailGenerationBusy(false);
+      thumbnailGenerationStopRef.current = false;
+    }
+  }
+
   async function deleteCard(card) {
     if (!supabase || saving || deletingCardId) return;
     if (card.rarity_key === "forbidden") { setError("La posizione Forbidden #91 è riservata e non può essere eliminata."); return; }
@@ -672,6 +821,21 @@ export default function CardCatalogAdmin() {
             {imageOptimizationBusy && (
               <button type="button" className="ghost small-btn" onClick={() => { imageOptimizationStopRef.current = true; }}>
                 Interrompi dopo l'immagine corrente
+              </button>
+            )}
+            <hr />
+            <p className="card-pack-selected-file">
+              Crea miniature WebP per le griglie del catalogo. Le immagini a schermo intero continueranno a usare gli originali.
+            </p>
+            {thumbnailGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{thumbnailGenerationProgress}</div>}
+            {thumbnailGenerationMessage && <div className="card-catalog-message success" role="status">{thumbnailGenerationMessage}</div>}
+            {thumbnailGenerationError && <div className="card-catalog-message error" role="alert">{thumbnailGenerationError}</div>}
+            <button type="button" className="primary" disabled={thumbnailGenerationBusy || imageOptimizationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardThumbnails}>
+              {thumbnailGenerationBusy ? "Generazione miniature…" : "Genera miniature WebP leggere"}
+            </button>
+            {thumbnailGenerationBusy && (
+              <button type="button" className="ghost small-btn" onClick={() => { thumbnailGenerationStopRef.current = true; }}>
+                Interrompi dopo la miniatura corrente
               </button>
             )}
           </div>
