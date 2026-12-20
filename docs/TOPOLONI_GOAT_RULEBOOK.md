@@ -37,14 +37,22 @@ Ogni carta giocabile avrà:
 
 **Regola aperta:** l'esito di uno scontro con Omega identico non è ancora stato definito. Il motore sospende la risoluzione di quel singolo scontro e attende la regola definitiva.
 
-## 5. Spell
+## 5. Classificazione delle carte
+
+- Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**.
+- Le Profetiche sono considerate Truppe in via generale; alcune saranno riclassificate come carte Evento quando verranno comunicati i rispettivi numeri.
+- Tutte le carte **Omega**, sia numerate sia Outnumbered, sono **Spell/Eventi** e non Truppe.
+- Le carte Forbidden restano escluse.
+- Il Commander resta una carta aggiuntiva scelta esclusivamente tra le Profetiche Outnumbered.
+
+## 6. Spell
 
 - Le Spell non sono Truppe.
 - Per giocarle bisogna pagare il loro costo Aura.
 - Producono effetti specifici, che saranno definiti carta per carta.
 - Fuori dalla finestra di combattimento, il giocatore attivo può giocare Spell durante il proprio turno quando vuole, se ha Aura sufficiente.
 
-## 6. Risposte durante il combattimento
+## 7. Risposte durante il combattimento
 
 Quando viene dichiarato un attacco:
 1. si apre una finestra di risposta;
@@ -56,7 +64,7 @@ Quando viene dichiarato un attacco:
 
 La chiusura con due passaggi consecutivi è la convenzione tecnica adottata nella prima versione del motore e potrà essere modificata.
 
-## 7. Commander e Zona Evento
+## 8. Commander e Zona Evento
 
 - Durante la costruzione del mazzo, ogni giocatore sceglie **1 Commander aggiuntivo**, separato dalle 20 carte del mazzo.
 - Possono essere Commander esclusivamente le **Profetiche Outnumbered** (carte con rarità Profetica non numerate). Le Profetiche numerate, le Omega Outnumbered e le altre carte non sono ammesse come Commander.
@@ -67,11 +75,11 @@ La chiusura con due passaggi consecutivi è la convenzione tecnica adottata nell
 - Gli effetti specifici delle due abilità saranno definiti carta per carta.
 - La Zona Evento è condivisa. Le sue regole e i suoi effetti verranno definiti successivamente.
 
-## 8. Abilità ed eccezioni
+## 9. Abilità ed eccezioni
 
 Le abilità specifiche delle carte possono modificare o sovrascrivere le regole generali. Il motore prevede un registro di effetti Spell: quando vengono definite le carte, si implementa il relativo effetto e lo si collega alla carta.
 
-## 9. Regole ancora da definire
+## 10. Regole ancora da definire
 
 - Criterio per stabilire quale giocatore inizia.
 - Esito degli scontri con Omega identico.
@@ -83,7 +91,7 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 - Effetti specifici delle abilità dei Commander, effetti delle singole Spell e funzionamento della Zona Evento.
 
 
-## 10. Struttura tecnica del motore
+## 11. Struttura tecnica del motore
 
 Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale con Commander separato, giocare una Truppa, giocare una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno, gestire uno scontro Omega in parità e spostare il Commander dalla sua zona al campo o al cimitero.
 
