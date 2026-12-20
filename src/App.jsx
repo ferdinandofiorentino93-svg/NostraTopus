@@ -2012,12 +2012,42 @@ function App() {
 
         {!loading && tab === "home" && (
           <>
+            <section className="commander-home-hero" aria-label="NostraTopus Commander">
+              <div className="commander-home-art" aria-hidden="true">
+                <img
+                  src={import.meta.env.BASE_URL + "nostratopus-commander-banner.webp"}
+                  alt=""
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </div>
+              <div className="commander-home-copy">
+                <p className="commander-home-kicker"><span /> NOSTRATOPUS · COMMANDER EDITION</p>
+                <h1>{profile?.username ? `Bentornato, ${profile.username}` : "Il Circolo dei Topoloni"}</h1>
+                <p className="commander-home-intro">Le tue carte, le tue sfide, il tuo regno. Scegli la prossima mossa.</p>
+                <div className="commander-home-metrics" aria-label="Riepilogo personale">
+                  <div className="commander-metric commander-metric-aura">
+                    <small>PUNTEGGIO TOTALE</small>
+                    <strong>{myStanding?.total_points ?? 0}</strong>
+                  </div>
+                  <div className="commander-metric">
+                    <small>PUNTI SCOMMESSA</small>
+                    <strong>{betWalletBalance}</strong>
+                  </div>
+                  <div className="commander-metric">
+                    <small>PRONOSTICI APERTI</small>
+                    <strong>{unansweredQuestions.length}</strong>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <section className="home-hub dashboard-section" aria-label="Collegamenti rapidi alle sezioni">
               <div className="home-hub-heading">
                 <div>
                   <p className="section-kicker">IL TUO CIRCOLO</p>
-                  <h2>Dove vuoi andare?</h2>
-                  <p>Apri direttamente una sezione di NostraTopus.</p>
+                  <h2>Scegli la tua prossima mossa</h2>
+                  <p>Ogni portale conduce a una nuova impresa.</p>
                 </div>
                 <div className="home-hub-counter">
                   <strong>{unansweredQuestions.length}</strong>
@@ -2025,7 +2055,7 @@ function App() {
                 </div>
               </div>
 
-              <div className="home-hub-group">
+              <div className="home-hub-group commander-hub-play">
                 <div className="home-hub-group-heading"><h3>Gioca</h3><span>4 sezioni</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("bets")}>
@@ -2043,7 +2073,7 @@ function App() {
                 </div>
               </div>
 
-              <div className="home-hub-group home-hub-predictions">
+              <div className="home-hub-group home-hub-predictions commander-hub-featured">
                 <div className="home-hub-group-heading"><h3>Topo Previsione</h3><span>{unansweredQuestions.length} aperte</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("predictions")}>
@@ -2052,7 +2082,7 @@ function App() {
                 </div>
               </div>
 
-              <div className="home-hub-group">
+              <div className="home-hub-group commander-hub-collect">
                 <div className="home-hub-group-heading"><h3>Colleziona e condividi</h3><span>3 sezioni</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("cards")}>
@@ -2067,7 +2097,7 @@ function App() {
                 </div>
               </div>
 
-              <div className="home-hub-group">
+              <div className="home-hub-group commander-hub-leisure">
                 <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>{profile?.role === "admin" ? "4 sezioni" : "3 sezioni"}</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("watch")}>
@@ -2087,7 +2117,7 @@ function App() {
                 </div>
               </div>
 
-              <div className="home-hub-group">
+              <div className="home-hub-group commander-hub-tools">
                 <div className="home-hub-group-heading"><h3>Strumenti e risultati</h3><span>4 sezioni</span></div>
                 <div className="home-hub-grid">
                   <button type="button" className="home-hub-card" onClick={() => setTab("store")}>
@@ -2106,7 +2136,7 @@ function App() {
               </div>
 
               {profile?.role === "admin" && (
-                <div className="home-hub-group home-hub-admin">
+                <div className="home-hub-group home-hub-admin commander-hub-admin">
                   <div className="home-hub-group-heading"><h3>Amministrazione</h3><span>Riservato</span></div>
                   <div className="home-hub-grid">
                     <button type="button" className="home-hub-card" onClick={() => setTab("admin")}>
