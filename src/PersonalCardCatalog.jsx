@@ -100,7 +100,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     // the 220 MB account-partitioned CacheStorage managed by the service worker.
     savePersonalCatalogSnapshot(userId,{cards:allCards,copies:copiesData,reservedCounts:reservations});
     setNotice("");
-   catch(syncError){
+   } catch(syncError){
     const snapshot=readPersonalCatalogSnapshot(userId);
     if(!snapshot)throw syncError;
     allCards=snapshot.cards;
@@ -108,6 +108,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     reservations=snapshot.reservedCounts;
     usedOfflineSnapshot=true;
     setNotice("Modalità offline · collezione locale aggiornata al "+new Date(snapshot.savedAt||Date.now()).toLocaleString("it-IT"));
+   }
    }
 
    const ownedIds=new Set(copiesData.filter(row=>Number(row.quantity)>0).map(row=>row.card_id));
