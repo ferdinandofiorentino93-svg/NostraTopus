@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 function formatQuantity(value) {
+  if (value === null || value === undefined || value === "") return "—";
   if (!Number.isFinite(Number(value))) return "—";
   return new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 }).format(Number(value));
 }
@@ -106,7 +107,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
           {metrics.length > 0 ? (
             <div className="supabase-usage-grid">
               {metrics.map((metric, index) => {
-                const percent = Number(metric.percent);
+                const percent = metric.percent === null || metric.percent === undefined ? Number.NaN : Number(metric.percent);
                 const tone = getMetricTone(percent);
                 const progress = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0;
                 return (
