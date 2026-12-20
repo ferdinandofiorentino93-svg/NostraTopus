@@ -100,7 +100,7 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 
 ## 12. Struttura tecnica del motore
 
-Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale con Commander separato, giocare una Truppa, giocare una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno, gestire uno scontro Omega in parità e spostare il Commander dalla sua zona al campo o al cimitero.
+Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale con Commander separato, scegliere casualmente il primo giocatore tramite lancio della moneta, giocare una Truppa e una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno, risolvere automaticamente gli scontri con Omega uguale distruggendo entrambe le Truppe e spostare il Commander dalla sua zona al campo o al cimitero. Gestisce inoltre il tetto Aura e la conclusione per esaurimento di entrambi i mazzi.
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
