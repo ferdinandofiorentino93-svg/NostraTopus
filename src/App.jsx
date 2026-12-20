@@ -327,8 +327,13 @@ function App() {
       let latestImageUrl = "";
       if (latestFind?.storage_path) {
         try {
-          const imageUrls = await getSignedImageUrls([latestFind.storage_path, getThumbnailPath(latestFind.storage_path)]);
-          latestImageUrl = imageUrls[getThumbnailPath(latestFind.storage_path)] || imageUrls[latestFind.storage_path] || "";
+          const thumbnailPath = getThumbnailPath(latestFind.storage_path);
+          const imageUrls = await getSignedImageUrls([thumbnailPath]);
+          latestImageUrl = imageUrls[thumbnailPath] || "";
+          if (!latestImageUrl) {
+            const fallbackUrls = await getSignedImageUrls([latestFind.storage_path]);
+            latestImageUrl = fallbackUrls[latestFind.storage_path] || "";
+          }
         } catch (error) {
           console.warn("Immagine dell'ultima Special non disponibile:", error);
         }
