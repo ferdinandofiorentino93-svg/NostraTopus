@@ -404,6 +404,37 @@ export function registerTroopEnterEffect(id, handler) {
   return () => TROOP_ENTER_EFFECTS.delete(key);
 }
 
+registerTroopEnterEffect("lady_furiosa_shuffle_draw", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  if (!player.hand.length) {
+    addLog(state, "Lady Furiosa entra in campo, ma non hai carte in mano da rimescolare: non puoi pescare.", "effect", {
+      phase: "effect", playerId, sourceCard: card
+    });
+    return;
+  }
+
+  const selectedId = String(entryPayment?.handRecycleInstanceId ?? "");
+  const selectedIndex = player.hand.findIndex((candidate) => candidate.instanceId === selectedId);
+  if (selectedIndex < 0) {
+    fail("HAND_CARD_TO_SHUFFLE_REQUIRED", "Per risolvere l'effetto di Lady Furiosa devi scegliere una carta dalla tua mano da rimescolare nel mazzo.");
+  }
+
+  const [returnedCard] = player.hand.splice(selectedIndex, 1);
+  player.deck.push(returnedCard);
+  shufflePlayerDeck(player);
+  addLog(state, `${player.name} rimescola ${returnedCard.name || "una carta"} nel proprio mazzo grazie a Lady Furiosa.`, "effect", {
+    phase: "effect", playerId, card: returnedCard, sourceCard: card
+  });
+
+  if (player.deck.length) {
+    const [drawnCard] = player.deck.splice(0, 1);
+    player.hand.push(drawnCard);
+    addLog(state, `${player.name} pesca ${drawnCard.name || "una carta"} grazie a Lady Furiosa.`, "draw", {
+      phase: "effect", playerId, card: drawnCard, sourceCard: card
+    });
+  }
+});
+
 registerTroopEnterEffect("future_bera_recover_spell", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
   const availableSpells = player.graveyard.filter((candidate) => cardType(candidate) === "spell");
@@ -828,7 +859,7 @@ export function playTroop(state, playerId, instanceId, slotIndex = null, entryPa
   const enterEffectKey = effectId(playedCard);
   const enterEffect = enterEffectKey ? TROOP_ENTER_EFFECTS.get(enterEffectKey) : null;
   if (enterEffect) enterEffect({ state: next, playerId, card: playedCard, entryPayment });
-  else if (enterEffectKey && ["future_bera_recover_spell", "iaio_ai_master_replace_event"].includes(enterEffectKey)) {
+  else if (enterEffectKey && ["future_bera_recover_spell", "iaio_ai_master_replace_event", "lady_furiosa_shuffle_draw"].includes(enterEffectKey)) {
     fail("TROOP_ENTER_EFFECT_NOT_REGISTERED", `L'effetto all'ingresso della Truppa "${playedCard.name || playedCard.id}" non è implementato.`);
   }
   return next;
@@ -871,8 +902,17 @@ export function declareAttack(state, attackerId, troopSlotIndex, target) {
     fail("INVALID_DEFENDER_SLOT", "Lo slot della Truppa difensiva non è valido.");
   }
   const defender = getPlayer(next, defenderId);
-  if (target.type === "player" && defender.troops.some(Boolean)) {
-    fail("SHIELDS_PROTECTED_BY_TROOPS", "Non puoi attaccare gli scudi finché il difensore ha almeno una Truppa sul campo.");
+  const canBypassTroopShield = effectId(attackingCard) === "marchett_nazgull_direct_shields";
+  if (target.type === "player" && defender.troops.some(Boolean) && !canBypassTroopShield) {
+    fail("SHIELDS_PROTECTED_BY_TROOPS", "Non puoi attaccare gli scudi finché il difensore ha almeno una Truppa sul campo, salvo abilità che consentono l'attacco diretto.");
+  }
+
+  if (effectId(attackingCard) === "call_me_pit_team_omega_on_attack") {
+    const buffedTroops = attacker.troops.filter(Boolean);
+    buffedTroops.forEach((unit) => { unit.omega = omegaValue(unit) + 1; });
+    addLog(next, `Call Me Pit attacca: tutte le tue Truppe sul campo guadagnano +1 Omega (totale: ${buffedTroops.map((unit) => unit.name || "Truppa").join(", ")}).`, "effect", {
+      phase: "effect", playerId: attackerId, sourceCard: attackingCard, cards: buffedTroops
+    });
   }
 
   next.phase = "battle_response";
@@ -968,7 +1008,7 @@ function resolveDeclaredAttackMutable(state, attack) {
 
   if (attack.target.type === "player") {
     const defender = getPlayer(state, attack.target.playerId);
-    if (defender.troops.some(Boolean)) {
+    if (defender.troops.some(Boolean) && effectId(attackingCard) !== "marchett_nazgull_direct_shields") {
       addLog(state, `L'attacco agli scudi di ${defender.name} viene bloccato: ha ancora Truppe sul campo.`, "combat");
       return;
     }
