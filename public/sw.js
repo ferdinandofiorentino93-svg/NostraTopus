@@ -3,30 +3,66 @@ const PRIVATE_IMAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const PRIVATE_IMAGE_CACHE_MAX_BYTES = 220 * 1024 * 1024;
 const PRIVATE_IMAGE_CACHE_MAX_ENTRIES = 180;
 const privateImageCacheUsers = new Map();
+const PRIVATE_IMAGE_CACHE_ACTIVE_USER_KEY = new Request(new URL(
+  "__nostratopus_private_images__/__metadata__/active-user",
+  self.registration.scope
+).href, { method: "GET" });
+const PRIVATE_IMAGE_VIRTUAL_PATH = "__nostratopus_private_images__/asset/";
 
 function getPrivateImageCacheClientKey(clientId) {
   return new Request(new URL(
-    "__nostratopus_private_images__/__clients__/" + encodeURIComponent(clientId),
+    "__nostratopus_private_images__/__metadata__/clients/" + encodeURIComponent(clientId),
+    self.registration.scope
+  ).href, { method: "GET" });
+}
+
+function getPrivateImageCacheKeyForPath(path, userId) {
+  if (!path || !userId) return null;
+  return new Request(new URL(
+    "__nostratopus_private_images__/__cache__/" +
+      encodeURIComponent(userId) + "/" + encodeURIComponent(path),
+    self.registration.scope
+  ).href, { method: "GET" });
+}
+
+function getLegacyPrivateImageCacheKeyForPath(path, userId) {
+  if (!path || !userId) return null;
+  return new Request(new URL(
+    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/" + path,
     self.registration.scope
   ).href, { method: "GET" });
 }
 
 async function setPrivateImageCacheUser(clientId, userId) {
-  privateImageCacheUsers.set(clientId, userId);
   const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-  await cache.put(getPrivateImageCacheClientKey(clientId), new Response(userId));
+  if (clientId) {
+    privateImageCacheUsers.set(clientId, userId);
+    await cache.put(getPrivateImageCacheClientKey(clientId), new Response(userId));
+  }
+  // The installed Android app has one active authenticated account. This
+  // durable fallback is needed because WebView client IDs change on relaunch.
+  await cache.put(PRIVATE_IMAGE_CACHE_ACTIVE_USER_KEY, new Response(userId));
 }
 
 async function getPrivateImageCacheUser(clientId) {
-  if (!clientId) return null;
-  const inMemoryUserId = privateImageCacheUsers.get(clientId);
-  if (inMemoryUserId) return inMemoryUserId;
+  if (clientId) {
+    const inMemoryUserId = privateImageCacheUsers.get(clientId);
+    if (inMemoryUserId) return inMemoryUserId;
+  }
 
   try {
     const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-    const saved = await cache.match(getPrivateImageCacheClientKey(clientId));
-    const userId = saved ? await saved.text() : "";
-    if (userId) privateImageCacheUsers.set(clientId, userId);
+    if (clientId) {
+      const saved = await cache.match(getPrivateImageCacheClientKey(clientId));
+      const clientUserId = saved ? await saved.text() : "";
+      if (clientUserId) {
+        privateImageCacheUsers.set(clientId, clientUserId);
+        return clientUserId;
+      }
+    }
+    const activeUser = await cache.match(PRIVATE_IMAGE_CACHE_ACTIVE_USER_KEY);
+    const userId = activeUser ? await activeUser.text() : "";
+    if (userId && clientId) privateImageCacheUsers.set(clientId, userId);
     return userId || null;
   } catch {
     return null;
@@ -53,7 +89,7 @@ self.addEventListener("message", (event) => {
   const message = event.data || {};
   const clientId = event.source?.id;
 
-  if (message.type === "SET_IMAGE_CACHE_USER" && clientId && typeof message.userId === "string" && message.userId) {
+  if (message.type === "SET_IMAGE_CACHE_USER" && typeof message.userId === "string" && message.userId) {
     event.waitUntil((async () => {
       try {
         await setPrivateImageCacheUser(clientId, message.userId);
@@ -65,13 +101,39 @@ self.addEventListener("message", (event) => {
     return;
   }
 
+  if (message.type === "GET_CACHED_IMAGE_PATHS" && typeof message.userId === "string" && Array.isArray(message.paths)) {
+    event.waitUntil((async () => {
+      try {
+        const activeUser = await getPrivateImageCacheUser(clientId);
+        if (!activeUser || activeUser !== message.userId) {
+          event.ports?.[0]?.postMessage({ ok: false, cachedPaths: [] });
+          return;
+        }
+        const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+        const cachedPaths = [];
+        for (const path of message.paths) {
+          if (typeof path !== "string" || !path) continue;
+          const key = getPrivateImageCacheKeyForPath(path, activeUser);
+          const legacyKey = getLegacyPrivateImageCacheKeyForPath(path, activeUser);
+          if ((key && await cache.match(key)) || (legacyKey && await cache.match(legacyKey))) cachedPaths.push(path);
+        }
+        event.ports?.[0]?.postMessage({ ok: true, cachedPaths });
+      } catch {
+        event.ports?.[0]?.postMessage({ ok: false, cachedPaths: [] });
+      }
+    })());
+    return;
+  }
+
   if (message.type === "CLEAR_IMAGE_CACHE_USER" && typeof message.userId === "string" && message.userId) {
     if (clientId) privateImageCacheUsers.delete(clientId);
     event.waitUntil((async () => {
       try {
-        if (clientId) {
-          const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-          await cache.delete(getPrivateImageCacheClientKey(clientId));
+        const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+        if (clientId) await cache.delete(getPrivateImageCacheClientKey(clientId));
+        const activeUser = await cache.match(PRIVATE_IMAGE_CACHE_ACTIVE_USER_KEY);
+        if (activeUser && (await activeUser.text()) === message.userId) {
+          await cache.delete(PRIVATE_IMAGE_CACHE_ACTIVE_USER_KEY);
         }
         await clearPrivateImageCacheForUser(message.userId);
         event.ports?.[0]?.postMessage({ ok: true });
@@ -89,27 +151,82 @@ function getPrivateImageCacheKey(requestUrl, userId) {
   const prefix = "/storage/v1/object/sign/collectible-cards/";
   if (!url.pathname.startsWith(prefix)) return null;
 
-  const relativePath = url.pathname.slice(prefix.length);
+  let relativePath = url.pathname.slice(prefix.length);
+  try { relativePath = decodeURIComponent(relativePath); } catch { return null; }
   if (!relativePath || !/\.(?:webp|avif|jpe?g|png)$/i.test(relativePath)) return null;
 
-  // The key deliberately excludes the short-lived signed token. The user ID
-  // partitions private images so one account never reuses another account's cache.
-  return new Request(new URL(
-    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/" + relativePath,
-    self.registration.scope
-  ).href, { method: "GET" });
+  // The key deliberately excludes the short-lived signed token.
+  return getPrivateImageCacheKeyForPath(relativePath, userId);
+}
+
+function getVirtualPrivateImagePath(requestUrl) {
+  const url = new URL(requestUrl);
+  const prefix = new URL(PRIVATE_IMAGE_VIRTUAL_PATH, self.registration.scope).pathname;
+  if (!url.pathname.startsWith(prefix)) return null;
+  const encodedPath = url.pathname.slice(prefix.length);
+  if (!encodedPath) return null;
+  try { return decodeURIComponent(encodedPath); } catch { return null; }
+}
+
+async function handleLocalPrivateImageRequest(request, userId) {
+  if (!userId) return new Response("Offline image unavailable", { status: 504 });
+  const path = getVirtualPrivateImagePath(request.url);
+  const key = path && getPrivateImageCacheKeyForPath(path, userId);
+  if (!key) return new Response("Invalid offline image path", { status: 400 });
+
+  const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+  let cached = await cache.match(key);
+  if (!cached) {
+    const legacyKey = getLegacyPrivateImageCacheKeyForPath(path, userId);
+    cached = legacyKey ? await cache.match(legacyKey) : null;
+    if (cached) {
+      // Migrate entries created by the previous cache-key format on first use.
+      await cache.put(key, cached.clone());
+      if (legacyKey) await cache.delete(legacyKey);
+    }
+  }
+  if (!cached) return new Response("Image not present in local cache", {
+    status: 504,
+    headers: { "Cache-Control": "no-store", "X-NostraTopus-Image-Cache": "MISS" }
+  });
+
+  const body = await cached.clone().arrayBuffer();
+  const headers = new Headers(cached.headers);
+  headers.set("x-nt-cache-accessed-at", String(Date.now()));
+  headers.set("X-NostraTopus-Image-Cache", "HIT");
+  const refreshed = new Response(body, {
+    status: cached.status,
+    statusText: cached.statusText,
+    headers
+  });
+  await cache.put(key, refreshed.clone());
+  return refreshed;
 }
 
 async function clearPrivateImageCacheForUser(userId) {
   const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-  const prefix = new URL(
-    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
-    self.registration.scope
-  ).pathname;
+  const prefixes = [
+    new URL(
+      "__nostratopus_private_images__/__cache__/" + encodeURIComponent(userId) + "/",
+      self.registration.scope
+    ).pathname,
+    new URL(
+      "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
+      self.registration.scope
+    ).pathname
+  ];
   const keys = await cache.keys();
   await Promise.all(keys
-    .filter((key) => new URL(key.url).pathname.startsWith(prefix))
+    .filter((key) => prefixes.some((prefix) => new URL(key.url).pathname.startsWith(prefix)))
     .map((key) => cache.delete(key)));
+
+  // Remove durable client-to-account records belonging to this account too.
+  for (const key of await cache.keys()) {
+    const path = new URL(key.url).pathname;
+    if (!path.includes("/__metadata__/clients/")) continue;
+    const saved = await cache.match(key);
+    if (saved && (await saved.text()) === userId) await cache.delete(key);
+  }
 }
 
 async function updatePrivateImageCacheUsage(cache, key, response) {
@@ -130,15 +247,21 @@ async function updatePrivateImageCacheUsage(cache, key, response) {
 }
 
 async function trimPrivateImageCache(cache, userId) {
-  const prefix = new URL(
-    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
-    self.registration.scope
-  ).pathname;
+  const prefixes = [
+    new URL(
+      "__nostratopus_private_images__/__cache__/" + encodeURIComponent(userId) + "/",
+      self.registration.scope
+    ).pathname,
+    new URL(
+      "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
+      self.registration.scope
+    ).pathname
+  ];
   const keys = await cache.keys();
   const entries = [];
 
   for (const key of keys) {
-    if (!new URL(key.url).pathname.startsWith(prefix)) continue;
+    if (!prefixes.some((prefix) => new URL(key.url).pathname.startsWith(prefix))) continue;
     const response = await cache.match(key);
     if (!response) continue;
     const size = Number(response.headers.get("x-nt-cache-size")) || 0;
@@ -174,7 +297,20 @@ async function handlePrivateImageRequest(request, userId) {
   if (!key) return fetch(request);
 
   const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-  const cached = await cache.match(key);
+  let cached = await cache.match(key);
+  if (!cached) {
+    const path = new URL(request.url).pathname.slice(
+      new URL("/storage/v1/object/sign/collectible-cards/", request.url).pathname.length
+    );
+    let decodedPath = path;
+    try { decodedPath = decodeURIComponent(path); } catch { decodedPath = ""; }
+    const legacyKey = decodedPath ? getLegacyPrivateImageCacheKeyForPath(decodedPath, userId) : null;
+    cached = legacyKey ? await cache.match(legacyKey) : null;
+    if (cached) {
+      await cache.put(key, cached.clone());
+      if (legacyKey) await cache.delete(legacyKey);
+    }
+  }
   if (cached) {
     const storedAt = Number(cached.headers.get("x-nt-cache-stored-at")) || 0;
     if (storedAt && Date.now() - storedAt <= PRIVATE_IMAGE_CACHE_TTL_MS) {
@@ -247,6 +383,15 @@ self.addEventListener("fetch", (event) => {
   try {
     url = new URL(request.url);
   } catch {
+    return;
+  }
+
+  const virtualPrefix = new URL(PRIVATE_IMAGE_VIRTUAL_PATH, self.registration.scope).pathname;
+  if (url.origin === self.location.origin && url.pathname.startsWith(virtualPrefix)) {
+    event.respondWith((async () => {
+      const userId = await getPrivateImageCacheUser(event.clientId);
+      return handleLocalPrivateImageRequest(request, userId);
+    })());
     return;
   }
 

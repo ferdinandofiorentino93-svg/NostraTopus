@@ -30,6 +30,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Validate service worker syntax
+        run: node --check public/sw.js
       - name: Build
         run: npm run build
         env:

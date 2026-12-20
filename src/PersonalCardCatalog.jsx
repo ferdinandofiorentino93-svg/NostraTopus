@@ -8,55 +8,124 @@ const REWARD={"non-dignitosa":2,dignitosa:5,cmp:25,profetica:100};
 const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
 const img=(p,urls)=>p&&urls?.[p]?urls[p]:"";
 const displayImg=(p,urls)=>img(getThumbnailPath(p),urls)||img(p,urls);
+const PERSONAL_CATALOG_SNAPSHOT_PREFIX = "nostratopus:personal-card-catalog:v1:";
+
+function readPersonalCatalogSnapshot(userId) {
+ try {
+  const raw=window.localStorage.getItem(PERSONAL_CATALOG_SNAPSHOT_PREFIX+userId);
+  if(!raw)return null;
+  const snapshot=JSON.parse(raw);
+  if(snapshot?.userId!==userId||!Array.isArray(snapshot.cards)||!Array.isArray(snapshot.copies)||!snapshot.reservedCounts||typeof snapshot.reservedCounts!=="object")return null;
+  return snapshot;
+ } catch { return null; }
+}
+
+function savePersonalCatalogSnapshot(userId,snapshot) {
+ try {
+  window.localStorage.setItem(PERSONAL_CATALOG_SNAPSHOT_PREFIX+userId,JSON.stringify({...snapshot,userId,savedAt:Date.now()}));
+ } catch(error) {
+  console.warn("Snapshot locale della collezione non salvato:",error?.message||error);
+ }
+}
+
 export default function PersonalCardCatalog({onWalletUpdate}){
  const[cards,setCards]=useState([]),[copies,setCopies]=useState([]),[reservedCounts,setReservedCounts]=useState({}),[qty,setQty]=useState({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[viewerIndex,setViewerIndex]=useState(null),[imageUrls,setImageUrls]=useState({});
- const touchStartX=useRef(null),retriedImagePaths=useRef(new Set()),retryingImagePaths=useRef(new Set()),[catalogFilter,setCatalogFilter]=useState("all"),[rarityFilter,setRarityFilter]=useState("all");
+ const touchStartX=useRef(null),retriedImagePaths=useRef(new Set()),retryingImagePaths=useRef(new Set()),activeSnapshotUserId=useRef(null),[catalogFilter,setCatalogFilter]=useState("all"),[rarityFilter,setRarityFilter]=useState("all");
+
+ useEffect(()=>{
+  if(!supabase)return undefined;
+  const{data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+   const nextUserId=session?.user?.id||null;
+   const previousUserId=activeSnapshotUserId.current;
+   if((event==="SIGNED_OUT"||(previousUserId&&nextUserId&&previousUserId!==nextUserId))&&previousUserId){
+    try{window.localStorage.removeItem(PERSONAL_CATALOG_SNAPSHOT_PREFIX+previousUserId);}catch{}
+    activeSnapshotUserId.current=nextUserId;
+   } else if(nextUserId) activeSnapshotUserId.current=nextUserId;
+  });
+  return()=>subscription.unsubscribe();
+ },[]);
+
  async function load(){
   if(!supabase){setError("Connessione al catalogo non disponibile.");setLoading(false);return;}
   setLoading(true);setError("");
   try{
-   const{data:userData,error:userError}=await supabase.auth.getUser();
-   if(userError)throw userError;
-   if(!userData?.user?.id)throw new Error("Accedi per visualizzare il tuo album.");
-   const userId=userData.user.id;
-   const[a,b,auctions,tradeListings,tradeOffers,outnumberedCatalog]=await Promise.all([
-    supabase.from("collectible_cards").select("id,name,public_number,rarity_key,storage_path").order("public_number"),
-    supabase.from("user_collectible_cards").select("card_id,quantity").eq("user_id",userId),
-    supabase.from("collectible_auctions").select("card_id").eq("seller_id",userId).eq("status","active"),
-    supabase.from("collectible_trade_listings").select("card_id").eq("owner_id",userId).eq("status","active"),
-    supabase.from("collectible_trade_offers").select("offered_card_id").eq("offerer_id",userId).eq("status","pending"),
-    supabase.rpc("get_collectible_outnumbered_catalog")
-   ]);
-   for(const result of [a,b,auctions,tradeListings,tradeOffers,outnumberedCatalog])if(result.error)throw result.error;
+   // getSession reads the locally persisted auth session. Unlike getUser(), it
+   // does not require a successful network round-trip just to identify the account.
+   const{data:sessionData,error:sessionError}=await supabase.auth.getSession();
+   if(sessionError)throw sessionError;
+   const userId=sessionData?.session?.user?.id;
+   if(!userId)throw new Error("Accedi per visualizzare il tuo album.");
+   activeSnapshotUserId.current=userId;
 
-   const reserved=new Map();
-   const addReservation=cardId=>reserved.set(cardId,(reserved.get(cardId)||0)+1);
-   (auctions.data||[]).forEach(row=>addReservation(row.card_id));
-   (tradeListings.data||[]).forEach(row=>addReservation(row.card_id));
-   (tradeOffers.data||[]).forEach(row=>addReservation(row.offered_card_id));
+   let allCards=[];
+   let copiesData=[];
+   let reservations={};
+   let usedOfflineSnapshot=false;
 
-   const ownedIds=new Set((b.data||[]).filter(row=>Number(row.quantity)>0).map(row=>row.card_id));
-   // The RPC reveals metadata for every Profetica/Omega outnumbered card,
-   // but returns an image path only when the signed-in player owns it.
-   // Direct RLS-visible rows take precedence and preserve owned card assets.
-   const cardsById=new Map((outnumberedCatalog.data||[]).map(card=>[card.id,card]));
-   (a.data||[]).forEach(card=>cardsById.set(card.id,card));
-   const allCards=[...cardsById.values()];
+   if(typeof navigator!=="undefined"&&navigator.onLine===false){
+    const snapshot=readPersonalCatalogSnapshot(userId);
+    if(!snapshot)throw new Error("Nessuna copia offline della collezione è ancora disponibile. Collegati a Internet una volta per salvarla su questo dispositivo.");
+    allCards=snapshot.cards;
+    copiesData=snapshot.copies;
+    reservations=snapshot.reservedCounts;
+    usedOfflineSnapshot=true;
+    setNotice("Modalità offline · collezione locale aggiornata al "+new Date(snapshot.savedAt||Date.now()).toLocaleString("it-IT"));
+   } else try{
+    const[a,b,auctions,tradeListings,tradeOffers,outnumberedCatalog]=await Promise.all([
+     supabase.from("collectible_cards").select("id,name,public_number,rarity_key,storage_path").order("public_number"),
+     supabase.from("user_collectible_cards").select("card_id,quantity").eq("user_id",userId),
+     supabase.from("collectible_auctions").select("card_id").eq("seller_id",userId).eq("status","active"),
+     supabase.from("collectible_trade_listings").select("card_id").eq("owner_id",userId).eq("status","active"),
+     supabase.from("collectible_trade_offers").select("offered_card_id").eq("offerer_id",userId).eq("status","pending"),
+     supabase.rpc("get_collectible_outnumbered_catalog")
+    ]);
+    for(const result of [a,b,auctions,tradeListings,tradeOffers,outnumberedCatalog])if(result.error)throw result.error;
 
-   // Sign all owned images in one Storage request instead of issuing dozens
-   // of simultaneous requests. Retry only paths omitted by the batch response,
-   // in small groups, so one problematic asset cannot block the whole album.
+    const reserved=new Map();
+    const addReservation=cardId=>reserved.set(cardId,(reserved.get(cardId)||0)+1);
+    (auctions.data||[]).forEach(row=>addReservation(row.card_id));
+    (tradeListings.data||[]).forEach(row=>addReservation(row.card_id));
+    (tradeOffers.data||[]).forEach(row=>addReservation(row.offered_card_id));
+
+    // The RPC reveals metadata for every Profetica/Omega outnumbered card,
+    // but returns an image path only when the signed-in player owns it.
+    // Direct RLS-visible rows take precedence and preserve owned card assets.
+    const cardsById=new Map((outnumberedCatalog.data||[]).map(card=>[card.id,card]));
+    (a.data||[]).forEach(card=>cardsById.set(card.id,card));
+    allCards=[...cardsById.values()];
+    copiesData=b.data||[];
+    reservations=Object.fromEntries(reserved);
+
+    // Keep only metadata and ownership locally; image bytes live separately in
+    // the 220 MB account-partitioned CacheStorage managed by the service worker.
+    savePersonalCatalogSnapshot(userId,{cards:allCards,copies:copiesData,reservedCounts:reservations});
+    setNotice("");
+   } catch(syncError){
+    const snapshot=readPersonalCatalogSnapshot(userId);
+    if(!snapshot)throw syncError;
+    allCards=snapshot.cards;
+    copiesData=snapshot.copies;
+    reservations=snapshot.reservedCounts;
+    usedOfflineSnapshot=true;
+    setNotice("Modalità offline · collezione locale aggiornata al "+new Date(snapshot.savedAt||Date.now()).toLocaleString("it-IT"));
+   }
+
+   const ownedIds=new Set(copiesData.filter(row=>Number(row.quantity)>0).map(row=>row.card_id));
    const sourcePaths=[...new Set(allCards
     .filter(card=>ownedIds.has(card.id)&&card.storage_path)
     .map(card=>card.storage_path))];
    const imagePaths=[...new Set(sourcePaths.map(path=>getThumbnailPath(path)))];
    const imageUrlByPath=await getSignedImageUrls(imagePaths);
+
    retriedImagePaths.current.clear();
    retryingImagePaths.current.clear();
    setImageUrls(imageUrlByPath);
    setCards(allCards);
-   setCopies(b.data||[]);
-   setReservedCounts(Object.fromEntries(reserved));
+   setCopies(copiesData);
+   setReservedCounts(reservations);
+   if(usedOfflineSnapshot&&Object.keys(imageUrlByPath).length===0){
+    setNotice("Modalità offline · dati della collezione disponibili; alcune immagini non risultano ancora salvate su questo dispositivo.");
+   }
   }catch(e){setError(e.message||"Errore caricamento collezione.");}
   finally{setLoading(false);}
  }
