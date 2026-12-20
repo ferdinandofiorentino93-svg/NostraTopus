@@ -1,6 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+
+const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
+const MAINTENANCE_END_AT = new Date("2026-12-21T00:00:00+01:00").getTime();
 const CollectiblesPage = lazy(() => import("./CollectiblesPage.jsx"));
 const CardCatalogAdmin = lazy(() => import("./CardCatalogAdmin.jsx"));
 const PersonalCardCatalog = lazy(() => import("./PersonalCardCatalog.jsx"));
@@ -131,6 +134,8 @@ function base64UrlToUint8Array(value) {
 
 function App() {
   const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [maintenanceEnded, setMaintenanceEnded] = useState(() => Date.now() >= MAINTENANCE_END_AT);
   const [profile, setProfile] = useState(null);
   const [tab, setTab] = useState("home");
 
@@ -233,9 +238,24 @@ function App() {
   useEffect(() => {
     if (!supabase) {
       setLoading(false);
+      setAuthReady(true);
       return;
     }
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    let active = true;
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (error) console.warn("Sessione non disponibile durante l'avvio:", error);
+        if (!active) return;
+        setSession(data?.session || null);
+        setAuthReady(true);
+      })
+      .catch((error) => {
+        console.warn("Impossibile verificare la sessione:", error);
+        if (active) {
+          setSession(null);
+          setAuthReady(true);
+        }
+      });
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (event === "PASSWORD_RECOVERY") {
         setPasswordRecoveryMode(true);
@@ -245,12 +265,28 @@ function App() {
         setNotice("");
       }
       setSession(nextSession);
+      setAuthReady(true);
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
-    if (!session?.user?.id || !supabase) {
+    const remaining = MAINTENANCE_END_AT - Date.now();
+    if (remaining <= 0) {
+      setMaintenanceEnded(true);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setMaintenanceEnded(true), remaining);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const maintenanceBlocked = !maintenanceEnded
+      && session?.user?.id !== MAINTENANCE_BYPASS_USER_ID;
+    if (!session?.user?.id || !supabase || maintenanceBlocked) {
       setProfile(null);
       setQuestions([]);
       setAnswers([]);
@@ -287,7 +323,7 @@ function App() {
     }
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.user?.id]);
+  }, [session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
     if (!loading && tab === "topoloni-goat" && profile?.role !== "admin" && profile?.username?.trim().toLowerCase() !== "vullex") {
@@ -297,7 +333,7 @@ function App() {
 
   useEffect(() => {
     const userId = session?.user?.id;
-    if (!userId || !supabase || tab !== "home") return undefined;
+    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID) || tab !== "home") return undefined;
 
     let cancelled = false;
     const loadSpecialFindData = async () => {
@@ -348,11 +384,11 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id, tab]);
+  }, [session?.user?.id, tab, maintenanceEnded]);
 
   useEffect(() => {
     const userId = session?.user?.id;
-    if (!userId || !supabase) return undefined;
+    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID)) return undefined;
 
     const channel = supabase
       .channel("user-notifications-" + userId)
@@ -393,11 +429,11 @@ function App() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
     const userId = session?.user?.id;
-    if (!userId || !supabase || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
       setPushSubscribed(false);
       return undefined;
     }
@@ -428,7 +464,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, maintenanceEnded]);
 
   async function loadData(quiet = false) {
     if (!quiet) setLoading(true);
@@ -613,13 +649,13 @@ function App() {
   }
 
   useEffect(() => {
-    if (tab !== "admin" || profile?.role !== "admin") return;
+    if (tab !== "admin" || profile?.role !== "admin" || (!maintenanceEnded && session?.user?.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadAdminSettlementData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, profile?.role, session?.user?.id]);
+  }, [tab, profile?.role, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
-    if (tab !== "store" || !session?.user?.id) return undefined;
+    if (tab !== "store" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return undefined;
 
     let cancelled = false;
     const refreshStorePrices = async () => {
@@ -636,26 +672,26 @@ function App() {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [tab, session?.user?.id]);
+  }, [tab, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
-    if (tab !== "wheel" || !session?.user?.id) return;
+    if (tab !== "wheel" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadWheelData();
     refreshAbilityStore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, session?.user?.id]);
+  }, [tab, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
-    if (tab !== "lab" || !session?.user?.id) return;
+    if (tab !== "lab" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadLabData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, session?.user?.id]);
+  }, [tab, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
-    if (tab !== "archive" || !session?.user?.id) return;
+    if (tab !== "archive" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadArchiveData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, session?.user?.id]);
+  }, [tab, session?.user?.id, maintenanceEnded]);
 
   async function handleAuth(event) {
     event.preventDefault();
@@ -1575,6 +1611,23 @@ function App() {
           </div>
         )}
       </div>
+    );
+  }
+
+  if (authReady && !maintenanceEnded && session?.user?.id !== MAINTENANCE_BYPASS_USER_ID) {
+    return (
+      <main className="auth-page" role="status">
+        <section className="auth-card">
+          <div className="brand-mark auth-sigil">
+            <img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" />
+          </div>
+          <p className="eyebrow">MANUTENZIONE STRAORDINARIA</p>
+          <h1>NostraTopus</h1>
+          <p className="muted">Stiamo ottimizzando il catalogo delle carte e alleggerendo il caricamento del sito.</p>
+          <p className="muted"><strong>Accesso temporaneamente sospeso.</strong></p>
+          <p className="muted">NostraTopus tornerà disponibile per tutti alle 00:00 del 21 dicembre 2026.</p>
+        </section>
+      </main>
     );
   }
 

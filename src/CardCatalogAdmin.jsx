@@ -441,7 +441,9 @@ export default function CardCatalogAdmin() {
         ...card,
         internal_id: identifierByCardId.get(card.id) || "",
         imageUrl: imageUrls[getMediumImagePath(card.storage_path)] || fallbackUrls[card.storage_path] || "",
-        thumbnailUrl: imageUrls[getThumbnailPath(card.storage_path)] || ""
+        thumbnailUrl: imageUrls[getThumbnailPath(card.storage_path)] || "",
+        hasMediumImage: Boolean(imageUrls[getMediumImagePath(card.storage_path)]),
+        hasThumbnailImage: Boolean(imageUrls[getThumbnailPath(card.storage_path)])
       }));
       setCards(cardsWithUrls);
     }
@@ -778,32 +780,14 @@ export default function CardCatalogAdmin() {
       return;
     }
 
-    // List existing derived assets first so interrupted runs can resume without
-    // downloading and rebuilding thumbnails that are already present.
-    const folderByThumbnailPath = cardsWithImages.map((card) => {
-      const thumbnailPath = getThumbnailPath(card.storage_path);
-      return [thumbnailPath.slice(0, thumbnailPath.lastIndexOf("/")), thumbnailPath];
-    });
-    const folders = [...new Set(folderByThumbnailPath.map(([folder]) => folder))];
-    let folderListings;
-    try {
-      folderListings = await Promise.all(folders.map(async (folder) => {
-        const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
-        if (error) throw error;
-        return [folder, data || []];
-      }));
-    } catch (listingError) {
-      setThumbnailGenerationError(listingError?.message || "Non è stato possibile verificare le miniature già presenti.");
+    // Use the signed URLs loaded with the catalog to detect existing thumbnails.
+    // Avoid Storage list(): its internal storage.search query is currently timing out.
+    const verifiedThumbnailCount = cardsWithImages.filter((card) => card.hasThumbnailImage).length;
+    if (verifiedThumbnailCount === 0) {
+      setThumbnailGenerationError("Non riesco a verificare le miniature già presenti. Ricarica il catalogo e riprova.");
       return;
     }
-    const existingThumbnailPaths = new Set();
-    folderListings.forEach(([folder, items]) => {
-      items.forEach((item) => existingThumbnailPaths.add(`${folder}/${item.name}`));
-    });
-
-    const pendingCards = cardsWithImages.filter((card) =>
-      !existingThumbnailPaths.has(getThumbnailPath(card.storage_path))
-    );
+    const pendingCards = cardsWithImages.filter((card) => !card.hasThumbnailImage);
     if (!pendingCards.length) {
       setThumbnailGenerationMessage("Tutte le miniature sono già presenti: non è stato scaricato nulla.");
       setThumbnailGenerationError("");
@@ -866,6 +850,9 @@ export default function CardCatalogAdmin() {
 
           generatedCount += 1;
           savedBytes += originalBlob.size - thumbnail.blob.size;
+          setCards((current) => current.map((item) => item.id === card.id
+            ? { ...item, hasThumbnailImage: true }
+            : item));
           uploadedPath = "";
         } catch (thumbnailError) {
           if (uploadedPath) {
@@ -905,30 +892,14 @@ export default function CardCatalogAdmin() {
       return;
     }
 
-    const folderByMediumPath = cardsWithImages.map((card) => {
-      const mediumPath = "medium/" + card.storage_path;
-      return [mediumPath.slice(0, mediumPath.lastIndexOf("/")), mediumPath];
-    });
-    const folders = [...new Set(folderByMediumPath.map(([folder]) => folder))];
-    let folderListings;
-    try {
-      folderListings = await Promise.all(folders.map(async (folder) => {
-        const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
-        if (error) throw error;
-        return [folder, data || []];
-      }));
-    } catch (listingError) {
-      setMediumGenerationError(listingError?.message || "Non è stato possibile verificare le versioni medie già presenti.");
+    // The catalog load already requested signed URLs for medium/ and thumbs/.
+    // Use their presence instead of Storage list(), which currently returns 544.
+    const verifiedThumbnailCount = cardsWithImages.filter((card) => card.hasThumbnailImage).length;
+    if (verifiedThumbnailCount === 0) {
+      setMediumGenerationError("Non riesco a verificare le miniature del catalogo. Ricarica il catalogo e riprova.");
       return;
     }
-
-    const existingPaths = new Set();
-    folderListings.forEach(([folder, items]) => {
-      items.forEach((item) => existingPaths.add(folder + "/" + item.name));
-    });
-    const pendingCards = cardsWithImages.filter((card) =>
-      !existingPaths.has("medium/" + card.storage_path)
-    );
+    const pendingCards = cardsWithImages.filter((card) => !card.hasMediumImage);
     if (!pendingCards.length) {
       setMediumGenerationMessage("Tutte le versioni intermedie sono già presenti: non è stato scaricato nulla.");
       setMediumGenerationError("");
@@ -986,6 +957,9 @@ export default function CardCatalogAdmin() {
           uploadedPath = mediumPath;
           generatedCount += 1;
           savedBytes += originalBlob.size - medium.blob.size;
+          setCards((current) => current.map((item) => item.id === card.id
+            ? { ...item, hasMediumImage: true }
+            : item));
           uploadedPath = "";
         } catch (mediumError) {
           if (uploadedPath) {
