@@ -175,7 +175,7 @@ async function signPaths(paths, requestGeneration, userId) {
 
   // Recover only missing entries. A partial batch response must not block
   // the rest of the catalog or force already-signed paths to be signed again.
-  const missingPaths = paths.filter((path) => !signedByPath.has(path));
+  const missingPaths = paths.filter((path) => !signedByPath.has(path) && !path.startsWith("thumbs/"));
   if (missingPaths.length) {
     const recovered = await Promise.all(missingPaths.map(async (path) => {
       try {
