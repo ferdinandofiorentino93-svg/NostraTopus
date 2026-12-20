@@ -1911,7 +1911,7 @@ function App() {
               <span className="nav-icon" aria-hidden="true">✦</span><span className="nav-copy"><strong>Strumenti</strong><small>Negozio e abilità</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
             </summary>
             <div className="nav-group-menu">
-              <button type="button" className={tab === "store" ? "selected" : ""} aria-current={tab === "store" ? "page" : undefined} onClick={(event) => { setTab("store"); refreshAbilityStore(); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+              <button type="button" className={tab === "store" ? "selected" : ""} aria-current={tab === "store" ? "page" : undefined} onClick={(event) => { setTab("store"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
                 <span>Strumentopoli</span><small>Negozio e prezzi</small>
               </button>
               <button type="button" className={tab === "lab" ? "selected" : ""} aria-current={tab === "lab" ? "page" : undefined} onClick={(event) => { setTab("lab"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
@@ -2090,7 +2090,7 @@ function App() {
               <div className="home-hub-group">
                 <div className="home-hub-group-heading"><h3>Strumenti e risultati</h3><span>4 sezioni</span></div>
                 <div className="home-hub-grid">
-                  <button type="button" className="home-hub-card" onClick={() => { setTab("store"); refreshAbilityStore(); }}>
+                  <button type="button" className="home-hub-card" onClick={() => setTab("store")}>
                     <span className="home-hub-icon">✦</span><span className="home-hub-copy"><strong>Strumentopoli</strong><small>Negozio delle abilità</small></span><span className="home-hub-arrow">↗</span>
                   </button>
                   <button type="button" className="home-hub-card" onClick={() => setTab("lab")}>
