@@ -4,7 +4,8 @@
  * Le funzioni restituiscono un nuovo stato: non mutano lo stato ricevuto.
  * Per usare le carte occorre normalizzare i dati catalogo con:
  * { id, name, game_type: "troop" | "spell", aura_cost, omega, effect_id }.
- * Le abilità Spell si collegano con registerSpellEffect().
+ * Il Commander è un parametro separato ed è una Profetica Outnumbered.
+ * Le abilità Spell e Commander hanno registri indipendenti.
  */
 
 export const GAME_RULES = Object.freeze({
