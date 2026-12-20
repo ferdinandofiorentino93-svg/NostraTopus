@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getMediumImagePath } from "./lib/storageImages";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -184,6 +184,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [showOpening, setShowOpening] = useState(false);
   const [openingStage, setOpeningStage] = useState("sealed");
   const [showCardFullscreen, setShowCardFullscreen] = useState(false);
+  const [fullCardImageUrls, setFullCardImageUrls] = useState({});
   const [packCollectionUnlocked, setPackCollectionUnlocked] = useState(false);
   const [packStatus, setPackStatus] = useState(null);
   const [packReceipt, setPackReceipt] = useState(null);
@@ -319,11 +320,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
 
-    // Reuse any valid URLs already signed in this browser session.
-    const paths = [...new Set(drawnCards.map((card) => card.storage_path).filter(Boolean))];
-    const imageUrlByPath = new Map(
-      Object.entries(await getSignedImageUrls(paths))
-    );
+    // Pack reveals use the 1024px rendition. Full originals are requested only
+    // when the user explicitly opens the fullscreen card view.
+    const mediumPaths = [...new Set(drawnCards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
+    const mediumUrlByPath = await getSignedImageUrls(mediumPaths);
+    const missingCards = drawnCards.filter((card) => !mediumUrlByPath[getMediumImagePath(card.storage_path)]);
+    const fallbackUrlByPath = missingCards.length
+      ? await getSignedImageUrls([...new Set(missingCards.map((card) => card.storage_path).filter(Boolean))])
+      : {};
 
     const newIds = new Set((newCardIds || []).map((id) => String(id)));
     const seenCardIds = new Set();
@@ -335,15 +339,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const cardId = String(card.id);
       const isNew = newIds.has(cardId) && !seenCardIds.has(cardId);
       seenCardIds.add(cardId);
-      const imageUrl = imageUrlByPath.get(card.storage_path) || "";
+      const imageUrl = mediumUrlByPath[getMediumImagePath(card.storage_path)]
+        || fallbackUrlByPath[card.storage_path]
+        || "";
       if (!imageUrl) {
         throw new Error("Non è stato possibile autorizzare la visualizzazione di una carta estratta.");
       }
       return { ...card, rarity, isNew, imageUrl };
     });
 
-    // Start downloading all five already-authorized images while the player
-    // sees the sealed-pack / tearing animation, so later reveals feel instant.
+    // Preload only the 1024px assets while the pack animation is running.
     if (typeof Image !== "undefined") {
       preparedCards.forEach((card, index) => {
         const image = new Image();
@@ -354,6 +359,29 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
 
     return preparedCards;
+  }
+
+  async function openCurrentCardFullscreen() {
+    if (!currentCard?.storage_path) {
+      setShowCardFullscreen(true);
+      return;
+    }
+
+    const existingUrl = fullCardImageUrls[currentCard.storage_path];
+    if (existingUrl) {
+      setShowCardFullscreen(true);
+      return;
+    }
+
+    try {
+      const signedUrl = await getSignedImageUrl(currentCard.storage_path);
+      if (signedUrl) {
+        setFullCardImageUrls((current) => ({ ...current, [currentCard.storage_path]: signedUrl }));
+      }
+    } catch (error) {
+      console.warn("Originale ad alta risoluzione non disponibile:", error);
+    }
+    setShowCardFullscreen(true);
   }
 
   async function prepareOfficialPack() {
@@ -465,10 +493,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const previewBases = [featuredBase, ...otherBases];
       while (previewBases.length < 5) previewBases.push(pickRandom(cardsWithImage));
 
-      const imageUrlByPath = await getSignedImageUrls(
-        previewBases.map((card) => card.storage_path)
-      );
-      const featuredImageUrl = imageUrlByPath[featuredBase.storage_path] || "";
+      const mediumPaths = [...new Set(previewBases.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
+      const imageUrlByPath = await getSignedImageUrls(mediumPaths);
+      const fallbackCards = previewBases.filter((card) => !imageUrlByPath[getMediumImagePath(card.storage_path)]);
+      const fallbackUrls = fallbackCards.length
+        ? await getSignedImageUrls([...new Set(fallbackCards.map((card) => card.storage_path))])
+        : {};
+      const featuredImageUrl = imageUrlByPath[getMediumImagePath(featuredBase.storage_path)] || fallbackUrls[featuredBase.storage_path] || "";
       if (!featuredImageUrl) throw new Error("Non è stato possibile autorizzare l'anteprima delle carte.");
 
       const featuredCard = {
@@ -484,7 +515,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         ...card,
         id: `${card.id}-admin-sample-${index}`,
         rarity: RARITIES.find((item) => item.id === card.rarity_key) || RARITIES[1],
-        imageUrl: imageUrlByPath[card.storage_path] || ""
+        imageUrl: imageUrlByPath[getMediumImagePath(card.storage_path)] || fallbackUrls[card.storage_path] || ""
       }));
 
       const previewPack = [featuredCard, ...otherCards];
@@ -961,7 +992,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 </div>
 
                 <div className="collectible-single-actions">
-                  <button type="button" className="collectible-card-view-button" onClick={() => setShowCardFullscreen(true)}>
+                  <button type="button" className="collectible-card-view-button" onClick={openCurrentCardFullscreen}>
                     <span aria-hidden="true">⛶</span> Visualizza a schermo intero
                   </button>
                   <button type="button" className="collectible-card-next-button" onClick={advanceCard}>
@@ -991,7 +1022,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <article className={"collectible-single-card collectible-single-card-expanded has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
                   <img
                     className="collectible-single-card-image"
-                    src={currentCard.imageUrl}
+                    src={fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl}
                     alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
                   />
                 </article>
