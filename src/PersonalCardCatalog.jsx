@@ -86,13 +86,13 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const activeViewerCard=viewerIndex===null?null:viewerCards[viewerIndex]||null;
  useEffect(()=>{
   const path=activeViewerCard?.storage_path;
-  if(!path||imageUrls[path])return undefined;
+  if(!path)return undefined;
   let active=true;
   getSignedImageUrl(path).then(url=>{
    if(active&&url)setImageUrls(current=>({...current,[path]:url}));
   }).catch(error=>console.warn("Originale ad alta risoluzione non disponibile:",error?.message||error));
   return()=>{active=false;};
- },[activeViewerCard?.id,activeViewerCard?.storage_path,imageUrls]);
+ },[activeViewerCard?.id,activeViewerCard?.storage_path]);
 
  useEffect(()=>{if(viewerIndex===null)return;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const handleKeyDown=event=>{if(event.key==="Escape")setViewerIndex(null);else if(event.key==="ArrowRight")setViewerIndex(current=>current===null?null:(current+1)%viewerCards.length);else if(event.key==="ArrowLeft")setViewerIndex(current=>current===null?null:(current-1+viewerCards.length)%viewerCards.length);};window.addEventListener("keydown",handleKeyDown);return()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",handleKeyDown);};},[viewerIndex,viewerCards.length]);
  const slots=Array.from({length:TOTAL},(_,i)=>{const n=i+1,c=byNum.get(n)||null,q=c?owned.get(c.id)||0:0;return{n,c,q,status:q>0?"owned":"missing"};});
