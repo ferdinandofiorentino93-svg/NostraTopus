@@ -34,6 +34,7 @@ const COMMANDER_PASSIVE_EFFECTS = new Map();
 const COMMANDER_ENTER_EFFECTS = new Map();
 const TROOP_SHIELD_DESTROYED_EFFECTS = new Map();
 const TROOP_ENTER_EFFECTS = new Map();
+const EVENT_EFFECTS = new Map();
 
 function fail(code, message) {
   throw new GameRuleError(code, message);
@@ -184,6 +185,113 @@ function addLog(state, message, type = "info", metadata = {}) {
   state.log.push(entry);
 }
 
+export function registerEventEffect(id, handlers = {}) {
+  const key = String(id || "").trim();
+  if (!key || !handlers || typeof handlers !== "object") {
+    fail("INVALID_EVENT_EFFECT_REGISTRATION", "Per registrare un Evento servono un ID e i relativi gestori.");
+  }
+  EVENT_EFFECTS.set(key, handlers);
+  return () => EVENT_EFFECTS.delete(key);
+}
+
+function giAvengersEligibleTroop(card) {
+  return cardType(card) === "troop"
+    && ["Mary", "Chef", "Ste"].includes(String(card?.character_family ?? card?.characterFamily ?? "").trim());
+}
+
+function applyGiAvengersBonus(card) {
+  if (!giAvengersEligibleTroop(card) || card.giavengersOmegaBonus) return false;
+  const currentOmega = Number(card.omega);
+  if (card.omega == null || !Number.isFinite(currentOmega)) return false;
+  card.omega = currentOmega + 1;
+  card.giavengersOmegaBonus = 1;
+  return true;
+}
+
+function removeGiAvengersBonus(card) {
+  const bonus = Number(card?.giavengersOmegaBonus) || 0;
+  if (!bonus) return false;
+  const currentOmega = Number(card.omega);
+  if (Number.isFinite(currentOmega)) card.omega = Math.max(0, currentOmega - bonus);
+  delete card.giavengersOmegaBonus;
+  return true;
+}
+
+registerEventEffect("giavengers_family_omega_graveyard_cycle", {
+  onEnter: ({ state, eventCard }) => {
+    const affected = [];
+    state.players.forEach((player) => (player.troops || []).forEach((troop) => {
+      if (troop && applyGiAvengersBonus(troop)) affected.push(troop);
+    }));
+    addLog(state, `Giavengers entra nella Zona Evento: le Truppe Mary, Chef e Ste presenti guadagnano +1 Omega.`, "effect", {
+      phase: "effect", playerId: state.eventZone?.controllerId, card: eventCard, cards: affected
+    });
+  },
+  onExit: ({ state, eventCard }) => {
+    const affected = [];
+    state.players.forEach((player) => (player.troops || []).forEach((troop) => {
+      if (troop && removeGiAvengersBonus(troop)) affected.push(troop);
+    }));
+    addLog(state, `L'effetto di Giavengers termina: viene rimosso il suo bonus +1 Omega dalle Truppe interessate.`, "effect", {
+      phase: "effect", card: eventCard, cards: affected
+    });
+  },
+  onTroopEnter: ({ state, playerId, troop, eventCard }) => {
+    if (!applyGiAvengersBonus(troop)) return;
+    addLog(state, `${troop.name || "La Truppa"} entra in campo sotto Giavengers e guadagna +1 Omega.`, "effect", {
+      phase: "effect", playerId, card: troop, sourceCard: eventCard
+    });
+  },
+  turnAction: "graveyard_recover_then_discard"
+});
+
+function destroyEventMutable(state, { playerId = null, sourceCard = null, reason = "destroyed" } = {}) {
+  const active = state.eventZone;
+  if (!active?.card) return null;
+  const handlers = EVENT_EFFECTS.get(effectId(active.card));
+  if (handlers?.onExit) handlers.onExit({ state, eventCard: active.card, playerId, sourceCard, reason });
+  const ownerId = active.ownerId ?? active.controllerId ?? playerId ?? state.activePlayerId;
+  getPlayer(state, ownerId).graveyard.push(active.card);
+  state.eventZone = null;
+  const reasonLabel = reason === "replaced" ? "viene sostituito" : "viene distrutto";
+  addLog(state, `L'Evento ${active.card.name || "in gioco"} ${reasonLabel} e va nel cimitero del proprietario.`, "effect", {
+    phase: "effect", playerId, card: active.card, sourceCard
+  });
+  return active.card;
+}
+
+function putEventInPlayMutable(state, playerId, eventCard, sourceCard = null) {
+  if (state.eventZone?.card) destroyEventMutable(state, { playerId, sourceCard, reason: "replaced" });
+  state.eventZone = {
+    card: eventCard,
+    ownerId: playerId,
+    controllerId: playerId,
+    turnEffectUsed: false,
+    turnPlayerId: state.activePlayerId,
+    turnNumber: state.turnNumber
+  };
+  addLog(state, `${getPlayer(state, playerId).name} gioca ${eventCard.name || "un Evento"} senza costo Aura: il suo effetto entra nella Zona Evento condivisa.`, "card_played", {
+    phase: "main", playerId, card: eventCard, sourceCard
+  });
+  const handlers = EVENT_EFFECTS.get(effectId(eventCard));
+  if (handlers?.onEnter) handlers.onEnter({ state, playerId, eventCard, sourceCard });
+  return state.eventZone;
+}
+
+function applyActiveEventToEnteringTroop(state, playerId, troop) {
+  const eventCard = state.eventZone?.card;
+  if (!eventCard) return;
+  const handlers = EVENT_EFFECTS.get(effectId(eventCard));
+  if (handlers?.onTroopEnter) handlers.onTroopEnter({ state, playerId, troop, eventCard });
+}
+
+export function destroyEvent(state, { playerId = null, sourceCard = null } = {}) {
+  const next = cloneState(state);
+  ensureActiveGame(next);
+  destroyEventMutable(next, { playerId, sourceCard, reason: "destroyed" });
+  return next;
+}
+
 function gainAuraMutable(state, targetPlayerId, amount) {
   const value = Number(amount);
   if (!Number.isInteger(value) || value < 0) {
@@ -244,6 +352,11 @@ function moveCommanderToGraveyard(player) {
 function beginTurnMutable(state, playerId) {
   const player = getPlayer(state, playerId);
   addLog(state, `${player.name}: inizia il turno ${state.turnNumber}.`, "phase", { phase: "turn_start", playerId });
+  if (state.eventZone?.card) {
+    state.eventZone.turnEffectUsed = false;
+    state.eventZone.turnPlayerId = playerId;
+    state.eventZone.turnNumber = state.turnNumber;
+  }
   gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
   if (player.deck.length) {
     const card = player.deck.shift();
@@ -462,16 +575,8 @@ registerTroopEnterEffect("future_bera_recover_spell", ({ state, playerId, card, 
 
 registerTroopEnterEffect("iaio_ai_master_replace_event", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
-  const activeEvent = state.eventZone?.card ? state.eventZone : null;
-
-  if (activeEvent) {
-    const formerControllerId = activeEvent.controllerId ?? activeEvent.ownerId ?? playerId;
-    const formerController = getPlayer(state, formerControllerId);
-    formerController.graveyard.push(activeEvent.card);
-    state.eventZone = null;
-    addLog(state, `${card.name || "Iaio AI Master"} distrugge l'Evento ${activeEvent.card.name || "in gioco"}.`, "effect", {
-      phase: "effect", playerId, card: activeEvent.card, sourceCard: card
-    });
+  if (state.eventZone?.card) {
+    destroyEventMutable(state, { playerId, sourceCard: card, reason: "destroyed" });
   } else {
     addLog(state, `${card.name || "Iaio AI Master"} entra in campo: non c'è alcun Evento da distruggere.`, "effect", {
       phase: "effect", playerId, sourceCard: card
@@ -495,8 +600,8 @@ registerTroopEnterEffect("iaio_ai_master_replace_event", ({ state, playerId, car
   }
 
   const [recoveredEvent] = player.graveyard.splice(selectedIndex, 1);
-  state.eventZone = { card: recoveredEvent, controllerId: playerId };
-  addLog(state, `${player.name} mette in gioco ${recoveredEvent.name || "un Evento"} dal proprio cimitero grazie a Iaio AI Master.`, "effect", {
+  putEventInPlayMutable(state, playerId, recoveredEvent, card);
+  addLog(state, `${player.name} recupera e mette in gioco ${recoveredEvent.name || "un Evento"} dal proprio cimitero grazie a Iaio AI Master.`, "effect", {
     phase: "effect", playerId, card: recoveredEvent, sourceCard: card
   });
 });
@@ -856,6 +961,7 @@ export function playTroop(state, playerId, instanceId, slotIndex = null, entryPa
   addLog(next, `${player.name} evoca ${playedCard.name || "una Truppa"} nello slot ${destinationSlot + 1}.`, "card_played", {
     phase: "main", playerId, card: playedCard
   });
+  applyActiveEventToEnteringTroop(next, playerId, playedCard);
   const enterEffectKey = effectId(playedCard);
   const enterEffect = enterEffectKey ? TROOP_ENTER_EFFECTS.get(enterEffectKey) : null;
   if (enterEffect) enterEffect({ state: next, playerId, card: playedCard, entryPayment });
@@ -883,6 +989,58 @@ export function playSpell(state, playerId, instanceId, targets = {}) {
   getPlayer(next, playerId).graveyard.push(card);
   return next;
 }
+
+export function playEvent(state, playerId, instanceId) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  const player = getPlayer(next, playerId);
+  const { card, index } = findHandCard(player, instanceId);
+  if (cardType(card) !== "event") fail("CARD_IS_NOT_EVENT", "Questa carta non è classificata come Evento.");
+  const playedEvent = removeFromHand(player, index);
+  putEventInPlayMutable(next, playerId, playedEvent);
+  return next;
+}
+
+export function activateEventTurnEffect(state, playerId, graveyardInstanceId, discardInstanceId) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  const player = getPlayer(next, playerId);
+  const activeEvent = next.eventZone;
+  if (!activeEvent?.card) fail("NO_ACTIVE_EVENT", "Non c'è un Evento attivo nella Zona Evento.");
+  const handlers = EVENT_EFFECTS.get(effectId(activeEvent.card));
+  if (handlers?.turnAction !== "graveyard_recover_then_discard") {
+    fail("EVENT_HAS_NO_TURN_ACTION", "L'Evento attivo non prevede questa azione durante il turno.");
+  }
+  if (activeEvent.turnPlayerId !== playerId || activeEvent.turnNumber !== next.turnNumber) {
+    fail("EVENT_TURN_ACTION_NOT_AVAILABLE", "L'azione dell'Evento non è disponibile per questo turno.");
+  }
+  if (activeEvent.turnEffectUsed) {
+    fail("EVENT_TURN_ACTION_ALREADY_USED", "Hai già utilizzato l'effetto di turno di questo Evento.");
+  }
+
+  const recoveredIndex = player.graveyard.findIndex((candidate) => candidate.instanceId === String(graveyardInstanceId));
+  if (recoveredIndex < 0) {
+    fail("EVENT_RECOVERY_CARD_INVALID", "Scegli una carta presente nel tuo cimitero.");
+  }
+  const [recoveredCard] = player.graveyard.splice(recoveredIndex, 1);
+  player.hand.push(recoveredCard);
+  addLog(next, `${player.name} aggiunge ${recoveredCard.name || "una carta"} dal cimitero alla mano grazie a ${activeEvent.card.name || "Giavengers"}.`, "effect", {
+    phase: "effect", playerId, card: recoveredCard, sourceCard: activeEvent.card
+  });
+
+  const discardIndex = player.hand.findIndex((candidate) => candidate.instanceId === String(discardInstanceId));
+  if (discardIndex < 0) {
+    fail("EVENT_DISCARD_CARD_INVALID", "Dopo aver recuperato una carta, scegli una carta dalla tua mano da scartare.");
+  }
+  const [discardedCard] = player.hand.splice(discardIndex, 1);
+  player.graveyard.push(discardedCard);
+  activeEvent.turnEffectUsed = true;
+  addLog(next, `${player.name} scarta ${discardedCard.name || "una carta"} grazie a ${activeEvent.card.name || "Giavengers"}.`, "effect", {
+    phase: "effect", playerId, card: discardedCard, sourceCard: activeEvent.card
+  });
+  return next;
+}
+
 
 export function declareAttack(state, attackerId, troopSlotIndex, target) {
   const next = cloneState(state);
