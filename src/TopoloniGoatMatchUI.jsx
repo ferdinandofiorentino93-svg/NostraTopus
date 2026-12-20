@@ -1,30 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
 
 const PHASE_LABELS = {
-  setup: "Preparazione",
-  turn_start: "Inizio turno",
-  resource: "Fase Aura",
-  draw: "Fase di pescata",
-  main: "Fase principale",
-  battle_response: "Finestra di risposta",
-  combat: "Combattimento",
-  resolution: "Risoluzione",
-  turn_end: "Fine turno",
-  result: "Esito della partita",
-  effect: "Risoluzione effetto"
+  setup: "Preparazione", turn_start: "Inizio turno", resource: "Fase Aura",
+  draw: "Fase di pescata", main: "Fase principale", battle_response: "Finestra di risposta",
+  combat: "Combattimento", resolution: "Risoluzione", turn_end: "Fine turno",
+  result: "Esito della partita", effect: "Risoluzione effetto"
 };
 
 function cardDescription(card) {
-  return String(card?.description ?? card?.goat_effect_description ?? card?.effect_description ?? card?.effect_text ?? card?.ability_description ?? card?.rules_text ?? card?.oracle_text ?? "").trim();
+  return String(card?.goat_effect_description ?? card?.description ?? card?.effect_description
+    ?? card?.effect_text ?? card?.ability_description ?? card?.rules_text ?? card?.oracle_text ?? "").trim();
+}
+
+function cardType(card) {
+  const type = String(card?.gameType ?? card?.game_type ?? card?.type ?? "").toLowerCase();
+  if (type === "troop" || type === "truppa") return "troop";
+  if (type === "spell") return "spell";
+  if (type === "event" || type === "evento") return "event";
+  if (card?.is_alternative) return "event";
+  if (String(card?.rarity_key || "").toLowerCase().includes("omega")) return "spell";
+  return "troop";
 }
 
 function cardTypeLabel(card) {
-  const type = String(card?.gameType ?? card?.game_type ?? card?.type ?? "").toLowerCase();
-  if (type === "troop" || type === "truppa") return "Truppa";
-  if (type === "spell") return "Spell";
-  if (type === "event" || type === "evento") return "Evento";
-  if (card?.rarity_key === "omega") return "Spell";
-  return "Carta";
+  return ({ troop: "Truppa", spell: "Spell", event: "Evento" })[cardType(card)] || "Carta";
 }
 
 function cardNumber(card) {
@@ -35,10 +34,11 @@ function cardNumber(card) {
 function cardImage(card, imageUrls) {
   if (!card) return "";
   if (card.imageUrl || card.image_url || card.artUrl) return card.imageUrl || card.image_url || card.artUrl;
-  return card.storagePath || card.storage_path ? imageUrls?.[card.storagePath || card.storage_path] || "" : "";
+  const path = card.storagePath || card.storage_path;
+  return path ? imageUrls?.[path] || "" : "";
 }
 
-function CardDetailDialog({ card, imageUrls, onClose }) {
+function CardDetailDialog({ card, imageUrls, onClose, canPlayTroop, onPlayTroop }) {
   useEffect(() => {
     if (!card) return undefined;
     const previousOverflow = document.body.style.overflow;
@@ -56,6 +56,7 @@ function CardDetailDialog({ card, imageUrls, onClose }) {
   const aura = card.auraCost ?? card.aura_cost;
   const omega = card.omega;
   const rarity = card.rarityLabel || card.rarity_key || card.rarity || "";
+  const troop = cardType(card) === "troop";
   return (
     <div className="topoloni-goat-card-dialog" role="dialog" aria-modal="true" aria-label={"Dettaglio carta " + (card.name || "Topoloni Goat")} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="topoloni-goat-card-dialog-shell">
@@ -77,8 +78,9 @@ function CardDetailDialog({ card, imageUrls, onClose }) {
             </div>
             <section className="topoloni-goat-card-effect">
               <h3>Effetto della carta</h3>
-              <p>{description || "La descrizione dell’effetto non è ancora stata inserita nel catalogo Topoloni Goat. La carta è consultabile, ma il suo effetto non viene inventato né dedotto automaticamente."}</p>
+              <p>{description || "La descrizione dell’effetto non è ancora stata inserita nel catalogo Topoloni Goat. La carta resta consultabile, ma il suo effetto non viene inventato né dedotto automaticamente."}</p>
             </section>
+            {troop && onPlayTroop ? <div className="topoloni-goat-card-action"><button type="button" disabled={!canPlayTroop} onClick={() => { onPlayTroop(card.instanceId); onClose(); }}>Evoca Truppa</button>{!canPlayTroop ? <small>Per evocarla servono costo Aura, valore Omega, Aura sufficiente e uno slot libero. I dati mancanti devono essere completati nel catalogo.</small> : null}</div> : null}
           </aside>
         </div>
       </div>
@@ -86,11 +88,34 @@ function CardDetailDialog({ card, imageUrls, onClose }) {
   );
 }
 
-export default function TopoloniGoatMatchUI({ gameState = null, playerId = null, imageUrls = {} }) {
+export default function TopoloniGoatMatchUI({
+  gameState = null,
+  playerId = null,
+  imageUrls = {},
+  onPlayTroop,
+  onEndTurn,
+  onAttack,
+  onPassPriority
+}) {
   const [selectedCard, setSelectedCard] = useState(null);
+  const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
+  const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
   const hand = player?.hand || [];
   const log = gameState?.log || [];
+  const isActivePlayer = Boolean(gameState && playerId === gameState.activePlayerId);
+  const isMainPhase = gameState?.phase === "main" && !gameState?.battle;
+  const canPlayTroop = Boolean(
+    selectedCard && player && isActivePlayer && isMainPhase
+    && cardType(selectedCard) === "troop"
+    && player.troops?.some(slot => !slot)
+    && Number.isFinite(Number(selectedCard.aura_cost))
+    && Number.isFinite(Number(selectedCard.omega))
+    && Number(selectedCard.aura_cost) <= Number(player.aura)
+  );
+  const canEndTurn = isActivePlayer && isMainPhase && gameState?.status === "active";
+  const canPassPriority = gameState?.phase === "battle_response"
+    && gameState?.battle?.priorityPlayerId === playerId;
   const turns = useMemo(() => {
     const grouped = new Map();
     log.forEach((entry, index) => {
@@ -105,20 +130,78 @@ export default function TopoloniGoatMatchUI({ gameState = null, playerId = null,
         if (!map.has(phase)) map.set(phase, []);
         map.get(phase).push(entry);
         return map;
-      }, new Map()).entries()).map(([phase, events]) => ({ phase, label: events[0]?.phaseLabel || PHASE_LABELS[phase] || phase, events }))
+      }, new Map()).entries()).map(([phase, events]) => ({
+        phase, label: events[0]?.phaseLabel || PHASE_LABELS[phase] || phase, events
+      }))
     }));
   }, [log]);
+
+  useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
+
+  function openCard(card) {
+    if (card) setSelectedCard(card);
+  }
+
   return (
     <section className="topoloni-goat-match-tools">
-      <section className="topoloni-goat-match-hand">
-        <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">CARTE PESCATE</p><h3>La tua mano</h3></div><span>{gameState ? hand.length + " carte" : "In attesa della partita"}</span></div>
-        {gameState ? (hand.length ? <div className="topoloni-goat-hand-icons">{hand.map((card, index) => { const src = cardImage(card, imageUrls); return <button type="button" className="topoloni-goat-hand-card" key={card.instanceId || card.cardId || card.id || index} onClick={() => setSelectedCard(card)} aria-label={"Apri " + (card.name || "carta")} title={card.name || "Apri carta"}>{src ? <img src={src} alt="" /> : <span>🃏</span>}</button>; })}</div> : <p className="topoloni-goat-match-empty">Non hai carte in mano in questo momento.</p>) : <p className="topoloni-goat-match-empty">Qui compariranno soltanto le icone delle carte pescate durante la partita. Selezionando un’icona si aprirà la scheda completa.</p>}
-      </section>
+      {gameState ? <>
+        <header className="topoloni-goat-live-header">
+          <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>Turno {gameState.turnNumber} · {gameState.players?.find(item => item.id === gameState.activePlayerId)?.name || "Giocatore"}</h3><span>{gameState.status === "finished" ? "Partita terminata" : PHASE_LABELS[gameState.phase] || gameState.phase}</span></div>
+          <div className="topoloni-goat-live-actions">
+            {canPassPriority ? <button type="button" onClick={onPassPriority}>Passa priorità</button> : null}
+            {canEndTurn ? <button type="button" onClick={onEndTurn}>Termina turno</button> : null}
+          </div>
+        </header>
+
+        <div className="topoloni-goat-live-fields">
+          {(gameState.players || []).map(fieldPlayer => {
+            const isViewer = fieldPlayer.id === playerId;
+            const canChooseTargets = isActivePlayer && isMainPhase && !isViewer && selectedAttackerSlot !== null;
+            return (
+              <article className={"topoloni-goat-live-field " + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "")} key={fieldPlayer.id}>
+                <header><div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "La tua mano è privata in questa schermata" : "Campo avversario"}</small></div><div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura}/10</b></span><span>SCUDI <b>{fieldPlayer.shields}</b></span><span>MAZZO <b>{fieldPlayer.deck?.length || 0}</b></span><span>CIMITERO <b>{fieldPlayer.graveyard?.length || 0}</b></span></div></header>
+                <div className="topoloni-goat-live-commander">
+                  <span>COMMANDER</span>
+                  {fieldPlayer.commander?.card ? <button type="button" onClick={() => openCard(fieldPlayer.commander.card)}>{fieldPlayer.commander.card.name} · {fieldPlayer.commander.zone === "graveyard" ? "Cimitero" : fieldPlayer.commander.zone === "field" ? "Sul campo" : "Zona Commander"}</button> : <small>Nessun Commander</small>}
+                </div>
+                <div className="topoloni-goat-live-troops">
+                  {(fieldPlayer.troops || []).map((troop, index) => (
+                    <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty")} key={index}>
+                      {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)}><span>{troop.name}</span><small>OMEGA {troop.omega ?? "—"}</small></button>
+                        {isViewer && isActivePlayer && isMainPhase ? <button type="button" className="topoloni-goat-select-attacker" onClick={() => setSelectedAttackerSlot(index)}>{selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
+                      </> : <><b>Slot {index + 1}</b><small>Truppa libero</small></>}
+                    </div>
+                  ))}
+                </div>
+                {canChooseTargets ? <div className="topoloni-goat-target-actions">
+                  {(fieldPlayer.troops || []).some(Boolean)
+                    ? (fieldPlayer.troops || []).map((troop, targetIndex) => troop ? <button type="button" key={targetIndex} onClick={() => { onAttack?.(selectedAttackerSlot, { type: "troop", playerId: fieldPlayer.id, slotIndex: targetIndex }); setSelectedAttackerSlot(null); }}>Attacca {troop.name || "Truppa"} · slot {targetIndex + 1}</button> : null)
+                    : <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }); setSelectedAttackerSlot(null); }}>Attacca gli scudi</button>}
+                </div> : null}
+              </article>
+            );
+          })}
+        </div>
+
+        <section className="topoloni-goat-match-hand">
+          <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">CARTE PESCATE</p><h3>Mano di {player?.name || "giocatore"}</h3></div><span>{hand.length} carte · {isActivePlayer ? "turno attivo" : "sola consultazione"}</span></div>
+          {hand.length ? <div className="topoloni-goat-hand-icons">{hand.map((card, index) => {
+            const src = cardImage(card, imageUrls);
+            return <button type="button" className="topoloni-goat-hand-card" key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-label={"Apri " + (card.name || "carta")} title={card.name || "Apri carta"}>{src ? <img src={src} alt="" /> : <span>🃏</span>}</button>;
+          })}</div> : <p className="topoloni-goat-match-empty">Non hai carte in mano in questo momento.</p>}
+          {gameState.phase === "battle_response" && gameState.battle ? <p className="topoloni-goat-live-priority">Priorità: {gameState.players.find(item => item.id === gameState.battle.priorityPlayerId)?.name || "giocatore"}.</p> : null}
+          {!isActivePlayer && gameState.phase === "main" ? <p className="topoloni-goat-match-empty">È il turno dell’avversario. La mano mostrata è quella del giocatore selezionato per la consultazione locale.</p> : null}
+        </section>
+      </> : <section className="topoloni-goat-match-hand">
+        <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">CARTE PESCATE</p><h3>La tua mano</h3></div><span>In attesa della partita</span></div>
+        <p className="topoloni-goat-match-empty">Qui compariranno soltanto le icone delle carte pescate dal motore di gioco. Selezionando un’icona si aprirà la scheda completa.</p>
+      </section>}
+
       <section className="topoloni-goat-match-chronicle">
         <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">REGISTRO DELLA PARTITA</p><h3>Cronaca turno per turno</h3></div><span>{gameState ? log.length + " eventi" : "Pronta per la partita"}</span></div>
-        {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => setSelectedCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => setSelectedCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
+        {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => openCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => openCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
       </section>
-      <CardDetailDialog card={selectedCard} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} />
+      <CardDetailDialog card={selectedCard} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} />
     </section>
   );
 }
