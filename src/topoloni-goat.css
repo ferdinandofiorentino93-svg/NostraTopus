@@ -158,3 +158,44 @@
  .topoloni-goat-live-actions{width:100%}
  .topoloni-goat-live-actions button{flex:1}
 }
+
+
+/* Character-family entry requirements */
+.topoloni-goat-entry-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.8rem;
+}
+.topoloni-goat-entry-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  border-radius: 12px;
+  background: rgba(13, 13, 26, 0.72);
+  cursor: pointer;
+}
+.topoloni-goat-entry-option input {
+  flex: 0 0 auto;
+  margin-top: 0.2rem;
+  accent-color: #C9A84C;
+}
+.topoloni-goat-entry-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.topoloni-goat-entry-option strong {
+  color: #f3ead2;
+  overflow-wrap: anywhere;
+}
+.topoloni-goat-entry-option small {
+  color: #a9a6b8;
+  font-size: 0.76rem;
+}
+.topoloni-goat-entry-requirement {
+  margin-top: 1rem;
+}
