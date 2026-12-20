@@ -1,0 +1,524 @@
+/* NostraTopus — COMMANDER visual refresh
+   Presentation-only theme. No external assets, fonts, libraries or runtime effects.
+   Existing navigation, data, Supabase calls and lazy-loaded pages remain unchanged. */
+
+:root {
+  color-scheme: dark;
+  --layout-bg: #080b20;
+  --layout-surface: #101632;
+  --layout-surface-raised: #151d3e;
+  --layout-surface-soft: rgba(17, 24, 55, .86);
+  --layout-border: rgba(119, 105, 255, .24);
+  --layout-border-strong: rgba(76, 182, 255, .46);
+  --layout-text: #eeeaff;
+  --layout-muted: #a7afd0;
+  --layout-gold: #9f82ff;
+  --layout-radius: 12px;
+
+  --foil-ink: #080b20;
+  --foil-ink-2: #0d1230;
+  --foil-panel: #111936;
+  --foil-panel-2: #182044;
+  --foil-panel-3: #22285b;
+  --foil-paper: #f3efff;
+  --foil-text: #ecebff;
+  --foil-muted: #aab2d1;
+  --foil-muted-2: #818caf;
+  --foil-gold: #85dcff;
+  --foil-gold-2: #8054ff;
+  --foil-gold-3: #36236f;
+  --foil-pink: #b047ff;
+  --foil-violet: #7d47ff;
+  --foil-line: rgba(127, 105, 255, .25);
+  --foil-line-strong: rgba(75, 181, 255, .48);
+  --foil-radius: 12px;
+  --foil-shadow: 0 12px 30px rgba(0, 0, 0, .28);
+}
+
+html,
+body {
+  min-width: 320px;
+  background: #080b20 !important;
+  color: #ecebff;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 8% -12%, rgba(35, 91, 220, .22), transparent 34rem),
+    radial-gradient(ellipse at 96% 8%, rgba(127, 43, 232, .20), transparent 32rem),
+    linear-gradient(160deg, #0b1030 0%, #080b20 54%, #0c0d29 100%) !important;
+  color: #ecebff !important;
+}
+
+body::before,
+body::after {
+  display: none !important;
+}
+
+::selection { color: #090d27; background: #85dcff; }
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #69d7ff !important;
+  outline-offset: 3px;
+}
+
+/* Compact brand bar — CSS-only jewel treatment, reusing the existing app icon. */
+html body .app-shell .dashboard-topbar {
+  min-height: 60px;
+  border-bottom: 1px solid rgba(104, 151, 255, .42);
+  background: linear-gradient(100deg, #080d27 0%, #11143b 56%, #211044 100%) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .32), inset 0 -1px 0 rgba(85, 183, 255, .12);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html body .app-shell .dashboard-brand strong {
+  color: #f4edff;
+  font: 800 1.12rem/1.05 Georgia, "Times New Roman", serif;
+  letter-spacing: .045em;
+  text-shadow: 0 0 14px rgba(143, 89, 255, .42), 0 1px 0 #423078;
+}
+
+html body .app-shell .dashboard-brand small {
+  color: #8fcfff;
+  letter-spacing: .15em;
+}
+
+html body .app-shell .dashboard-mark {
+  border: 1px solid #73d5ff;
+  border-radius: 50%;
+  background: #101744;
+  box-shadow: 0 0 0 2px rgba(117, 78, 255, .34), 0 0 18px rgba(37, 167, 255, .22);
+}
+
+html body .app-shell .dashboard-mark img {
+  border-radius: 50%;
+}
+
+html body .app-shell .user-pill {
+  border-color: rgba(128, 113, 255, .32);
+  background: rgba(22, 27, 68, .84);
+  color: #d7d9fa;
+}
+
+html body .app-shell .user-pill b { color: #83dcff; }
+
+html body .app-shell .notification-bell {
+  border-color: rgba(90, 184, 255, .38);
+  background: #151c46;
+  color: #9ce5ff;
+  box-shadow: none;
+}
+
+html body .app-shell .notification-bell:hover,
+html body .app-shell .notification-bell.active {
+  border-color: #9b76ff;
+  background: #25205c;
+}
+
+html body .app-shell .notification-count {
+  border-color: #090d27;
+  background: #a14dff;
+  color: #fff;
+}
+
+/* Shared page frame and top-level identity panel. */
+html body .app-shell .dashboard-content {
+  width: min(100% - 32px, 1180px);
+  padding-top: 20px;
+}
+
+html body .app-shell .dashboard-hero {
+  border: 1px solid rgba(92, 163, 255, .38);
+  border-radius: 15px;
+  background:
+    radial-gradient(circle at 88% 18%, rgba(133, 57, 255, .24), transparent 18rem),
+    linear-gradient(110deg, #101a48 0%, #17113f 58%, #25104a 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(190, 207, 255, .08), 0 10px 24px rgba(0, 0, 0, .18);
+}
+
+html body .app-shell .dashboard-hero::before {
+  border-color: rgba(113, 177, 255, .18);
+}
+
+html body .app-shell .hero-kicker,
+html body .app-shell .section-kicker {
+  color: #91dfff !important;
+}
+
+html body .app-shell .hero-copy h1,
+html body .app-shell .section-title-row h2,
+html body .app-shell .home-activity-heading h2 {
+  color: #f2efff !important;
+}
+
+html body .app-shell .hero-copy h1 span {
+  color: #a985ff;
+  text-shadow: 0 0 18px rgba(133, 69, 255, .3);
+}
+
+html body .app-shell .hero-subtitle,
+html body .app-shell .hero-description,
+html body .app-shell .section-hint,
+html body .app-shell .home-hub-heading p:not(.section-kicker) {
+  color: #aeb8db !important;
+}
+
+html body .app-shell .hero-stamp {
+  color: #95e1ff;
+  border-color: rgba(112, 192, 255, .38);
+  background: rgba(11, 17, 49, .72);
+}
+
+html body .app-shell .dashboard-stats .stat-tile {
+  border: 1px solid rgba(119, 105, 255, .25);
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(20, 29, 69, .96), rgba(11, 17, 43, .98));
+  box-shadow: inset 0 1px 0 rgba(192, 200, 255, .06);
+}
+
+html body .app-shell .stat-icon {
+  color: #9d83ff;
+  border-color: rgba(129, 106, 255, .35);
+  background: rgba(112, 75, 255, .13);
+}
+
+html body .app-shell .stat-tile small,
+html body .app-shell .stat-tile strong em {
+  color: #a7dfff;
+}
+
+/* Hub: same destinations and actions, with a more deliberate visual hierarchy. */
+html body .app-shell .home-hub {
+  gap: 18px;
+  margin-top: 12px;
+  padding: clamp(14px, 2.2vw, 22px);
+  border: 1px solid rgba(102, 139, 255, .34);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(119, 51, 222, .15), transparent 25rem),
+    linear-gradient(145deg, rgba(17, 25, 62, .96), rgba(9, 14, 38, .98)) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(200, 205, 255, .06);
+}
+
+html body .app-shell .home-hub-heading {
+  border-bottom-color: rgba(119, 133, 255, .22);
+}
+
+html body .app-shell .home-hub-heading h2 {
+  color: #f1edff !important;
+  font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+}
+
+html body .app-shell .home-hub-counter {
+  border-color: rgba(99, 190, 255, .34);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(27, 49, 103, .68), rgba(52, 25, 104, .5));
+}
+
+html body .app-shell .home-hub-counter strong { color: #8de2ff; }
+html body .app-shell .home-hub-counter small { color: #b5c3e8; }
+
+html body .app-shell .home-hub-group-heading {
+  padding: 0 2px;
+}
+
+html body .app-shell .home-hub-group-heading h3 {
+  color: #e7e2ff !important;
+  font-size: .96rem;
+  letter-spacing: .015em;
+}
+
+html body .app-shell .home-hub-group-heading > span {
+  color: #8aa8e8;
+}
+
+html body .app-shell .home-hub-card {
+  min-height: 70px;
+  border: 1px solid rgba(112, 124, 255, .25);
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(25, 35, 82, .88), rgba(13, 20, 52, .96)) !important;
+  color: #eeeaff;
+  box-shadow: inset 0 1px 0 rgba(203, 202, 255, .055);
+  transition: border-color .14s ease, background-color .14s ease, transform .14s ease;
+}
+
+html body .app-shell .home-hub-card:hover {
+  border-color: rgba(104, 207, 255, .72);
+  background: linear-gradient(145deg, rgba(40, 48, 113, .96), rgba(25, 25, 82, .98)) !important;
+  box-shadow: 0 5px 16px rgba(51, 95, 255, .14), inset 0 1px 0 rgba(210, 218, 255, .1);
+  transform: translateY(-2px);
+}
+
+html body .app-shell .home-hub-icon {
+  border: 1px solid rgba(124, 111, 255, .48);
+  border-radius: 9px;
+  background: linear-gradient(145deg, rgba(78, 68, 190, .36), rgba(24, 83, 163, .28));
+  color: #9ce6ff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+html body .app-shell .home-hub-copy strong { color: #f0edff; }
+html body .app-shell .home-hub-copy small { color: #a8b5dc; }
+html body .app-shell .home-hub-arrow { color: #a98aff; }
+
+html body .app-shell .home-activity-heading {
+  border-bottom-color: rgba(115, 128, 255, .25);
+}
+html body .app-shell .home-activity-heading > span { color: #91a9dc; }
+
+/* Navigation — keep existing sticky behaviour, groups and click targets. */
+html body .app-shell .dashboard-tabs.home-nav-menu {
+  border: 1px solid rgba(112, 130, 255, .34);
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(14, 22, 57, .97), rgba(24, 17, 61, .97)) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .2);
+}
+
+html body .app-shell .dashboard-tabs > button,
+html body .app-shell .dashboard-tabs .nav-group > summary {
+  border-radius: 9px;
+  color: #bdc5e8;
+}
+
+html body .app-shell .dashboard-tabs > button:hover,
+html body .app-shell .dashboard-tabs .nav-group > summary:hover {
+  border-color: rgba(99, 195, 255, .38);
+  background: rgba(63, 76, 177, .2);
+  color: #f2edff;
+}
+
+html body .app-shell .dashboard-tabs > button.selected,
+html body .app-shell .dashboard-tabs .nav-group.has-active > summary {
+  border-color: rgba(103, 207, 255, .56);
+  background: linear-gradient(135deg, rgba(62, 92, 220, .28), rgba(126, 54, 220, .27));
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(190, 211, 255, .05), 0 0 14px rgba(85, 117, 255, .1);
+}
+
+html body .app-shell .dashboard-tabs .nav-icon { color: #8fdfff; }
+html body .app-shell .dashboard-tabs .nav-copy small { color: #9eabd0; }
+html body .app-shell .dashboard-tabs .nav-group-menu {
+  border: 1px solid rgba(111, 130, 255, .4);
+  border-radius: 10px;
+  background: #11183b;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .38);
+}
+html body .app-shell .dashboard-tabs .nav-group-menu button {
+  color: #eae8ff;
+}
+html body .app-shell .dashboard-tabs .nav-group-menu button:hover,
+html body .app-shell .dashboard-tabs .nav-group-menu button.selected {
+  background: rgba(108, 78, 225, .22);
+}
+
+/* Shared visual language for every existing section and its cards. */
+html body .app-shell .dashboard-section,
+html body .app-shell .home-fold,
+html body .app-shell .panel,
+html body .app-shell .prediction-card,
+html body .app-shell .answered-card,
+html body .app-shell .bet-card,
+html body .app-shell .archive-context,
+html body .app-shell .archive-question,
+html body .app-shell .leaderboard-section,
+html body .app-shell .special-find-latest-card,
+html body .app-shell .special-find-ranking-card,
+html body .app-shell .wheel-prize-guide,
+html body .app-shell .wheel-history-section,
+html body .app-shell .bet-wallet-card,
+html body .app-shell .tokyo-create-panel,
+html body .app-shell .tokyo-open-section,
+html body .app-shell .tokyo-game-panel,
+html body .app-shell .challenge-start-panel,
+html body .app-shell .challenge-game,
+html body .app-shell .challenge-result,
+html body .app-shell .challenge-question-card,
+html body .app-shell .card-catalog-admin,
+html body .app-shell .personal-card-catalog {
+  border-color: rgba(119, 109, 255, .27);
+  background-color: #101632;
+  color: #ecebff;
+}
+
+html body .app-shell .prediction-card,
+html body .app-shell .answered-card,
+html body .app-shell .bet-card,
+html body .app-shell .archive-context,
+html body .app-shell .archive-question,
+html body .app-shell .leaderboard-section,
+html body .app-shell .special-find-latest-card,
+html body .app-shell .special-find-ranking-card,
+html body .app-shell .wheel-prize-guide,
+html body .app-shell .wheel-history-section,
+html body .app-shell .bet-wallet-card,
+html body .app-shell .tokyo-create-panel,
+html body .app-shell .tokyo-open-section,
+html body .app-shell .tokyo-game-panel,
+html body .app-shell .challenge-start-panel,
+html body .app-shell .challenge-game,
+html body .app-shell .challenge-result,
+html body .app-shell .challenge-question-card {
+  background: linear-gradient(145deg, rgba(23, 33, 79, .96), rgba(11, 17, 43, .98)) !important;
+  box-shadow: inset 0 1px 0 rgba(198, 202, 255, .055), 0 8px 22px rgba(0, 0, 0, .17);
+}
+
+html body .app-shell .section-symbol,
+html body .app-shell .section-count {
+  border-color: rgba(120, 128, 255, .42);
+  background: rgba(94, 72, 214, .18);
+  color: #9be4ff;
+}
+
+html body .app-shell .prediction-type,
+html body .app-shell .reward-label,
+html body .app-shell .special-find-card-heading,
+html body .app-shell .home-fold .section-kicker {
+  color: #98dfff;
+}
+
+html body .app-shell .prediction-option,
+html body .app-shell .option,
+html body .app-shell .review-card,
+html body .app-shell .notification-panel,
+html body .app-shell .nav-group-menu {
+  border-color: rgba(120, 110, 255, .28);
+  background-color: #0d1433;
+  color: #eaeaff;
+}
+
+html body .app-shell input,
+html body .app-shell textarea,
+html body .app-shell select {
+  border-color: rgba(115, 131, 255, .36);
+  border-radius: 9px;
+  background: #090f2a;
+  color: #f1efff;
+}
+
+html body .app-shell input:focus,
+html body .app-shell textarea:focus,
+html body .app-shell select:focus {
+  border-color: #65d9ff;
+  box-shadow: 0 0 0 3px rgba(101, 217, 255, .13);
+}
+
+html body .app-shell .primary {
+  border: 1px solid rgba(143, 220, 255, .52);
+  border-radius: 9px;
+  background: linear-gradient(115deg, #315bdc, #783de0 78%, #8e3dd6) !important;
+  color: #fff;
+  box-shadow: 0 5px 15px rgba(62, 77, 220, .2);
+}
+
+html body .app-shell .primary:hover {
+  border-color: #a9eaff;
+  background: linear-gradient(115deg, #3c72f0, #8b50ed 78%, #a34ce8) !important;
+}
+
+html body .app-shell .ghost,
+html body .app-shell .small-btn.ghost {
+  border: 1px solid rgba(125, 146, 255, .36);
+  border-radius: 9px;
+  background: rgba(27, 36, 82, .86);
+  color: #dbe5ff;
+}
+
+html body .app-shell .ghost:hover {
+  border-color: rgba(115, 214, 255, .56);
+  background: rgba(46, 55, 121, .9);
+}
+
+/* Tables, badges and feedback states. */
+html body .app-shell th { color: #9fcfff; }
+html body .app-shell td { color: #e5e8ff; }
+html body .app-shell tr.me { background: rgba(72, 84, 197, .2); }
+html body .app-shell .points,
+html body .app-shell .answer-score strong,
+html body .app-shell .archive-points { color: #8fe1ff; }
+
+html body .app-shell .notice,
+html body .app-shell .banner {
+  border-color: rgba(105, 184, 255, .35);
+  background: rgba(25, 39, 93, .92);
+  color: #e8ecff;
+}
+
+html body .app-shell .empty-state,
+html body .app-shell .empty,
+html body .app-shell .special-find-empty {
+  border-color: rgba(113, 122, 255, .24);
+  background: rgba(14, 22, 56, .78);
+  color: #cbd4f5;
+}
+
+html body .app-shell .loading-panel {
+  border-color: rgba(113, 122, 255, .26);
+  background: rgba(15, 23, 57, .94);
+  color: #dce5ff;
+}
+
+/* Sign-in and first-load splash use the same palette without adding assets. */
+html body .auth-page {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(33, 99, 225, .2), transparent 28rem),
+    radial-gradient(ellipse at 90% 12%, rgba(133, 50, 222, .2), transparent 28rem),
+    #080b20 !important;
+}
+
+html body .auth-card,
+html body .setup-card {
+  border-color: rgba(117, 116, 255, .34);
+  background: linear-gradient(145deg, #141b43, #0c1230);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .32);
+}
+
+html body .auth-card .brand-mark {
+  border: 1px solid rgba(111, 212, 255, .56);
+  background: linear-gradient(145deg, #234ba5, #642fbd);
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  html body .app-shell .dashboard-content {
+    width: min(100% - 20px, 560px);
+    padding-top: 12px;
+  }
+  html body .app-shell .home-hub {
+    gap: 14px;
+    padding: 12px;
+    border-radius: 13px;
+  }
+  html body .app-shell .home-hub-card {
+    min-height: 62px;
+    border-radius: 9px;
+  }
+  html body .app-shell .dashboard-topbar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
