@@ -49,12 +49,16 @@ export default function TopoloniGoatPage(){
   }catch(e){setError(e.message||"Errore caricamento carte e mazzi.");}finally{setLoading(false);}
  },[]);
  useEffect(()=>{load();},[load]);
- function edit(deck){setDraft(Object.fromEntries((deck.cards||[]).map(x=>[x.card_id,Number(x.quantity)])));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setView("decks");}
+ function mainDeckDraft(deck){
+  const allowedIds=new Set(cards.filter(c=>["troop","spell","event"].includes(cardType(c))).map(c=>c.id));
+  return Object.fromEntries((deck.cards||[]).filter(x=>allowedIds.has(x.card_id??x.cardId??x.id)).map(x=>[x.card_id??x.cardId??x.id,Number(x.quantity)]));
+ }
+ function edit(deck){setDraft(mainDeckDraft(deck));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setView("decks");}
  function setQty(card,n){setDraft(old=>{const next={...old};const type=cardType(card);if(!["troop","spell","event"].includes(type))return old;const maxOwned=Math.max(0,Number(card.quantity)-(commanderId===card.id?1:0));const cap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:MAX_EVENTS;const currentCategory=cards.reduce((sum,c)=>sum+(cardType(c)===type?(Number(old[c.id])||0):0),0);const current=Number(old[card.id])||0;const categoryRoom=Math.max(0,cap-(currentCategory-current));const totalRoom=Math.max(0,MAX_CARDS-(count-current));const q=Math.max(0,Math.min(Number(n)||0,maxOwned,categoryRoom,totalRoom));if(q)next[card.id]=q;else delete next[card.id];return next;});}
  function selectCommander(id){setCommanderId(id);if(!id)return;const card=cards.find(c=>c.id===id);if(!card)return;setDraft(old=>{const next={...old};const max=Math.max(0,Number(card.quantity)-1);if(Number(next[id])>max){if(max>0)next[id]=max;else delete next[id];}return next;});}
  async function save(){if(!compositionValid||!commanderId||!commanderCard)return;setSaving(true);setError("");setNotice("");try{const{error:e}=await supabase.rpc("save_topoloni_goat_deck",{p_name:name,p_cards:selected.map(c=>({card_id:c.id,quantity:Number(draft[c.id])})),p_deck_id:editId,p_commander_card_id:commanderId});if(e)throw e;setNotice("Mazzo salvato e verificato rispetto alla tua collezione.");setEditId(null);await load();}catch(e){setError(e.message||"Salvataggio non riuscito.");}finally{setSaving(false);}}
  async function remove(id){if(!window.confirm("Eliminare questo mazzo?"))return;const{error:e}=await supabase.rpc("delete_topoloni_goat_deck",{p_deck_id:id});if(e)setError(e.message);else{setNotice("Mazzo eliminato.");await load();}}
- function openBoard(deck){setDraft(Object.fromEntries((deck.cards||[]).map(x=>[x.card_id,Number(x.quantity)])));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setMatchDeckId(deck.id);setOpponentDeckId(current=>current||decks.find(x=>x.id!==deck.id)?.id||deck.id);setView("board");}
+ function openBoard(deck){setDraft(mainDeckDraft(deck));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setMatchDeckId(deck.id);setOpponentDeckId(current=>current||decks.find(x=>x.id!==deck.id)?.id||deck.id);setView("board");}
  function startLocalMatch(){
   const firstDeck=decks.find(d=>d.id===matchDeckId),secondDeck=decks.find(d=>d.id===opponentDeckId);
   if(!firstDeck||!secondDeck){setError("Salva prima due mazzi validi, oppure seleziona lo stesso mazzo per entrambi i posti di test.");return;}
