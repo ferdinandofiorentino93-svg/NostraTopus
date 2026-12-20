@@ -92,6 +92,28 @@ function clearPersistentUserCache(userId) {
   }
 }
 
+async function postImageCacheMessage(message) {
+  if (typeof navigator === "undefined" || !navigator.serviceWorker) return;
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const worker = navigator.serviceWorker.controller || registration.active;
+    worker?.postMessage(message);
+  } catch {
+    // Local image caching is an enhancement; it must never block the app.
+  }
+}
+
+function setServiceWorkerImageCacheUser(userId) {
+  if (!userId) return Promise.resolve();
+  return postImageCacheMessage({ type: "SET_IMAGE_CACHE_USER", userId });
+}
+
+function clearServiceWorkerImageCacheUser(userId) {
+  if (!userId) return;
+  void postImageCacheMessage({ type: "CLEAR_IMAGE_CACHE_USER", userId });
+}
+
 async function getCurrentUserId() {
   if (activeUserId !== undefined) return activeUserId;
   if (!supabase) {
@@ -231,6 +253,7 @@ export async function getSignedImageUrls(paths) {
   if (uniquePaths.length === 0) return {};
 
   const userId = await getCurrentUserId();
+  await setServiceWorkerImageCacheUser(userId);
   const result = {};
   const pathsToSign = [];
 
@@ -312,10 +335,9 @@ supabase?.auth.onAuthStateChange((event, session) => {
   const nextUserId = session?.user?.id || null;
   const previousUserId = activeUserId;
 
-  if (event === "SIGNED_OUT") {
+  if (event === "SIGNED_OUT" || (previousUserId && previousUserId !== nextUserId)) {
     clearPersistentUserCache(previousUserId);
-  } else if (previousUserId && nextUserId && previousUserId !== nextUserId) {
-    clearPersistentUserCache(previousUserId);
+    clearServiceWorkerImageCacheUser(previousUserId);
   }
 
   if (event === "SIGNED_IN" || event === "SIGNED_OUT" || previousUserId !== nextUserId) {
@@ -323,4 +345,5 @@ supabase?.auth.onAuthStateChange((event, session) => {
   }
 
   activeUserId = nextUserId;
+  if (nextUserId) void setServiceWorkerImageCacheUser(nextUserId);
 });
