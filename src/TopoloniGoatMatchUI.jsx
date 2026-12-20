@@ -20,7 +20,7 @@ function cardType(card) {
   if (type === "commander") return "commander";
   if (type === "excluded") return "excluded";
   if (type) return "";
-  if (String(card?.rarity_key || "").toLowerCase().includes("omega")) return "spell";
+  if (String(card?.rarity_key || "").toLowerCase().includes("omega")) return "event";
   if (String(card?.rarity_key || "").toLowerCase() === "forbidden") return "";
   return card?.rarity_key ? "troop" : "";
 }
