@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "./lib/supabase";
-import {getSignedImageUrls, refreshSignedImageUrl, getThumbnailPath} from "./lib/storageImages";
+import {getSignedImageUrl, getSignedImageUrls, refreshSignedImageUrl, getThumbnailPath} from "./lib/storageImages";
 import "./personal-card-catalog.css";
 const TOTAL=90;
 const LABEL={"non-dignitosa":"Non Dignitosa",dignitosa:"Dignitosa",cmp:"CMP",profetica:"Profetica",indegna:"Indegna",omega:"Omega",forbidden:"Forbidden",special:"Special"};
@@ -49,7 +49,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
    const sourcePaths=[...new Set(allCards
     .filter(card=>ownedIds.has(card.id)&&card.storage_path)
     .map(card=>card.storage_path))];
-   const imagePaths=[...new Set(sourcePaths.flatMap(path=>[path,getThumbnailPath(path)]))];
+   const imagePaths=[...new Set(sourcePaths.map(path=>getThumbnailPath(path)))];
    const imageUrlByPath=await getSignedImageUrls(imagePaths);
    retriedImagePaths.current.clear();
    retryingImagePaths.current.clear();
@@ -84,6 +84,16 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const outnumberedCards=useMemo(()=>cards.filter(card=>card.public_number==null&&["profetica","omega"].includes(card.rarity_key)).slice().sort((a,b)=>a.rarity_key.localeCompare(b.rarity_key)||String(a.name||"").localeCompare(String(b.name||""))),[cards]);
  const viewerCards=useMemo(()=>cards.filter(c=>(owned.get(c.id)||0)>0).slice().sort((a,b)=>{const an=a.public_number==null?Number.MAX_SAFE_INTEGER:Number(a.public_number),bn=b.public_number==null?Number.MAX_SAFE_INTEGER:Number(b.public_number);return an-bn||String(a.name||"").localeCompare(String(b.name||""));}),[cards,owned]);
  const activeViewerCard=viewerIndex===null?null:viewerCards[viewerIndex]||null;
+ useEffect(()=>{
+  const path=activeViewerCard?.storage_path;
+  if(!path||imageUrls[path])return undefined;
+  let active=true;
+  getSignedImageUrl(path).then(url=>{
+   if(active&&url)setImageUrls(current=>({...current,[path]:url}));
+  }).catch(error=>console.warn("Originale ad alta risoluzione non disponibile:",error?.message||error));
+  return()=>{active=false;};
+ },[activeViewerCard?.id,activeViewerCard?.storage_path,imageUrls]);
+
  useEffect(()=>{if(viewerIndex===null)return;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const handleKeyDown=event=>{if(event.key==="Escape")setViewerIndex(null);else if(event.key==="ArrowRight")setViewerIndex(current=>current===null?null:(current+1)%viewerCards.length);else if(event.key==="ArrowLeft")setViewerIndex(current=>current===null?null:(current-1+viewerCards.length)%viewerCards.length);};window.addEventListener("keydown",handleKeyDown);return()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",handleKeyDown);};},[viewerIndex,viewerCards.length]);
  const slots=Array.from({length:TOTAL},(_,i)=>{const n=i+1,c=byNum.get(n)||null,q=c?owned.get(c.id)||0:0;return{n,c,q,status:q>0?"owned":"missing"};});
  const visibleSlots=slots.filter(({status,c})=>(catalogFilter==="all"||(catalogFilter==="owned"&&status==="owned")||(catalogFilter==="missing"&&status==="missing"))&&(rarityFilter==="all"||c?.rarity_key===rarityFilter));
@@ -92,7 +102,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const catalogTotal=TOTAL+outnumberedCards.length;
  const catalogOwnedTotal=ownedCount+ownedOutnumberedCount;
  const catalogMissingTotal=catalogTotal-catalogOwnedTotal;
- const positionsToLoad=cards.filter(c=>(owned.get(c.id)||0)>0&&(!c.storage_path||!imageUrls[c.storage_path])).length;
+ const positionsToLoad=cards.filter(c=>(owned.get(c.id)||0)>0&&(!c.storage_path||!imageUrls[getThumbnailPath(c.storage_path)])).length;
  const burnable=cards.filter(c=>REWARD[c.rarity_key]).map(c=>({...c,dups:Math.max(0,(owned.get(c.id)||0)-1-(Number(reservedCounts[c.id])||0)),reserved:Number(reservedCounts[c.id])||0,reward:REWARD[c.rarity_key]})).filter(c=>c.dups>0);
  const burnGroups=["non-dignitosa","dignitosa","cmp","profetica"].map(rarity=>({rarity,label:LABEL[rarity],cards:burnable.filter(c=>c.rarity_key===rarity)})).filter(group=>group.cards.length>0);
  const indegnaSpecials=cards.filter(c=>c.rarity_key==="indegna"&&c.public_number==null);
