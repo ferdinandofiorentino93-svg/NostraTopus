@@ -40,7 +40,7 @@ function cardType(card) {
   const explicit = String(card?.game_type ?? card?.topoloni_goat_type ?? card?.type ?? "").trim().toLowerCase();
   if (explicit === "troop" || explicit === "truppa") return "troop";
   if (explicit === "spell" || explicit === "evento" || explicit === "event") return "spell";
-  const rarity = String(card?.rarity_key ?? card?.rarity ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
+  const rarity = String(card?.rarity_key ?? card?.rarity ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   if (rarity.includes("omega")) return "spell";
   if (rarity.includes("profetic") || rarity.includes("dignit") || rarity.includes("indegn")) return "troop";
   return "";
