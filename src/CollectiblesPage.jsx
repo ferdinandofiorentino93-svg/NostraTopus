@@ -614,7 +614,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <p className="collectible-lead">Personaggi originali, atmosfere investigative e un tocco di follia. Una collezione da scoprire carta dopo carta.</p>
           <div className="collectible-pack-facts">
             <div><strong>5</strong><span>CARTE PER BUSTA</span></div>
-            <div><strong>{catalogCards.length}</strong><span>CARTE CON IMMAGINE NEL CATALOGO</span></div>
+            <div><strong>{catalogCards.length}</strong><span>CARTE CON IMMAGINE NEL TUO ALBUM</span></div>
             <div><strong>1–90</strong><span>NUMERI PER IL BINGO</span></div>
           </div>
           <div className="collectible-actions">
@@ -632,7 +632,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
-              {catalogCards.length} carte con immagine · catalogo numerato 1–90 + Forbidden #91 · Special fuori numerazione e non estraibili
+              {catalogCards.length} tue carte con immagine · catalogo numerato 1–90 + Forbidden #91 · Special fuori numerazione e non estraibili
             </span>
             <span className="collectible-demo-note">
               {freePacksRemaining > 0
