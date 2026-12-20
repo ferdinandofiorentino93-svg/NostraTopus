@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./card-preview-catalog.css";
 
 const LABEL = {
@@ -81,7 +81,7 @@ export default function CardPreviewCatalog({ profile }) {
       // Keep this exclusion explicit even though the database policy also hides Forbidden.
       const availableCards = sortCards(allRows.filter(card => card.rarity_key !== "forbidden"));
       const sourcePaths = [...new Set(availableCards.map(card => card.storage_path).filter(Boolean))];
-      const paths = [...new Set(sourcePaths.flatMap(path => [path, getThumbnailPath(path)]))];
+      const paths = [...new Set(sourcePaths.map(path => getThumbnailPath(path)))];
       const imageUrls = await getSignedImageUrls(paths);
 
       setCards(availableCards);
@@ -118,6 +118,16 @@ export default function CardPreviewCatalog({ profile }) {
     });
   }, [cards, query, rarity]);
   const activeCard = viewerIndex === null ? null : visibleCards[viewerIndex] || null;
+  useEffect(() => {
+    const path = activeCard?.storage_path;
+    if (!path || imageUrls[path]) return undefined;
+    let active = true;
+    getSignedImageUrl(path).then(url => {
+      if (active && url) setImageUrls(current => ({ ...current, [path]: url }));
+    }).catch(error => console.warn("Originale ad alta risoluzione non disponibile:", error?.message || error));
+    return () => { active = false; };
+  }, [activeCard?.id, activeCard?.storage_path, imageUrls]);
+
 
   useEffect(() => {
     if (viewerIndex === null) return undefined;
@@ -174,7 +184,7 @@ export default function CardPreviewCatalog({ profile }) {
 
       <div className="card-preview-summary">
         <div><strong>{cards.length}</strong><span>carte nell'archivio</span></div>
-        <div><strong>{cards.filter(card => Boolean(card.storage_path && imageUrls[card.storage_path])).length}</strong><span>immagini disponibili</span></div>
+        <div><strong>{cards.filter(card => Boolean(card.storage_path && (imageUrls[getThumbnailPath(card.storage_path)] || imageUrls[card.storage_path]))).length}</strong><span>immagini disponibili</span></div>
         <div><strong>{cards.filter(card => card.public_number == null).length}</strong><span>fuori numerazione</span></div>
       </div>
 
