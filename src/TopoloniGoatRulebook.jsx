@@ -3,7 +3,7 @@ const sections = [
     number: "01",
     title: "Obiettivo e preparazione",
     body: [
-      "Topoloni Goat si gioca in due. Ogni giocatore comincia con 3 scudi e una mano iniziale di 4 carte.",
+      "Topoloni Goat si gioca in due. Ogni giocatore comincia con 3 scudi e una mano iniziale di 4 carte. Il motore applica anche la pesca all’apertura del primo turno: il giocatore che inizia pesca subito una quinta carta.",
       "Per vincere bisogna portare gli scudi dell'avversario a zero. Un danno diretto riduce gli scudi di 1; quando un giocatore arriva a zero, la partita termina."
     ]
   },
@@ -54,6 +54,7 @@ const sections = [
 ];
 
 const pendingRules = [
+  "Come si decide chi gioca per primo.",
   "Cosa accade quando due Truppe hanno lo stesso Omega.",
   "Come e quando una Truppa può attaccare direttamente gli scudi e come funziona esattamente la difesa/blocco.",
   "Quanti attacchi può dichiarare una Truppa e quali sono le finestre temporali per schierare le Truppe.",
