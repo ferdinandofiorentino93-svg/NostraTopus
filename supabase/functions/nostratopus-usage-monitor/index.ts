@@ -83,12 +83,12 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ ok: false, code: "FORBIDDEN", message: "Questa funzione è riservata agli amministratori." }, 403);
     }
 
-    const managementToken = Deno.env.get("SUPABASE_MANAGEMENT_API_TOKEN");
+    const managementToken = Deno.env.get("NOSTRATOPUS_MANAGEMENT_API_TOKEN");
     if (!managementToken) {
       return jsonResponse({
         ok: false,
         code: "MANAGEMENT_TOKEN_MISSING",
-        message: "Aggiungi il segreto SUPABASE_MANAGEMENT_API_TOKEN nelle Edge Function Secrets."
+        message: "Aggiungi il segreto NOSTRATOPUS_MANAGEMENT_API_TOKEN nelle Edge Function Secrets."
       });
     }
 
