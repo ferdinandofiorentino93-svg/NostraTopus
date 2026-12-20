@@ -221,7 +221,6 @@ function App() {
   const [pushBusy, setPushBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const loadDataRef = useRef(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -334,7 +333,7 @@ function App() {
       setLoading(false);
       return;
     }
-    loadData();
+    loadData(false, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id, maintenanceEnded]);
 
@@ -479,7 +478,7 @@ function App() {
     };
   }, [session?.user?.id, maintenanceEnded]);
 
-  async function loadData(quiet = false) {
+  async function loadData(quiet = false, includeExtended = true) {
     if (!quiet) setLoading(true);
     const userId = session?.user?.id;
     try {
@@ -492,11 +491,19 @@ function App() {
         withDashboardRequestTimeout(supabase.from("questions").select("*").order("created_at", { ascending: false })),
         withDashboardRequestTimeout(supabase.from("answers").select("*").eq("user_id", userId)),
         withDashboardRequestTimeout(supabase.from("leaderboard").select("*").order("total_points", { ascending: false })),
-        withDashboardRequestTimeout(supabase.from("betting_questions").select("*").order("created_at", { ascending: false })),
-        withDashboardRequestTimeout(supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false })),
+        includeExtended
+          ? withDashboardRequestTimeout(supabase.from("betting_questions").select("*").order("created_at", { ascending: false }))
+          : Promise.resolve({ data: [], error: null }),
+        includeExtended
+          ? withDashboardRequestTimeout(supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }))
+          : Promise.resolve({ data: [], error: null }),
         withDashboardRequestTimeout(supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle()),
-        withDashboardRequestTimeout(supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30)),
-        withDashboardRequestTimeout(supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false })),
+        includeExtended
+          ? withDashboardRequestTimeout(supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30))
+          : Promise.resolve({ data: [], error: null }),
+        includeExtended
+          ? withDashboardRequestTimeout(supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false }))
+          : Promise.resolve({ data: [], error: null }),
         withDashboardRequestTimeout(supabase.from("user_notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(40)),
         withDashboardRequestTimeout(supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle())
       ]);
@@ -539,8 +546,20 @@ function App() {
     }
   }
 
-  loadDataRef.current = loadData;
-  const refreshDashboardData = useCallback(() => loadDataRef.current?.(true), []);
+  const refreshDashboardData = useCallback(async () => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase) return;
+
+    try {
+      const { data, error } = await withDashboardRequestTimeout(
+        supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle()
+      );
+      if (error) throw error;
+      setBetWalletBalance(data?.balance ?? 0);
+    } catch (error) {
+      console.warn("Saldo Aura non aggiornato:", error);
+    }
+  }, [session?.user?.id]);
   const handleCollectiblesWalletUpdate = useCallback((walletBalance) => {
     const nextBalance = Number(walletBalance);
     if (Number.isFinite(nextBalance)) setBetWalletBalance(nextBalance);
@@ -699,6 +718,53 @@ function App() {
     if (tab !== "lab" || !session?.user?.id || (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID)) return;
     loadLabData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, session?.user?.id, maintenanceEnded]);
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID) || tab !== "bets") return undefined;
+
+    let cancelled = false;
+    (async () => {
+      const [betsRes, entriesRes, transactionsRes] = await Promise.all([
+        withDashboardRequestTimeout(supabase.from("betting_questions").select("*").order("created_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30))
+      ]);
+      for (const result of [betsRes, entriesRes, transactionsRes]) {
+        if (result.error) throw result.error;
+      }
+      if (cancelled) return;
+      setBettingQuestions(betsRes.data || []);
+      setBetEntries(entriesRes.data || []);
+      setBetTransactions(transactionsRes.data || []);
+    })().catch((error) => {
+      if (!cancelled) setNotice(error.message || "Non è stato possibile caricare le scommesse.");
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, session?.user?.id, maintenanceEnded]);
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID) || (tab !== "store" && tab !== "lab")) return undefined;
+
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await withDashboardRequestTimeout(
+        supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false })
+      );
+      if (error) throw error;
+      if (!cancelled) setUserAbilities(data || []);
+    })().catch((error) => {
+      if (!cancelled) setNotice(error.message || "Non è stato possibile caricare il Laboratorio.");
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [tab, session?.user?.id, maintenanceEnded]);
 
   useEffect(() => {
