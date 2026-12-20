@@ -438,14 +438,10 @@ function App() {
     if (!quiet) setLoading(true);
     const userId = session?.user?.id;
     try {
-      const { data: userProfile, error: profileError } = await supabase
-        .from("profiles").select("*").eq("id", userId).maybeSingle();
-      if (profileError) throw profileError;
-      setProfile(userProfile);
-
-      // Load only data needed by the shared dashboard shell. Heavy or
-      // section-specific datasets are fetched when the player opens that section.
-      const [qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, abilitiesRes, notificationsRes, pushConfigRes] = await Promise.all([
+      // Fetch the profile and dashboard data together: the previous flow waited
+      // for the profile request before even starting the other dashboard requests.
+      const [profileRes, qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, abilitiesRes, notificationsRes, pushConfigRes] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("answers").select("*").eq("user_id", userId),
         supabase.from("leaderboard").select("*").order("total_points", { ascending: false }),
@@ -457,6 +453,9 @@ function App() {
         supabase.from("user_notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(40),
         supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
       ]);
+      if (profileRes.error) throw profileRes.error;
+      const userProfile = profileRes.data;
+      setProfile(userProfile);
       if (qRes.error) throw qRes.error;
       if (aRes.error) throw aRes.error;
       if (boardRes.error) throw boardRes.error;
