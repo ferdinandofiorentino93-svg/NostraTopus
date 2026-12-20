@@ -58,8 +58,13 @@ La chiusura con due passaggi consecutivi è la convenzione tecnica adottata nell
 
 ## 7. Commander e Zona Evento
 
-- Ogni giocatore dispone di una zona Commander per una carta specifica che attribuisce abilità particolari.
-- Solo determinate carte potranno essere collocate nella zona Commander. L'elenco delle carte ammesse e le regole di collocamento verranno definiti successivamente.
+- Durante la costruzione del mazzo, ogni giocatore sceglie **1 Commander aggiuntivo**, separato dalle 20 carte del mazzo.
+- Possono essere Commander esclusivamente le **Profetiche Outnumbered** (carte con rarità Profetica non numerate). Le Profetiche numerate, le Omega Outnumbered e le altre carte non sono ammesse come Commander.
+- Ogni Commander possiede due abilità:
+  1. **Abilità passiva:** resta attiva finché il Commander non si trova nel cimitero. È quindi attiva anche quando il Commander si trova nella sua zona dedicata.
+  2. **Abilità all'ingresso:** si attiva quando il Commander entra sul campo di gioco. È un effetto di ingresso, non un effetto passivo continuo.
+- Quando il Commander viene distrutto e passa al cimitero, la sua abilità passiva si disattiva.
+- Gli effetti specifici delle due abilità saranno definiti carta per carta.
 - La Zona Evento è condivisa. Le sue regole e i suoi effetti verranno definiti successivamente.
 
 ## 8. Abilità ed eccezioni
@@ -74,13 +79,13 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 - Numero di attacchi consentiti e tempistiche di schieramento delle Truppe.
 - Permanenza dell'Aura non spesa e possibile limite massimo.
 - Regola di pesca quando il mazzo è vuoto.
-- Classificazione delle singole carte come Truppa, Spell o Commander, e relativi valori Aura/Omega.
-- Effetti delle singole carte e funzionamento della Zona Evento.
+- Classificazione delle altre carte come Truppa o Spell, e relativi valori Aura/Omega.
+- Effetti specifici delle abilità dei Commander, effetti delle singole Spell e funzionamento della Zona Evento.
 
 
 ## 10. Struttura tecnica del motore
 
-Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale, giocare una Truppa, giocare una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno e gestire uno scontro Omega in parità.
+Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale con Commander separato, giocare una Truppa, giocare una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno, gestire uno scontro Omega in parità e spostare il Commander dalla sua zona al campo o al cimitero.
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
@@ -92,3 +97,16 @@ Le definizioni delle carte passate al motore devono essere normalizzate almeno c
 Gli effetti vengono registrati tramite `registerSpellEffect(effectId, handler)`. Il gestore riceve lo stato e funzioni di supporto per danno diretto, incremento Aura, pesca e distruzione di una Truppa. Al momento non sono registrati effetti specifici, perché le singole carte non sono ancora state definite.
 
 Il modulo rappresenta il motore di regole lato client. La creazione e il salvataggio di partite online tra utenti, la sincronizzazione in tempo reale e l'interfaccia di gioco interattiva saranno fasi successive.
+
+
+### Commander nel motore
+
+La creazione dello stato richiede un Commander distinto dalle voci del mazzo. Il motore accetta soltanto una carta con `rarity_key = "profetica"` e `public_number = null`. Il Commander si trova inizialmente nella zona dedicata e non viene mescolato né pescato nel mazzo da 20.
+
+Le abilità vengono collegate alla definizione della carta con due identificativi:
+- `commander_passive_effect_id` (o `passive_effect_id`): identifica l'abilità passiva.
+- `commander_enter_effect_id` (o `enter_effect_id`): identifica l'abilità che si attiva all'ingresso sul campo.
+
+Le funzioni `registerCommanderPassiveEffect(id, handler)` e `registerCommanderEnterEffect(id, handler)` registrano i rispettivi effetti. `evaluateCommanderPassives(state, context)` restituisce i modificatori forniti dalle abilità passive dei Commander che non sono nel cimitero. `deployCommander(state, playerId)` sposta il Commander sul campo e attiva l'effetto di ingresso; `destroyCommander(state, playerId)` lo sposta nel cimitero e quindi disattiva la passiva.
+
+Il costo e la finestra temporale per portare il Commander sul campo non sono ancora stati definiti. La funzione di ingresso rappresenta soltanto il cambio di zona e la relativa attivazione, senza aggiungere un costo Aura non specificato.
