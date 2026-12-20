@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { getSignedImageUrl } from "./lib/storageImages";
 const CollectiblesPage = lazy(() => import("./CollectiblesPage.jsx"));
 const CardCatalogAdmin = lazy(() => import("./CardCatalogAdmin.jsx"));
 const PersonalCardCatalog = lazy(() => import("./PersonalCardCatalog.jsx"));
@@ -322,17 +323,9 @@ function App() {
         return;
       }
       const latestFind = latestRes.data || null;
-      let latestImageUrl = "";
-      if (latestFind?.storage_path) {
-        const { data: signedImage, error: signedImageError } = await supabase
-          .storage.from("collectible-cards")
-          .createSignedUrl(latestFind.storage_path, 3600);
-        if (signedImageError) {
-          console.warn("Immagine dell'ultima Special non disponibile:", signedImageError.message);
-        } else {
-          latestImageUrl = signedImage?.signedUrl || "";
-        }
-      }
+      const latestImageUrl = latestFind?.storage_path
+        ? await getSignedImageUrl(latestFind.storage_path)
+        : "";
       if (cancelled) return;
       setSpecialFindLeaderboard(leaderboardRes.data || []);
       setLatestSpecialFind(latestFind ? { ...latestFind, imageUrl: latestImageUrl } : null);
