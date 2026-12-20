@@ -332,7 +332,7 @@ export default function CardCatalogAdmin() {
   async function optimizeCurrentPackImage() {
     if (!supabase || packSaving || packLoading || !packImagePath) return;
 
-    if (!/\\.(png|jpe?g)$/i.test(packImagePath)) {
+    if (!/\.(png|jpe?g)$/i.test(packImagePath)) {
       setPackSuccess("La copertina attiva è già in un formato ottimizzato.");
       setPackError("");
       return;
@@ -731,11 +731,17 @@ export default function CardCatalogAdmin() {
       return [thumbnailPath.slice(0, thumbnailPath.lastIndexOf("/")), thumbnailPath];
     });
     const folders = [...new Set(folderByThumbnailPath.map(([folder]) => folder))];
-    const folderListings = await Promise.all(folders.map(async (folder) => {
-      const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
-      if (error) throw error;
-      return [folder, data || []];
-    }));
+    let folderListings;
+    try {
+      folderListings = await Promise.all(folders.map(async (folder) => {
+        const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
+        if (error) throw error;
+        return [folder, data || []];
+      }));
+    } catch (listingError) {
+      setThumbnailGenerationError(listingError?.message || "Non è stato possibile verificare le miniature già presenti.");
+      return;
+    }
     const existingThumbnailPaths = new Set();
     folderListings.forEach(([folder, items]) => {
       items.forEach((item) => existingThumbnailPaths.add(`${folder}/${item.name}`));
@@ -967,7 +973,7 @@ export default function CardCatalogAdmin() {
             <button type="submit" className="primary" disabled={packSaving || packLoading || !selectedPackFile}>
               {packSaving ? "Caricamento in corso…" : "Carica e sostituisci la bustina"}
             </button>
-            {packImagePath && /\\.(png|jpe?g)$/i.test(packImagePath) && (
+            {packImagePath && /\.(png|jpe?g)$/i.test(packImagePath) && (
               <button type="button" className="ghost small-btn" disabled={packSaving || packLoading} onClick={optimizeCurrentPackImage}>
                 {packSaving ? "Ottimizzazione in corso…" : "Ottimizza copertina attiva in WebP"}
               </button>
