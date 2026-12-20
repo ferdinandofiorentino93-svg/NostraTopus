@@ -6,6 +6,7 @@
 
 - Partita per due giocatori.
 - Ogni giocatore inizia con **4 carte in mano** e **3 scudi**.
+- Il motore applica la pesca anche all'apertura del primo turno: il giocatore che inizia pesca subito una quinta carta. Questa è l'interpretazione attualmente implementata della regola "ogni turno".
 - La vittoria si ottiene portando gli scudi dell'avversario a **zero**.
 - Un danno diretto rimuove 1 scudo. A zero scudi, la partita termina.
 - I mazzi possono contenere fino a 20 carte, secondo le regole di costruzione già definite.
@@ -67,6 +68,7 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 
 ## 9. Regole ancora da definire
 
+- Criterio per stabilire quale giocatore inizia.
 - Esito degli scontri con Omega identico.
 - Condizioni e procedura esatta per attaccare direttamente gli scudi e per bloccare gli attacchi con le Truppe.
 - Numero di attacchi consentiti e tempistiche di schieramento delle Truppe.
@@ -74,3 +76,19 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 - Regola di pesca quando il mazzo è vuoto.
 - Classificazione delle singole carte come Truppa, Spell o Commander, e relativi valori Aura/Omega.
 - Effetti delle singole carte e funzionamento della Zona Evento.
+
+
+## 10. Struttura tecnica del motore
+
+Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale, giocare una Truppa, giocare una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno e gestire uno scontro Omega in parità.
+
+Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
+- `id` e `name`;
+- `game_type`: `troop` oppure `spell`;
+- `aura_cost`;
+- `omega`, per le Truppe;
+- `effect_id`, per collegare gli effetti delle Spell.
+
+Gli effetti vengono registrati tramite `registerSpellEffect(effectId, handler)`. Il gestore riceve lo stato e funzioni di supporto per danno diretto, incremento Aura, pesca e distruzione di una Truppa. Al momento non sono registrati effetti specifici, perché le singole carte non sono ancora state definite.
+
+Il modulo rappresenta il motore di regole lato client. La creazione e il salvataggio di partite online tra utenti, la sincronizzazione in tempo reale e l'interfaccia di gioco interattiva saranno fasi successive.
