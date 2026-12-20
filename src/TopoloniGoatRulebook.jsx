@@ -39,8 +39,8 @@ const sections = [
     number: "05",
     title: "Classificazione delle carte",
     body: [
-      "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche. Le Profetiche sono considerate Truppe in via generale, ma alcune verranno riclassificate come carte Evento quando saranno comunicati i rispettivi numeri.",
-      "Tutte le carte Omega sono Spell/Eventi, sia quelle numerate sia le Omega Outnumbered. Non occupano uno slot Truppa e seguono le regole delle Spell.",
+      "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche, escluse le Profetiche che riportano la dicitura ALTERNATIVE: queste ultime sono carte Evento.",
+      "Tutte le carte Omega sono Spell, sia quelle numerate sia le Omega Outnumbered. Non sono Eventi e non occupano uno slot Truppa.",
       "Le carte Forbidden restano escluse. La scelta del Commander resta separata: è ammessa esclusivamente una Profetica Outnumbered."
     ]
   },
@@ -76,7 +76,7 @@ const pendingRules = [
   "Se l'Aura non spesa si conserva sempre e se esiste un limite massimo.",
   "Cosa succede quando un giocatore deve pescare ma il mazzo è vuoto.",
   "Quali carte tra le altre sono Truppe o Spell e i relativi costi Aura e valori Omega.",
-  "Gli effetti delle singole Spell, le abilità delle carte e le regole della Zona Evento."
+  "Gli effetti delle singole Spell, delle carte Evento e le regole della Zona Evento, inclusa la loro collocazione."
 ];
 
 export default function TopoloniGoatRulebook() {
