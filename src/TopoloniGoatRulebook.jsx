@@ -43,8 +43,8 @@ const sections = [
     number: "05",
     title: "Classificazione delle carte",
     body: [
-      "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche, escluse le Profetiche che riportano la dicitura ALTERNATIVE: queste ultime sono carte Evento.",
-      "Le 12 carte ALTERNATIVE individuate nel catalogo sono carte Evento e potranno essere giocate esclusivamente dalla sezione Carte Evento; il procedimento concreto di attivazione verrà definito insieme.",
+      "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche, esclusi i tipi carta classificati come Spell o Evento.",
+      "Le uniche 12 carte Evento sono: Becoming Holmes (#89), Salva anche me. Chef (#78), You are next, GOAT (#49), Scarta la prigione, altrimenti... (#53), Ci rivedremo, lo promett (#52), Pit. Niente Criminal Cup! (#51), Guardare ma non toccare (#64), Goffy's Dynasty (#39), Furiosa è nei guai! (#48), My Secret (#42), Momento Game (#50) e Who is she? (#58). Nessun'altra carta appartiene alla categoria Evento; il procedimento concreto di attivazione verrà definito insieme.",
       "Tutte le carte Omega sono Spell, sia quelle numerate sia le Omega Outnumbered. Non sono Eventi e non occupano uno slot Truppa.",
       "Le carte Forbidden restano escluse. La scelta del Commander resta separata: è ammessa esclusivamente una Profetica Outnumbered."
     ]
