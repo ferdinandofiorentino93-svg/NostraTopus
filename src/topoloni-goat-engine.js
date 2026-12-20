@@ -12,6 +12,7 @@ export const GAME_RULES = Object.freeze({
   startingHand: 4,
   startingShields: 3,
   auraPerTurn: 1,
+  maxAura: 10,
   maxTroops: 3,
   maxDeckSize: 20
 });
@@ -131,6 +132,43 @@ function addLog(state, message, type = "info") {
   state.log.push({ turn: state.turnNumber, type, message, at: new Date().toISOString() });
 }
 
+function gainAuraMutable(state, targetPlayerId, amount) {
+  const value = Number(amount);
+  if (!Number.isInteger(value) || value < 0) {
+    fail("INVALID_AURA_CHANGE", "La variazione di Aura deve essere un intero non negativo.");
+  }
+
+  const player = getPlayer(state, targetPlayerId);
+  const before = Math.min(GAME_RULES.maxAura, Math.max(0, Number(player.aura) || 0));
+  player.aura = Math.min(GAME_RULES.maxAura, before + value);
+  const gained = player.aura - before;
+  addLog(state, `${player.name} guadagna ${gained} Aura (totale: ${player.aura}/${GAME_RULES.maxAura}).`, "resource");
+  return gained;
+}
+
+function finishWhenBothDecksEmptyMutable(state) {
+  if (state.status !== "active" || state.players.some((player) => player.deck.length > 0)) return false;
+
+  const [first, second] = state.players;
+  state.status = "finished";
+  state.phase = "finished";
+  state.battle = null;
+  state.pendingRuleResolution = null;
+  state.finishReason = "deck_exhaustion";
+
+  if (first.shields > second.shields) {
+    state.winnerId = first.id;
+    addLog(state, `Entrambi i mazzi sono esauriti. ${first.name} vince con ${first.shields} scudi contro ${second.shields}.`, "result");
+  } else if (second.shields > first.shields) {
+    state.winnerId = second.id;
+    addLog(state, `Entrambi i mazzi sono esauriti. ${second.name} vince con ${second.shields} scudi contro ${first.shields}.`, "result");
+  } else {
+    state.winnerId = null;
+    addLog(state, `Entrambi i mazzi sono esauriti e i giocatori hanno ${first.shields} scudi ciascuno: la partita finisce in pareggio.`, "result");
+  }
+  return true;
+}
+
 function removeFromHand(player, index) {
   return player.hand.splice(index, 1)[0];
 }
@@ -153,19 +191,19 @@ function moveCommanderToGraveyard(player) {
 
 function beginTurnMutable(state, playerId) {
   const player = getPlayer(state, playerId);
-  player.aura += GAME_RULES.auraPerTurn;
+  gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
 
   if (player.deck.length) {
     const card = player.deck.shift();
     player.hand.push(card);
     addLog(state, `${player.name} pesca una carta.`);
   } else {
-    addLog(state, `${player.name} non può pescare: il mazzo è vuoto.`, "warning");
+    addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning");
   }
 
-  addLog(state, `${player.name} guadagna 1 Aura (totale: ${player.aura}).`);
   state.phase = "main";
   state.battle = null;
+  finishWhenBothDecksEmptyMutable(state);
 }
 
 function buildDeck(player, cardsById, random) {
@@ -315,9 +353,7 @@ function executeCommanderEnterEffect(state, playerId) {
       dealDirectDamage: (targetPlayerId, amount = 1) =>
         applyDirectDamageMutable(state, targetPlayerId, amount, playerId),
       gainAura: (targetPlayerId, amount = 1) => {
-        const value = Number(amount);
-        if (!Number.isInteger(value) || value < 0) fail("INVALID_AURA_CHANGE", "La variazione di Aura deve essere un intero non negativo.");
-        getPlayer(state, targetPlayerId).aura += value;
+        gainAuraMutable(state, targetPlayerId, amount);
       },
       drawCards: (targetPlayerId, amount = 1) => {
         const value = Number(amount);
@@ -345,6 +381,7 @@ function executeCommanderEnterEffect(state, playerId) {
       }
     }
   });
+  finishWhenBothDecksEmptyMutable(state);
 }
 
 function executeSpellEffect(state, card, controllerId, targets, battle) {
@@ -362,9 +399,7 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
       dealDirectDamage: (targetPlayerId, amount = 1) =>
         applyDirectDamageMutable(state, targetPlayerId, amount, controllerId),
       gainAura: (targetPlayerId, amount = 1) => {
-        const value = Number(amount);
-        if (!Number.isInteger(value) || value < 0) fail("INVALID_AURA_CHANGE", "La variazione di Aura deve essere un intero non negativo.");
-        getPlayer(state, targetPlayerId).aura += value;
+        gainAuraMutable(state, targetPlayerId, amount);
       },
       drawCards: (targetPlayerId, amount = 1) => {
         const value = Number(amount);
@@ -387,6 +422,7 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
       }
     }
   });
+  finishWhenBothDecksEmptyMutable(state);
 }
 
 export function createGameState({ players, cardsById = {}, random = Math.random }) {
@@ -411,15 +447,18 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     };
   });
 
+  const coinTossWinner = random() < 0.5 ? prepared[0] : prepared[1];
   const state = {
     status: "active",
     phase: "main",
     turnNumber: 1,
-    activePlayerId: prepared[0].id,
+    activePlayerId: coinTossWinner.id,
+    startingPlayerId: coinTossWinner.id,
     players: prepared,
     battle: null,
     pendingRuleResolution: null,
     winnerId: null,
+    finishReason: null,
     log: []
   };
 
@@ -430,8 +469,8 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     addLog(state, `${player.name} inizia con 4 carte e 3 scudi.`);
   });
 
-  addLog(state, `Inizia la partita: tocca a ${prepared[0].name}.`);
-  beginTurnMutable(state, prepared[0].id);
+  addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}.`);
+  beginTurnMutable(state, coinTossWinner.id);
   return state;
 }
 
@@ -522,6 +561,10 @@ export function declareAttack(state, attackerId, troopSlotIndex, target) {
   if (target.type === "troop" && (!Number.isInteger(target.slotIndex) || target.slotIndex < 0 || target.slotIndex >= GAME_RULES.maxTroops)) {
     fail("INVALID_DEFENDER_SLOT", "Lo slot della Truppa difensiva non è valido.");
   }
+  const defender = getPlayer(next, defenderId);
+  if (target.type === "player" && defender.troops.some(Boolean)) {
+    fail("SHIELDS_PROTECTED_BY_TROOPS", "Non puoi attaccare gli scudi finché il difensore ha almeno una Truppa sul campo.");
+  }
 
   next.phase = "battle_response";
   next.battle = {
@@ -579,6 +622,7 @@ function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId)
   if (target.shields === 0) {
     state.status = "finished";
     state.winnerId = sourcePlayerId && sourcePlayerId !== targetPlayerId ? sourcePlayerId : null;
+    state.finishReason = "shields";
     state.phase = "finished";
     addLog(state, `${target.name} perde tutti gli scudi. Partita terminata.`, "result");
   }
@@ -600,6 +644,11 @@ function resolveDeclaredAttackMutable(state, attack) {
   }
 
   if (attack.target.type === "player") {
+    const defender = getPlayer(state, attack.target.playerId);
+    if (defender.troops.some(Boolean)) {
+      addLog(state, `L'attacco agli scudi di ${defender.name} viene bloccato: ha ancora Truppe sul campo.`, "combat");
+      return;
+    }
     applyDirectDamageMutable(state, attack.target.playerId, 1, attack.attackerId);
     return;
   }
@@ -620,16 +669,9 @@ function resolveDeclaredAttackMutable(state, attack) {
     moveTroopToGraveyard(attacker, attack.attackerSlot);
     addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat");
   } else {
-    state.pendingRuleResolution = {
-      type: "omega_tie",
-      attackerId: attack.attackerId,
-      attackerSlot: attack.attackerSlot,
-      defenderId: attack.target.playerId,
-      defenderSlot: attack.target.slotIndex,
-      omega: attackerOmega
-    };
-    state.phase = "pending_rule";
-    addLog(state, `Scontro in parità: entrambe le Truppe hanno Omega ${attackerOmega}. Serve definire la regola del pareggio.`, "warning");
+    moveTroopToGraveyard(attacker, attack.attackerSlot);
+    moveTroopToGraveyard(defender, attack.target.slotIndex);
+    addLog(state, `Omega pari a ${attackerOmega}: entrambe le Truppe vengono distrutte.`, "combat");
   }
 }
 
@@ -672,24 +714,17 @@ export function passBattlePriority(state, playerId) {
   return next;
 }
 
-export function resolveOmegaTie(state, outcome) {
+export function resolveOmegaTie(state) {
   const next = cloneState(state);
   if (!next.pendingRuleResolution || next.pendingRuleResolution.type !== "omega_tie") {
-    fail("NO_PENDING_OMEGA_TIE", "Non c'è uno scontro in parità da risolvere.");
+    fail("NO_PENDING_OMEGA_TIE", "Non c'è uno scontro Omega pari da recuperare.");
   }
   const pending = next.pendingRuleResolution;
-  const allowed = ["attacker_destroyed", "defender_destroyed", "both_destroyed", "neither_destroyed"];
-  if (!allowed.includes(outcome)) fail("INVALID_TIE_OUTCOME", "Esito del pareggio non riconosciuto.");
-
-  if (outcome === "attacker_destroyed" || outcome === "both_destroyed") {
-    moveTroopToGraveyard(getPlayer(next, pending.attackerId), pending.attackerSlot);
-  }
-  if (outcome === "defender_destroyed" || outcome === "both_destroyed") {
-    moveTroopToGraveyard(getPlayer(next, pending.defenderId), pending.defenderSlot);
-  }
+  moveTroopToGraveyard(getPlayer(next, pending.attackerId), pending.attackerSlot);
+  moveTroopToGraveyard(getPlayer(next, pending.defenderId), pending.defenderSlot);
   next.pendingRuleResolution = null;
   next.phase = "main";
-  addLog(next, `Pareggio Omega risolto con la regola: ${outcome}.`, "combat");
+  addLog(next, "Omega pari: entrambe le Truppe vengono distrutte.", "combat");
   return next;
 }
 
