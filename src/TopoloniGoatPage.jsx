@@ -9,9 +9,7 @@ const MAX_CARDS = 20;
 const REQUIRED_TROOPS = 12;
 const REQUIRED_SPELLS = 5;
 const MAX_EVENTS = 3;
-const isAlternative = c => c?.is_alternative===true||c?.isAlternative===true||c?.alternative===true||String(c?.card_variant??c?.variant??"").toLowerCase()==="alternative"||(Array.isArray(c?.tags)&&c.tags.some(t=>String(t).toLowerCase()==="alternative"));
 const cardType = c => {
- if(isAlternative(c))return "event";
  const explicit=String(c?.game_type??c?.topoloni_goat_type??c?.type??"").trim().toLowerCase();
  if(explicit==="troop"||explicit==="truppa")return "troop";
  if(explicit==="spell")return "spell";
