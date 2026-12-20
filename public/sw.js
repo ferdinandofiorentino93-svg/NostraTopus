@@ -25,6 +25,14 @@ function getPrivateImageCacheKeyForPath(path, userId) {
   ).href, { method: "GET" });
 }
 
+function getLegacyPrivateImageCacheKeyForPath(path, userId) {
+  if (!path || !userId) return null;
+  return new Request(new URL(
+    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/" + path,
+    self.registration.scope
+  ).href, { method: "GET" });
+}
+
 async function setPrivateImageCacheUser(clientId, userId) {
   const cache = await caches.open(PRIVATE_IMAGE_CACHE);
   if (clientId) {
@@ -106,7 +114,8 @@ self.addEventListener("message", (event) => {
         for (const path of message.paths) {
           if (typeof path !== "string" || !path) continue;
           const key = getPrivateImageCacheKeyForPath(path, activeUser);
-          if (key && await cache.match(key)) cachedPaths.push(path);
+          const legacyKey = getLegacyPrivateImageCacheKeyForPath(path, activeUser);
+          if ((key && await cache.match(key)) || (legacyKey && await cache.match(legacyKey))) cachedPaths.push(path);
         }
         event.ports?.[0]?.postMessage({ ok: true, cachedPaths });
       } catch {
@@ -166,7 +175,16 @@ async function handleLocalPrivateImageRequest(request, userId) {
   if (!key) return new Response("Invalid offline image path", { status: 400 });
 
   const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-  const cached = await cache.match(key);
+  let cached = await cache.match(key);
+  if (!cached) {
+    const legacyKey = getLegacyPrivateImageCacheKeyForPath(path, userId);
+    cached = legacyKey ? await cache.match(legacyKey) : null;
+    if (cached) {
+      // Migrate entries created by the previous cache-key format on first use.
+      await cache.put(key, cached.clone());
+      if (legacyKey) await cache.delete(legacyKey);
+    }
+  }
   if (!cached) return new Response("Image not present in local cache", {
     status: 504,
     headers: { "Cache-Control": "no-store", "X-NostraTopus-Image-Cache": "MISS" }
@@ -187,14 +205,28 @@ async function handleLocalPrivateImageRequest(request, userId) {
 
 async function clearPrivateImageCacheForUser(userId) {
   const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-  const prefix = new URL(
-    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
-    self.registration.scope
-  ).pathname;
+  const prefixes = [
+    new URL(
+      "__nostratopus_private_images__/__cache__/" + encodeURIComponent(userId) + "/",
+      self.registration.scope
+    ).pathname,
+    new URL(
+      "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
+      self.registration.scope
+    ).pathname
+  ];
   const keys = await cache.keys();
   await Promise.all(keys
-    .filter((key) => new URL(key.url).pathname.startsWith(prefix))
+    .filter((key) => prefixes.some((prefix) => new URL(key.url).pathname.startsWith(prefix)))
     .map((key) => cache.delete(key)));
+
+  // Remove durable client-to-account records belonging to this account too.
+  for (const key of await cache.keys()) {
+    const path = new URL(key.url).pathname;
+    if (!path.includes("/__metadata__/clients/")) continue;
+    const saved = await cache.match(key);
+    if (saved && (await saved.text()) === userId) await cache.delete(key);
+  }
 }
 
 async function updatePrivateImageCacheUsage(cache, key, response) {
@@ -215,15 +247,21 @@ async function updatePrivateImageCacheUsage(cache, key, response) {
 }
 
 async function trimPrivateImageCache(cache, userId) {
-  const prefix = new URL(
-    "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
-    self.registration.scope
-  ).pathname;
+  const prefixes = [
+    new URL(
+      "__nostratopus_private_images__/__cache__/" + encodeURIComponent(userId) + "/",
+      self.registration.scope
+    ).pathname,
+    new URL(
+      "__nostratopus_private_images__/" + encodeURIComponent(userId) + "/",
+      self.registration.scope
+    ).pathname
+  ];
   const keys = await cache.keys();
   const entries = [];
 
   for (const key of keys) {
-    if (!new URL(key.url).pathname.startsWith(prefix)) continue;
+    if (!prefixes.some((prefix) => new URL(key.url).pathname.startsWith(prefix))) continue;
     const response = await cache.match(key);
     if (!response) continue;
     const size = Number(response.headers.get("x-nt-cache-size")) || 0;
@@ -259,7 +297,20 @@ async function handlePrivateImageRequest(request, userId) {
   if (!key) return fetch(request);
 
   const cache = await caches.open(PRIVATE_IMAGE_CACHE);
-  const cached = await cache.match(key);
+  let cached = await cache.match(key);
+  if (!cached) {
+    const path = new URL(request.url).pathname.slice(
+      new URL("/storage/v1/object/sign/collectible-cards/", request.url).pathname.length
+    );
+    let decodedPath = path;
+    try { decodedPath = decodeURIComponent(path); } catch { decodedPath = ""; }
+    const legacyKey = decodedPath ? getLegacyPrivateImageCacheKeyForPath(decodedPath, userId) : null;
+    cached = legacyKey ? await cache.match(legacyKey) : null;
+    if (cached) {
+      await cache.put(key, cached.clone());
+      if (legacyKey) await cache.delete(legacyKey);
+    }
+  }
   if (cached) {
     const storedAt = Number(cached.headers.get("x-nt-cache-stored-at")) || 0;
     if (storedAt && Date.now() - storedAt <= PRIVATE_IMAGE_CACHE_TTL_MS) {
