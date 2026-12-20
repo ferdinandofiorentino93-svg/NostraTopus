@@ -46,6 +46,9 @@ function cardType(card) {
   if (explicit === "troop" || explicit === "truppa") return "troop";
   if (explicit === "spell") return "spell";
   if (explicit === "event" || explicit === "evento") return "event";
+  if (explicit === "commander") return "commander";
+  if (explicit === "excluded") return "excluded";
+  if (explicit) return "";
   const rarity = String(card?.rarity_key ?? card?.rarity ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase();
   if (rarity.includes("omega")) return "spell";
   if (rarity.includes("forbidden")) return "";
@@ -154,6 +157,7 @@ function cardLogSnapshot(card) {
     auraCost: card.aura_cost ?? card.auraCost ?? null,
     omega: card.omega ?? null,
     storagePath: card.storage_path ?? null,
+    characterFamily: card.character_family ?? card.characterFamily ?? null,
     description
   };
 }
@@ -352,8 +356,8 @@ function buildCommander(player, cardsById) {
   if (!cardId || !base) {
     fail("COMMANDER_NOT_FOUND", "La carta Commander selezionata non è presente nel catalogo fornito al motore.");
   }
-  if (base.rarity_key !== "profetica" || base.public_number !== null) {
-    fail("INVALID_COMMANDER", "Può essere Commander soltanto una Profetica Outnumbered.");
+  if (cardType(base) !== "commander") {
+    fail("INVALID_COMMANDER", "Può essere Commander soltanto una Profetica Outnumbered classificata come Commander.");
   }
   const ownedCounts = getOwnedCardCounts(player);
   if (!ownedCounts.has(cardId) || Number(ownedCounts.get(cardId)) < 1) {
@@ -600,22 +604,129 @@ export function destroyCommander(state, playerId) {
   return next;
 }
 
-export function playTroop(state, playerId, instanceId, slotIndex) {
-  const next = cloneState(state);
-  ensureMainPhase(next, playerId);
-  if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
-    fail("INVALID_TROOP_SLOT", "La truppa deve essere collocata in uno dei tre slot disponibili.");
+function troopEntryRule(card) {
+  const rarity = String(card?.rarity_key ?? "").trim().toLowerCase();
+  const family = String(card?.character_family ?? card?.characterFamily ?? "").trim();
+  if (rarity === "dignitosa") return { mode: "reveal", family, allowedRarities: null, requiredCount: 1 };
+  if (rarity === "cmp") return { mode: "reveal", family, allowedRarities: ["dignitosa", "non-dignitosa"], requiredCount: 1 };
+  if (rarity === "profetica") return { mode: "recycle", family, allowedRarities: null, requiredCount: 2 };
+  return null;
+}
+
+function characterZoneCards(player, excludingInstanceId) {
+  const cards = [];
+  (player.hand || []).forEach((card) => cards.push({ card, zone: "hand" }));
+  (player.troops || []).forEach((card, slotIndex) => {
+    if (card) cards.push({ card, zone: "field", slotIndex });
+  });
+  (player.graveyard || []).forEach((card) => cards.push({ card, zone: "graveyard" }));
+  return cards.filter(({ card }) =>
+    card.instanceId !== excludingInstanceId
+    && cardType(card) === "troop"
+    && String(card.character_family ?? card.characterFamily ?? "").trim() !== ""
+  );
+}
+
+function removeCharacterCardFromZones(player, instanceId) {
+  let index = player.hand.findIndex((card) => card.instanceId === instanceId);
+  if (index >= 0) return player.hand.splice(index, 1)[0];
+
+  index = player.troops.findIndex((card) => card?.instanceId === instanceId);
+  if (index >= 0) {
+    const [card] = player.troops.splice(index, 1, null);
+    return card;
   }
 
+  index = player.graveyard.findIndex((card) => card.instanceId === instanceId);
+  if (index >= 0) return player.graveyard.splice(index, 1)[0];
+  return null;
+}
+
+function shufflePlayerDeck(player) {
+  for (let index = player.deck.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [player.deck[index], player.deck[swapIndex]] = [player.deck[swapIndex], player.deck[index]];
+  }
+}
+
+export function playTroop(state, playerId, instanceId, slotIndex = null, entryPayment = {}) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+
   const player = getPlayer(next, playerId);
-  if (player.troops[slotIndex]) fail("TROOP_SLOT_OCCUPIED", "Questo slot truppa è già occupato.");
-  const { card, index } = findHandCard(player, instanceId);
+  const { card } = findHandCard(player, instanceId);
   if (cardType(card) !== "troop") fail("CARD_IS_NOT_TROOP", "Questa carta non è classificata come Truppa.");
+
+  const rule = troopEntryRule(card);
+  let revealedCard = null;
+  let cardsToRecycle = [];
+
+  if (rule) {
+    if (!rule.family) {
+      fail("CHARACTER_FAMILY_MISSING", `La carta "${card.name || card.id}" non ha una famiglia-personaggio associata.`);
+    }
+
+    const eligible = characterZoneCards(player, card.instanceId).filter(({ card: candidate }) => {
+      const family = String(candidate.character_family ?? candidate.characterFamily ?? "").trim();
+      if (family !== rule.family) return false;
+      if (rule.allowedRarities && !rule.allowedRarities.includes(String(candidate.rarity_key ?? "").trim().toLowerCase())) return false;
+      return true;
+    });
+
+    if (rule.mode === "reveal") {
+      const revealId = String(entryPayment?.revealInstanceId ?? "");
+      const selected = eligible.find(({ card: candidate }) => candidate.instanceId === revealId);
+      if (!selected) {
+        const requirementName = String(card.rarity_key).toLowerCase() === "cmp"
+          ? "una versione Dignitosa o Non Dignitosa"
+          : "un'altra versione";
+        fail("CHARACTER_REVEAL_REQUIRED", `Per evocare ${card.name} devi rivelare ${requirementName} della famiglia ${rule.family} dalla mano, dal terreno o dal cimitero.`);
+      }
+      revealedCard = selected.card;
+    } else if (rule.mode === "recycle") {
+      const ids = Array.isArray(entryPayment?.returnInstanceIds) ? entryPayment.returnInstanceIds.map(String) : [];
+      if (ids.length !== 2 || new Set(ids).size !== 2) {
+        fail("CHARACTER_RECYCLE_REQUIRED", `Per evocare ${card.name} devi scegliere due carte della famiglia ${rule.family} da rimescolare nel mazzo.`);
+      }
+      cardsToRecycle = ids.map((id) => eligible.find(({ card: candidate }) => candidate.instanceId === id)?.card);
+      if (cardsToRecycle.some((candidate) => !candidate)) {
+        fail("CHARACTER_RECYCLE_INVALID", `Le due carte da rimescolare devono appartenere alla famiglia ${rule.family} e trovarsi nella tua mano, sul terreno o nel cimitero.`);
+      }
+    }
+  }
 
   omegaValue(card);
   payAura(player, card);
-  player.troops[slotIndex] = removeFromHand(player, index);
-  addLog(next, `${player.name} evoca ${card.name || "una Truppa"} nello slot ${slotIndex + 1}.`, "card_played", { phase: "main", playerId, card });
+
+  if (revealedCard) {
+    addLog(next, `${player.name} rivela ${revealedCard.name} della famiglia ${rule.family} per evocare ${card.name}.`, "card_revealed", {
+      phase: "main", playerId, card: revealedCard, sourceCard: card
+    });
+  }
+
+  if (cardsToRecycle.length) {
+    const returned = cardsToRecycle.map((candidate) => removeCharacterCardFromZones(player, candidate.instanceId));
+    if (returned.some((candidate) => !candidate)) {
+      fail("CHARACTER_RECYCLE_INVALID", "Una delle carte selezionate non si trova più nella zona indicata.");
+    }
+    player.deck.push(...returned);
+    shufflePlayerDeck(player);
+    addLog(next, `${player.name} rimescola nel proprio mazzo due carte della famiglia ${rule.family} per evocare ${card.name}.`, "effect", {
+      phase: "main", playerId, sourceCard: card
+    });
+  }
+
+  const destinationSlot = Number.isInteger(slotIndex) ? slotIndex : player.troops.findIndex((slot) => !slot);
+  if (!Number.isInteger(destinationSlot) || destinationSlot < 0 || destinationSlot >= GAME_RULES.maxTroops) {
+    fail("INVALID_TROOP_SLOT", "Non c'è uno slot Truppa libero: una carta deve liberare uno slot per poter evocare.");
+  }
+  if (player.troops[destinationSlot]) fail("TROOP_SLOT_OCCUPIED", "Questo slot truppa è già occupato.");
+
+  const { card: playedCard, index } = findHandCard(player, instanceId);
+  player.troops[destinationSlot] = removeFromHand(player, index);
+  addLog(next, `${player.name} evoca ${playedCard.name || "una Truppa"} nello slot ${destinationSlot + 1}.`, "card_played", {
+    phase: "main", playerId, card: playedCard
+  });
   return next;
 }
 
