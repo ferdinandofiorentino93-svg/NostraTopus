@@ -798,12 +798,8 @@ export default function CardCatalogAdmin() {
             continue;
           }
 
-          // Rebuild only the derived thumbnail. The original source is never changed.
-          const { error: removeError } = await supabase.storage
-            .from(BUCKET)
-            .remove([thumbnailPath]);
-          if (removeError) throw removeError;
-
+          // Create only the derived thumbnail. Existing variants were filtered
+          // from pendingCards above, and no Storage object is deleted here.
           const { error: uploadError } = await supabase.storage
             .from(BUCKET)
             .upload(thumbnailPath, thumbnail.blob, {
