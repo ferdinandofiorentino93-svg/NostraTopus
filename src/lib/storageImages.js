@@ -7,7 +7,7 @@ const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
 
 export function getThumbnailPath(path) {
   if (typeof path !== "string" || !path.trim()) return "";
-  return `thumbs/${path.replace(/^\\/+/, "")}`;
+  return "thumbs/" + path.replace(/^\/+/, "");
 }
 
 const signedUrlCache = new Map();
