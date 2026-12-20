@@ -120,13 +120,13 @@ export default function CardPreviewCatalog({ profile }) {
   const activeCard = viewerIndex === null ? null : visibleCards[viewerIndex] || null;
   useEffect(() => {
     const path = activeCard?.storage_path;
-    if (!path || imageUrls[path]) return undefined;
+    if (!path) return undefined;
     let active = true;
     getSignedImageUrl(path).then(url => {
       if (active && url) setImageUrls(current => ({ ...current, [path]: url }));
     }).catch(error => console.warn("Originale ad alta risoluzione non disponibile:", error?.message || error));
     return () => { active = false; };
-  }, [activeCard?.id, activeCard?.storage_path, imageUrls]);
+  }, [activeCard?.id, activeCard?.storage_path]);
 
 
   useEffect(() => {
