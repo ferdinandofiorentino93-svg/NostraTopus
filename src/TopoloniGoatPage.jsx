@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { getSignedImageUrls } from "./lib/storageImages";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI from "./TopoloniGoatMatchUI.jsx";
@@ -45,7 +46,7 @@ export default function TopoloniGoatPage(){
    if(a.error)throw a.error;if(b.error)throw b.error;
    setCards(a.data||[]);const nextDecks=b.data||[];setDecks(nextDecks);setMatchDeckId(current=>current||nextDecks[0]?.id||"");setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
    const paths=[...new Set((a.data||[]).filter(c=>c.storage_path).map(c=>c.storage_path))];
-   if(paths.length){const{data}=await supabase.storage.from("collectible-cards").createSignedUrls(paths,3600);const next={};(data||[]).forEach((x,i)=>{if(x?.signedUrl)next[x.path||paths[i]]=x.signedUrl;});setImages(next);}else setImages({});
+   if(paths.length)setImages(await getSignedImageUrls(paths));else setImages({});
   }catch(e){setError(e.message||"Errore caricamento carte e mazzi.");}finally{setLoading(false);}
  },[]);
  useEffect(()=>{load();},[load]);
