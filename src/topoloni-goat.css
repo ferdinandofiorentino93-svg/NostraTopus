@@ -12,3 +12,28 @@
 .topoloni-goat-shields svg path:first-child{fill:#284557;stroke:#e2c47a;stroke-width:1.35;stroke-linejoin:round}
 .topoloni-goat-shields svg path:last-child{fill:none;stroke:#b9eee8;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:760px){.topoloni-goat-upper-row{grid-template-columns:58px minmax(0,1fr);gap:7px}.topoloni-goat-special-zones{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:5px}.topoloni-goat-commander-slot{min-height:58px;padding:5px 3px}.topoloni-goat-commander-slot span{font-size:.52rem}.topoloni-goat-commander-slot small{font-size:.46rem}.topoloni-goat-shields{gap:1px;padding:3px 1px}.topoloni-goat-shields svg{width:clamp(17px,5.3vw,23px)}}
+
+
+/* Aura: risorsa visibile per entrambi i giocatori. */
+.topoloni-goat-aura-bar{display:grid;grid-template-columns:auto auto minmax(50px,1fr) auto;align-items:center;gap:8px;padding:7px 10px;border:1px solid #3b6570;border-radius:8px;background:linear-gradient(100deg,#132b3a,#17233a)}
+.topoloni-goat-aura-bar>span{color:#a9e8e2;font-size:.58rem;font-weight:950;letter-spacing:.13em}
+.topoloni-goat-aura-bar>strong{color:#fff1b7;font-size:.95rem;font-variant-numeric:tabular-nums}
+.topoloni-goat-aura-bar>small{color:#91a9bc;font-size:.5rem;text-align:right}
+.topoloni-goat-aura-track{height:7px;overflow:hidden;border:1px solid #345b68;border-radius:20px;background:#0b1524}
+.topoloni-goat-aura-track i{display:block;width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#4fbdad,#e7cb78)}
+/* Regolamento consultabile dall'area Topoloni Goat. */
+.topoloni-goat-rulebook{display:grid;gap:15px}
+.topoloni-goat-rulebook-hero{padding:18px;border:1px solid #3d4968;border-radius:13px;background:radial-gradient(circle at 90% 0%,#254c5a,transparent 42%),linear-gradient(130deg,#171d3a,#111b2b)}
+.topoloni-goat-rulebook-hero h2{margin:0 0 7px;color:#f5f2ff;font-size:1.55rem}
+.topoloni-goat-rulebook-hero>p:last-child{max-width:680px;margin:0;color:#aab8d2;font-size:.78rem;line-height:1.55}
+.topoloni-goat-rules-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.topoloni-goat-rule-card{padding:14px;border:1px solid #303b59;border-radius:11px;background:linear-gradient(145deg,#151e33,#0d1525)}
+.topoloni-goat-rule-card-heading{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.topoloni-goat-rule-card-heading>span{display:grid;place-items:center;flex:0 0 27px;height:27px;border:1px solid #756ba7;border-radius:7px;color:#d7ceff;background:#272545;font-size:.63rem;font-weight:900}
+.topoloni-goat-rule-card h3,.topoloni-goat-pending-rules h3{margin:0;color:#f0edff;font-size:.9rem}
+.topoloni-goat-rule-card p{margin:7px 0 0;color:#b2bfd7;font-size:.72rem;line-height:1.55}
+.topoloni-goat-pending-rules{padding:15px;border:1px dashed #846a47;border-radius:11px;background:#211d1a}
+.topoloni-goat-pending-rules h3{margin:0 0 8px;color:#f3d9ae}
+.topoloni-goat-pending-rules ul{display:grid;gap:7px;margin:0;padding-left:18px;color:#c6b89f;font-size:.72rem;line-height:1.45}
+.topoloni-goat-rulebook-note{margin:0;padding:11px 13px;border-left:3px solid #8876bf;border-radius:0 7px 7px 0;color:#aaa9c9;background:#17172b;font-size:.72rem;line-height:1.5}
+@media(max-width:680px){.topoloni-goat-rules-grid{grid-template-columns:1fr}.topoloni-goat-aura-bar{grid-template-columns:auto auto minmax(25px,1fr);gap:6px;padding:6px 7px}.topoloni-goat-aura-bar>small{grid-column:1/-1;text-align:left}.topoloni-goat-rulebook-hero{padding:14px}.topoloni-goat-rulebook-hero h2{font-size:1.3rem}}
