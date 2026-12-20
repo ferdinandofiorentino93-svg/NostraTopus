@@ -3,7 +3,6 @@ import { supabase } from "./lib/supabase";
 import "./topoloni-goat.css";
 
 const MAX_CARDS = 20;
-const SIDES = [{ id:"opponent",label:"AVVERSARIO" },{ id:"player",label:"IL TUO CAMPO" }];
 const label = c => Number(c.public_number)>=1&&Number(c.public_number)<=90 ? `#${String(c.public_number).padStart(2,"0")}` : c.rarity_key==="omega" ? "OMEGA OUTNUMBERED" : "PROFETICA OUTNUMBERED";
 
 export default function TopoloniGoatPage(){
