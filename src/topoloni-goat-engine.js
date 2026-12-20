@@ -429,6 +429,47 @@ registerTroopEnterEffect("future_bera_recover_spell", ({ state, playerId, card, 
   });
 });
 
+registerTroopEnterEffect("iaio_ai_master_replace_event", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const activeEvent = state.eventZone?.card ? state.eventZone : null;
+
+  if (activeEvent) {
+    const formerControllerId = activeEvent.controllerId ?? activeEvent.ownerId ?? playerId;
+    const formerController = getPlayer(state, formerControllerId);
+    formerController.graveyard.push(activeEvent.card);
+    state.eventZone = null;
+    addLog(state, `${card.name || "Iaio AI Master"} distrugge l'Evento ${activeEvent.card.name || "in gioco"}.`, "effect", {
+      phase: "effect", playerId, card: activeEvent.card, sourceCard: card
+    });
+  } else {
+    addLog(state, `${card.name || "Iaio AI Master"} entra in campo: non c'è alcun Evento da distruggere.`, "effect", {
+      phase: "effect", playerId, sourceCard: card
+    });
+  }
+
+  const availableEvents = player.graveyard.filter((candidate) => cardType(candidate) === "event");
+  if (!availableEvents.length) {
+    addLog(state, "Non ci sono Eventi nel tuo cimitero da mettere in gioco.", "effect", {
+      phase: "effect", playerId, sourceCard: card
+    });
+    return;
+  }
+
+  const selectedId = String(entryPayment?.graveyardEventInstanceId ?? "");
+  const selectedIndex = player.graveyard.findIndex((candidate) =>
+    candidate.instanceId === selectedId && cardType(candidate) === "event"
+  );
+  if (selectedIndex < 0) {
+    fail("GRAVEYARD_EVENT_REQUIRED", "Per risolvere l'effetto di Iaio AI Master devi scegliere un Evento dal tuo cimitero.");
+  }
+
+  const [recoveredEvent] = player.graveyard.splice(selectedIndex, 1);
+  state.eventZone = { card: recoveredEvent, controllerId: playerId };
+  addLog(state, `${player.name} mette in gioco ${recoveredEvent.name || "un Evento"} dal proprio cimitero grazie a Iaio AI Master.`, "effect", {
+    phase: "effect", playerId, card: recoveredEvent, sourceCard: card
+  });
+});
+
 registerTroopShieldDestroyedEffect("criminal_moriarty_shield_omega", ({ state, playerId, card, shieldsDestroyed }) => {
   const before = omegaValue(card);
   card.omega = before + shieldsDestroyed;
@@ -609,6 +650,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     activePlayerId: coinTossWinner.id,
     startingPlayerId: coinTossWinner.id,
     players: prepared,
+    eventZone: null,
     battle: null,
     pendingRuleResolution: null,
     winnerId: null,
@@ -786,7 +828,7 @@ export function playTroop(state, playerId, instanceId, slotIndex = null, entryPa
   const enterEffectKey = effectId(playedCard);
   const enterEffect = enterEffectKey ? TROOP_ENTER_EFFECTS.get(enterEffectKey) : null;
   if (enterEffect) enterEffect({ state: next, playerId, card: playedCard, entryPayment });
-  else if (enterEffectKey && playedCard.effect_id === "future_bera_recover_spell") {
+  else if (enterEffectKey && ["future_bera_recover_spell", "iaio_ai_master_replace_event"].includes(enterEffectKey)) {
     fail("TROOP_ENTER_EFFECT_NOT_REGISTERED", `L'effetto all'ingresso della Truppa "${playedCard.name || playedCard.id}" non è implementato.`);
   }
   return next;
