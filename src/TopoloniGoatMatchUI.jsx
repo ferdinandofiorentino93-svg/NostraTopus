@@ -68,7 +68,7 @@ function familyZoneCandidates(player, card, requirement) {
   });
 }
 
-function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPlayTroop }) {
+function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent }) {
   const [revealInstanceId, setRevealInstanceId] = useState("");
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
   const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
@@ -101,6 +101,7 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const omega = card?.omega;
   const rarity = card?.rarityLabel || card?.rarity_key || card?.rarity || "";
   const troop = cardType(card) === "troop";
+  const event = cardType(card) === "event";
   const requirement = entryRequirement(card);
   const candidates = useMemo(() => familyZoneCandidates(player, card, requirement), [player, card, requirement?.mode, requirement?.title]);
   const hasFutureBeraEffect = troop && String(card?.effect_id ?? "") === "future_bera_recover_spell";
@@ -270,6 +271,14 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               {!canPlayTroop ? <small>Per evocarla servono Aura sufficiente e i valori Aura/Omega della carta. Se non hai uno slot libero, la Profetica può liberarlo rimescolando una Truppa del terreno.</small> : null}
               {canPlayTroop && !requirementReady ? <small>Completa la condizione di evocazione per continuare.</small> : null}
             </div> : null}
+
+            {event && onPlayEvent ? <div className="topoloni-goat-card-action">
+              <button type="button" disabled={!canPlayEvent} onClick={() => {
+                onPlayEvent(card.instanceId);
+                onClose();
+              }}>Gioca Evento · 0 Aura</button>
+              {!canPlayEvent ? <small>Gli Eventi si giocano gratuitamente durante la fase principale del tuo turno.</small> : null}
+            </div> : null}
           </aside>
         </div>
       </div>
@@ -282,12 +291,16 @@ export default function TopoloniGoatMatchUI({
   playerId = null,
   imageUrls = {},
   onPlayTroop,
+  onPlayEvent,
+  onActivateEventTurnEffect,
   onEndTurn,
   onAttack,
   onPassPriority
 }) {
   const [selectedCard, setSelectedCard] = useState(null);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
+  const [eventRecoveryInstanceId, setEventRecoveryInstanceId] = useState("");
+  const [eventDiscardInstanceId, setEventDiscardInstanceId] = useState("");
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
   const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
   const hand = player?.hand || [];
@@ -304,6 +317,25 @@ export default function TopoloniGoatMatchUI({
     && Number.isFinite(Number(selectedCard.aura_cost))
     && Number.isFinite(Number(selectedCard.omega))
     && Number(selectedCard.aura_cost) <= Number(player.aura)
+  );
+  const canPlayEvent = Boolean(
+    selectedCard && player && isActivePlayer && isMainPhase
+    && cardType(selectedCard) === "event"
+    && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
+  );
+  const activeEvent = gameState?.eventZone;
+  const isGiAvengersActive = activeEvent?.card?.effect_id === "giavengers_family_omega_graveyard_cycle";
+  const eventRecoveryCard = (player?.graveyard || []).find(card => card.instanceId === eventRecoveryInstanceId) || null;
+  const eventDiscardCandidates = [
+    ...(player?.hand || []),
+    ...(eventRecoveryCard ? [eventRecoveryCard] : [])
+  ];
+  const canUseGiAvengersTurnAction = Boolean(
+    isGiAvengersActive && isActivePlayer && isMainPhase
+    && activeEvent.turnPlayerId === playerId
+    && activeEvent.turnNumber === gameState?.turnNumber
+    && !activeEvent.turnEffectUsed
+    && (player?.graveyard || []).length > 0
   );
   const canEndTurn = isActivePlayer && isMainPhase && gameState?.status === "active";
   const canPassPriority = gameState?.phase === "battle_response"
@@ -329,6 +361,10 @@ export default function TopoloniGoatMatchUI({
   }, [log]);
 
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
+  useEffect(() => {
+    setEventRecoveryInstanceId("");
+    setEventDiscardInstanceId("");
+  }, [gameState?.turnNumber, gameState?.activePlayerId, gameState?.eventZone?.card?.instanceId, playerId]);
 
   function openCard(card) {
     if (card) setSelectedCard(card);
@@ -351,6 +387,30 @@ export default function TopoloniGoatMatchUI({
             ? <div>
                 <button type="button" onClick={() => openCard(gameState.eventZone.card)}>{gameState.eventZone.card.name || "Evento in gioco"}</button>
                 <small>Controllato da {gameState.players?.find(item => item.id === gameState.eventZone.controllerId)?.name || "giocatore"}</small>
+                {isGiAvengersActive ? <div className="topoloni-goat-event-turn-action">
+                  <p>+1 Omega a Mary, Chef e Ste. Nel tuo turno puoi recuperare una carta dal cimitero e poi scartarne una.</p>
+                  {canUseGiAvengersTurnAction ? <>
+                    <label>
+                      <span>Recupera dal cimitero</span>
+                      <select value={eventRecoveryInstanceId} onChange={event => { setEventRecoveryInstanceId(event.target.value); setEventDiscardInstanceId(""); }}>
+                        <option value="">Scegli una carta…</option>
+                        {(player?.graveyard || []).map(card => <option key={card.instanceId} value={card.instanceId}>{card.name || "Carta senza nome"}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Scarta dalla mano</span>
+                      <select value={eventDiscardInstanceId} onChange={event => setEventDiscardInstanceId(event.target.value)} disabled={!eventRecoveryCard}>
+                        <option value="">Scegli una carta…</option>
+                        {eventDiscardCandidates.map(card => <option key={card.instanceId} value={card.instanceId}>{card.name || "Carta senza nome"}{card.instanceId === eventRecoveryInstanceId ? " · appena recuperata" : ""}</option>)}
+                      </select>
+                    </label>
+                    <button type="button" disabled={!eventRecoveryCard || !eventDiscardCandidates.some(card => card.instanceId === eventDiscardInstanceId)} onClick={() => {
+                      onActivateEventTurnEffect?.(eventRecoveryInstanceId, eventDiscardInstanceId);
+                      setEventRecoveryInstanceId("");
+                      setEventDiscardInstanceId("");
+                    }}>Recupera e scarta</button>
+                  </> : <small>{activeEvent.turnEffectUsed ? "Effetto già usato in questo turno." : isActivePlayer && isMainPhase ? "Non hai carte nel cimitero da recuperare." : "L'azione è disponibile al giocatore attivo durante il proprio turno."}</small>}
+                </div> : null}
               </div>
             : <small>Nessun Evento attualmente in gioco</small>}
         </section>
@@ -406,7 +466,7 @@ export default function TopoloniGoatMatchUI({
         <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">REGISTRO DELLA PARTITA</p><h3>Cronaca turno per turno</h3></div><span>{gameState ? log.length + " eventi" : "Pronta per la partita"}</span></div>
         {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => openCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => openCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
       </section>
-      <CardDetailDialog card={selectedCard} player={player} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} />
+      <CardDetailDialog card={selectedCard} player={player} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} />
     </section>
   );
 }
