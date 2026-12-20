@@ -73,12 +73,14 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
   const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
   const [graveyardEventInstanceId, setGraveyardEventInstanceId] = useState("");
+  const [handRecycleInstanceId, setHandRecycleInstanceId] = useState("");
 
   useEffect(() => {
     setRevealInstanceId("");
     setReturnInstanceIds([]);
     setGraveyardSpellInstanceId("");
     setGraveyardEventInstanceId("");
+    setHandRecycleInstanceId("");
   }, [card?.instanceId, card?.id]);
 
   useEffect(() => {
@@ -103,6 +105,12 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const candidates = useMemo(() => familyZoneCandidates(player, card, requirement), [player, card, requirement?.mode, requirement?.title]);
   const hasFutureBeraEffect = troop && String(card?.effect_id ?? "") === "future_bera_recover_spell";
   const hasIaioAiMasterEffect = troop && String(card?.effect_id ?? "") === "iaio_ai_master_replace_event";
+  const hasLadyFuriosaEffect = troop && String(card?.effect_id ?? "") === "lady_furiosa_shuffle_draw";
+  const handRecycleCandidates = useMemo(
+    () => (player?.hand || []).filter(candidate => candidate.instanceId !== card?.instanceId),
+    [player?.hand, card?.instanceId]
+  );
+  const validHandRecycleSelected = handRecycleCandidates.some(candidate => candidate.instanceId === handRecycleInstanceId);
   const graveyardSpellCandidates = useMemo(
     () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "spell"),
     [player?.graveyard]
@@ -128,7 +136,10 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const graveyardEventReady = !hasIaioAiMasterEffect
     || graveyardEventCandidates.length === 0
     || validGraveyardEventSelected;
-  const requirementReady = keywordRequirementReady && graveyardSpellReady && graveyardEventReady;
+  const handRecycleReady = !hasLadyFuriosaEffect
+    || handRecycleCandidates.length === 0
+    || validHandRecycleSelected;
+  const requirementReady = keywordRequirementReady && graveyardSpellReady && graveyardEventReady && handRecycleReady;
   const canCompleteEvocation = Boolean(canPlayTroop && slotWillBeAvailable && requirementReady);
 
   if (!card) return null;
@@ -172,6 +183,24 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
                   </label>
                 ))}
               </div> : <small>Non hai Eventi nel cimitero: Iaio AI Master distruggerà comunque l'Evento in gioco, se presente, ma non ne metterà uno nuovo.</small>}
+            </section> : null}
+
+            {hasLadyFuriosaEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+              <h3>Effetto all'ingresso · Scambio dalla mano</h3>
+              <p>Scegli una carta dalla tua mano da rimescolare nel mazzo. Dopo il rimescolamento pescherai una carta.</p>
+              {handRecycleCandidates.length ? <div className="topoloni-goat-entry-options">
+                {handRecycleCandidates.map(candidate => (
+                  <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
+                    <input
+                      type="radio"
+                      name={"lady-furiosa-hand-" + card.instanceId}
+                      checked={handRecycleInstanceId === candidate.instanceId}
+                      onChange={() => setHandRecycleInstanceId(candidate.instanceId)}
+                    />
+                    <span><strong>{candidate.name || "Carta senza nome"}</strong><small>La tua mano · verrà rimescolata nel mazzo</small></span>
+                  </label>
+                ))}
+              </div> : <small>Non hai altre carte in mano: Lady Furiosa entra, ma non può rimescolare una carta né pescare.</small>}
             </section> : null}
 
             {hasFutureBeraEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
@@ -230,6 +259,9 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
                     : {}),
                   ...(hasIaioAiMasterEffect && graveyardEventCandidates.length
                     ? { graveyardEventInstanceId }
+                    : {}),
+                  ...(hasLadyFuriosaEffect && handRecycleCandidates.length
+                    ? { handRecycleInstanceId }
                     : {})
                 };
                 onPlayTroop(card.instanceId, payment);
@@ -259,6 +291,8 @@ export default function TopoloniGoatMatchUI({
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
   const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
   const hand = player?.hand || [];
+  const selectedAttackerCard = selectedAttackerSlot == null ? null : player?.troops?.[selectedAttackerSlot] || null;
+  const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
   const isActivePlayer = Boolean(gameState && playerId === gameState.activePlayerId);
   const isMainPhase = gameState?.phase === "main" && !gameState?.battle;
@@ -343,7 +377,10 @@ export default function TopoloniGoatMatchUI({
                 </div>
                 {canChooseTargets ? <div className="topoloni-goat-target-actions">
                   {(fieldPlayer.troops || []).some(Boolean)
-                    ? (fieldPlayer.troops || []).map((troop, targetIndex) => troop ? <button type="button" key={targetIndex} onClick={() => { onAttack?.(selectedAttackerSlot, { type: "troop", playerId: fieldPlayer.id, slotIndex: targetIndex }); setSelectedAttackerSlot(null); }}>Attacca {troop.name || "Truppa"} · slot {targetIndex + 1}</button> : null)
+                    ? <>
+                        {(fieldPlayer.troops || []).map((troop, targetIndex) => troop ? <button type="button" key={targetIndex} onClick={() => { onAttack?.(selectedAttackerSlot, { type: "troop", playerId: fieldPlayer.id, slotIndex: targetIndex }); setSelectedAttackerSlot(null); }}>Attacca {troop.name || "Truppa"} · slot {targetIndex + 1}</button> : null)}
+                        {canAttackShieldsThroughTroops ? <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }); setSelectedAttackerSlot(null); }}>Attacca direttamente gli scudi</button> : null}
+                      </>
                     : <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }); setSelectedAttackerSlot(null); }}>Attacca gli scudi</button>}
                 </div> : null}
               </article>
