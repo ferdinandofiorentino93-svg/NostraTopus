@@ -1,7 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "./lib/supabase";
+import {getSignedImageUrls, refreshSignedImageUrl} from "./lib/storageImages";
 import "./personal-card-catalog.css";
-const BUCKET="collectible-cards",TOTAL=90;
+const TOTAL=90;
 const LABEL={"non-dignitosa":"Non Dignitosa",dignitosa:"Dignitosa",cmp:"CMP",profetica:"Profetica",indegna:"Indegna",omega:"Omega",forbidden:"Forbidden",special:"Special"};
 const REWARD={"non-dignitosa":2,dignitosa:5,cmp:25,profetica:100};
 const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
@@ -47,26 +48,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
    const imagePaths=[...new Set(allCards
     .filter(card=>ownedIds.has(card.id)&&card.storage_path)
     .map(card=>card.storage_path))];
-   const imageUrlByPath=new Map();
-   if(imagePaths.length){
-    const{data:signedData,error:signedError}=await supabase.storage.from(BUCKET).createSignedUrls(imagePaths,3600);
-    const signedItems=Array.isArray(signedData)?signedData:Array.isArray(signedData?.signedUrls)?signedData.signedUrls:[];
-    if(signedError)console.warn("Firma multipla delle immagini non disponibile; recupero i singoli URL.",signedError.message);
-    signedItems.forEach((item,index)=>{
-     const path=item?.path||imagePaths[index];
-     if(path&&item?.signedUrl)imageUrlByPath.set(path,item.signedUrl);
-    });
-    const missingPaths=imagePaths.filter(path=>!imageUrlByPath.has(path));
-    for(let index=0;index<missingPaths.length;index+=8){
-     const chunk=missingPaths.slice(index,index+8);
-     const fallbackEntries=await Promise.all(chunk.map(async path=>{
-      const{data:signed,error:signedError}=await supabase.storage.from(BUCKET).createSignedUrl(path,3600);
-      if(signedError){console.warn("Immagine carta non disponibile:",path,signedError.message);return[path,""];}
-      return[path,signed?.signedUrl||""];
-     }));
-     fallbackEntries.forEach(([path,url])=>{if(url)imageUrlByPath.set(path,url);});
-    }
-   }
+   const imageUrlByPath=await getSignedImageUrls(imagePaths);
    retriedImagePaths.current.clear();
    retryingImagePaths.current.clear();
    setImageUrls(Object.fromEntries(imageUrlByPath));
@@ -86,9 +68,9 @@ export default function PersonalCardCatalog({onWalletUpdate}){
   retriedImagePaths.current.add(path);
   retryingImagePaths.current.add(path);
   try{
-   const{data,error:signedError}=await supabase.storage.from(BUCKET).createSignedUrl(path,3600);
-   if(signedError||!data?.signedUrl)throw signedError||new Error("URL firmato non disponibile.");
-   setImageUrls(current=>({...current,[path]:data.signedUrl}));
+   const signedUrl=await refreshSignedImageUrl(path);
+   if(!signedUrl)throw new Error("URL firmato non disponibile.");
+   setImageUrls(current=>({...current,[path]:signedUrl}));
   }catch(e){
    console.warn("Nuovo URL immagine non disponibile:",path,e?.message||e);
    setImageUrls(current=>{const next={...current};delete next[path];return next;});
