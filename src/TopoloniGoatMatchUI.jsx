@@ -44,7 +44,6 @@ function cardImage(card, imageUrls) {
 function entryRequirement(card) {
   const rarity = String(card?.rarity_key ?? "").trim().toLowerCase();
   const family = String(card?.character_family ?? card?.characterFamily ?? "").trim();
-  if (!family) return null;
   if (rarity === "dignitosa") return { mode: "reveal", title: "Dignitosa", description: "Rivela una carta della stessa famiglia-personaggio da mano, terreno o cimitero.", allowedRarities: null };
   if (rarity === "cmp") return { mode: "reveal", title: "CMP", description: "Rivela una versione Dignitosa o Non Dignitosa della stessa famiglia da mano, terreno o cimitero.", allowedRarities: ["dignitosa", "non-dignitosa"] };
   if (rarity === "profetica") return { mode: "recycle", title: "Profetica", description: "Scegli due carte della stessa famiglia da mano, terreno o cimitero: verranno rimescolate nel tuo mazzo.", allowedRarities: null };
