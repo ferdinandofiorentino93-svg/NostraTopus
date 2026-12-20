@@ -135,7 +135,7 @@ Nell'app Android la cache delle immagini usa il profilo WebView locale, isolato 
 Il pannello **Admin → Consumi Supabase** legge il ciclo di fatturazione e le quote incluse dalla Management API ufficiale. Per abilitarlo:
 
 1. Crea un token personale Supabase con accesso limitato all'organizzazione NostraTopus e autorizzazione di sola lettura **billing_read**.
-2. Nel progetto Supabase apri **Edge Functions → Secrets** e aggiungi `SUPABASE_MANAGEMENT_API_TOKEN`.
+2. Nel progetto Supabase apri **Edge Functions → Secrets** e aggiungi `NOSTRATOPUS_MANAGEMENT_API_TOKEN`.
 3. Apri il pannello Admin e premi **Aggiorna**.
 
 Il token è letto esclusivamente dalla Edge Function `nostratopus-usage-monitor`, che verifica la sessione e il ruolo amministratore prima di interrogare la Management API. Non viene inserito nel client o nel bundle Android. I contatori di utilizzo della Management API sono attualmente sperimentali e possono essere soggetti a modifiche.
