@@ -32,6 +32,7 @@ export class GameRuleError extends Error {
 const SPELL_EFFECTS = new Map();
 const COMMANDER_PASSIVE_EFFECTS = new Map();
 const COMMANDER_ENTER_EFFECTS = new Map();
+const TROOP_SHIELD_DESTROYED_EFFECTS = new Map();
 
 function fail(code, message) {
   throw new GameRuleError(code, message);
@@ -383,6 +384,26 @@ export function registerSpellEffect(id, handler) {
   SPELL_EFFECTS.set(key, handler);
   return () => SPELL_EFFECTS.delete(key);
 }
+
+export function registerTroopShieldDestroyedEffect(id, handler) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") {
+    fail("INVALID_TROOP_EFFECT_REGISTRATION", "Per registrare un effetto Truppa servono un ID e una funzione.");
+  }
+  TROOP_SHIELD_DESTROYED_EFFECTS.set(key, handler);
+  return () => TROOP_SHIELD_DESTROYED_EFFECTS.delete(key);
+}
+
+registerTroopShieldDestroyedEffect("criminal_moriarty_shield_omega", ({ state, playerId, card, shieldsDestroyed }) => {
+  const before = omegaValue(card);
+  card.omega = before + shieldsDestroyed;
+  addLog(
+    state,
+    `${card.name || "Criminal Moriarty"} guadagna ${shieldsDestroyed} Omega per gli scudi distrutti (Omega: ${card.omega}).`,
+    "effect",
+    { phase: "effect", playerId, card }
+  );
+});
 
 export function registerCommanderPassiveEffect(id, handler) {
   const key = String(id || "").trim();
@@ -815,6 +836,18 @@ export function playBattleSpell(state, playerId, instanceId, targets = {}) {
   return next;
 }
 
+function triggerTroopShieldDestroyedEffects(state, shieldsDestroyed) {
+  if (shieldsDestroyed < 1) return;
+  state.players.forEach((player) => {
+    (player.troops || []).forEach((card) => {
+      if (!card) return;
+      const key = effectId(card);
+      const handler = key ? TROOP_SHIELD_DESTROYED_EFFECTS.get(key) : null;
+      if (handler) handler({ state, playerId: player.id, card, shieldsDestroyed });
+    });
+  });
+}
+
 function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId) {
   const target = getPlayer(state, targetPlayerId);
   const damage = Number(amount);
@@ -823,7 +856,9 @@ function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId)
   }
   const before = target.shields;
   target.shields = Math.max(0, target.shields - damage);
-  addLog(state, `${target.name} subisce ${before - target.shields} danno diretto: restano ${target.shields} scudi.`, "combat");
+  const shieldsDestroyed = before - target.shields;
+  addLog(state, `${target.name} subisce ${shieldsDestroyed} danno diretto: restano ${target.shields} scudi.`, "combat");
+  triggerTroopShieldDestroyedEffects(state, shieldsDestroyed);
   if (target.shields === 0) {
     state.status = "finished";
     state.winnerId = sourcePlayerId && sourcePlayerId !== targetPlayerId ? sourcePlayerId : null;
