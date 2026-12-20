@@ -84,7 +84,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
 
       {data?.code === "MANAGEMENT_TOKEN_MISSING" && (
         <div className="supabase-usage-setup">
-          **Configurazione necessaria per leggere i consumi reali.**
+          <strong>Configurazione necessaria per leggere i consumi reali.</strong>
           <ol>
             <li>Crea un token personale Supabase con accesso limitato alla sola organizzazione NostraTopus e permesso <code>billing_read</code>.</li>
             <li>Nel progetto Supabase apri <strong>Edge Functions → Secrets</strong>.</li>
