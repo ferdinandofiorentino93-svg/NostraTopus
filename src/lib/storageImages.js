@@ -12,7 +12,7 @@ export function getThumbnailPath(path) {
 
 export function getMediumImagePath(path) {
   if (typeof path !== "string" || !path.trim()) return "";
-  return "medium/" + path.replace(/^\\/+/, "");
+  return "medium/" + path;
 }
 
 const signedUrlCache = new Map();
