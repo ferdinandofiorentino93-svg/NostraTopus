@@ -139,8 +139,21 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
 
   useEffect(() => {
     let cancelled = false;
+    let timer = null;
+
+    const scheduleNextPoll = (delay) => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(poll, delay);
+    };
+
     const poll = async () => {
-      if (pollInFlightRef.current) return;
+      if (cancelled || document.visibilityState !== "visible") return;
+      if (pollInFlightRef.current) {
+        scheduleNextPoll(1000);
+        return;
+      }
+
       pollInFlightRef.current = true;
       try {
         await refreshLobby();
@@ -150,12 +163,30 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
         pollInFlightRef.current = false;
         if (!cancelled) setLoading(false);
       }
+
+      const status = currentGameRef.current?.status;
+      const gameInProgress = ["open", "setup", "active"].includes(status);
+      scheduleNextPoll(gameInProgress ? 4000 : 12000);
     };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        if (timer !== null) window.clearTimeout(timer);
+        timer = null;
+        poll();
+      } else if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     poll();
-    const timer = window.setInterval(poll, 2800);
+
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer !== null) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [refreshLobby]);
 
