@@ -109,6 +109,7 @@ export default function TopoloniGoatMatchUI({
     selectedCard && player && isActivePlayer && isMainPhase
     && cardType(selectedCard) === "troop"
     && player.troops?.some(slot => !slot)
+    && selectedCard.aura_cost != null && selectedCard.omega != null
     && Number.isFinite(Number(selectedCard.aura_cost))
     && Number.isFinite(Number(selectedCard.omega))
     && Number(selectedCard.aura_cost) <= Number(player.aura)
