@@ -289,7 +289,7 @@ function App() {
   }, [session?.user?.id]);
 
   useEffect(() => {
-    if (!loading && tab === "topoloni-goat" && profile?.role !== "admin") {
+    if (!loading && tab === "topoloni-goat" && profile?.role !== "admin" && profile?.username?.trim().toLowerCase() !== "vullex") {
       setTab("home");
     }
   }, [loading, profile?.role, tab]);
@@ -1778,7 +1778,7 @@ function App() {
           <button type="button" className={tab === "jumanji" ? "selected" : ""} aria-current={tab === "jumanji" ? "page" : undefined} onClick={() => setTab("jumanji")}>
             <span className="nav-icon" aria-hidden="true">🎲</span><span className="nav-copy"><strong>JumanJi</strong><small>Il gioco dell'oca dei Topoloni</small></span>
           </button>
-          {profile?.role === "admin" && (
+          {(profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") && (
             <button type="button" className={tab === "topoloni-goat" ? "selected" : ""} aria-current={tab === "topoloni-goat" ? "page" : undefined} onClick={() => setTab("topoloni-goat")}>
               <span className="nav-icon" aria-hidden="true">🃏</span><span className="nav-copy"><strong>Topoloni Goat</strong><small>TCG · Modalità in sviluppo</small></span>
             </button>
@@ -1957,7 +1957,7 @@ function App() {
                   <button type="button" className="home-hub-card" onClick={() => setTab("jumanji")}>
                     <span className="home-hub-icon">🎲</span><span className="home-hub-copy"><strong>JumanJi</strong><small>Conquista 6 lauree nel tabellone della giungla</small></span><span className="home-hub-arrow">↗</span>
                   </button>
-                  {profile?.role === "admin" && (
+                  {(profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") && (
                     <button type="button" className="home-hub-card topoloni-goat-hub-card" onClick={() => setTab("topoloni-goat")}>
                       <span className="home-hub-icon">🃏</span><span className="home-hub-copy"><strong>Topoloni Goat</strong><small>Il TCG dei Topoloni · Area riservata in sviluppo</small></span><span className="home-hub-arrow">↗</span>
                     </button>
