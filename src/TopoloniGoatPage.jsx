@@ -189,12 +189,67 @@ export default function TopoloniGoatPage(){
  async function save(){if(!compositionValid||!commanderId||!commanderCard)return;setSaving(true);setError("");setNotice("");try{const{error:e}=await supabase.rpc("save_topoloni_goat_deck",{p_name:name,p_cards:selected.map(c=>({card_id:c.id,quantity:Number(draft[c.id])})),p_deck_id:editId,p_commander_card_id:commanderId,p_testing_mode:testingMode});if(e)throw e;setNotice(testingMode?"Mazzo di test salvato: non sono state modificate le copie possedute.":"Mazzo salvato e verificato rispetto alla tua collezione.");setEditId(null);await load();}catch(e){setError(e.message||"Salvataggio non riuscito.");}finally{setSaving(false);}}
  async function remove(id){if(!window.confirm("Eliminare questo mazzo?"))return;const{error:e}=await supabase.rpc("delete_topoloni_goat_deck",{p_deck_id:id});if(e)setError(e.message);else{setNotice("Mazzo eliminato.");await load();}}
  function openBoard(deck){setDraft(mainDeckDraft(deck));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setMatchDeckId(deck.id);setOpponentDeckId(current=>current||decks.find(x=>x.id!==deck.id)?.id||deck.id);setView("board");}
- function startLocalMatch(){
+ async function startLocalMatch(){
   const firstDeck=decks.find(d=>d.id===matchDeckId),secondDeck=decks.find(d=>d.id===opponentDeckId);
   if(!firstDeck||!secondDeck){setError("Salva prima due mazzi validi, oppure seleziona lo stesso mazzo per entrambi i posti di test.");return;}
   if(!Array.isArray(firstDeck.cards)||!Array.isArray(secondDeck.cards)){setError("La composizione di uno dei mazzi non è leggibile.");return;}
   try{
-   const cardsById=Object.fromEntries(cards.map(c=>[c.id,{
+   const selectedDecks=[firstDeck,secondDeck];
+   const requiredCardIds=[...new Set(selectedDecks.flatMap(deck=>[
+    ...(deck.cards||[]).map(entry=>String(entry.card_id??entry.cardId??entry.id??"")),
+    String(deck.commander_card_id||"")
+   ]).filter(Boolean))];
+   const matchCatalog=[...cards];
+   const catalogById=new Map(matchCatalog.map(card=>[String(card.id),card]));
+   const missingCatalogIds=requiredCardIds.filter(id=>!catalogById.has(id));
+
+   // I mazzi salvati in Modalità Testing possono contenere carte virtuali.
+   // Dopo un ricaricamento la pagina torna alla collezione reale: recuperiamo
+   // le definizioni mancanti solo per la partita locale e solo per gli account autorizzati.
+   if(missingCatalogIds.length&&testingAllowed){
+    const{data:availableCards,error:catalogError}=await supabase.rpc("get_topoloni_goat_available_cards");
+    if(catalogError)throw catalogError;
+    (availableCards||[]).forEach(card=>{
+     if(!catalogById.has(String(card.id))){
+      catalogById.set(String(card.id),card);
+      matchCatalog.push(card);
+     }
+    });
+   }
+
+   const unresolvedIds=requiredCardIds.filter(id=>!catalogById.has(id));
+   if(unresolvedIds.length){
+    const deckName=selectedDecks.find(deck=>(deck.cards||[]).some(entry=>unresolvedIds.includes(String(entry.card_id??entry.cardId??entry.id??"")))||unresolvedIds.includes(String(deck.commander_card_id||"")))?.name||"selezionato";
+    throw new Error(testingAllowed
+     ? "Il mazzo \""+deckName+"\" contiene una carta non presente nel catalogo delle carte giocabili."
+     : "Il mazzo \""+deckName+"\" contiene carte non disponibili nella collezione. Attiva Modalità Testing oppure modifica il mazzo.");
+   }
+
+   const virtualCardIds=new Set();
+   const makeOwnedCards=deck=>{
+    const counts=new Map(cards.map(card=>[String(card.id),Number(card.quantity)||0]));
+    if(testingAllowed){
+     (deck.cards||[]).forEach(entry=>{
+      const id=String(entry.card_id??entry.cardId??entry.id??"");
+      const required=Math.max(1,Number(entry.quantity)||1);
+      const owned=Number(counts.get(id))||0;
+      if(owned<required){
+       const virtualQuantity=Number(catalogById.get(id)?.quantity)||4;
+       counts.set(id,Math.max(required,virtualQuantity));
+       virtualCardIds.add(id);
+      }
+     });
+     const commanderId=String(deck.commander_card_id||"");
+     if(commanderId&&(Number(counts.get(commanderId))||0)<1){
+      const virtualQuantity=Number(catalogById.get(commanderId)?.quantity)||1;
+      counts.set(commanderId,Math.max(1,virtualQuantity));
+      virtualCardIds.add(commanderId);
+     }
+    }
+    return [...counts].filter(([,quantity])=>quantity>0).map(([card_id,quantity])=>({card_id,quantity}));
+   };
+
+   const cardsById=Object.fromEntries(matchCatalog.map(c=>[c.id,{
     ...c,game_type:cardType(c),public_number:c.public_number,rarity_key:c.rarity_key,
     aura_cost:c.aura_cost,omega:c.omega,effect_id:c.effect_id,
     goat_effect_description:c.goat_effect_description,
@@ -206,9 +261,8 @@ export default function TopoloniGoatPage(){
     constitution:c.constitution,
     omega_variable:c.omega_variable
    }]));
-   const ownedCards=cards.map(c=>({card_id:c.id,quantity:Number(c.quantity)||0}));
    const makePlayer=(deck,id,name)=>({
-    id,name,ownedCards,
+    id,name,ownedCards:makeOwnedCards(deck),
     deck:deck.cards.map(x=>({card_id:x.card_id??x.cardId??x.id,quantity:Number(x.quantity)})),
     commander:deck.commander_card_id
    });
@@ -216,7 +270,10 @@ export default function TopoloniGoatPage(){
     players:[makePlayer(firstDeck,"local-player-1","Giocatore 1 · "+firstDeck.name),makePlayer(secondDeck,"local-player-2","Giocatore 2 · "+secondDeck.name)],
     cardsById
    });
-   setMatchState(next);setViewerPlayerId(next.activePlayerId);setError("");setNotice("Sessione locale avviata: la mano e la cronaca sono ora collegate al motore Topoloni Goat.");
+   setMatchState(next);setViewerPlayerId(next.activePlayerId);setError("");
+   setNotice(virtualCardIds.size
+    ? "Partita locale avviata in modalità test: "+virtualCardIds.size+" carte non possedute sono disponibili come copie virtuali solo per questa sessione."
+    : "Sessione locale avviata: la mano e la cronaca sono ora collegate al motore Topoloni Goat.");
   }catch(e){setError(e.message||"Impossibile avviare la partita.");}
  }
  function handleGameAction(action,resolveViewer){
