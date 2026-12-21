@@ -1431,6 +1431,15 @@ export default function TopoloniGoatMatchUI({
                     <span>CIMITERO</span><strong>{fieldPlayer.graveyard?.length || 0}</strong><small>carte</small>
                   </div>
                 </div>
+                {isViewer ? <div className="topoloni-goat-field-hand" aria-label="La tua mano">
+                  {(fieldPlayer.hand || []).map((card,index) => {
+                    const src=cardImage(card,imageUrls);
+                    return <button type="button" className="topoloni-goat-hand-card" key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-label={"Seleziona " + (card.name || "carta")} title={card.name || "Apri carta"}>{src ? <img src={src} alt="" /> : <span>🃏</span>}</button>;
+                  })}
+                </div> : <div className="topoloni-goat-field-hand opponent-hand" aria-label={hiddenHandCount + " carte avversarie coperte"}>
+                  {Array.from({length:Math.min(5,hiddenHandCount)},(_,index)=><CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
+                  {hiddenHandCount>5 ? <small>+{hiddenHandCount-5}</small> : null}
+                </div>}
                 <div className={"topoloni-goat-live-inner-zones " + (isViewer ? "is-player" : "is-opponent")}>
                   <div className="topoloni-goat-live-commander-zone">
                 <div className={"topoloni-goat-live-commander" + (isPresentationCard(fieldPlayer.commander?.card) ? " is-resolving" : "")}>
@@ -1509,15 +1518,7 @@ export default function TopoloniGoatMatchUI({
           })}
         </div>
 
-        <section className="topoloni-goat-match-hand">
-          <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">CARTE PESCATE</p><h3>Mano di {player?.name || "giocatore"}</h3></div><span>{hand.length} carte · {isActivePlayer ? "turno attivo" : "sola consultazione"}</span></div>
-          {hand.length ? <div className="topoloni-goat-hand-icons">{hand.map((card, index) => {
-            const src = cardImage(card, imageUrls);
-            return <button type="button" className={"topoloni-goat-hand-card" + (isPresentationCard(card) ? " is-resolving" : "")} key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-label={"Apri " + (card.name || "carta")} title={card.name || "Apri carta"}>{src ? <img src={src} alt="" /> : <span>🃏</span>}</button>;
-          })}</div> : <p className="topoloni-goat-match-empty">Non hai carte in mano in questo momento.</p>}
-          {gameState.phase === "battle_response" && gameState.battle ? <p className="topoloni-goat-live-priority">Priorità: {gameState.players.find(item => item.id === gameState.battle.priorityPlayerId)?.name || "giocatore"}.</p> : null}
-          {!isActivePlayer && gameState.phase === "main" ? <p className="topoloni-goat-match-empty">È il turno dell’avversario. La mano mostrata è quella del giocatore selezionato per la consultazione locale.</p> : null}
-        </section>
+        
           </div>
         </div>
       </> : <section className="topoloni-goat-match-hand">
