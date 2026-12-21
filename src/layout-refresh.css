@@ -1501,3 +1501,46 @@ textarea { min-height: 72px; }
   .dashboard-tabs.home-nav-menu .nav-group > summary:hover { transform: none; }
 }
 
+
+
+/* Compact navigation and four-metric dashboard after Aura unification. */
+.dashboard-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dashboard-tabs.home-nav-menu {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dashboard-tabs.home-nav-menu > button,
+.dashboard-tabs.home-nav-menu .nav-group > summary {
+  min-height: 43px;
+}
+
+.dashboard-tabs.home-nav-menu .nav-group-menu {
+  min-width: 236px;
+}
+
+@media (max-width: 900px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-tabs.home-nav-menu {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-tabs.home-nav-menu {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .dashboard-tabs.home-nav-menu .nav-group-menu {
+    min-width: 0;
+  }
+}
