@@ -344,12 +344,6 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!mediumPaths.length) return;
 
     const applyImageUrls = (urlByPath) => {
-      const availablePaths = new Set(
-        Object.entries(urlByPath)
-          .filter(([, url]) => typeof url === "string" && url.length > 0)
-          .map(([path]) => path)
-      );
-
       setPackCards((current) => current.map((card) => {
         const mediumPath = getMediumImagePath(card.storage_path);
         const imageUrl = urlByPath[mediumPath] || urlByPath[card.storage_path] || "";
@@ -369,7 +363,6 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         });
       }
 
-      return availablePaths;
     };
 
     // Show medium images as soon as their URLs are ready. Previously we waited
@@ -385,14 +378,15 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       missingCards.map((card) => card.storage_path).filter(Boolean)
     )];
 
+    let fallbackUrlByPath = {};
     if (originalPaths.length) {
-      const fallbackUrlByPath = await getSignedImageUrls(originalPaths);
+      fallbackUrlByPath = await getSignedImageUrls(originalPaths);
       applyImageUrls(fallbackUrlByPath);
     }
 
     const unavailable = cards.filter((card) =>
       !mediumUrlByPath[getMediumImagePath(card.storage_path)]
-      && !originalPaths.includes(card.storage_path)
+      && !fallbackUrlByPath[card.storage_path]
     );
     if (unavailable.length) {
       console.warn("Illustrazioni temporaneamente non disponibili durante lo sbusto:", unavailable.map((card) => card.storage_path));
