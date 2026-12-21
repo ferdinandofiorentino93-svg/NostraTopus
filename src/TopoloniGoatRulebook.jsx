@@ -15,9 +15,9 @@ const sections = [
     number: "02",
     title: "Turno e Aura",
     body: [
-      `All'inizio del proprio turno il giocatore pesca 1 carta e guadagna ${GAME_RULES.auraPerTurn} punto Aura.`,
-      "L'Aura è la risorsa usata per giocare le carte: ogni carta indica il proprio costo e il giocatore deve avere Aura sufficiente. Quando gioca una carta, paga il relativo costo.",
-      `L'Aura non spesa si conserva tra i turni. Il totale non può superare ${GAME_RULES.maxAura} punti: anche i punti ottenuti tramite effetti rispettano questo limite.`
+      `All'inizio del proprio turno, prima della pescata, il giocatore stappa tutta l'Aura spesa nel turno precedente, guadagna ${GAME_RULES.auraPerTurn} punto Aura e poi pesca 1 carta.`,
+      "Quando paga il costo di una carta, l'Aura viene tappata: non è più disponibile per altri pagamenti nello stesso turno, ma non viene persa.",
+      `All'inizio del proprio turno tutta l'Aura tappata torna disponibile. Il limite di ${GAME_RULES.maxAura} si applica alla somma di Aura disponibile e Aura tappata; gli incrementi tramite effetti rispettano lo stesso limite.`
     ]
   },
   {
@@ -33,6 +33,7 @@ const sections = [
     title: "Truppe",
     body: [
       `Le Truppe occupano uno dei ${GAME_RULES.maxTroops} slot disponibili sul campo. Servono ad attaccare le Truppe avversarie e a proteggere gli scudi.`,
+      "Ogni Truppa può dichiarare un solo attacco per turno. Il limite può essere superato soltanto quando un effetto di Truppa, Spell, Evento o Commander concede esplicitamente attacchi aggiuntivi. Il contatore si azzera all'inizio del turno del proprietario.",
       "Quando due Truppe si scontrano, si confrontano i loro valori Omega. La Truppa con Omega superiore distrugge quella con Omega inferiore.",
       "Non esistono danni cumulativi: non si sottraggono punti Omega e non si conserva un danno parziale. La Truppa che sopravvive mantiene il proprio Omega originale.",
       "Se le due Truppe hanno lo stesso Omega, vengono distrutte entrambe.",
@@ -53,7 +54,7 @@ const sections = [
     number: "06",
     title: "Spell e catena di risposta",
     body: [
-      "Le Spell non sono Truppe: le dodici carte Alternative consumano Aura e producono effetti specifici. Gli effetti delle singole carte verranno implementati quando saranno definiti.",
+      "Le Spell non sono Truppe: le dodici carte Alternative consumano Aura e producono effetti specifici. Gli effetti delle singole carte potranno essere corretti e rifiniti durante la fase di testing.",
       "Durante il proprio turno, fuori dalla finestra di combattimento, il giocatore attivo può giocare le Spell quando vuole, purché abbia Aura sufficiente.",
       "Quando viene dichiarato un attacco si apre una finestra di risposta: ha priorità prima il difensore, poi l'attaccante; i giocatori continuano ad alternarsi. Ogni Spell giocata consuma subito la propria Aura.",
       "Quando entrambi passano consecutivamente, la catena si risolve in ordine inverso: prima l'ultima Spell giocata, poi le precedenti. Questa regola dei due passaggi consecutivi è la modalità tecnica adottata dal motore per chiudere la finestra."
@@ -68,7 +69,7 @@ const sections = [
       "Ogni Commander ha due abilità distinte. La prima è un'abilità passiva: resta attiva finché il Commander non si trova nel cimitero, quindi funziona anche mentre si trova nella sua zona dedicata.",
       "La seconda abilità si attiva quando il Commander entra sul campo di gioco. È un effetto di ingresso, non un'abilità passiva continua.",
       "Quando il Commander viene distrutto e passa al cimitero, la sua abilità passiva si disattiva. Gli effetti specifici delle due abilità verranno definiti per ciascuna carta.",
-      "La Zona Evento è condivisa dai due giocatori. Le sue regole e i suoi eventuali effetti non sono ancora stati stabiliti."
+      "La Zona Evento è condivisa dai due giocatori. Gli effetti specifici degli Eventi e le loro interazioni saranno verificati e, se necessario, corretti durante la fase di testing."
     ]
   },
   {
@@ -86,9 +87,8 @@ const sections = [
 ];
 
 const pendingRules = [
-  "Quanti attacchi può dichiarare una Truppa e quali sono le finestre temporali per schierare le Truppe.",
-  "I costi Aura e i valori Omega delle Truppe e gli effetti specifici delle singole carte.",
-  "Gli effetti delle singole Spell e delle carte Evento e il procedimento concreto di attivazione nella sezione Carte Evento."
+  "I valori Aura/Omega e gli effetti specifici delle singole carte potranno essere bilanciati durante il testing.",
+  "Le interazioni particolari delle Spell e degli Eventi, compreso il comportamento operativo della Zona Evento, verranno verificate e rifinite durante il testing."
 ];
 
 export default function TopoloniGoatRulebook() {
