@@ -1169,6 +1169,20 @@ registerTroopAttackEffect("kuma_prince_charming_recover_spell_attack", ({ state,
   }
 });
 
+registerTroopAttackEffect("enry_god_mode_d6_enter_coin_attack", ({ state, playerId, card }) => {
+  if (flipCoin() === "testa") {
+    addOmegaMutable(card, 3);
+    addLog(state, "Enry God Mode lancia una moneta: testa. Guadagna +3 Omega.", "effect", { phase: "effect", playerId, card });
+  } else addLog(state, "Enry God Mode lancia una moneta: croce.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopEnterEffect("stefano_k_d6_enter_destroy_shield_six", ({ state, playerId, card }) => {
+  const roll = rollDie(6);
+  card.omega = roll;
+  addLog(state, "Stefano K tira un d6 e ottiene " + roll + " Omega.", "effect", { phase: "effect", playerId, card });
+  if (roll === 6) applyDirectDamageMutable(state, getOtherPlayerId(state, playerId), 1, playerId);
+});
+
 registerTroopAttackEffect("marchett_tekken_king_d4_attack_omega", ({ state, playerId, card }) => {
   const roll = rollDie(4);
   addOmegaMutable(card, roll, "turn");
@@ -1637,7 +1651,7 @@ registerCommanderFieldActivatedEffect("giorgia_darco_destroy_event_gain_omega", 
   destroyEventMutable(state, { playerId, sourceCard: card, reason: "destroyed" });
   addOmegaMutable(card, 1);
   addLog(state, "Giorgia D'Arco distrugge l'Evento in gioco e guadagna +1 Omega.", "effect", { phase: "effect", playerId, card });
-});
+}, { oncePerTurn: true });
 
 registerCommanderEnterEffect("el_pharaon_team_omega_on_enter", ({ state, controllerId, card }) => {
   const player = getPlayer(state, controllerId);
@@ -1868,7 +1882,7 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
         if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
           fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'effetto non è valido.");
         }
-        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex);
+        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex, state);
       },
       grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
         grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
@@ -1961,14 +1975,13 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
  */
 export function commanderEntersField(state, playerId, options = {}) {
   const next = cloneState(state);
-  ensureActiveGame(next);
+  ensureMainPhase(next, playerId);
   const player = getPlayer(next, playerId);
   if (!player.commander || player.commander.zone !== "commander") {
     fail("COMMANDER_NOT_IN_COMMAND_ZONE", "Il Commander non è disponibile nella sua zona dedicata.");
   }
 
-  // This is the zone-change/entry event only. Aura cost and timing rules
-  // are intentionally not enforced until the game designer defines them.
+  payAura(player, player.commander.card);
   player.commander.zone = "field";
   addLog(next, `${player.name} porta ${player.commander.card.name || "il Commander"} sul campo.`);
   executeCommanderEnterEffect(next, playerId, options);
@@ -2452,8 +2465,8 @@ function resolveDeclaredAttackMutable(state, attack) {
     moveTroopToGraveyard(attacker, attack.attackerSlot, state);
     addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat");
   } else {
-    moveTroopToGraveyard(attacker, attack.attackerSlot);
-    moveTroopToGraveyard(defender, attack.target.slotIndex);
+    moveTroopToGraveyard(attacker, attack.attackerSlot, state);
+    moveTroopToGraveyard(defender, attack.target.slotIndex, state);
     addLog(state, `Omega pari a ${attackerOmega}: entrambe le Truppe vengono distrutte.`, "combat");
   }
 }
