@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getThumbnailPath } from "./lib/storageImages";
+import { getSignedImageUrl, getMediumImagePath } from "./lib/storageImages";
 import "./marketplace.css";
 
 const RARITY_LABELS = {
@@ -53,52 +53,14 @@ function Rarity({ value }) {
   </span>;
 }
 
-function CardThumb({ path, name }) {
-  const [src, setSrc] = useState("");
-  const containerRef = useRef(null);
-
-  useEffect(() => {
-    let active = true;
-    let observer = null;
-    setSrc("");
-
-    if (!path || !supabase) {
-      return () => { active = false; };
-    }
-
-    const loadImage = async () => {
-      try {
-        const thumbnailPath = getThumbnailPath(path);
-        const thumbnailUrl = await getSignedImageUrl(thumbnailPath);
-        const imageUrl = thumbnailUrl || await getSignedImageUrl(path);
-        if (active) setSrc(imageUrl || "");
-      } catch (error) {
-        console.warn("Miniatura della Bacheca non disponibile:", error?.message || error);
-      }
-    };
-
-    const element = containerRef.current;
-    if (element && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver((entries) => {
-        if (entries.some(entry => entry.isIntersecting)) {
-          observer?.disconnect();
-          void loadImage();
-        }
-      }, { rootMargin: "200px" });
-      observer.observe(element);
-    } else {
-      void loadImage();
-    }
-
-    return () => {
-      active = false;
-      observer?.disconnect();
-    };
-  }, [path]);
-
-  return <div className="market-card-thumb" ref={containerRef}>
-    {src ? <img src={src} alt={name || "Carta"} loading="lazy" decoding="async" /> : <span>✧</span>}
-  </div>;
+function CardThumb({ path, name, onClick }) {
+  return (
+    <button type="button" className="market-card-thumb" onClick={onClick}
+      disabled={!path || !onClick} aria-label={`Visualizza la carta ${name || ""}`}>
+      <span aria-hidden="true">✧</span>
+      <small>Visualizza carta</small>
+    </button>
+  );
 }
 
 export default function Bacheca({ session, onWalletUpdate }) {
@@ -122,10 +84,40 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const [offerSelections, setOfferSelections] = useState({});
   const [offerNotes, setOfferNotes] = useState({});
   const [now, setNow] = useState(Date.now());
+  const [previewCard, setPreviewCard] = useState(null);
+  const [previewImageUrls, setPreviewImageUrls] = useState({});
+  const [previewLoading, setPreviewLoading] = useState(false);
   const walletUpdateRef = useRef(onWalletUpdate);
   const previousBalanceRef = useRef(null);
   // Synchronous guard: React state alone does not stop two taps in the same frame.
   const actionLockRef = useRef(false);
+  const previewImageUrl = previewCard?.path ? previewImageUrls[previewCard.path] || "" : "";
+
+  useEffect(() => {
+    const path = previewCard?.path;
+    if (!path || previewImageUrls[path]) { setPreviewLoading(false); return undefined; }
+    let active = true;
+    setPreviewLoading(true);
+    const loadPreview = async () => {
+      try {
+        const mediumUrl = await getSignedImageUrl(getMediumImagePath(path));
+        const imageUrl = mediumUrl || await getSignedImageUrl(path);
+        if (active && imageUrl) setPreviewImageUrls(current => ({ ...current, [path]: imageUrl }));
+      } catch (imageError) { console.warn("Immagine della carta non disponibile:", imageError?.message || imageError); }
+      finally { if (active) setPreviewLoading(false); }
+    };
+    loadPreview();
+    return () => { active = false; };
+  }, [previewCard?.path, previewImageUrls]);
+
+  useEffect(() => {
+    if (!previewCard) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = event => { if (event.key === "Escape") setPreviewCard(null); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", onKeyDown); };
+  }, [previewCard?.path]);
 
   useEffect(() => {
     walletUpdateRef.current = onWalletUpdate;
@@ -447,7 +439,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                   return (
                     <article className="market-auction-card" key={auction.id}>
                       <div className="market-auction-card-top">
-                        <CardThumb path={auction.storage_path} name={auction.card_name} />
+                        <CardThumb path={auction.storage_path} name={auction.card_name} onClick={() => setPreviewCard({ path: auction.storage_path, name: auction.card_name, public_number: auction.public_number, rarity_key: auction.rarity_key })} />
                         <div className="market-card-headline">
                           <Rarity value={auction.rarity_key} />
                           <h4>{auction.card_name}</h4>
@@ -592,7 +584,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                   </div>
                   {incomingOffers.map((offer) => (
                     <article className="market-offer-row" key={offer.id}>
-                      <CardThumb path={offer.offered_storage_path} name={offer.offered_card_name} />
+                      <CardThumb path={offer.offered_storage_path} name={offer.offered_card_name} onClick={() => setPreviewCard({ path: offer.offered_storage_path, name: offer.offered_card_name, public_number: offer.offered_public_number, rarity_key: offer.offered_rarity_key })} />
                       <div className="market-offer-description">
                         <strong>{offer.offerer_name} ti offre {offer.offered_card_name}</strong>
                         <span><Rarity value={offer.offered_rarity_key} /> in cambio di {offer.requested_card_name}</span>
@@ -624,7 +616,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                   return (
                     <article className="market-trade-card" key={listing.id}>
                       <div className="market-trade-card-main">
-                        <CardThumb path={listing.storage_path} name={listing.card_name} />
+                        <CardThumb path={listing.storage_path} name={listing.card_name} onClick={() => setPreviewCard({ path: listing.storage_path, name: listing.card_name, public_number: listing.public_number, rarity_key: listing.rarity_key })} />
                         <div className="market-card-headline">
                           <Rarity value={listing.rarity_key} />
                           <h4>{listing.card_name}</h4>
@@ -690,6 +682,25 @@ export default function Bacheca({ session, onWalletUpdate }) {
             </div>
           )}
         </>
+      )}
+      {previewCard && (
+        <div className="market-card-viewer" role="dialog" aria-modal="true"
+          aria-label={`Visualizzazione carta ${previewCard.name}`}
+          onClick={event => { if (event.target === event.currentTarget) setPreviewCard(null); }}>
+          <div className="market-card-viewer-shell">
+            <header className="market-card-viewer-header">
+              <div><span className="section-kicker">BEFORE THE K.O. · LA BACHECA</span><strong>Visualizzazione carta</strong></div>
+              <button type="button" aria-label="Chiudi visualizzazione" onClick={() => setPreviewCard(null)}>×</button>
+            </header>
+            <div className={`market-card-viewer-art rarity-${previewCard.rarity_key || "unknown"}`}>
+              {previewLoading ? <span>Caricamento illustrazione…</span> : previewImageUrl ? <img src={previewImageUrl} alt={previewCard.name} decoding="async" /> : <span>Illustrazione non disponibile</span>}
+            </div>
+            <footer className="market-card-viewer-details">
+              <Rarity value={previewCard.rarity_key} /><h3>{previewCard.name}</h3>
+              <small>{previewCard.public_number ? `#${String(previewCard.public_number).padStart(2, "0")}` : "Carta fuori numerazione"}</small>
+            </footer>
+          </div>
+        </div>
       )}
     </section>
   );

@@ -51,3 +51,7 @@
 .card-preview-viewer-details p{margin:7px 0 0;color:#858ca4;font-size:.6rem}
 @media(max-width:620px){.card-preview-heading{align-items:flex-start;flex-direction:column}.card-preview-refresh{align-self:flex-start}.card-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.card-preview-toolbar{align-items:stretch;flex-wrap:wrap}.card-preview-search{flex-basis:100%}.card-preview-rarity{flex:1;width:auto}.card-preview-result-count{align-self:flex-end;padding-bottom:12px}.card-preview-summary{gap:7px;padding:11px}.card-preview-summary strong{font-size:1.1rem}.card-preview-summary span{font-size:.58rem}.card-preview-viewer{padding:7px}.card-preview-viewer-stage{gap:5px;padding:8px}.card-preview-viewer-nav{width:30px;height:40px}.card-preview-viewer-art{max-width:calc(100% - 70px);max-height:57dvh}}
 @media(prefers-reduced-motion:reduce){.card-preview-tile{transition:none}}
+
+
+/* Griglia solo testuale: nessuna miniatura viene scaricata in anticipo. */
+.card-preview-no-art{padding:10px 8px;color:#c5b28d;font-size:.57rem;font-weight:900;letter-spacing:.08em;text-align:center;line-height:1.55}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath } from "./lib/storageImages";
+import { getSignedImageUrl, getMediumImagePath } from "./lib/storageImages";
 import "./card-preview-catalog.css";
 
 const LABEL = {
@@ -31,6 +31,7 @@ export default function CardPreviewCatalog({ profile }) {
   const [query, setQuery] = useState("");
   const [rarity, setRarity] = useState("all");
   const [viewerIndex, setViewerIndex] = useState(null);
+  const [imageLoading, setImageLoading] = useState(false);
 
   async function loadCards() {
     if (!isVullex) {
@@ -80,12 +81,9 @@ export default function CardPreviewCatalog({ profile }) {
       }
       // Keep this exclusion explicit even though the database policy also hides Forbidden.
       const availableCards = sortCards(allRows.filter(card => card.rarity_key !== "forbidden"));
-      const sourcePaths = [...new Set(availableCards.map(card => card.storage_path).filter(Boolean))];
-      const paths = [...new Set(sourcePaths.map(path => getThumbnailPath(path)))];
-      const imageUrls = await getSignedImageUrls(paths);
-
+      // Il catalogo carica solo i metadati. L’illustrazione viene richiesta dal viewer solo dopo il tap.
       setCards(availableCards);
-      setImageUrls(imageUrls);
+      setImageUrls({});
     } catch (loadError) {
       setError(loadError?.message || "Errore durante il caricamento della preview.");
       setCards([]);
@@ -120,16 +118,22 @@ export default function CardPreviewCatalog({ profile }) {
   const activeCard = viewerIndex === null ? null : visibleCards[viewerIndex] || null;
   useEffect(() => {
     const path = activeCard?.storage_path;
-    if (!path) return undefined;
+    if (!path) { setImageLoading(false); return undefined; }
+    if (imageUrls[path]) { setImageLoading(false); return undefined; }
     let active = true;
+    setImageLoading(true);
     const loadViewerImage = async () => {
-      const mediumUrl = await getSignedImageUrl(getMediumImagePath(path));
-      const imageUrl = mediumUrl || await getSignedImageUrl(path);
-      if (active && imageUrl) setImageUrls(current => ({ ...current, [path]: imageUrl }));
+      try {
+        const mediumUrl = await getSignedImageUrl(getMediumImagePath(path));
+        const imageUrl = mediumUrl || await getSignedImageUrl(path);
+        if (active && imageUrl) setImageUrls(current => ({ ...current, [path]: imageUrl }));
+      } catch (error) {
+        console.warn("Immagine ingrandita non disponibile:", error?.message || error);
+      } finally { if (active) setImageLoading(false); }
     };
-    loadViewerImage().catch(error => console.warn("Immagine ingrandita non disponibile:", error?.message || error));
+    loadViewerImage();
     return () => { active = false; };
-  }, [activeCard?.id, activeCard?.storage_path]);
+  }, [activeCard?.id, activeCard?.storage_path, imageUrls]);  }, [activeCard?.id, activeCard?.storage_path]);
 
 
   useEffect(() => {
@@ -176,8 +180,8 @@ export default function CardPreviewCatalog({ profile }) {
           <h2>Preview carte · TCG</h2>
           <p className="card-preview-intro">
             Archivio di consultazione con tutte le carte presenti nel database, indipendentemente
-            dalla tua collezione personale. La modalità è separata dall'album e non modifica
-            possedimenti, Aura o statistiche.
+            dalla tua collezione personale. Le illustrazioni vengono caricate solo quando apri una carta.
+            La modalità è separata dall'album e non modifica possedimenti, Aura o statistiche.
           </p>
         </div>
         <button type="button" className="card-preview-refresh" onClick={loadCards} disabled={loading}>
@@ -187,7 +191,7 @@ export default function CardPreviewCatalog({ profile }) {
 
       <div className="card-preview-summary">
         <div><strong>{cards.length}</strong><span>carte nell'archivio</span></div>
-        <div><strong>{cards.filter(card => Boolean(card.storage_path && (imageUrls[getThumbnailPath(card.storage_path)] || imageUrls[card.storage_path]))).length}</strong><span>immagini disponibili</span></div>
+        <div><strong>{cards.filter(card => Boolean(card.storage_path)).length}</strong><span>carte con illustrazione</span></div>
         <div><strong>{cards.filter(card => card.public_number == null).length}</strong><span>fuori numerazione</span></div>
       </div>
 
@@ -226,9 +230,7 @@ export default function CardPreviewCatalog({ profile }) {
               aria-label={"Apri anteprima di " + card.name}
             >
               <span className="card-preview-art">
-                {card.storage_path && (imageUrls[getThumbnailPath(card.storage_path)] || imageUrls[card.storage_path])
-                  ? <img src={imageUrls[getThumbnailPath(card.storage_path)] || imageUrls[card.storage_path]} alt={card.name} loading="lazy" decoding="async" />
-                  : <span className="card-preview-no-art">IMMAGINE<br />NON DISPONIBILE</span>}
+                <span className="card-preview-no-art">APRI PER<br />VISUALIZZARE</span>
               </span>
               <span className="card-preview-info">
                 <span className="card-preview-number">
@@ -268,7 +270,7 @@ export default function CardPreviewCatalog({ profile }) {
               <div className="card-preview-viewer-art">
                 {activeCard.storage_path && imageUrls[activeCard.storage_path]
                   ? <img src={imageUrls[activeCard.storage_path]} alt={activeCard.name} />
-                  : <span>Illustrazione non disponibile</span>}
+                  : <span>{imageLoading ? "Caricamento illustrazione…" : "Illustrazione non disponibile"}</span>}
               </div>
               <button type="button" className="card-preview-viewer-nav" aria-label="Carta successiva" disabled={visibleCards.length < 2} onClick={() => moveViewer(1)}>›</button>
             </div>

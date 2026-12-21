@@ -1,13 +1,14 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "./lib/supabase";
-import {getSignedImageUrl, getSignedImageUrls, refreshSignedImageUrl, getThumbnailPath, getMediumImagePath} from "./lib/storageImages";
+import {getSignedImageUrl, refreshSignedImageUrl, getMediumImagePath} from "./lib/storageImages";
 import "./personal-card-catalog.css";
 const TOTAL=90;
 const LABEL={"non-dignitosa":"Non Dignitosa",dignitosa:"Dignitosa",cmp:"CMP",profetica:"Profetica",indegna:"Indegna",omega:"Omega",forbidden:"Forbidden",special:"Special"};
 const REWARD={"non-dignitosa":2,dignitosa:5,cmp:25,profetica:100};
 const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
 const img=(p,urls)=>p&&urls?.[p]?urls[p]:"";
-const displayImg=(p,urls)=>img(getThumbnailPath(p),urls)||img(p,urls);
+// Le griglie del catalogo non scaricano illustrazioni: le immagini si aprono solo nel visualizzatore.
+const displayImg=()=>"";
 const PERSONAL_CATALOG_SNAPSHOT_PREFIX = "nostratopus:personal-card-catalog:v1:";
 
 function readPersonalCatalogSnapshot(userId) {
@@ -29,7 +30,7 @@ function savePersonalCatalogSnapshot(userId,snapshot) {
 }
 
 export default function PersonalCardCatalog({onWalletUpdate}){
- const[cards,setCards]=useState([]),[copies,setCopies]=useState([]),[reservedCounts,setReservedCounts]=useState({}),[qty,setQty]=useState({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[viewerIndex,setViewerIndex]=useState(null),[imageUrls,setImageUrls]=useState({});
+ const[cards,setCards]=useState([]),[copies,setCopies]=useState([]),[reservedCounts,setReservedCounts]=useState({}),[qty,setQty]=useState({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[viewerIndex,setViewerIndex]=useState(null),[imageUrls,setImageUrls]=useState({}),[viewerImageLoading,setViewerImageLoading]=useState(false);
  const touchStartX=useRef(null),retriedImagePaths=useRef(new Set()),retryingImagePaths=useRef(new Set()),activeSnapshotUserId=useRef(null),[catalogFilter,setCatalogFilter]=useState("all"),[rarityFilter,setRarityFilter]=useState("all");
 
  useEffect(()=>{
@@ -110,22 +111,13 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     setNotice("Modalità offline · collezione locale aggiornata al "+new Date(snapshot.savedAt||Date.now()).toLocaleString("it-IT"));
    }
 
-   const ownedIds=new Set(copiesData.filter(row=>Number(row.quantity)>0).map(row=>row.card_id));
-   const sourcePaths=[...new Set(allCards
-    .filter(card=>ownedIds.has(card.id)&&card.storage_path)
-    .map(card=>card.storage_path))];
-   const imagePaths=[...new Set(sourcePaths.map(path=>getThumbnailPath(path)))];
-   const imageUrlByPath=await getSignedImageUrls(imagePaths);
-
+   // Carichiamo soltanto metadati e possedimenti: nessun URL immagine viene richiesto all’apertura dell’album.
    retriedImagePaths.current.clear();
    retryingImagePaths.current.clear();
-   setImageUrls(imageUrlByPath);
+   setImageUrls({});
    setCards(allCards);
    setCopies(copiesData);
    setReservedCounts(reservations);
-   if(usedOfflineSnapshot&&Object.keys(imageUrlByPath).length===0){
-    setNotice("Modalità offline · dati della collezione disponibili; alcune immagini non risultano ancora salvate su questo dispositivo.");
-   }
   }catch(e){setError(e.message||"Errore caricamento collezione.");}
   finally{setLoading(false);}
  }
@@ -155,16 +147,21 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const activeViewerCard=viewerIndex===null?null:viewerCards[viewerIndex]||null;
  useEffect(()=>{
   const path=activeViewerCard?.storage_path;
-  if(!path)return undefined;
+  if(!path){setViewerImageLoading(false);return undefined;}
+  if(imageUrls[path]){setViewerImageLoading(false);return undefined;}
   let active=true;
+  setViewerImageLoading(true);
   const loadViewerImage=async()=>{
-   const mediumUrl=await getSignedImageUrl(getMediumImagePath(path));
-   const imageUrl=mediumUrl||await getSignedImageUrl(path);
-   if(active&&imageUrl)setImageUrls(current=>({...current,[path]:imageUrl}));
+   try{
+    const mediumUrl=await getSignedImageUrl(getMediumImagePath(path));
+    const imageUrl=mediumUrl||await getSignedImageUrl(path);
+    if(active&&imageUrl)setImageUrls(current=>({...current,[path]:imageUrl}));
+   }catch(error){console.warn("Immagine ingrandita non disponibile:",error?.message||error);}
+   finally{if(active)setViewerImageLoading(false);}
   };
-  loadViewerImage().catch(error=>console.warn("Immagine ingrandita non disponibile:",error?.message||error));
+  loadViewerImage();
   return()=>{active=false;};
- },[activeViewerCard?.id,activeViewerCard?.storage_path]);
+ },[activeViewerCard?.id,activeViewerCard?.storage_path,imageUrls]); },[activeViewerCard?.id,activeViewerCard?.storage_path]);
 
  useEffect(()=>{if(viewerIndex===null)return;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const handleKeyDown=event=>{if(event.key==="Escape")setViewerIndex(null);else if(event.key==="ArrowRight")setViewerIndex(current=>current===null?null:(current+1)%viewerCards.length);else if(event.key==="ArrowLeft")setViewerIndex(current=>current===null?null:(current-1+viewerCards.length)%viewerCards.length);};window.addEventListener("keydown",handleKeyDown);return()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",handleKeyDown);};},[viewerIndex,viewerCards.length]);
  const slots=Array.from({length:TOTAL},(_,i)=>{const n=i+1,c=byNum.get(n)||null,q=c?owned.get(c.id)||0:0;return{n,c,q,status:q>0?"owned":"missing"};});
@@ -174,7 +171,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const catalogTotal=TOTAL+outnumberedCards.length;
  const catalogOwnedTotal=ownedCount+ownedOutnumberedCount;
  const catalogMissingTotal=catalogTotal-catalogOwnedTotal;
- const positionsToLoad=cards.filter(c=>(owned.get(c.id)||0)>0&&(!c.storage_path||!imageUrls[getThumbnailPath(c.storage_path)])).length;
+ const ownedCardsWithImage=cards.filter(c=>(owned.get(c.id)||0)>0&&Boolean(c.storage_path)).length;
  const burnable=cards.filter(c=>REWARD[c.rarity_key]).map(c=>({...c,dups:Math.max(0,(owned.get(c.id)||0)-1-(Number(reservedCounts[c.id])||0)),reserved:Number(reservedCounts[c.id])||0,reward:REWARD[c.rarity_key]})).filter(c=>c.dups>0);
  const burnGroups=["non-dignitosa","dignitosa","cmp","profetica"].map(rarity=>({rarity,label:LABEL[rarity],cards:burnable.filter(c=>c.rarity_key===rarity)})).filter(group=>group.cards.length>0);
  const indegnaSpecials=cards.filter(c=>c.rarity_key==="indegna"&&c.public_number==null);
@@ -193,16 +190,16 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  function handleViewerTouchEnd(event){const start=touchStartX.current,end=event.changedTouches?.[0]?.screenX;touchStartX.current=null;if(start===null||end===undefined)return;const delta=end-start;if(Math.abs(delta)>45)moveViewer(delta<0?1:-1);}
  async function burn(c){const n=Number(qty[c.id]??c.dups);if(busy)return;if(!supabase){setError("Connessione al catalogo non disponibile.");return;}if(!Number.isInteger(n)||n<1||n>c.dups){setError("Quantità doppioni non valida.");return;}setBusy(true);setError("");setNotice("");try{const{data,error:e}=await supabase.rpc("burn_collectible_duplicates",{p_card_id:c.id,p_quantity:n});if(e)throw e;if(!data||data.card_id!==c.id||!Number.isInteger(Number(data.remaining_quantity))||!Number.isFinite(Number(data.aura_earned)))throw new Error("Il server non ha confermato la conversione. Aggiorna il catalogo prima di riprovare.");await load();await onWalletUpdate?.();setNotice(`Convertiti ${n} doppion${n===1?"e":"i"} di ${c.name}: +${data.aura_earned} Punti Aura. Saldo e collezione aggiornati.`);}catch(e){const message=e?.message||e?.details||"Conversione non riuscita. Riprova.";if(message.includes("doppioni non impegnati")){await load();setError("Una o più copie sono state nel frattempo riservate in un’asta o in uno scambio. L’album è stato aggiornato: puoi bruciare soltanto i doppioni ancora liberi.");}else{setError(message);}}finally{setBusy(false);}}
  return <section className="dashboard-section personal-card-catalog">
- <div className="section-title-row personal-card-catalog-heading"><div><p className="section-kicker">BEFORE THE K.O. · ALBUM PERSONALE</p><h2>Il mio catalogo</h2><p className="section-hint">Le 90 posizioni numerate e le carte outnumbered hanno sezioni separate. Tocca una carta posseduta per aprirla a schermo intero.</p></div><button className="personal-catalog-refresh" onClick={load} disabled={loading||busy}>{loading?"Aggiornamento…":"Aggiorna catalogo"}</button></div>
- <div className="personal-catalog-progress"><div className="personal-catalog-progress-copy"><div><small>AVANZAMENTO ALBUM</small><strong>{ownedCount} <em>/ {TOTAL}</em></strong></div><span>{Math.round(TOTAL?ownedCount/TOTAL*100:0)}%</span></div><div className="personal-catalog-progress-track"><span style={{width:(TOTAL?ownedCount/TOTAL*100:0)+"%"}}/></div><div className="personal-catalog-quick-stats"><span><strong>{Math.max(0,TOTAL-ownedCount)}</strong><small>mancanti su 90</small></span><span><strong>{totalCopies}</strong><small>copie totali</small></span><span><strong>{positionsToLoad}</strong><small>immagini non disponibili</small></span></div><small className="personal-catalog-protection-note">Indegna, Omega, Forbidden e Special sono protette dalla conversione in Aura.</small></div>
+ <div className="section-title-row personal-card-catalog-heading"><div><p className="section-kicker">BEFORE THE K.O. · ALBUM PERSONALE</p><h2>Il mio catalogo</h2><p className="section-hint">Le 90 posizioni numerate e le carte outnumbered hanno sezioni separate. Le immagini restano nascoste finché non apri la modalità visualizzazione.</p></div><button className="personal-catalog-refresh" onClick={load} disabled={loading||busy}>{loading?"Aggiornamento…":"Aggiorna catalogo"}</button></div>
+ <div className="personal-catalog-progress"><div className="personal-catalog-progress-copy"><div><small>AVANZAMENTO ALBUM</small><strong>{ownedCount} <em>/ {TOTAL}</em></strong></div><span>{Math.round(TOTAL?ownedCount/TOTAL*100:0)}%</span></div><div className="personal-catalog-progress-track"><span style={{width:(TOTAL?ownedCount/TOTAL*100:0)+"%"}}/></div><div className="personal-catalog-quick-stats"><span><strong>{Math.max(0,TOTAL-ownedCount)}</strong><small>mancanti su 90</small></span><span><strong>{totalCopies}</strong><small>copie totali</small></span><span><strong>{ownedCardsWithImage}</strong><small>carte possedute con immagine</small></span></div><small className="personal-catalog-protection-note">Indegna, Omega, Forbidden e Special sono protette dalla conversione in Aura.</small></div>
  {error&&<div className="personal-catalog-error" role="alert">{error}</div>}{notice&&<div className="personal-catalog-success" role="status">{notice}</div>}
  {loading?<div className="loading-panel">Caricamento album…</div>:<>
- <div className="personal-catalog-gallery-heading"><div><p className="section-kicker">LA TUA RACCOLTA</p><h3>Le carte</h3></div><span>{rarityFilter!=="all"?`${LABEL[rarityFilter]} · ${visibleSlots.length+visibleOutnumberedCards.length} ${catalogFilter==="owned"?"possedute":catalogFilter==="missing"?"mancanti":"carte"}`:catalogFilter==="owned"?`${catalogOwnedTotal} possedute`:catalogFilter==="missing"?`${catalogMissingTotal} da trovare`:`${catalogTotal} carte catalogate`}</span></div>
+ <div className="personal-catalog-gallery-heading"><div><p className="section-kicker">LA TUA RACCOLTA</p><h3>Le carte</h3></div><span>{rarityFilter!=="all"?`${LABEL[rarityFilter]} · ${visibleSlots.length+visibleOutnumberedCards.length} ${catalogFilter==="owned"?"possedute":catalogFilter==="missing"?"mancanti":"carte"}`:catalogFilter==="owned"?`${catalogOwnedTotal} possedute`:catalogFilter==="missing"?`${catalogMissingTotal} da trovare`:`${catalogTotal} carte catalogate`}</span><button type="button" className="personal-catalog-view-all" onClick={()=>setViewerIndex(0)} disabled={viewerCards.length===0}>Visualizza carte possedute</button></div>
  <div className="personal-catalog-filters" role="group" aria-label="Filtra per stato"><button type="button" className={catalogFilter==="all"?"active":""} aria-pressed={catalogFilter==="all"} onClick={()=>setCatalogFilter("all")}>Tutte <span>{catalogTotal}</span></button><button type="button" className={catalogFilter==="owned"?"active":""} aria-pressed={catalogFilter==="owned"} onClick={()=>setCatalogFilter("owned")}>Possedute <span>{catalogOwnedTotal}</span></button><button type="button" className={catalogFilter==="missing"?"active":""} aria-pressed={catalogFilter==="missing"} onClick={()=>setCatalogFilter("missing")}>Mancanti <span>{catalogMissingTotal}</span></button></div>
  <div className="personal-catalog-filters personal-catalog-rarity-filters" role="group" aria-label="Filtra per rarità"><button type="button" className={rarityFilter==="all"?"active":""} aria-pressed={rarityFilter==="all"} onClick={()=>setRarityFilter("all")}>Tutte le rarità <span>{Object.values(rarityCounts).reduce((sum,count)=>sum+count,0)}</span></button>{["indegna","non-dignitosa","dignitosa","cmp","profetica","omega","forbidden","special"].map(rarity=><button type="button" key={rarity} className={rarityFilter===rarity?"active":""} aria-pressed={rarityFilter===rarity} onClick={()=>setRarityFilter(rarity)}>{LABEL[rarity]} <span>{rarityCounts[rarity]||0}</span></button>)}</div>
  {visibleSlots.length>0?<div className="personal-catalog-grid">{visibleSlots.map(({n,c,q,status})=><article key={n} className={`personal-catalog-card-slot ${status} ${c?"rarity-"+c.rarity_key:""}`}><div className="personal-catalog-art">{c?.storage_path&&status==="owned"&&displayImg(c.storage_path,imageUrls)?<img src={displayImg(c.storage_path,imageUrls)} alt={c.name} loading="lazy" decoding="async" onError={event=>{const original=img(c.storage_path,imageUrls);if(original&&event.currentTarget.src!==original){event.currentTarget.src=original;}else{retryImageUrl(c.storage_path);}}}/>:<div className="personal-catalog-empty-art"><span>{c?"✧":"＋"}</span></div>}{c&&q>0&&<button type="button" className="personal-catalog-view-trigger" aria-label={`Apri ${c.name} a schermo intero`} onClick={()=>openViewer(c.id)}><span aria-hidden="true">⤢</span></button>}{c&&q>0&&<span className="personal-catalog-copy-count">×{q}</span>}<span className="personal-catalog-number">{String(n).padStart(2,"0")}</span></div><div className="personal-catalog-card-info"><strong>{!c?"Carta non scoperta":status==="owned"?c.name:"Carta non scoperta"}</strong>{c&&<small className={`personal-catalog-rarity rarity-${c.rarity_key}`}>{LABEL[c.rarity_key]}</small>}<span className={`personal-catalog-state state-${status}`}>{status==="owned"?"NELLA TUA COLLEZIONE":status==="missing"?"DA TROVARE":"DA CARICARE"}</span></div></article>)}</div>:<p className="personal-catalog-empty-filter">Nessuna carta numerata per questa rarità; eventuali carte fuori numerazione compaiono qui sotto.</p>}
  {(rarityFilter==="all"||rarityFilter==="profetica"||rarityFilter==="omega")&&visibleOutnumberedCards.length>0&&<section className="personal-catalog-specials personal-catalog-outnumbered"><p className="section-kicker">EDIZIONI FUORI NUMERAZIONE</p><h3>Carte outnumbered</h3><p className="personal-catalog-outnumbered-note">Queste carte non occupano una delle 90 posizioni numerate. Le Profetiche hanno una tiratura globale massima di sei copie per carta; le Omega non hanno un limite di copie.</p><div className="personal-catalog-grid personal-catalog-outnumbered-grid">{visibleOutnumberedCards.map(card=>{const quantity=owned.get(card.id)||0;const state=quantity>0?"owned":"missing";return <article className={`personal-catalog-card-slot ${state} rarity-${card.rarity_key}`} key={card.id}><div className="personal-catalog-art">{quantity>0&&card.storage_path&&displayImg(card.storage_path,imageUrls)?<img src={displayImg(card.storage_path,imageUrls)} alt={card.name} loading="lazy" decoding="async" onError={event=>{const original=img(card.storage_path,imageUrls);if(original&&event.currentTarget.src!==original){event.currentTarget.src=original;}else{retryImageUrl(card.storage_path);}}}/>:<div className="personal-catalog-empty-art"><span>✧</span></div>}{quantity>0&&<button type="button" className="personal-catalog-view-trigger" aria-label={`Apri ${card.name} a schermo intero`} onClick={()=>openViewer(card.id)}><span aria-hidden="true">⤢</span></button>}{quantity>0&&<span className="personal-catalog-copy-count">×{quantity}</span>}</div><div className="personal-catalog-card-info"><strong>{quantity>0?card.name:"Carta non scoperta"}</strong><small className={`personal-catalog-rarity rarity-${card.rarity_key}`}>{LABEL[card.rarity_key]}</small><span className={`personal-catalog-state state-${state}`}>{quantity>0?"NELLA TUA COLLEZIONE":"DA TROVARE"}</span></div></article>;})}</div></section>}
- {(rarityFilter==="all"||rarityFilter==="forbidden")&&visibleForbidden&&<section className="personal-catalog-specials personal-catalog-forbidden"><p className="section-kicker">FUORI DAL BINGO · RARITÀ UNICA</p><h3>91 · Forbidden</h3><article className="personal-catalog-special-card rarity-forbidden"><div className="personal-catalog-special-art">{forbidden?.storage_path&&forbiddenOwned>0?<img src={displayImg(forbidden.storage_path,imageUrls)} alt="Forbidden #91"/>:<span>⛧</span>}{forbiddenOwned>0&&<button type="button" className="personal-catalog-view-trigger" aria-label="Apri Forbidden a schermo intero" onClick={()=>openViewer(forbidden.id)}><span aria-hidden="true">⤢</span></button>}<b>#91</b></div><strong>{forbiddenOwned>0?(forbidden?.name||"Forbidden"):"Carta non scoperta"}</strong><span>{forbiddenOwned>0?`Posseduta ×${forbiddenOwned}`:"NON ANCORA SCOPERTA"}</span></article></section>}
+ {(rarityFilter==="all"||rarityFilter==="forbidden")&&visibleForbidden&&<section className="personal-catalog-specials personal-catalog-forbidden"><p className="section-kicker">FUORI DAL BINGO · RARITÀ UNICA</p><h3>91 · Forbidden</h3><article className="personal-catalog-special-card rarity-forbidden"><div className="personal-catalog-special-art">{forbidden?.storage_path&&forbiddenOwned>0&&displayImg(forbidden.storage_path,imageUrls)?<img src={displayImg(forbidden.storage_path,imageUrls)} alt="Forbidden #91"/>:<span>⛧</span>}{forbiddenOwned>0&&<button type="button" className="personal-catalog-view-trigger" aria-label="Apri Forbidden a schermo intero" onClick={()=>openViewer(forbidden.id)}><span aria-hidden="true">⤢</span></button>}<b>#91</b></div><strong>{forbiddenOwned>0?(forbidden?.name||"Forbidden"):"Carta non scoperta"}</strong><span>{forbiddenOwned>0?`Posseduta ×${forbiddenOwned}`:"NON ANCORA SCOPERTA"}</span></article></section>}
  {(rarityFilter==="all"||rarityFilter==="indegna")&&visibleIndegnaSpecials.length>0&&<section className="personal-catalog-specials"><p className="section-kicker">FUORI NUMERAZIONE</p><h3>Carte Indegna</h3><div className="personal-catalog-special-grid">{visibleIndegnaSpecials.map(c=><article className="personal-catalog-special-card" key={c.id}><div className="personal-catalog-special-art">{(owned.get(c.id)||0)>0&&c.storage_path&&displayImg(c.storage_path,imageUrls)?<img src={displayImg(c.storage_path,imageUrls)} alt={c.name} loading="lazy" decoding="async" onError={event=>{const original=img(c.storage_path,imageUrls);if(original&&event.currentTarget.src!==original){event.currentTarget.src=original;}else{retryImageUrl(c.storage_path);}}}/>: "✧"}{(owned.get(c.id)||0)>0&&<button type="button" className="personal-catalog-view-trigger" aria-label={`Apri ${c.name} a schermo intero`} onClick={()=>openViewer(c.id)}><span aria-hidden="true">⤢</span></button>}</div><strong>{(owned.get(c.id)||0)>0?c.name:"Carta non scoperta"}</strong><span>NON BRUCIABILE</span></article>)}</div></section>}
  {(rarityFilter==="all"||rarityFilter==="special")&&visibleSpecialCards.length>0&&<section className="personal-catalog-specials personal-catalog-special-editions"><p className="section-kicker">MINI SET · RICORRENZE · ESPANSIONI</p><h3>Carte Special</h3><p className="personal-catalog-special-note">Carte fuori numerazione, separate dalle 90 posizioni del Bingo. Non sono attualmente estraibili dalle bustine.</p><div className="personal-catalog-special-grid">{visibleSpecialCards.map(c=>{const quantity=owned.get(c.id)||0;return <article className={`personal-catalog-special-card rarity-special ${quantity>0?"owned":""}`} key={c.id}><div className="personal-catalog-special-art">{(owned.get(c.id)||0)>0&&c.storage_path&&displayImg(c.storage_path,imageUrls)?<img src={displayImg(c.storage_path,imageUrls)} alt={c.name} loading="lazy" decoding="async" onError={event=>{const original=img(c.storage_path,imageUrls);if(original&&event.currentTarget.src!==original){event.currentTarget.src=original;}else{retryImageUrl(c.storage_path);}}}/>: "✧"}{quantity>0&&<button type="button" className="personal-catalog-view-trigger" aria-label={`Apri ${c.name} a schermo intero`} onClick={()=>openViewer(c.id)}><span aria-hidden="true">⤢</span></button>}</div><strong>{quantity>0?c.name:"Carta non scoperta"}</strong><span>{quantity>0?`POSSEDUTA ×${quantity}`:"NON ANCORA SCOPERTA"} · NON ESTRAIBILE</span></article>;})}</div></section>}
  </>}
@@ -220,7 +217,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     <div className="personal-card-viewer-stage">
      <button type="button" className="personal-card-viewer-nav previous" aria-label="Carta precedente" disabled={viewerCards.length<2} onClick={()=>moveViewer(-1)}>‹</button>
      <div className={`personal-card-viewer-art rarity-${activeViewerCard.rarity_key}`}>
-      {activeViewerCard.storage_path&&img(activeViewerCard.storage_path,imageUrls)?<img src={img(activeViewerCard.storage_path,imageUrls)} alt={activeViewerCard.name} decoding="async" onError={()=>retryImageUrl(activeViewerCard.storage_path)}/>:<div className="personal-card-viewer-no-art">Illustrazione non disponibile</div>}
+      {activeViewerCard.storage_path&&img(activeViewerCard.storage_path,imageUrls)?<img src={img(activeViewerCard.storage_path,imageUrls)} alt={activeViewerCard.name} decoding="async" onError={()=>retryImageUrl(activeViewerCard.storage_path)}/>:<div className="personal-card-viewer-no-art">{viewerImageLoading?"Caricamento illustrazione…":"Illustrazione non disponibile"}</div>}
      </div>
      <button type="button" className="personal-card-viewer-nav next" aria-label="Carta successiva" disabled={viewerCards.length<2} onClick={()=>moveViewer(1)}>›</button>
     </div>

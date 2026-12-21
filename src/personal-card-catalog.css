@@ -508,3 +508,10 @@
 .personal-catalog-outnumbered-grid .personal-catalog-card-slot.missing .personal-catalog-empty-art{background:radial-gradient(ellipse at 50% 40%,rgba(97,72,117,.16),transparent 65%),#15101f}
 @media(max-width:1050px){.personal-catalog-outnumbered-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
 @media(max-width:600px){.personal-catalog-outnumbered-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}}
+
+
+/* Consultazione album: metadati di default, illustrazioni solo nel viewer. */
+.personal-catalog-view-all{flex:none;min-height:34px;padding:0 12px;border:1px solid rgba(222,190,137,.42);border-radius:999px;background:rgba(112,76,101,.26);color:#f2dfbd;font-size:.62rem;font-weight:850;cursor:pointer}
+.personal-catalog-view-all:disabled{opacity:.45;cursor:not-allowed}
+.personal-catalog-gallery-heading{flex-wrap:wrap}
+@media(max-width:600px){.personal-catalog-view-all{width:100%;min-height:36px}}
