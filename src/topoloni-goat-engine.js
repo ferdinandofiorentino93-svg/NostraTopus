@@ -1760,6 +1760,32 @@ export function activateCommanderFieldAbility(state, playerId, options = {}) {
   return next;
 }
 
+export function resolveTroopDefenseAbility(state, defenderId, troopInstanceId, options = {}) {
+  const next = cloneState(state);
+  ensureActiveGame(next);
+  const battle = next.battle;
+  if (next.phase !== "battle_response" || !battle) fail("NO_BATTLE_WINDOW", "Non è aperta una finestra di combattimento.");
+  if (battle.priorityPlayerId !== defenderId || battle.attack?.target?.type !== "troop" || battle.attack.target.playerId !== defenderId) {
+    fail("NO_DEFENSE_PRIORITY", "Non hai la priorità per rispondere a questo attacco.");
+  }
+  const defender = getPlayer(next, defenderId);
+  const troop = getTroopByInstance(defender, troopInstanceId);
+  if (!troop || effectId(troop.card) !== "giorgia_gothic_doll_discard_negate_attack") {
+    fail("DEFENSE_ABILITY_NOT_AVAILABLE", "Questa abilità difensiva non è disponibile per il personaggio bersagliato.");
+  }
+  const discardIndex = defender.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
+  if (discardIndex < 0) fail("DEFENSE_DISCARD_REQUIRED", "Scegli una carta dalla tua mano da scartare per annullare l'attacco.");
+  const discarded = defender.hand.splice(discardIndex, 1)[0];
+  defender.graveyard.push(discarded);
+  const attacker = getPlayer(next, battle.attack.attackerId).troops[battle.attack.attackerSlot];
+  if (attacker) addOmegaMutable(attacker, -1);
+  addLog(next, "Giorgia Gothic Doll scarta una carta, nega l'attacco e riduce di 1 l'Omega dell'attaccante.", "effect", { phase: "effect", playerId: defenderId, card: troop.card, sourceCard: discarded });
+  cleanupTemporaryOmega(next, "battle");
+  next.battle = null;
+  next.phase = "main";
+  return next;
+}
+
 export function activateTroopAbility(state, playerId, troopInstanceId, options = {}) {
   const next = cloneState(state);
   ensureMainPhase(next, playerId);
