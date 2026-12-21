@@ -1,6 +1,9 @@
 name: Publish NostraTopus Android Release
 
 on:
+  push:
+    paths:
+      - ".github/workflows/publish-android-release.yml"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -34,7 +37,11 @@ jobs:
           test -s release-files/NostraTopus-release-signed.apk
           test -s release-files/SHA256SUMS.txt
           cd release-files
-          sha256sum --check SHA256SUMS.txt
+          expected_hash="$(awk 'NR == 1 {print $1}' SHA256SUMS.txt)"
+          actual_hash="$(sha256sum NostraTopus-release-signed.apk | awk '{print $1}')"
+          test -n "$expected_hash"
+          test "$actual_hash" = "$expected_hash"
+          echo "APK SHA-256 verified: $actual_hash"
 
       - name: Create public GitHub Release
         env:
