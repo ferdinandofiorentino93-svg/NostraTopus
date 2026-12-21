@@ -1,0 +1,114 @@
+name: Build NostraTopus Signed Release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nostratopus-signed-release
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    name: Build signed Android Release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android 16 SDK
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Validate secrets and restore signing keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::GitHub Actions secret mancante: ${name}"
+              exit 1
+            fi
+          done
+          mkdir -p android-signing
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android-signing/nostratopus-release.jks
+          chmod 600 android-signing/nostratopus-release.jks
+          test -s android-signing/nostratopus-release.jks
+          keytool -list -keystore android-signing/nostratopus-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "Keystore presente e alias verificato."
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build web assets for Capacitor
+        run: npm run build:android
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Sync Capacitor plugins and web assets
+        run: npx cap sync android
+
+      - name: Configure release signing
+        run: node scripts/configure-android-release-signing.mjs
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android-signing/nostratopus-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Build Release APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew --no-daemon clean assembleRelease
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android-signing/nostratopus-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Verify APK signature and prepare artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p artifacts
+          cp "$APK" artifacts/NostraTopus-release-signed.apk
+          sha256sum artifacts/NostraTopus-release-signed.apk > artifacts/SHA256SUMS.txt
+
+      - name: Upload signed Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NostraTopus-Android-release-signed
+          path: |
+            artifacts/NostraTopus-release-signed.apk
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -4,3 +4,8 @@ dist
 .env.local
 .DS_Store
 android/
+
+# Android application signing keys must never be committed.
+*.jks
+*.keystore
+android-signing/

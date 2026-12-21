@@ -156,3 +156,34 @@ I meter di Management API v2 e la sottoscrizione hanno restituito `403 Forbidden
 - La quota Database Free è per progetto (500 MB); la quota Storage è organizzativa (1 GB), quindi il numero Storage locale è mostrato come limite minimo e non totale se altri progetti contengono file.
 - Per i contatori API, il monitor prova gli endpoint Management API v1 documentati `usage.api-counts` e `usage.api-requests-count`.
 - Per Egress, MAU, invocazioni Edge e Realtime, il link alla pagina Usage ufficiale dell'organizzazione resta la fonte autorevole.
+
+### APK Android Release firmata
+
+Il workflow manuale **Build NostraTopus Signed Release APK** produce una APK Release firmata con una chiave privata persistente. Non usa la debug key effimera di GitHub Actions e non parte automaticamente a ogni push.
+
+Prima del primo avvio, creare una chiave di distribuzione su un computer fidato:
+
+```powershell
+keytool -genkeypair -v -keystore nostratopus-release.jks -storetype JKS -alias nostratopus -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Conservare il file JKS e le password in almeno due copie sicure. Non caricare mai il file JKS nel repository, non inviarlo in chat e non perderlo: gli aggiornamenti installabili sopra questa Release devono essere firmati con la stessa chiave.
+
+In PowerShell, convertire il keystore in Base64:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("nostratopus-release.jks")) | Set-Clipboard
+```
+
+In GitHub aprire **Settings → Secrets and variables → Actions** e creare questi quattro Repository secrets:
+
+- `ANDROID_KEYSTORE_BASE64`: stringa Base64 copiata dagli appunti.
+- `ANDROID_KEYSTORE_PASSWORD`: password del keystore.
+- `ANDROID_KEY_ALIAS`: `nostratopus`.
+- `ANDROID_KEY_PASSWORD`: password della chiave (se richiesta separatamente).
+
+Dopo aver salvato i secrets, aprire **Actions → Build NostraTopus Signed Release APK → Run workflow**. L'artefatto firmato viene caricato come `NostraTopus-Android-release-signed`; il workflow verifica la firma con `apksigner` e pubblica anche il checksum SHA-256.
+
+La chiave privata viene decodificata soltanto sul runner temporaneo di GitHub Actions, non è committata e non viene inclusa nell'artefatto.
+
+**Passaggio da Debug a Release:** la APK Debug è firmata con una chiave diversa. Android potrebbe quindi richiedere la disinstallazione della Debug prima di installare la Release. La disinstallazione elimina sessione e cache locale sul telefono; i dati di gioco salvati su Supabase restano online. Prima di procedere, assicurarsi di conoscere le credenziali di accesso.
