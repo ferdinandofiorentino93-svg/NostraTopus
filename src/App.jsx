@@ -3100,9 +3100,6 @@ function App() {
                   Boolean(activationAbility) &&
                   Boolean(activeMacumba);
                 const targetId = activationAbility ? (abilityTargets[activationAbility.id] || "") : "";
-                const targetPlayer = activeCopies.length > 0
-                  ? leaderboard.find((player) => player.user_id === activeCopies[0].target_user_id)
-                  : null;
 
                 return (
                   <article className="ability-card lab-ability-card" key={group.ability_code}>
@@ -3231,7 +3228,7 @@ function App() {
                   </article>
                 );
               })}
-                            {groupedUserAbilities.length === 0 && (
+              {groupedUserAbilities.length === 0 && (
                 <div className="empty-state">
                   <span className="empty-icon">⚗</span>
                   <strong>Il laboratorio è vuoto</strong>
