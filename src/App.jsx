@@ -1224,11 +1224,11 @@ function App() {
     const answerChoice = bet.question_type === "choice" ? (draft.choice || null) : null;
     const answerText = bet.question_type === "open" ? (draft.text || "").trim() : null;
     if (!Number.isInteger(stake) || stake < 1) {
-      setNotice("Inserisci una puntata di almeno 1 punto.");
+      setNotice("Inserisci una puntata di almeno 1 Aura.");
       return;
     }
     if (stake > betWalletBalance) {
-      setNotice("Non hai abbastanza punti nel portafoglio.");
+      setNotice("Non hai abbastanza Aura nel portafoglio.");
       return;
     }
     if (bet.question_type === "choice" && !answerChoice) {
@@ -1249,7 +1249,7 @@ function App() {
         p_answer_text: answerText
       });
       if (error) throw error;
-      setNotice("Puntata registrata. I punti sono stati scalati dal tuo portafoglio.");
+      setNotice("Puntata registrata. Le Aura sono state scalate dal tuo portafoglio.");
       setBetDrafts({ ...betDrafts, [bet.id]: { stake: "", choice: "", text: "" } });
       await loadData();
     } catch (error) {
@@ -1447,11 +1447,11 @@ function App() {
     try {
       const { data, error } = await supabase.rpc("gift_wheel_point", { p_recipient_user_id: wheelGiftRecipient });
       if (error) throw error;
-      setNotice(data?.message || "Punto donato: un giro extra è stato aggiunto.");
+      setNotice(data?.message || "Aura donata: un giro extra è stato aggiunto.");
       setWheelGiftRecipient("");
       await loadWheelData(true);
     } catch (error) {
-      setNotice(error.message || "Non è stato possibile donare il punto.");
+      setNotice(error.message || "Non è stato possibile donare l'Aura.");
     } finally {
       setWheelGiftBusy(false);
     }
@@ -1843,7 +1843,7 @@ function App() {
           </div>
           <div className="stat-tile betting-wallet-stat">
             <span className="stat-icon">♙</span>
-            <div><small>Punti scommessa</small><strong>{betWalletBalance} <em>pt</em></strong></div>
+            <div><small>Aura disponibile</small><strong>{betWalletBalance} <em>Aura</em></strong></div>
           </div>
         </section>
 
@@ -2032,7 +2032,7 @@ function App() {
                     <strong>{myStanding?.total_points ?? 0}</strong>
                   </div>
                   <div className="commander-metric">
-                    <small>PUNTI SCOMMESSA</small>
+                    <small>AURA DISPONIBILE</small>
                     <strong>{betWalletBalance}</strong>
                   </div>
                   <div className="commander-metric">
@@ -2530,7 +2530,7 @@ function App() {
                         </span>
                       ))}
                     </div>
-                    <p className="wheel-daily-extra">Punti disponibili: <b>{Number(wheelDailyStatus?.points_balance ?? betWalletBalance)}</b> · Donati oggi: <b>{Number(wheelDailyStatus?.points_given_today || 0)}</b></p>
+                    <p className="wheel-daily-extra">Aura disponibili: <b>{Number(wheelDailyStatus?.points_balance ?? betWalletBalance)}</b> · Donati oggi: <b>{Number(wheelDailyStatus?.points_given_today || 0)}</b></p>
                     <button className="primary christmas-spin-button"
                       disabled={wheelBusy || wheelSpinning || wheelSpinsRemaining <= 0 || Boolean(pendingWheelGift)}
                       onClick={spinWheel}>
@@ -2542,10 +2542,10 @@ function App() {
                         <strong>{displayedWheelSpin.prize_label}</strong>
                         {displayedWheelSpin.prize_type === "points" && (
                           <p>{Number(displayedWheelSpin.points_delta || 0) > 0
-                            ? `Hai guadagnato ${displayedWheelSpin.points_delta} punti nel portafoglio.`
+                            ? `Hai guadagnato ${displayedWheelSpin.points_delta} Aura nel portafoglio.`
                             : Number(displayedWheelSpin.points_delta || 0) < 0
-                              ? `Hai perso ${Math.abs(displayedWheelSpin.points_delta)} punti dal portafoglio.`
-                              : "Il tuo portafoglio era già a zero: nessun punto è stato sottratto."}</p>
+                              ? `Hai perso ${Math.abs(displayedWheelSpin.points_delta)} Aura dal portafoglio.`
+                              : "Il tuo portafoglio era già a zero: nessuna Aura è stata sottratta."}</p>
                         )}
                         {displayedWheelSpin.prize_type === "tool" && (
                           <p>Strumentopolo estratto: <b>{abilityCatalog.find((item) => item.code === displayedWheelSpin.gifted_ability_code)?.name || displayedWheelSpin.gifted_ability_code || "Premio assegnato"}</b>. Lo trovi nel Laboratorio dei Topoloni.</p>
@@ -2570,23 +2570,23 @@ function App() {
                 <div className="wheel-extras">
                   <details className="wheel-gift-details">
                     <summary>
-                      <span><strong>Regala un giro</strong><small>1 punto · un giro extra</small></span>
+                      <span><strong>Regala un giro</strong><small>1 Aura · un giro extra</small></span>
                       <span className="wheel-gift-chevron" aria-hidden="true">⌄</span>
                     </summary>
                     <div className="wheel-gift-choice">
                       <p className="section-kicker">REGALA UN GIRO</p>
-                      <h4>Un punto, un giro in più</h4>
-                      <p>Puoi donare 1 punto a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 punti allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
+                      <h4>Un'Aura, un giro in più</h4>
+                      <p>Puoi donare 1 Aura a un altro Topolone: riceverà un giro extra. Puoi donare al massimo 10 Aura allo stesso utente al giorno; ogni Topolone può riceverne al massimo 20 in totale al giorno.</p>
                       <select value={wheelGiftRecipient} onChange={(event) => setWheelGiftRecipient(event.target.value)} disabled={wheelGiftBusy || wheelBusy}>
-                        <option value="">Scegli a chi donare 1 punto…</option>
+                        <option value="">Scegli a chi donare 1 Aura…</option>
                         {wheelPlayers.filter((player) => player.id !== session.user.id).map((player) => (
                           <option value={player.id} key={player.id}>{player.username}</option>
                         ))}
                       </select>
                       <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1} onClick={giftWheelPoint}>
-                        {wheelGiftBusy ? "Invio in corso…" : "Dona 1 punto · regala un giro"}
+                        {wheelGiftBusy ? "Invio in corso…" : "Dona 1 Aura · regala un giro"}
                       </button>
-                      <small>Donazioni totali effettuate oggi: {Number(wheelDailyStatus?.points_given_today || 0)} punti.</small>
+                      <small>Aura donate oggi: {Number(wheelDailyStatus?.points_given_today || 0)}.</small>
                     </div>
                   </details>
                   {pendingWheelGift && (
@@ -2672,18 +2672,18 @@ function App() {
               <div>
                 <p className="section-kicker">IL TAVOLO DEL DESTINO</p>
                 <h2>Scommesse</h2>
-                <p className="section-hint">Metti in gioco i tuoi punti. La sorte premia chi ci vede lungo.</p>
+                <p className="section-hint">Metti in gioco le tue Aura. La sorte premia chi ci vede lungo.</p>
               </div>
               <div className="bet-wallet-card">
                 <span>IL TUO PORTAFOGLIO</span>
-                <strong>{betWalletBalance} <small>pt</small></strong>
-                <em>punti disponibili</em>
+                <strong>{betWalletBalance} <small>Aura</small></strong>
+                <em>Aura disponibili</em>
               </div>
             </div>
 
             <div className="betting-rules">
               <strong>Come funziona</strong>
-              <span>Ogni iscritto parte con 20 punti scommessa. I punti puntati restano investiti fino all'esito. Il premio personale parte da x2,0 e cresce di x0,5 ogni 30 giorni completi dalla tua puntata, fino a un massimo di x8,0 dopo 360 giorni. In aggiunta ricevi la tua quota del montepremi, diviso tra i vincitori in proporzione alla puntata.</span>
+              <span>Ogni iscritto parte con 20 Aura. Le Aura puntate restano impegnate fino all'esito. Il premio personale parte da x2,0 e cresce di x0,5 ogni 30 giorni completi dalla tua puntata, fino a un massimo di x8,0 dopo 360 giorni. In aggiunta ricevi la tua quota del montepremi, diviso tra i vincitori in proporzione alla puntata.</span>
             </div>
 
             <section className="dashboard-section">
@@ -2750,7 +2750,7 @@ function App() {
                             </label>
                           )}
                           <div className="bet-stake-row">
-                            <label>Punti da puntare
+                            <label>Aura da puntare
                               <input
                                 type="number"
                                 min="1"
@@ -2761,7 +2761,7 @@ function App() {
                                 onChange={(event) => setBetDrafts({ ...betDrafts, [bet.id]: { ...draft, stake: event.target.value } })}
                               />
                             </label>
-                            <div className="stake-available"><small>Disponibili</small><strong>{betWalletBalance} pt</strong></div>
+                            <div className="stake-available"><small>Disponibili</small><strong>{betWalletBalance} Aura</strong></div>
                           </div>
                           <button
                             className="primary prediction-submit"
@@ -2811,7 +2811,7 @@ function App() {
                         </span>
                         <h3>{bet?.title || "Scommessa"}</h3>
                         <p>La tua previsione: <strong>{entry.answer_choice || entry.answer_text}</strong></p>
-                        <small>Hai puntato {entry.stake} punti</small>
+                        <small>Hai puntato {entry.stake} Aura</small>
                         {!cancelled && !entry.voided && (
                           <small>
                             Coefficiente premio: x{(resolved
@@ -2847,7 +2847,7 @@ function App() {
               <div className="section-title-row">
                 <div>
                   <p className="section-kicker">TRACCE DEL PORTAFOGLIO</p>
-                  <h2>Movimenti dei punti</h2>
+                  <h2>Movimenti Aura</h2>
                   <p className="section-hint">Ogni credito e ogni puntata restano registrati.</p>
                 </div>
               </div>
@@ -3006,7 +3006,7 @@ function App() {
                       <div className="ability-active-note">
                         Bersaglio: <strong>{targetPlayer?.username || "Topolone selezionato"}</strong>
                         <small>Per un mese: nelle Sfide da 90 secondi il bersaglio perde un punto per risposta; a Tokyo parte con 4 vite, in UNO inizia con una carta in più e a Risiko riceve un rinforzo in meno al primo turno.</small>
-                        <small>Ogni penalità effettiva ti accredita +1 punto classifica.</small>
+                        <small>Ogni penalità effettiva ti accredita +1 Aura nel portafoglio.</small>
                         <small>Termina il {formatDate(ability.expires_at)}.</small>
                       </div>
                     )}
@@ -3069,7 +3069,7 @@ function App() {
                           : ability.ability_code === "massimo_boldi" ? "Scansiona gli scudi"
                           : ability.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
                           : ability.ability_code === "prep_time" ? "Attiva Prep Time"
-                          : ability.ability_code === "dentro_il_prepuzio" ? "Recupera i punti persi"
+                          : ability.ability_code === "dentro_il_prepuzio" ? "Recupera l'Aura persa"
                           : ability.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
                           : ability.ability_code === "smarmellata" ? "Annulla la puntata selezionata"
                           : "Attiva strumento"} <span>✦</span>
@@ -3555,7 +3555,7 @@ function App() {
                       <div><small>Giocatori coinvolti</small><strong>{new Set(wheelSpins.map((spin) => spin.user_id)).size} / {wheelPlayers.length}</strong></div>
                       <div><small>Premi rari vinti</small><strong>{wheelSpins.filter((spin) => spin.prize_key === "rare_tool").length}</strong></div>
                     </div>
-                    <p className="muted">Ogni giocatore riceve 5 giri gratuiti al giorno, che diventano 10 se il saldo Aura è inferiore a 60. I giri extra arrivano dalle donazioni: 1 punto donato equivale a 1 giro, con un tetto di 10 punti allo stesso destinatario e 20 punti ricevuti al giorno.</p>
+                    <p className="muted">Ogni giocatore riceve 5 giri gratuiti al giorno, che diventano 10 se il saldo Aura è inferiore a 60. I giri extra arrivano dalle donazioni: 1 Aura donata equivale a 1 giro, con un tetto di 10 Aura allo stesso destinatario e 20 Aura ricevute al giorno.</p>
                     <button className="danger ghost" disabled={wheelBusy} onClick={closeWheelEvent}>Chiudi questa edizione</button>
                   </>
                 ) : (
@@ -3568,7 +3568,7 @@ function App() {
                       <label>Tema
                         <input required value={wheelThemeDraft} onChange={(event) => setWheelThemeDraft(event.target.value)} placeholder="Es. Carnevale" />
                       </label>
-                      <div className="wheel-admin-rules"><strong>Regole fisse</strong><span>5 giri gratuiti base · 10 sotto 60 Aura · 1 punto donato = 1 giro extra · massimo 10 punti donati allo stesso utente al giorno · massimo 20 punti ricevuti al giorno.</span></div>
+                      <div className="wheel-admin-rules"><strong>Regole fisse</strong><span>5 giri gratuiti base · 10 sotto 60 Aura · 1 Aura donata = 1 giro extra · massimo 10 Aura donate allo stesso utente al giorno · massimo 20 Aura ricevute al giorno.</span></div>
                       <button className="primary" disabled={wheelBusy}>Attiva una nuova edizione</button>
                     </form>
                   </>
@@ -3632,7 +3632,7 @@ function App() {
                 <span className="admin-fold-indicator" aria-hidden="true" />
               </summary>
               <div className="admin-fold-content">
-                <p className="muted">Ogni iscritto riceve 20 punti iniziali. Scegli se proporre una domanda a opzioni o una previsione libera.</p>
+                <p className="muted">Ogni iscritto riceve 20 Aura iniziali. Scegli se proporre una domanda a opzioni o una previsione libera.</p>
                 <form className="stack" onSubmit={createBet}>
                   <label>Domanda<input required value={bettingForm.title} onChange={(event) => setBettingForm({ ...bettingForm, title: event.target.value })} placeholder="Es. Chi vincerà il prossimo derby?" /></label>
                   <label>Descrizione (facoltativa)<textarea rows="2" value={bettingForm.description} onChange={(event) => setBettingForm({ ...bettingForm, description: event.target.value })} /></label>
