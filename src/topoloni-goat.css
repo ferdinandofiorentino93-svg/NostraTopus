@@ -4344,3 +4344,16 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools>.topoloni-goat-live
 body.topoloni-goat-session-active .topoloni-goat-board-layout>.topoloni-goat-match-chronicle{
   display:none!important;
 }
+
+
+/* Only the lower/player Commander thumbnail: match the opponent's visible card size. */
+body.topoloni-goat-session-active .topoloni-goat-live-field.is-player
+.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  flex:0 0 auto!important;
+  width:clamp(34px,8.7vw,46px)!important;
+  height:clamp(47px,12vw,64px)!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  aspect-ratio:.72!important;
+  object-fit:contain!important;
+}
