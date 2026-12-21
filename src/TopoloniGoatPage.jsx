@@ -97,8 +97,9 @@ export default function TopoloniGoatPage(){
  }),[cards,draft,characterGallery]);
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
- async function preloadGoatImages(sourceCards,generation){
+ async function preloadGoatImages(sourceCards,generation,commanderSourceCards=[]){
   const sourcePaths=[...new Set((sourceCards||[]).filter(card=>card?.storage_path).map(card=>card.storage_path))];
+  const commanderPathSet=new Set((commanderSourceCards||[]).map(card=>card?.storage_path||card?.storagePath).filter(Boolean));
   for(let offset=0;offset<sourcePaths.length;offset+=24){
    if(generation!==loadGeneration.current)return;
    const sourceBatch=sourcePaths.slice(offset,offset+24);
@@ -106,6 +107,13 @@ export default function TopoloniGoatPage(){
    const compactUrls=await getSharedImageUrls(compactPaths,{accessScope:"private"});
    if(generation!==loadGeneration.current)return;
    const nextImages={};
+   const commanderPaths=sourceBatch.filter(path=>commanderPathSet.has(path));
+   if(commanderPaths.length){
+    const mediumPaths=commanderPaths.map(getMediumImagePath);
+    const mediumUrls=await getSharedImageUrls(mediumPaths,{accessScope:"private"});
+    if(generation!==loadGeneration.current)return;
+    Object.assign(nextImages,mediumUrls);
+   }
    const missingSources=[];
    sourceBatch.forEach((path,index)=>{
     const compactPath=compactPaths[index];
@@ -159,7 +167,7 @@ export default function TopoloniGoatPage(){
    setMatchDeckId(current=>current||nextDecks[0]?.id||"");
    setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
    // Page content is ready now; image URLs are signed progressively in the background.
-   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation);
+   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation,nextCommanders);
   }catch(e){
    if(generation===loadGeneration.current)setError(e.message||"Errore caricamento carte e mazzi.");
   }finally{
