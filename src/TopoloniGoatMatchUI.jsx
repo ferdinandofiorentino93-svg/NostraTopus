@@ -926,6 +926,7 @@ export default function TopoloniGoatMatchUI({
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
   const isResolvingSequence = Boolean(activePresentation || presentationQueue.length);
+  const canInteractDuringBattlePresentation = Boolean(gameState?.phase === "battle_response" && gameState?.battle?.priorityPlayerId === playerId && !gameState?.pendingRuleResolution);
   const turnClockKey = String(gameState?.turnNumber ?? 0) + ":" + String(gameState?.activePlayerId ?? "");
   const turnTimePercent = Math.max(0, Math.min(100, (turnTimeRemaining / 220) * 100));
   const turnTimeLabel = Math.floor(turnTimeRemaining / 60) + ":" + String(turnTimeRemaining % 60).padStart(2, "0");
@@ -971,7 +972,7 @@ export default function TopoloniGoatMatchUI({
   );
   const canPlayBattleSpell = Boolean(
     selectedCard && player && gameState?.phase === "battle_response"
-    && !gameState?.pendingRuleResolution && !isResolvingSequence
+    && !gameState?.pendingRuleResolution
     && gameState?.battle?.priorityPlayerId === playerId
     && cardType(selectedCard) === "spell"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
@@ -1022,7 +1023,7 @@ export default function TopoloniGoatMatchUI({
       : isBattlePhase ? "Fase battaglia"
         : PHASE_LABELS[gameState?.phase] || gameState?.phase;
   const canPassPriority = gameState?.phase === "battle_response"
-    && !gameState?.pendingRuleResolution && !isResolvingSequence
+    && !gameState?.pendingRuleResolution
     && gameState?.battle?.priorityPlayerId === playerId;
   const turns = useMemo(() => {
     const grouped = new Map();
@@ -1078,9 +1079,10 @@ export default function TopoloniGoatMatchUI({
 
   useEffect(() => {
     if (!activePresentation) return undefined;
+    // Keep arcade moments readable instead of flashing past the player.
     const timeout = window.setTimeout(
       () => setActivePresentation(null),
-      activeArcadePresentation?.durationMs || 520
+      Math.max(1750, activeArcadePresentation?.durationMs || 1200)
     );
     return () => window.clearTimeout(timeout);
   }, [activePresentation, activeArcadePresentation?.durationMs]);
@@ -1280,7 +1282,7 @@ export default function TopoloniGoatMatchUI({
           {gameState.finishReason === "surrender" ? <small>Vittoria per resa</small> : null}
         </section> : null}
 
-        {activePresentation ? <aside className="topoloni-goat-action-replay" key={activePresentation._presentationKey} aria-live="polite">
+        {activePresentation ? <aside className={"topoloni-goat-action-replay" + (canInteractDuringBattlePresentation ? " is-response-live" : "")} key={activePresentation._presentationKey} aria-live="polite">
           <div className="topoloni-goat-action-replay-heading">
             <strong>{activePresentation.phaseLabel || "Risoluzione"}</strong>
             <small>{activePresentation.playerName ? activePresentation.playerName + " · " : ""}{presentationQueue.length ? (presentationQueue.length + " passaggi successivi") : "sequenza in corso"}</small>
