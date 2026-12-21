@@ -1329,21 +1329,22 @@ export default function TopoloniGoatMatchUI({
                   <div className="topoloni-goat-live-commander-zone">
                 <div className={"topoloni-goat-live-commander" + (isPresentationCard(fieldPlayer.commander?.card) ? " is-resolving" : "")}>
                   <span>COMMANDER</span>
-                  {fieldPlayer.commander?.card ? <>
+                  {fieldPlayer.commander?.card ? <div className="topoloni-goat-commander-content">
                     <button type="button" className="topoloni-goat-live-commander-card" onClick={() => openCard(fieldPlayer.commander.card)} aria-label={"Apri dettagli Commander " + fieldPlayer.commander.card.name}>
-                      <CardThumbnail card={fieldPlayer.commander.card} imageUrls={imageUrls} />
-                      <span><strong>{fieldPlayer.commander.card.name}</strong><small>{fieldPlayer.commander.zone === "graveyard" ? "Cimitero" : fieldPlayer.commander.zone === "field" ? "Sul campo" : "Zona Commander"}</small></span>
+                      <CardThumbnail card={fieldPlayer.commander.card} imageUrls={imageUrls} className="topoloni-goat-commander-thumbnail" />
                     </button>
-                    {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander.zone === "commander" ? <>
-                      <button type="button" className="topoloni-goat-commander-deploy" disabled={Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} onClick={() => onCommanderEntersField?.({})}>
-                        Schiera · {fieldPlayer.commander.card.aura_cost ?? 6} Aura
-                      </button>
-                      {commanderEffectReady ? <button type="button" className="topoloni-goat-commander-activate" onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Attiva effetto</button> : null}
-                    </> : null}
-                    {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander.zone === "field" && commanderFieldEffectReady
-                      ? <button type="button" className="topoloni-goat-commander-activate" onClick={() => setCommanderAbilityDialog({ kind: "field", effectId: commanderFieldAbilityId, card: fieldPlayer.commander.card })}>Attiva effetto</button>
-                      : null}
-                  </> : <small>Nessun Commander</small>}
+                    {isViewer && isActivePlayer && isMainPhase ? <div className="topoloni-goat-commander-actions">
+                      {fieldPlayer.commander.zone === "commander" ? <>
+                        <button type="button" className="topoloni-goat-commander-deploy" disabled={Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} onClick={() => onCommanderEntersField?.({})}>
+                          Schiera · {fieldPlayer.commander.card.aura_cost ?? 6} Aura
+                        </button>
+                        {commanderEffectReady ? <button type="button" className="topoloni-goat-commander-activate" onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Attiva effetto</button> : null}
+                      </> : null}
+                      {fieldPlayer.commander.zone === "field" && commanderFieldEffectReady
+                        ? <button type="button" className="topoloni-goat-commander-activate" onClick={() => setCommanderAbilityDialog({ kind: "field", effectId: commanderFieldAbilityId, card: fieldPlayer.commander.card })}>Attiva effetto</button>
+                        : null}
+                    </div> : null}
+                  </div> : <small>Nessun Commander</small>}
                 </div>
                   </div>
                 <div className="topoloni-goat-live-troops">
