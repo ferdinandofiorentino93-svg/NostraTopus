@@ -52,14 +52,14 @@ function cardNumber(card) {
 
 function cardImage(card, imageUrls, preferOriginal = false) {
   if (!card) return "";
-  const path = card.storagePath || card.storage_path;
+  const path = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath || card.image_path || card.imagePath;
   if (path) {
     return (preferOriginal ? imageUrls?.["original/" + path] : "")
       || imageUrls?.["medium/" + path]
-      || card.imageUrl || card.image_url || card.artUrl
       || imageUrls?.["goat-thumbs/" + path]
+      || imageUrls?.["thumbs/" + path]
       || imageUrls?.[path]
-      || "";
+      || card.imageUrl || card.image_url || card.artUrl || "";
   }
   return card.imageUrl || card.image_url || card.artUrl || "";
 }
