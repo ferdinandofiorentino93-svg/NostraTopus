@@ -330,7 +330,8 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
     (path) =>
       !signedByPath.has(path) &&
       !path.startsWith("thumbs/") &&
-      !path.startsWith("medium/")
+      !path.startsWith("medium/") &&
+      !path.startsWith("goat-thumbs/")
   );
   if (missingPaths.length) {
     const recovered = await Promise.all(
