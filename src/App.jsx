@@ -180,7 +180,7 @@ function App() {
   const [adminPredictionResults, setAdminPredictionResults] = useState({});
   const [adminPredictionPoints, setAdminPredictionPoints] = useState({});
   const [adminBetDrafts, setAdminBetDrafts] = useState({});
-  const [betWalletBalance, setBetWalletBalance] = useState(0);
+  const [auraBalance, setAuraBalance] = useState(0);
   const [betTransactions, setBetTransactions] = useState([]);
   const [betDrafts, setBetDrafts] = useState({});
   const [bettingForm, setBettingForm] = useState({
@@ -311,7 +311,7 @@ function App() {
       setLatestSpecialFind(null);
       setBettingQuestions([]);
       setBetEntries([]);
-      setBetWalletBalance(0);
+      setAuraBalance(0);
       setBetTransactions([]);
       setAbilityCatalog([]);
       setAbilityEconomy(null);
@@ -528,7 +528,7 @@ function App() {
       setLeaderboard(boardRes.data || []);
       setBettingQuestions(betsRes.data || []);
       setBetEntries(myBetEntriesRes.data || []);
-      setBetWalletBalance(walletRes.data?.balance ?? 0);
+      setAuraBalance(walletRes.data?.balance ?? 0);
       setBetTransactions(transactionsRes.data || []);
       setUserAbilities(abilitiesRes.data || []);
       if (userProfile?.role === "admin") {
@@ -556,14 +556,14 @@ function App() {
         supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle()
       );
       if (error) throw error;
-      setBetWalletBalance(data?.balance ?? 0);
+      setAuraBalance(data?.balance ?? 0);
     } catch (error) {
       console.warn("Saldo Aura non aggiornato:", error);
     }
   }, [session?.user?.id]);
   const handleCollectiblesWalletUpdate = useCallback((walletBalance) => {
     const nextBalance = Number(walletBalance);
-    if (Number.isFinite(nextBalance)) setBetWalletBalance(nextBalance);
+    if (Number.isFinite(nextBalance)) setAuraBalance(nextBalance);
   }, []);
 
   async function loadArchiveData() {
@@ -600,7 +600,7 @@ function App() {
       setWheelPlayers(playersRes.data || []);
       setWheelDailyStatus(statusRes.data || null);
       if (statusRes.data?.points_balance != null) {
-        setBetWalletBalance(Number(statusRes.data.points_balance));
+        setAuraBalance(Number(statusRes.data.points_balance));
       }
 
       if (eventRes.data?.id) {
@@ -1227,7 +1227,7 @@ function App() {
       setNotice("Inserisci una puntata di almeno 1 Aura.");
       return;
     }
-    if (stake > betWalletBalance) {
+    if (stake > auraBalance) {
       setNotice("Non hai abbastanza Aura nel portafoglio.");
       return;
     }
@@ -1665,7 +1665,7 @@ function App() {
       <div className="leaderboard-table-wrap">
         <table className="leaderboard-table">
           <thead>
-            <tr><th>#</th><th>Topolone</th><th>Punti totali</th><th>Valutazioni</th></tr>
+            <tr><th>#</th><th>Topolone</th><th>Punteggio classifica</th><th>Valutazioni</th></tr>
           </thead>
           <tbody>
             {leaderboard.map((row, index) => (
@@ -1834,7 +1834,7 @@ function App() {
           </div>
           <div className="stat-tile">
             <span className="stat-icon">✧</span>
-            <div><small>Il tuo totale</small><strong>{myStanding?.total_points ?? 0} <em>pt</em></strong></div>
+            <div><small>Punteggio classifica</small><strong>{myStanding?.total_points ?? 0} <em>pt</em></strong></div>
           </div>
           <div className="stat-tile">
             <span className="stat-icon">◎</span>
@@ -1846,7 +1846,7 @@ function App() {
           </div>
           <div className="stat-tile betting-wallet-stat">
             <span className="stat-icon">♙</span>
-            <div><small>Aura disponibile</small><strong>{betWalletBalance} <em>Aura</em></strong></div>
+            <div><small>Aura disponibile</small><strong>{auraBalance} <em>Aura</em></strong></div>
           </div>
         </section>
 
@@ -2030,13 +2030,13 @@ function App() {
                 <h1>{profile?.username ? `Bentornato, ${profile.username}` : "Il Circolo dei Topoloni"}</h1>
                 <p className="commander-home-intro">Le tue carte, le tue sfide, il tuo regno. Scegli la prossima mossa.</p>
                 <div className="commander-home-metrics" aria-label="Riepilogo personale">
-                  <div className="commander-metric commander-metric-aura">
-                    <small>PUNTEGGIO TOTALE</small>
-                    <strong>{myStanding?.total_points ?? 0}</strong>
+                  <div className="commander-metric">
+                    <small>POSIZIONE IN CLASSIFICA</small>
+                    <strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong>
                   </div>
                   <div className="commander-metric">
                     <small>AURA DISPONIBILE</small>
-                    <strong>{betWalletBalance}</strong>
+                    <strong>{auraBalance}</strong>
                   </div>
                   <div className="commander-metric">
                     <small>PRONOSTICI APERTI</small>
@@ -2243,7 +2243,7 @@ function App() {
                 <div>
                   <p className="section-kicker">IL PODIO DEL CIRCOLO</p>
                   <h2>Classifica generale</h2>
-                  <p className="section-hint">Totale = punti delle previsioni + portafoglio + bonus. I premi già conteggiati nelle previsioni non vengono sommati una seconda volta; le puntate ancora aperte restano conteggiate.</p>
+                  <p className="section-hint">Il punteggio classifica misura i risultati delle previsioni e i bonus: non è una valuta e non si può spendere. L’unica valuta spendibile per strumenti, bustine e scommesse è Aura.</p>
                 </div>
                 <span className="section-symbol ranking-symbol" aria-hidden="true">⌄</span>
               </summary>
@@ -2533,7 +2533,7 @@ function App() {
                         </span>
                       ))}
                     </div>
-                    <p className="wheel-daily-extra">Aura disponibili: <b>{Number(wheelDailyStatus?.points_balance ?? betWalletBalance)}</b> · Donati oggi: <b>{Number(wheelDailyStatus?.points_given_today || 0)}</b></p>
+                    <p className="wheel-daily-extra">Aura disponibili: <b>{Number(wheelDailyStatus?.points_balance ?? auraBalance)}</b> · Donati oggi: <b>{Number(wheelDailyStatus?.points_given_today || 0)}</b></p>
                     <button className="primary christmas-spin-button"
                       disabled={wheelBusy || wheelSpinning || wheelSpinsRemaining <= 0 || Boolean(pendingWheelGift)}
                       onClick={spinWheel}>
@@ -2586,7 +2586,7 @@ function App() {
                           <option value={player.id} key={player.id}>{player.username}</option>
                         ))}
                       </select>
-                      <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? betWalletBalance) < 1} onClick={giftWheelPoint}>
+                      <button className="primary full" disabled={wheelBusy || wheelGiftBusy || !wheelGiftRecipient || Number(wheelDailyStatus?.points_balance ?? auraBalance) < 1} onClick={giftWheelPoint}>
                         {wheelGiftBusy ? "Invio in corso…" : "Dona 1 Aura · regala un giro"}
                       </button>
                       <small>Aura donate oggi: {Number(wheelDailyStatus?.points_given_today || 0)}.</small>
@@ -2679,7 +2679,7 @@ function App() {
               </div>
               <div className="bet-wallet-card">
                 <span>IL TUO PORTAFOGLIO</span>
-                <strong>{betWalletBalance} <small>Aura</small></strong>
+                <strong>{auraBalance} <small>Aura</small></strong>
                 <em>Aura disponibili</em>
               </div>
             </div>
@@ -2757,18 +2757,18 @@ function App() {
                               <input
                                 type="number"
                                 min="1"
-                                max={betWalletBalance}
+                                max={auraBalance}
                                 step="1"
                                 value={draft.stake}
-                                disabled={busy || betWalletBalance < 1}
+                                disabled={busy || auraBalance < 1}
                                 onChange={(event) => setBetDrafts({ ...betDrafts, [bet.id]: { ...draft, stake: event.target.value } })}
                               />
                             </label>
-                            <div className="stake-available"><small>Disponibili</small><strong>{betWalletBalance} Aura</strong></div>
+                            <div className="stake-available"><small>Disponibili</small><strong>{auraBalance} Aura</strong></div>
                           </div>
                           <button
                             className="primary prediction-submit"
-                            disabled={busy || betWalletBalance < 1}
+                            disabled={busy || auraBalance < 1}
                             onClick={() => placeWager(bet)}
                           >
                             Conferma la puntata <span>✦</span>
@@ -2886,7 +2886,7 @@ function App() {
             </div>
             <div className="ability-wallet">
               <span>AURA SPENDIBILE</span>
-              <strong>{betWalletBalance} Aura</strong>
+              <strong>{auraBalance} Aura</strong>
             </div>
             <div className="ability-inflation-panel">
               <div className="ability-inflation-heading">
@@ -2901,7 +2901,7 @@ function App() {
               </div>
               <p className="ability-inflation-threshold">
                 {abilityEconomy?.inflation_active
-                  ? `Saldo di ${Number(abilityEconomy?.wallet_balance ?? betWalletBalance).toLocaleString("it-IT")} Aura: inflazione attiva. Scendendo a 90 Aura o meno, i rincari vengono sospesi.`
+                  ? `Saldo di ${Number(abilityEconomy?.wallet_balance ?? auraBalance).toLocaleString("it-IT")} Aura: inflazione attiva. Scendendo a 90 Aura o meno, i rincari vengono sospesi.`
                   : `Inflazione sospesa: con un saldo fino a 90 Aura paghi il prezzo base degli strumenti. Il rincaro si attiva quando raggiungi 91 Aura.`}
               </p>
               <div className="ability-inflation-breakdown">
@@ -2953,8 +2953,8 @@ function App() {
                       <small className="ability-base-price">Prezzo base: {item.base_price} Aura</small>
                     )}
                     {owned > 0 && <span className="ability-owned">Nel tuo inventario: {owned}</span>}
-                    <button className="primary prediction-submit" disabled={busy || betWalletBalance < item.price} onClick={() => buyAbility(item)}>
-                      {betWalletBalance < item.price ? "Aura insufficiente" : `Compra per ${item.price} Aura`} <span>✦</span>
+                    <button className="primary prediction-submit" disabled={busy || auraBalance < item.price} onClick={() => buyAbility(item)}>
+                      {auraBalance < item.price ? "Aura insufficiente" : `Compra per ${item.price} Aura`} <span>✦</span>
                     </button>
                   </article>
                 );
