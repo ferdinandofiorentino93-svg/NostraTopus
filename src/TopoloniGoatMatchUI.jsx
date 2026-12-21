@@ -1271,7 +1271,7 @@ export default function TopoloniGoatMatchUI({
                   attacker: activePresentation?.card,
                   defender: activePresentation?.cards?.find(item => item?.instanceId !== activePresentation?.card?.instanceId) || null
                 };
-                return <div className={"topoloni-goat-combat-duel" + (activeArcadePresentation.title === "DOUBLE K.O." ? " is-double-ko" : "")}>
+                return <div className={"topoloni-goat-combat-duel" + (activeArcadePresentation.title === "DOUBLE K.O." ? " is-double-ko" : (activeArcadePresentation.kind === "destroy" ? " is-single-ko" : ""))}>
                   {[attack.attacker, attack.defender].map((fighter,index) => <div className={"topoloni-goat-combat-fighter fighter-" + index} key={fighter?.instanceId || index}>
                     {fighter && cardImage(fighter,imageUrls) ? <img src={cardImage(fighter,imageUrls)} alt="" /> : <span className="fighter-empty">{index ? "DIFENSORE" : "ATTACCANTE"}</span>}
                     <small>{fighter?.name || (index ? "Nessun difensore" : "Attaccante")}</small>
