@@ -316,23 +316,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
   }
 
-  async function buildPackCards(drawnCards, newCardIds = []) {
+  function buildPackCards(drawnCards, newCardIds = []) {
     if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
 
-    // Pack reveals use the 1024px rendition. Full originals are requested only
-    // when the user explicitly opens the fullscreen card view.
-    const mediumPaths = [...new Set(drawnCards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
-    const mediumUrlByPath = await getSignedImageUrls(mediumPaths);
-    const missingCards = drawnCards.filter((card) => !mediumUrlByPath[getMediumImagePath(card.storage_path)]);
-    const fallbackUrlByPath = missingCards.length
-      ? await getSignedImageUrls([...new Set(missingCards.map((card) => card.storage_path).filter(Boolean))])
-      : {};
-
+    // Build the awarded pack immediately. Signed image URLs are loaded in the
+    // background so Storage latency cannot hold the opening animation hostage.
     const newIds = new Set((newCardIds || []).map((id) => String(id)));
     const seenCardIds = new Set();
-    const preparedCards = drawnCards.map((card) => {
+    return drawnCards.map((card) => {
       const rarity = RARITIES.find((item) => item.id === card.rarity_key);
       if (!rarity || !card.storage_path) {
         throw new Error("Una delle carte estratte non è completa nel catalogo.");
@@ -340,26 +333,55 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const cardId = String(card.id);
       const isNew = newIds.has(cardId) && !seenCardIds.has(cardId);
       seenCardIds.add(cardId);
-      const imageUrl = mediumUrlByPath[getMediumImagePath(card.storage_path)]
-        || fallbackUrlByPath[card.storage_path]
-        || "";
-      if (!imageUrl) {
-        console.warn("Illustrazione non disponibile durante lo sbusto:", card.storage_path);
-      }
-      return { ...card, rarity, isNew, imageUrl };
+      return { ...card, rarity, isNew, imageUrl: "" };
     });
+  }
 
-    // Preload only the 1024px assets while the pack animation is running.
+  async function loadPackCardImages(cards) {
+    const mediumPaths = [...new Set(
+      cards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean)
+    )];
+    if (!mediumPaths.length) return;
+
+    const mediumUrlByPath = await getSignedImageUrls(mediumPaths);
+    const missingCards = cards.filter(
+      (card) => !mediumUrlByPath[getMediumImagePath(card.storage_path)]
+    );
+    const originalPaths = [...new Set(
+      missingCards.map((card) => card.storage_path).filter(Boolean)
+    )];
+    const fallbackUrlByPath = originalPaths.length
+      ? await getSignedImageUrls(originalPaths)
+      : {};
+
+    const imageUrlByPath = new Map();
+    for (const card of cards) {
+      const mediumPath = getMediumImagePath(card.storage_path);
+      const imageUrl = mediumUrlByPath[mediumPath] || fallbackUrlByPath[card.storage_path] || "";
+      if (imageUrl) imageUrlByPath.set(card.storage_path, imageUrl);
+    }
+
+    setPackCards((current) => current.map((card) => {
+      const imageUrl = imageUrlByPath.get(card.storage_path);
+      return imageUrl ? { ...card, imageUrl } : card;
+    }));
+
+    // Preload the smaller 1024px assets without delaying the user's first reveal.
     if (typeof Image !== "undefined") {
-      preparedCards.forEach((card, index) => {
+      cards.forEach((card, index) => {
+        const imageUrl = imageUrlByPath.get(card.storage_path);
+        if (!imageUrl) return;
         const image = new Image();
         image.decoding = "async";
         if ("fetchPriority" in image) image.fetchPriority = index === 0 ? "high" : "low";
-        image.src = card.imageUrl;
+        image.src = imageUrl;
       });
     }
 
-    return preparedCards;
+    const unavailable = cards.filter((card) => !imageUrlByPath.has(card.storage_path));
+    if (unavailable.length) {
+      console.warn("Illustrazioni temporaneamente non disponibili durante lo sbusto:", unavailable.map((card) => card.storage_path));
+    }
   }
 
   async function openCurrentCardFullscreen() {
@@ -369,9 +391,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
 
     const storagePath = currentCard.storage_path;
+    setShowCardFullscreen(true);
     try {
-      // Prefer the existing medium WebP rendition for the expanded card.
-      // All catalog cards currently have this rendition; keep the original as a safe fallback.
+      // Open the detail view immediately; request any missing image in the background.
       const mediumUrl = await getSignedImageUrl(getMediumImagePath(storagePath));
       const imageUrl = mediumUrl || await getSignedImageUrl(storagePath);
       if (imageUrl) {
@@ -380,7 +402,6 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     } catch (error) {
       console.warn("Immagine ingrandita non disponibile:", error);
     }
-    setShowCardFullscreen(true);
   }
 
   async function prepareOfficialPack() {
@@ -392,7 +413,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!Array.isArray(result?.cards)) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
-    setPackCards(await buildPackCards(result.cards, result.new_card_ids || []));
+    const preparedCards = buildPackCards(result.cards, result.new_card_ids || []);
+    setPackCards(preparedCards);
+    // Do not wait for Storage signing: the pack and its five cards are already
+    // committed in the database. Reveal art is hydrated asynchronously.
+    void loadPackCardImages(preparedCards).catch((imageError) => {
+      console.warn("Caricamento delle illustrazioni dello sbusto non riuscito:", imageError);
+    });
     setPackReceipt(result);
     setPackStatus(result);
     setPackCollectionUnlocked(true);
@@ -1022,7 +1049,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       <div className="collectible-card-art-unavailable" role="status">
                         <span>✦</span>
                         <strong>{currentCard.name}</strong>
-                        <small>Illustrazione temporaneamente non disponibile. La carta è stata comunque assegnata al tuo album.</small>
+                        <small>Illustrazione in caricamento o temporaneamente non disponibile. Puoi proseguire: la carta resta nel tuo album.</small>
                       </div>
                     )}
                   </article>
@@ -1067,7 +1094,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     <div className="collectible-card-art-unavailable" role="status">
                       <span>✦</span>
                       <strong>{currentCard.name}</strong>
-                      <small>L’illustrazione non è raggiungibile in questo momento. La carta resta nella tua collezione.</small>
+                      <small>Illustrazione in caricamento o temporaneamente non disponibile. La carta resta nella tua collezione.</small>
                     </div>
                   )}
                 </article>
