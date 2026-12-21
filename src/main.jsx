@@ -1,11 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
-import "./style.css";\nimport "./navigation.css";
+import "./style.css";
 import "./layout-refresh.css";
 import "./nostratopus-foil.css";
 import "./nostratopus-commander.css";
 import "./nostratopus-commander-layout.css";
+import "./navigation.css";
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {
