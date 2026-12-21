@@ -45,6 +45,73 @@ function getOriginalCardPath(path: string): string {
 }
 
 /**
+ * Storage list uses the caller's SELECT policies on storage.objects. Group paths
+ * by folder so we can authorize a batch without minting a fresh signed URL for
+ * every user on every cache hit. Listing errors are returned separately so the
+ * caller can safely fall back to createSignedUrls for those paths.
+ */
+async function getRlsAuthorizedPaths(
+  userClient: any,
+  requestedPaths: string[]
+): Promise<{ authorizedPaths: Set<string>; fallbackPaths: Set<string> }> {
+  const pathsByFolder = new Map<string, Array<{ path: string; fileName: string }>>();
+
+  for (const path of requestedPaths) {
+    const separator = path.lastIndexOf("/");
+    const folder = separator >= 0 ? path.slice(0, separator) : "";
+    const fileName = separator >= 0 ? path.slice(separator + 1) : path;
+    const entries = pathsByFolder.get(folder) || [];
+    entries.push({ path, fileName });
+    pathsByFolder.set(folder, entries);
+  }
+
+  const folderResults = await Promise.all(
+    [...pathsByFolder.entries()].map(async ([folder, entries]) => {
+      const visibleNames = new Set<string>();
+      let offset = 0;
+
+      while (true) {
+        const { data, error } = await userClient.storage.from(BUCKET).list(folder, {
+          limit: 1000,
+          offset,
+          sortBy: { column: "name", order: "asc" }
+        });
+
+        if (error) {
+          console.warn("Storage RLS listing failed for folder:", folder, error.message);
+          return { entries, visibleNames, failed: true };
+        }
+
+        const page = Array.isArray(data) ? data : [];
+        page.forEach((item: any) => {
+          // Folder entries have no object id. Only exact file objects authorize a path.
+          if (item?.id && typeof item.name === "string") visibleNames.add(item.name);
+        });
+
+        if (entries.every((entry) => visibleNames.has(entry.fileName)) || page.length < 1000) {
+          break;
+        }
+        offset += page.length;
+      }
+
+      return { entries, visibleNames, failed: false };
+    })
+  );
+
+  const authorizedPaths = new Set<string>();
+  const fallbackPaths = new Set<string>();
+
+  for (const result of folderResults) {
+    for (const entry of result.entries) {
+      if (result.failed) fallbackPaths.add(entry.path);
+      else if (result.visibleNames.has(entry.fileName)) authorizedPaths.add(entry.path);
+    }
+  }
+
+  return { authorizedPaths, fallbackPaths };
+}
+
+/**
  * Market images are visible to every signed-in player in the public Bacheca.
  * We deliberately grant this narrow exception only while the matching card
  * is part of an active auction or active trade listing. Other card images
@@ -158,54 +225,42 @@ Deno.serve(async (request: Request) => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
 
-    // Determine the marketplace exception before signing. Service-role signing
-    // is used only for paths confirmed to belong to a currently visible listing.
+    // Marketplace paths are authorized by an active listing; all other paths
+    // are checked against the caller's Storage SELECT/RLS policies via list().
     const marketPaths = await getCurrentlyListedImagePaths(serviceClient, paths);
     const userPaths = paths.filter((path) => !marketPaths.has(path));
+    const rlsResult = await getRlsAuthorizedPaths(userClient, userPaths);
+    const authorizedUserPaths = new Set<string>(rlsResult.authorizedPaths);
 
-    const freshlySigned = new Map<string, string>();
-
-    if (userPaths.length > 0) {
-      const { data: userSignedData, error: userSigningError } = await userClient.storage
+    // Fallback only if Storage listing itself fails. createSignedUrls still
+    // applies the caller's RLS policies, but a normal cache hit does not mint
+    // an otherwise-unused per-user signed URL.
+    if (rlsResult.fallbackPaths.size > 0) {
+      const fallbackPaths = [...rlsResult.fallbackPaths];
+      const { data: fallbackData, error: fallbackError } = await userClient.storage
         .from(BUCKET)
-        .createSignedUrls(userPaths, SIGNED_URL_TTL_SECONDS);
+        .createSignedUrls(fallbackPaths, SIGNED_URL_TTL_SECONDS);
 
-      if (userSigningError) {
-        // A failure in the user's private paths must not block a verified
-        // marketplace image from being returned.
-        console.warn("Storage user authorization/signing failed:", userSigningError.message);
+      if (fallbackError) {
+        console.warn("Storage RLS signing fallback failed:", fallbackError.message);
       }
 
-      (Array.isArray(userSignedData) ? userSignedData : []).forEach((item: any, index: number) => {
-        const path = item?.path || userPaths[index];
-        if (path && item?.signedUrl && !item?.error) freshlySigned.set(path, item.signedUrl);
+      (Array.isArray(fallbackData) ? fallbackData : []).forEach((item: any, index: number) => {
+        const fallbackPath = item?.path || fallbackPaths[index];
+        if (fallbackPath && item?.signedUrl && !item?.error) {
+          authorizedUserPaths.add(fallbackPath);
+        }
       });
     }
 
-    if (marketPaths.size > 0) {
-      const marketPathList = [...marketPaths];
-      const { data: marketSignedData, error: marketSigningError } = await serviceClient.storage
-        .from(BUCKET)
-        .createSignedUrls(marketPathList, MARKET_SIGNED_URL_TTL_SECONDS);
-
-      if (marketSigningError) {
-        console.warn("Storage marketplace image signing failed:", marketSigningError.message);
-      }
-
-      (Array.isArray(marketSignedData) ? marketSignedData : []).forEach((item: any, index: number) => {
-        const path = item?.path || marketPathList[index];
-        if (path && item?.signedUrl && !item?.error) freshlySigned.set(path, item.signedUrl);
-      });
-    }
-
-    const authorizedPaths = paths.filter((path) => freshlySigned.has(path));
+    const authorizedPaths = paths.filter(
+      (path) => marketPaths.has(path) || authorizedUserPaths.has(path)
+    );
     if (authorizedPaths.length === 0) return jsonResponse({ urls: [] });
 
-    // Card images share one signed URL across users, but each caller must first
-    // pass their own Storage RLS check above. A signed URL is a bearer credential:
-    // anyone who obtains it can use it, and CDN-cached bytes may remain available
-    // beyond token expiry. This is an explicit cache-reuse tradeoff, not permanent
-    // per-request ownership enforcement.
+    // Each private card image has one shared URL after the caller passes RLS.
+    // URLs are bearer credentials; anyone who obtains one can use it, and
+    // CDN-cached bytes may remain available beyond token expiry.
     const sharedCacheScope = "shared";
     const marketCacheScope = "market";
     const scopeForPath = (path: string) =>
@@ -228,38 +283,103 @@ Deno.serve(async (request: Request) => {
     const now = Date.now();
     const output = [];
     const rowsToUpsert = [];
+    const sharedPathsToSign = [];
+    const marketPathsToSign = [];
 
     for (const path of authorizedPaths) {
-      const freshlySignedUrl = freshlySigned.get(path);
-      if (!freshlySignedUrl) continue;
-
       const cacheScope = scopeForPath(path);
       const cacheKey = `${path}:${cacheScope}`;
       const cached = cacheByKey.get(cacheKey) as any;
       const cachedExpiry = cached?.expires_at ? Date.parse(cached.expires_at) : 0;
       const forceRefresh = forceRefreshPaths.has(path);
+      const refreshBefore = now + (marketPaths.has(path) ? 60_000 : REFRESH_BEFORE_MS);
 
-      const pathRefreshBefore = now + (marketPaths.has(path) ? 60_000 : REFRESH_BEFORE_MS);
-      if (!forceRefresh && cached?.signed_url && cachedExpiry > pathRefreshBefore) {
+      if (!forceRefresh && cached?.signed_url && cachedExpiry > refreshBefore) {
         output.push({
           path,
           signedUrl: cached.signed_url,
           expiresAt: cached.expires_at
         });
-        continue;
+      } else if (marketPaths.has(path)) {
+        marketPathsToSign.push(path);
+      } else {
+        sharedPathsToSign.push(path);
+      }
+    }
+
+    async function signAndStore(
+      pathsToSign: string[],
+      ttlSeconds: number,
+      cacheScope: string
+    ): Promise<Set<string>> {
+      const signedPaths = new Set<string>();
+      if (pathsToSign.length === 0) return signedPaths;
+
+      const { data, error } = await serviceClient.storage
+        .from(BUCKET)
+        .createSignedUrls(pathsToSign, ttlSeconds);
+
+      if (error) {
+        console.warn("Service-role image signing failed:", error.message);
+        return signedPaths;
       }
 
-      const ttlSeconds = marketPaths.has(path)
-        ? MARKET_SIGNED_URL_TTL_SECONDS
-        : SIGNED_URL_TTL_SECONDS;
-      const expiresAt = new Date(now + (ttlSeconds - 60) * 1000).toISOString();
-      output.push({ path, signedUrl: freshlySignedUrl, expiresAt });
-      rowsToUpsert.push({
-        asset_path: path,
-        cache_scope: cacheScope,
-        signed_url: freshlySignedUrl,
-        expires_at: expiresAt,
-        updated_at: new Date(now).toISOString()
+      (Array.isArray(data) ? data : []).forEach((item: any, index: number) => {
+        const signedPath = item?.path || pathsToSign[index];
+        if (!signedPath || !item?.signedUrl || item?.error) return;
+
+        signedPaths.add(signedPath);
+        const expiresAt = new Date(now + (ttlSeconds - 60) * 1000).toISOString();
+        output.push({ path: signedPath, signedUrl: item.signedUrl, expiresAt });
+
+        if (!cacheReadError) {
+          rowsToUpsert.push({
+            asset_path: signedPath,
+            cache_scope: cacheScope,
+            signed_url: item.signedUrl,
+            expires_at: expiresAt,
+            updated_at: new Date(now).toISOString()
+          });
+        }
+      });
+
+      return signedPaths;
+    }
+
+    const [signedSharedPaths] = await Promise.all([
+      signAndStore(sharedPathsToSign, SIGNED_URL_TTL_SECONDS, sharedCacheScope),
+      signAndStore(marketPathsToSign, MARKET_SIGNED_URL_TTL_SECONDS, marketCacheScope)
+    ]);
+
+    // If privileged signing is temporarily unavailable, fall back to a
+    // caller-authorized token for private assets. It will still be cached in
+    // the shared scope only after the caller passed RLS, when DB cache is healthy.
+    const unsignedSharedPaths = sharedPathsToSign.filter((path) => !signedSharedPaths.has(path));
+    if (unsignedSharedPaths.length > 0) {
+      const { data: fallbackData, error: fallbackError } = await userClient.storage
+        .from(BUCKET)
+        .createSignedUrls(unsignedSharedPaths, SIGNED_URL_TTL_SECONDS);
+
+      if (fallbackError) {
+        console.warn("Caller-authorized image signing fallback failed:", fallbackError.message);
+      }
+
+      (Array.isArray(fallbackData) ? fallbackData : []).forEach((item: any, index: number) => {
+        const fallbackPath = item?.path || unsignedSharedPaths[index];
+        if (!fallbackPath || !item?.signedUrl || item?.error) return;
+
+        const expiresAt = new Date(now + (SIGNED_URL_TTL_SECONDS - 60) * 1000).toISOString();
+        output.push({ path: fallbackPath, signedUrl: item.signedUrl, expiresAt });
+
+        if (!cacheReadError) {
+          rowsToUpsert.push({
+            asset_path: fallbackPath,
+            cache_scope: sharedCacheScope,
+            signed_url: item.signedUrl,
+            expires_at: expiresAt,
+            updated_at: new Date(now).toISOString()
+          });
+        }
       });
     }
 
