@@ -837,6 +837,427 @@ registerTroopShieldDestroyedEffect("criminal_moriarty_shield_omega", ({ state, p
   );
 });
 
+// Effetti attivi delle Truppe registrati in base all'ID del catalogo.
+registerTroopEnterEffect("ferdi_one_more_minute_etb_recycle_graveyards_boost_3", ({ state, playerId, card }) => {
+  state.players.forEach(player => {
+    const returned = player.graveyard.splice(0, Math.min(3, player.graveyard.length));
+    if (returned.length) { player.deck.push(...returned); shufflePlayerDeck(player); }
+  });
+  addOmegaMutable(card, 3);
+  addLog(state, "Ferdi One More Minute rimescola fino a 3 carte da ogni cimitero e guadagna +3 Omega.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopEnterEffect("ferdi_parigino_fetch_marta_opponent_topdeck", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.deck.findIndex(item => cardType(item) === "troop" && String(item.character_family || "") === "Marta");
+  if (index >= 0) {
+    const found = player.deck.splice(index, 1)[0];
+    player.hand.push(found);
+    addLog(state, "Ferdi Parigino aggiunge " + found.name + " dal mazzo alla mano.", "effect", { phase: "effect", playerId, card: found, sourceCard: card });
+  }
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  const topId = String(entryPayment?.opponentTopDeckInstanceId || "");
+  const topIndex = opponent.deck.findIndex(item => item.instanceId === topId);
+  if (topIndex >= 0) opponent.deck.unshift(opponent.deck.splice(topIndex, 1)[0]);
+});
+
+registerTroopEnterEffect("lara_croft_furiosa_recover_spell_event", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const wanted = String(entryPayment?.graveyardCardInstanceId || "");
+  const index = player.graveyard.findIndex(item => item.instanceId === wanted && ["spell", "event"].includes(cardType(item)));
+  if (index < 0) return;
+  const recovered = player.graveyard.splice(index, 1)[0];
+  player.hand.push(recovered);
+  const bottomId = String(entryPayment?.bottomHandInstanceId || "");
+  if (!bottomDeckCard(player, bottomId) && player.hand.length) player.deck.push(player.hand.shift());
+  addLog(state, "Lara Croft Furiosa recupera una Spell/Evento e mette una carta in fondo al mazzo.", "effect", { phase: "effect", playerId, card: recovered, sourceCard: card });
+});
+
+registerTroopEnterEffect("enry_god_mode_d6_enter_coin_attack", ({ state, playerId, card }) => {
+  const roll = rollDie(6);
+  card.omega = roll;
+  addLog(state, "Enry God Mode tira un d6 e ottiene " + roll + " Omega.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopEnterEffect("enry_boy_scout_topdeck_event", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.hand.findIndex(item => item.instanceId === String(entryPayment?.eventFromHandInstanceId || "") && cardType(item) === "event");
+  if (index >= 0) {
+    const event = player.hand.splice(index, 1)[0];
+    player.deck.unshift(event);
+    addLog(state, event.name + " viene messo in cima al mazzo da Enry Boy Scout.", "effect", { phase: "effect", playerId, card: event, sourceCard: card });
+  }
+});
+
+registerTroopEnterEffect("ferdi_cinema_lovers_reveal_opponent_hand", ({ state, playerId, card }) => {
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  addLog(state, opponent.name + " rivela la propria mano grazie a Ferdi Cinema Lovers.", "effect", { phase: "effect", playerId, sourceCard: card, cards: opponent.hand });
+});
+
+registerTroopEnterEffect("vullo_myers_discard_destroy_cmp_or_lower", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  const discardIndex = player.hand.findIndex(item => item.instanceId === String(entryPayment?.discardInstanceId || ""));
+  const target = getTroopByInstance(opponent, entryPayment?.targetTroopInstanceId);
+  if (discardIndex < 0 || !target || !["cmp", "dignitosa", "non-dignitosa"].includes(String(target.card.rarity_key || ""))) return;
+  const discarded = player.hand.splice(discardIndex, 1)[0];
+  player.graveyard.push(discarded);
+  destroyTroopByInstance(state, opponent.id, target.card.instanceId, card);
+});
+
+registerTroopEnterEffect("mary_holmes_shuffle_hand_draw_plus_one", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const ids = new Set(Array.isArray(entryPayment?.shuffleHandInstanceIds) ? entryPayment.shuffleHandInstanceIds.map(String) : []);
+  const chosen = player.hand.filter(item => ids.has(item.instanceId));
+  player.hand = player.hand.filter(item => !ids.has(item.instanceId));
+  player.deck.push(...chosen);
+  if (chosen.length) shufflePlayerDeck(player);
+  drawCardsMutable(state, playerId, chosen.length + 1, card);
+});
+
+registerTroopEnterEffect("indiana_iaio_topdeck_both_draw", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.hand.findIndex(item => item.instanceId === String(entryPayment?.topDeckHandInstanceId || ""));
+  if (index >= 0) player.deck.unshift(player.hand.splice(index, 1)[0]);
+  drawCardsMutable(state, playerId, 1, card);
+  drawCardsMutable(state, getOtherPlayerId(state, playerId), 1, card);
+});
+
+registerTroopEnterEffect("bera_alien_surgeon_recover_character_bottom_hand", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardCharacterInstanceId || "") && isCharacterCard(item));
+  if (index < 0) return;
+  const recovered = player.graveyard.splice(index, 1)[0];
+  player.hand.push(recovered);
+  const bottomId = String(entryPayment?.bottomHandInstanceId || "");
+  if (!bottomDeckCard(player, bottomId) && player.hand.length) player.deck.push(player.hand.shift());
+  addLog(state, "Bera Alien Surgeon recupera un personaggio e mette una carta in fondo al mazzo.", "effect", { phase: "effect", playerId, card: recovered, sourceCard: card });
+});
+
+registerTroopEnterEffect("kuma_dungeon_master_d6_enter_omega", ({ state, playerId, card }) => {
+  const roll = rollDie(6);
+  card.omega = roll;
+  addLog(state, "Kuma Dungeon Master tira un d6 e ottiene " + roll + " Omega.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopEnterEffect("marchetts_mathemathician_d4_omega_draw_four", ({ state, playerId, card }) => {
+  const roll = rollDie(4);
+  card.omega = roll;
+  addLog(state, "Marchetts Mathemathician tira un d4 e ottiene " + roll + " Omega.", "effect", { phase: "effect", playerId, card });
+  if (roll === 4) drawCardsMutable(state, playerId, 1, card);
+});
+
+registerTroopEnterEffect("samu_omega_reveal_top_penalty", ({ state, playerId, card }) => {
+  const player = getPlayer(state, playerId);
+  const top = player.deck[0];
+  if (!top) return;
+  addLog(state, "Samu Omega rivela " + top.name + ".", "card_revealed", { phase: "effect", playerId, card: top, sourceCard: card });
+  if (!["spell", "event"].includes(cardType(top))) addOmegaMutable(card, -2);
+});
+
+registerTroopEnterEffect("chef_a_funghi_d4_draw_two_bottom_one", ({ state, playerId, card, entryPayment }) => {
+  const roll = rollDie(4);
+  addLog(state, "Chef a Funghi tira un d4: " + roll + ".", "effect", { phase: "effect", playerId, card });
+  if (![1, 4].includes(roll)) return;
+  drawCardsMutable(state, playerId, 2, card);
+  const player = getPlayer(state, playerId);
+  const id = String(entryPayment?.bottomHandInstanceId || "");
+  if (!bottomDeckCard(player, id) && player.hand.length) player.deck.push(player.hand.shift());
+});
+
+registerTroopEnterEffect("giorgia_ballerina_bottom_event_draw", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardEventInstanceId || "") && cardType(item) === "event");
+  if (index >= 0) {
+    const event = player.graveyard.splice(index, 1)[0];
+    player.deck.push(event);
+    shufflePlayerDeck(player);
+  }
+  drawCardsMutable(state, playerId, 1, card);
+});
+
+registerTroopEnterEffect("samu_afrikaans_recover_prison_event", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const prisonIndex = player.graveyard.findIndex(item => item.name === "Scarta la prigione, altrimenti...");
+  const deckIndex = prisonIndex < 0 ? player.deck.findIndex(item => item.name === "Scarta la prigione, altrimenti...") : -1;
+  let recovered = prisonIndex >= 0 ? player.graveyard.splice(prisonIndex, 1)[0] : deckIndex >= 0 ? player.deck.splice(deckIndex, 1)[0] : null;
+  if (recovered) player.hand.push(recovered);
+  const bottomId = String(entryPayment?.bottomHandInstanceId || "");
+  if (!bottomDeckCard(player, bottomId) && player.hand.length) player.deck.push(player.hand.shift());
+  addLog(state, recovered ? "Samu Afrikaans recupera Scarta la prigione, altrimenti... e mette una carta in fondo al mazzo." : "Samu Afrikaans non trova Scarta la prigione, altrimenti... nel mazzo o nel cimitero.", "effect", { phase: "effect", playerId, card, sourceCard: card });
+});
+
+registerTroopEnterEffect("vullo_re_dei_giochi_summon_vullo_blatta", ({ state, playerId, card }) => {
+  addLog(state, "Vullo Re Dei Giochi attiva il richiamo di Vullo Blatta a inizio turno.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopEnterEffect("pisellone_pit_enter_reduce_enemy_omega", ({ state, playerId, card }) => {
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  characterCards(opponent).forEach(item => addOmegaMutable(item, -1));
+  addLog(state, "Pisellone Pit riduce di 1 l'Omega di tutti i personaggi avversari.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopEnterEffect("ivan_elder_lord_enter_reduce_enemy_omega", ({ state, playerId, card, entryPayment }) => {
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  const target = getTroopByInstance(opponent, entryPayment?.targetTroopInstanceId);
+  if (!target) return;
+  addOmegaMutable(target.card, -1);
+  addLog(state, target.card.name + " perde 1 Omega per Ivan Elder Lord.", "effect", { phase: "effect", playerId, card: target.card, sourceCard: card });
+});
+
+registerTroopEnterEffect("josh_fresco_di_zona_coin_destroy_field_card", ({ state, playerId, card, entryPayment }) => {
+  const result = flipCoin();
+  addLog(state, "Josh fresco di zona lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId, card });
+  if (result !== "testa") return;
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  const target = getTroopByInstance(opponent, entryPayment?.targetTroopInstanceId);
+  if (target) destroyTroopByInstance(state, opponent.id, target.card.instanceId, card);
+  else if (state.eventZone?.card) destroyEventMutable(state, { playerId, sourceCard: card, reason: "destroyed" });
+  else {
+    const first = (opponent.troops || []).find(Boolean);
+    if (first) destroyTroopByInstance(state, opponent.id, first.instanceId, card);
+  }
+});
+
+registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  if (player.troops.every(Boolean)) return;
+  const wanted = String(entryPayment?.bisiorezzaInstanceId || "");
+  let zone = "hand";
+  let index = player.hand.findIndex(item => item.instanceId === wanted && item.name.toLowerCase() === "bisiorezza");
+  if (index < 0) { zone = "graveyard"; index = player.graveyard.findIndex(item => item.instanceId === wanted && item.name.toLowerCase() === "bisiorezza"); }
+  if (index < 0) { zone = "hand"; index = player.hand.findIndex(item => item.name.toLowerCase() === "bisiorezza"); }
+  if (index < 0) { zone = "graveyard"; index = player.graveyard.findIndex(item => item.name.toLowerCase() === "bisiorezza"); }
+  if (index < 0) return;
+  const summoned = zone === "hand" ? player.hand.splice(index, 1)[0] : player.graveyard.splice(index, 1)[0];
+  summoned.attacksThisTurn = 0;
+  summoned.additionalAttacksThisTurn = 0;
+  player.troops[player.troops.findIndex(item => !item)] = summoned;
+  addLog(state, "Bisio Gang evoca BisiOrezza da " + zone + ".", "effect", { phase: "effect", playerId, card: summoned, sourceCard: card });
+});
+
+registerTroopEnterEffect("mary_rabbits_before_ko_topdeck_character_draw", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  let index = player.deck.findIndex(item => item.instanceId === String(entryPayment?.deckCharacterInstanceId || "") && isCharacterCard(item));
+  if (index < 0) index = player.deck.findIndex(isCharacterCard);
+  if (index >= 0) player.deck.unshift(player.deck.splice(index, 1)[0]);
+  drawCardsMutable(state, playerId, 1, card);
+  drawCardsMutable(state, getOtherPlayerId(state, playerId), 1, card);
+});
+
+registerTroopEnterEffect("kuma_teddy_bear_pay_aura_summon_grave", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  if (player.aura < 1 || player.troops.every(Boolean)) return;
+  const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardCharacterInstanceId || "") && isCharacterCard(item));
+  if (index < 0) return;
+  player.aura -= 1;
+  player.auraTapped = (Number(player.auraTapped) || 0) + 1;
+  const summoned = player.graveyard.splice(index, 1)[0];
+  summoned.attacksThisTurn = 0;
+  summoned.additionalAttacksThisTurn = 0;
+  player.troops[player.troops.findIndex(item => !item)] = summoned;
+  addOmegaMutable(card, 1, "turn");
+});
+
+registerTroopAttackEffect("marchett_tekken_king_d4_attack_omega", ({ state, playerId, card }) => {
+  const roll = rollDie(4);
+  addOmegaMutable(card, roll, "turn");
+  addLog(state, "Marchett Tekken King tira un d4 e guadagna +" + roll + " Omega fino a fine turno.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ state, playerId, card, target, helpers }) => {
+  if (target.type !== "troop") return;
+  const result = flipCoin();
+  addLog(state, "Criminal Bombshell lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId, card });
+  if (result !== "testa") return;
+  const opponent = getPlayer(state, target.playerId);
+  const destroyed = moveTroopToGraveyard(opponent, target.slotIndex);
+  if (destroyed) {
+    addLog(state, destroyed.name + " viene distrutto da Criminal Bombshell.", "effect", { phase: "effect", playerId, card: destroyed, sourceCard: card });
+    helpers.grantAdditionalAttack(playerId, card.instanceId, 1);
+  }
+});
+
+registerTroopAttackEffect("pitsuka_d4_attack_gain_aura", ({ state, playerId, card }) => {
+  const roll = rollDie(4);
+  if (roll === 4) gainAuraMutable(state, playerId, 1);
+  addLog(state, "PitSuka tira un d4: " + roll + ".", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopAttackEffect("bisio_bankai_spells_graveyards_attack_omega", ({ state, playerId, card }) => {
+  const count = state.players.reduce((sum, player) => sum + player.graveyard.filter(item => cardType(item) === "spell").length, 0);
+  addOmegaMutable(card, count, "turn");
+  addLog(state, "Bisio Bankai guadagna +" + count + " Omega fino a fine turno per le Spell nei cimiteri.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopAttackEffect("josh_osi_graveyard_omega_and_attack_cost", ({ state, playerId, card, attackPayment }) => {
+  const player = getPlayer(state, playerId);
+  if (attackPayment?.millTopCard === true && player.deck.length) {
+    const milled = player.deck.shift();
+    player.graveyard.push(milled);
+    addLog(state, "La prima carta del mazzo viene mandata al cimitero per consentire l'attacco di Josh Osi.", "effect", { phase: "effect", playerId, card: milled, sourceCard: card });
+    return;
+  }
+  const index = player.hand.findIndex(item => item.instanceId === String(attackPayment?.discardInstanceId || ""));
+  if (index < 0) fail("JOSH_OSI_ATTACK_COST", "Per attaccare con Josh Osi devi scartare una carta oppure mandare la prima carta del mazzo al cimitero.");
+  player.graveyard.push(player.hand.splice(index, 1)[0]);
+});
+
+registerTroopAttackEffect("josh_capoeira_d6_combat_omega", ({ state, playerId, card }) => {
+  const roll = rollDie(6);
+  addOmegaMutable(card, roll, "battle");
+  addLog(state, "Josh Capoeira tira un d6 e guadagna +" + roll + " Omega fino alla fine della battaglia.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopAttackEffect("samu_giovediddi_coin_cancel_attack", ({ state, playerId, card, attackContext }) => {
+  const result = flipCoin();
+  addLog(state, "Samu Giovediddi lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId, card });
+  if (result === "croce") attackContext.cancelled = true;
+});
+
+registerTroopDefenseEffect("giorgia_queen_attacked_shield_omega", ({ state, playerId, card }) => {
+  addOmegaMutable(card, getPlayer(state, playerId).shields);
+});
+
+registerTroopDefenseEffect("criminal_pumped_coin_defender_reduce_attacker", ({ state, playerId, card, attackerCard }) => {
+  if (flipCoin() === "testa") addOmegaMutable(attackerCard, -1);
+});
+
+registerTroopDefenseEffect("giorgia_gothic_doll_discard_negate_attack", ({ state, playerId, card, attackContext }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.hand.findIndex(item => item.instanceId === String(attackContext?.defensePayment?.discardInstanceId || ""));
+  if (index < 0) return;
+  const discarded = player.hand.splice(index, 1)[0];
+  player.graveyard.push(discarded);
+  addOmegaMutable(attackContext.attackerCard, -1);
+  attackContext.cancelled = true;
+  addLog(state, "Giorgia Ghotic Girl scarta una carta, nega l'attacco e riduce di 1 l'Omega dell'attaccante.", "effect", { phase: "effect", playerId, card, sourceCard: discarded });
+});
+
+registerTroopEndTurnEffect("chef_watson_end_turn_recover_spell_omega", ({ state, playerId, card }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.graveyard.findIndex(item => cardType(item) === "spell");
+  if (index >= 0) {
+    const spell = player.graveyard.splice(index, 1)[0];
+    player.hand.push(spell);
+    addOmegaMutable(card, 1);
+    addLog(state, "Chef Watson recupera " + spell.name + " e guadagna +1 Omega.", "effect", { phase: "effect", playerId, card: spell, sourceCard: card });
+  }
+});
+
+// Spell: effetti immediati e di risposta.
+registerSpellEffect("salva_anche_me_chef_recover_character", ({ state, controllerId, card, targets }) => {
+  const player = getPlayer(state, controllerId);
+  const index = player.graveyard.findIndex(item => item.instanceId === String(targets?.graveyardInstanceId || "") && isCharacterCard(item));
+  if (index < 0) fail("SALVA_CHEF_TARGET_REQUIRED", "Scegli un personaggio dal tuo cimitero.");
+  const recovered = player.graveyard.splice(index, 1)[0];
+  player.hand.push(recovered);
+  return { destination: "deck_bottom", recovered };
+});
+
+registerSpellEffect("you_are_next_goat_roll_extra_attack", ({ state, controllerId, card, battle, helpers }) => {
+  const attack = battle || state.battle?.attack;
+  if (!attack) fail("YOU_ARE_NEXT_REQUIRES_ATTACK", "You are next, GOAT si attiva durante un attacco.");
+  const player = getPlayer(state, attack.attackerId);
+  const attacker = player.troops[attack.attackerSlot];
+  if (!attacker) return;
+  const roll = rollDie(6);
+  addLog(state, "You are next, GOAT tira un d6: " + roll + ".", "effect", { phase: "effect", playerId: controllerId, card });
+  if (roll >= 3) helpers.grantAdditionalAttack(attack.attackerId, attacker.instanceId, 1);
+});
+
+registerSpellEffect("furiosa_e_nei_guai_negate_attack_reduce_omega", ({ state, controllerId, card, battle }) => {
+  if (!battle) fail("SPELL_REQUIRES_ATTACK", "Furiosa è nei guai! si gioca quando l'avversario dichiara un attacco.");
+  battle.cancelled = true;
+  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
+  if (attacker) addOmegaMutable(attacker, -1);
+  addLog(state, "Furiosa è nei guai! nega l'attacco e riduce di 1 Omega l'attaccante.", "effect", { phase: "effect", playerId: controllerId, card, sourceCard: attacker });
+});
+
+registerSpellEffect("guardare_ma_non_toccare_reveal_negate_attack", ({ state, controllerId, card, battle }) => {
+  if (!battle) fail("SPELL_REQUIRES_ATTACK", "Guardare ma non toccare si gioca quando l'avversario dichiara un attacco.");
+  const player = getPlayer(state, controllerId);
+  battle.cancelled = true;
+  addLog(state, player.name + " rivela la propria mano e nega l'attacco con Guardare ma non toccare.", "effect", { phase: "effect", playerId: controllerId, card, cards: player.hand });
+});
+
+registerSpellEffect("who_is_she_shields_attack_omega", ({ state, controllerId, card, battle }) => {
+  if (!battle) fail("SPELL_REQUIRES_ATTACK", "Who is she? si attiva dopo la dichiarazione di un attacco.");
+  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
+  if (attacker) addOmegaMutable(attacker, getPlayer(state, controllerId).shields, "turn");
+});
+
+registerSpellEffect("my_secret_reveal_character_reduce_attacker_omega", ({ state, controllerId, card, battle, targets }) => {
+  if (!battle) fail("SPELL_REQUIRES_ATTACK", "My Secret si gioca quando l'avversario dichiara un attacco.");
+  const player = getPlayer(state, controllerId);
+  const revealed = player.hand.find(item => item.instanceId === String(targets?.revealCharacterInstanceId || "") && isCharacterCard(item));
+  if (!revealed) fail("MY_SECRET_REVEAL_REQUIRED", "Rivela una carta personaggio dalla tua mano.");
+  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
+  if (attacker) addOmegaMutable(attacker, -3);
+  addLog(state, "My Secret rivela " + revealed.name + " e riduce di 3 Omega il personaggio attaccante.", "effect", { phase: "effect", playerId: controllerId, card: revealed, sourceCard: card });
+});
+
+registerSpellEffect("i_am_the_blade_destroy_defender_draw", ({ state, controllerId, card, battle }) => {
+  if (!battle || battle.target?.type !== "troop") fail("SPELL_REQUIRES_CHARACTER_COMBAT", "I Am The Blade si gioca durante un combattimento tra personaggi.");
+  const defender = getPlayer(state, battle.target.playerId);
+  const destroyed = moveTroopToGraveyard(defender, battle.target.slotIndex);
+  if (destroyed) addLog(state, destroyed.name + " viene distrutto da I Am The Blade.", "effect", { phase: "effect", playerId: controllerId, card: destroyed, sourceCard: card });
+  drawCardsMutable(state, getOtherPlayerId(state, controllerId), 1, card);
+});
+
+registerSpellEffect("l_ascensione_graveyard_shuffle_combat_omega", ({ state, controllerId, card, battle, targets }) => {
+  if (!battle || battle.target?.type !== "troop") fail("SPELL_REQUIRES_CHARACTER_COMBAT", "L'ascensione si gioca durante un combattimento tra personaggi.");
+  const player = getPlayer(state, controllerId);
+  const ids = new Set(Array.isArray(targets?.graveyardInstanceIds) ? targets.graveyardInstanceIds.map(String) : []);
+  const chosen = player.graveyard.filter(item => ids.has(item.instanceId));
+  const chosenIds = new Set(chosen.map(item => item.instanceId));
+  player.graveyard = player.graveyard.filter(item => !chosenIds.has(item.instanceId));
+  player.deck.push(...chosen);
+  shufflePlayerDeck(player);
+  const troop = battle.attackerId === controllerId
+    ? getPlayer(state, battle.attackerId).troops[battle.attackerSlot]
+    : battle.target.type === "troop" ? getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex] : null;
+  if (troop) addOmegaMutable(troop, chosen.length, "turn");
+  addLog(state, "L'ascensione rimescola " + chosen.length + " carte e assegna altrettanti punti Omega.", "effect", { phase: "effect", playerId: controllerId, card, cards: chosen });
+});
+
+registerSpellEffect("mary_holmes_vs_swap_combat_omega", ({ state, controllerId, card, battle }) => {
+  if (!battle || battle.target?.type !== "troop") fail("SPELL_REQUIRES_CHARACTER_COMBAT", "Mary Holmes vs ??? si gioca durante un combattimento tra personaggi.");
+  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
+  const defender = getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex];
+  if (!attacker || !defender) return;
+  const value = omegaValue(attacker);
+  attacker.omega = omegaValue(defender);
+  defender.omega = value;
+  addLog(state, "Mary Holmes vs ??? scambia i valori Omega dei due personaggi.", "effect", { phase: "effect", playerId: controllerId, card, cards: [attacker, defender] });
+});
+
+registerSpellEffect("possessione_mill_reduce_enemy_omega", ({ state, controllerId, card, battle, targets }) => {
+  if (!battle) fail("SPELL_REQUIRES_ATTACK", "Possessione si gioca durante un combattimento.");
+  const player = getPlayer(state, controllerId);
+  const amount = Math.max(0, Math.min(3, Number(targets?.millCount ?? 3), player.deck.length));
+  const milled = player.deck.splice(0, amount);
+  player.graveyard.push(...milled);
+  const victim = battle.attackerId !== controllerId
+    ? getPlayer(state, battle.attackerId).troops[battle.attackerSlot]
+    : battle.target?.type === "troop" ? getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex] : null;
+  if (victim) addOmegaMutable(victim, -milled.length);
+  addLog(state, "Possessione manda " + milled.length + " carte al cimitero e riduce di altrettanti Omega il personaggio avversario.", "effect", { phase: "effect", playerId: controllerId, card, cards: milled, sourceCard: victim });
+});
+
+registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId, card, targets }) => {
+  const player = getPlayer(state, controllerId);
+  const opponent = getPlayer(state, getOtherPlayerId(state, controllerId));
+  const own = getTroopByInstance(player, targets?.ownTroopInstanceId);
+  const enemy = getTroopByInstance(opponent, targets?.enemyTroopInstanceId);
+  if (!own || !enemy) fail("INIZIO_FINE_TARGETS_REQUIRED", "Scegli una tua Truppa e una Truppa avversaria.");
+  const bounced = moveTroopToGraveyard(player, own.slotIndex);
+  player.graveyard.pop();
+  player.hand.push(bounced);
+  destroyTroopByInstance(state, opponent.id, enemy.card.instanceId, card);
+  addLog(state, "L'inizio della fine riporta " + bounced.name + " in mano e distrugge " + enemy.card.name + ".", "effect", { phase: "effect", playerId: controllerId, card, cards: [bounced, enemy.card] });
+});
+
 export function registerCommanderPassiveEffect(id, handler) {
   const key = String(id || "").trim();
   if (!key || typeof handler !== "function") {
