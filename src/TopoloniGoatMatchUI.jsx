@@ -208,7 +208,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
 
   if (!card) return null;
   return (
-    <div className="topoloni-goat-card-dialog" role="dialog" aria-modal="true" aria-label={"Dettaglio carta " + (card.name || "Topoloni Goat")} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className={"topoloni-goat-card-dialog" + (readOnly ? " topoloni-goat-card-dialog-readonly" : "")} role="dialog" aria-modal="true" aria-label={"Dettaglio carta " + (card.name || "Topoloni Goat")} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="topoloni-goat-card-dialog-shell">
         <header className="topoloni-goat-card-dialog-header">
           <div><span>TOPOLONI GOAT · DETTAGLIO CARTA</span><strong>{card.name || "Carta senza nome"}</strong></div>
@@ -222,7 +222,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
             <p className="topoloni-goat-card-dialog-kicker">SCHEDA DELLA CARTA</p>
             <h2>{card.name || "Carta senza nome"}</h2>
             <div className="topoloni-goat-card-dialog-meta"><span>{cardTypeLabel(card)}</span><span>{cardNumber(card)}</span>{rarity ? <span>{rarity}</span> : null}{card.character_family ? <span>Famiglia: {card.character_family}</span> : null}</div>
-            {readOnly && cardVariants.length > 1 ? <div className="topoloni-goat-card-variants"><small>ALTRE CARTE DELLA FAMIGLIA</small><div>{cardVariants.map(variant => {
+            {!readOnly && cardVariants.length > 1 ? <div className="topoloni-goat-card-variants"><small>ALTRE CARTE DELLA FAMIGLIA</small><div>{cardVariants.map(variant => {
               const variantSrc = cardImage(variant, imageUrls);
               const active = variant.id === card.id;
               const variantLabel = String(variant.rarity_key || cardTypeLabel(variant)).replace(/-/g, " ");
