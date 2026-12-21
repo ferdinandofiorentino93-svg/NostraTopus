@@ -643,8 +643,8 @@ export default function TopoloniGoatMatchUI({
   const [troopActionOptions, setTroopActionOptions] = useState({});
   const [attackPayment, setAttackPayment] = useState({});
   const [defenseDiscardInstanceId, setDefenseDiscardInstanceId] = useState("");
-  const [turnTimeRemaining, setTurnTimeRemaining] = useState(160);
-  const turnClockRef = useRef({ key: null, remainingMs: 160000, expired: false });
+  const [turnTimeRemaining, setTurnTimeRemaining] = useState(220);
+  const turnClockRef = useRef({ key: null, remainingMs: 220000, expired: false });
   const onTurnTimeoutRef = useRef(onTurnTimeout);
   onTurnTimeoutRef.current = onTurnTimeout;
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
@@ -655,7 +655,7 @@ export default function TopoloniGoatMatchUI({
   const log = gameState?.log || [];
   const isResolvingSequence = Boolean(activePresentation || presentationQueue.length);
   const turnClockKey = String(gameState?.turnNumber ?? 0) + ":" + String(gameState?.activePlayerId ?? "");
-  const turnTimePercent = Math.max(0, Math.min(100, (turnTimeRemaining / 160) * 100));
+  const turnTimePercent = Math.max(0, Math.min(100, (turnTimeRemaining / 220) * 100));
   const turnTimeLabel = Math.floor(turnTimeRemaining / 60) + ":" + String(turnTimeRemaining % 60).padStart(2, "0");
   const activeArcadePresentation = activePresentation ? getArcadePresentation(activePresentation, gameState, playerId) : null;
   const finalWinnerName = gameState?.players?.find(item => item.id === gameState?.winnerId)?.name || "";
@@ -813,8 +813,8 @@ export default function TopoloniGoatMatchUI({
     }
 
     if (turnClockRef.current.key !== turnClockKey) {
-      turnClockRef.current = { key: turnClockKey, remainingMs: 160000, expired: false, timeoutInvoked: false };
-      setTurnTimeRemaining(160);
+      turnClockRef.current = { key: turnClockKey, remainingMs: 220000, expired: false, timeoutInvoked: false };
+      setTurnTimeRemaining(220);
     }
 
     const clock = turnClockRef.current;
