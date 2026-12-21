@@ -73,7 +73,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
         <div>
           <p className="eyebrow">STATO DEL PIANO · MONITORAGGIO</p>
           <h2>Consumi Supabase</h2>
-          <p>Quote del piano Free e utilizzo misurato sugli ultimi 30 giorni.</p>
+          <p>Misure dirette di database e Storage, con confronto alle quote del piano Free.</p>
         </div>
         <button type="button" className="ghost refresh-button" onClick={refresh} disabled={loading}>
           {loading ? "Lettura…" : "↻ Aggiorna"}
@@ -127,7 +127,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
                         </div>
                         <p className="supabase-usage-footnote">
                           {Number.isFinite(percent) ? `${formatQuantity(percent)}% della quota inclusa` : "Quota non confrontabile"}
-                          {metric.scope ? ` · ${metric.scope === "project" ? "per progetto" : "organizzazione"}` : ""}
+                          {metric.scopeLabel ? ` · ${metric.scopeLabel}` : metric.scope ? ` · ${metric.scope === "project" ? "per progetto" : "organizzazione"}` : ""}
                         </p>
                       </>
                     )}
