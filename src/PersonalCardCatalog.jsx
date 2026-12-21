@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "./lib/supabase";
-import {getSignedImageUrl, getSignedImageUrls, refreshSignedImageUrl, getThumbnailPath} from "./lib/storageImages";
+import {getSignedImageUrl, getSignedImageUrls, refreshSignedImageUrl, getThumbnailPath, getMediumImagePath} from "./lib/storageImages";
 import "./personal-card-catalog.css";
 const TOTAL=90;
 const LABEL={"non-dignitosa":"Non Dignitosa",dignitosa:"Dignitosa",cmp:"CMP",profetica:"Profetica",indegna:"Indegna",omega:"Omega",forbidden:"Forbidden",special:"Special"};
@@ -157,9 +157,12 @@ export default function PersonalCardCatalog({onWalletUpdate}){
   const path=activeViewerCard?.storage_path;
   if(!path)return undefined;
   let active=true;
-  getSignedImageUrl(path).then(url=>{
-   if(active&&url)setImageUrls(current=>({...current,[path]:url}));
-  }).catch(error=>console.warn("Originale ad alta risoluzione non disponibile:",error?.message||error));
+  const loadViewerImage=async()=>{
+   const mediumUrl=await getSignedImageUrl(getMediumImagePath(path));
+   const imageUrl=mediumUrl||await getSignedImageUrl(path);
+   if(active&&imageUrl)setImageUrls(current=>({...current,[path]:imageUrl}));
+  };
+  loadViewerImage().catch(error=>console.warn("Immagine ingrandita non disponibile:",error?.message||error));
   return()=>{active=false;};
  },[activeViewerCard?.id,activeViewerCard?.storage_path]);
 
