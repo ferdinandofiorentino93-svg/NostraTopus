@@ -729,13 +729,7 @@ export function evaluateCommanderPassives(state, context = {}) {
       effectId: id,
       registered: Boolean(handler),
       modifiers: handler
-        ? handler({
-            state, playerId: player.id, commander: commander.card, context,
-            helpers: {
-              grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
-                grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
-            }
-          })
+        ? handler({ state, playerId: player.id, commander: commander.card, context })
         : null
     }];
   });
