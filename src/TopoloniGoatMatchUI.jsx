@@ -1,4 +1,4 @@
-import { canTroopAttack, getTroopAttackAllowance, getSpellActivationTiming } from "./topoloni-goat-engine.js";
+import { canTroopAttack, getTroopAttackAllowance, getSpellActivationTiming, getEffectiveOmegaValue } from "./topoloni-goat-engine.js";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 const PHASE_LABELS = {
@@ -1436,7 +1436,7 @@ export default function TopoloniGoatMatchUI({
                 <div className="topoloni-goat-live-troops">
                   {Array.from({ length: 3 }, (_, index) => fieldPlayer.troops?.[index] || null).map((troop, index) => (
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty") + (isPresentationCard(troop) ? " is-resolving" : "")} key={index}>
-                      {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)} aria-label={"Apri dettagli " + troop.name}><CardThumbnail card={troop} imageUrls={imageUrls} /><span>{troop.name}</span><small>Ω {troop.omega ?? "—"} · {Number(troop.attacksThisTurn)||0}/{getTroopAttackAllowance(gameState, fieldPlayer.id, troop)} ATT.</small></button>
+                      {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)} aria-label={"Apri dettagli " + troop.name}><CardThumbnail card={troop} imageUrls={imageUrls} /><span>{troop.name}</span><small>Ω {getEffectiveOmegaValue(gameState, fieldPlayer.id, troop)} · {Number(troop.attacksThisTurn)||0}/{getTroopAttackAllowance(gameState, fieldPlayer.id, troop)} ATT.</small></button>
                         {isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
                         {isViewer && gameState.phase === "battle_response" && gameState.battle?.attack?.target?.type === "troop" && gameState.battle.attack.target.playerId === fieldPlayer.id && troop.instanceId === fieldPlayer.troops?.[gameState.battle.attack.target.slotIndex]?.instanceId && troop.effect_id === "giorgia_gothic_doll_discard_negate_attack" && gameState.battle.priorityPlayerId === playerId ? <div className="topoloni-goat-event-turn-action">
                           <p>Giorgia Gothic Doll può scartare una carta per negare questo attacco. Il personaggio attaccante perde anche 1 Omega.</p>
