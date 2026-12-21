@@ -1950,7 +1950,7 @@ export function getTroopAttackAllowance(state, playerId, troop) {
 }
 
 export function canTroopAttack(state, playerId, troop) {
-  if (!troop) return false;
+  if (!troop || Number(state?.turnNumber) === 1) return false;
   return (Number(troop.attacksThisTurn) || 0) < getTroopAttackAllowance(state, playerId, troop);
 }
 
@@ -2287,6 +2287,9 @@ export function resolveScartaLaPrigioneChoice(state, playerId, choice = {}) {
 export function declareAttack(state, attackerId, troopSlotIndex, target, attackPayment = {}) {
   const next = cloneState(state);
   ensureBattlePhase(next, attackerId);
+  if (Number(next.turnNumber) === 1) {
+    fail("FIRST_TURN_ATTACK_LOCKED", "Non è possibile dichiarare attacchi durante il primo turno della partita.");
+  }
   if (!Number.isInteger(troopSlotIndex) || troopSlotIndex < 0 || troopSlotIndex >= GAME_RULES.maxTroops) {
     fail("INVALID_ATTACKER_SLOT", "Lo slot dell'attaccante non è valido.");
   }
