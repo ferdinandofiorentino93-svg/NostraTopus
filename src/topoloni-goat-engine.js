@@ -972,13 +972,13 @@ registerTroopEnterEffect("gabray_punk_rocker_recover_event_bottom_hand", ({ stat
 
 registerTroopEnterEffect("lara_croft_furiosa_recover_spell_event", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
-  const wanted = String(entryPayment?.graveyardCardInstanceId || "");
+  const wanted = String(entryPayment?.graveyardEventInstanceId || entryPayment?.graveyardCardInstanceId || "");
   const index = player.graveyard.findIndex(item => item.instanceId === wanted && ["spell", "event"].includes(cardType(item)));
-  if (index < 0) return;
+  const bottomId = String(entryPayment?.bottomHandInstanceId || "");
+  if (index < 0 || !player.hand.some(item => item.instanceId === bottomId)) return;
   const recovered = player.graveyard.splice(index, 1)[0];
   player.hand.push(recovered);
-  const bottomId = String(entryPayment?.bottomHandInstanceId || "");
-  if (!bottomDeckCard(player, bottomId) && player.hand.length) player.deck.push(player.hand.shift());
+  bottomDeckCard(player, bottomId);
   addLog(state, "Lara Croft Furiosa recupera una Spell/Evento e mette una carta in fondo al mazzo.", "effect", { phase: "effect", playerId, card: recovered, sourceCard: card });
 });
 
@@ -1035,11 +1035,11 @@ registerTroopEnterEffect("indiana_iaio_topdeck_both_draw", ({ state, playerId, c
 registerTroopEnterEffect("bera_alien_surgeon_recover_character_bottom_hand", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
   const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardCharacterInstanceId || "") && isCharacterCard(item));
-  if (index < 0) return;
+  const bottomId = String(entryPayment?.bottomHandInstanceId || "");
+  if (index < 0 || !player.hand.some(item => item.instanceId === bottomId)) return;
   const recovered = player.graveyard.splice(index, 1)[0];
   player.hand.push(recovered);
-  const bottomId = String(entryPayment?.bottomHandInstanceId || "");
-  if (!bottomDeckCard(player, bottomId) && player.hand.length) player.deck.push(player.hand.shift());
+  bottomDeckCard(player, bottomId);
   addLog(state, "Bera Alien Surgeon recupera un personaggio e mette una carta in fondo al mazzo.", "effect", { phase: "effect", playerId, card: recovered, sourceCard: card });
 });
 
@@ -1077,11 +1077,7 @@ registerTroopEnterEffect("chef_a_funghi_d4_draw_two_bottom_one", ({ state, playe
 registerTroopEnterEffect("giorgia_ballerina_bottom_event_draw", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
   const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardEventInstanceId || "") && cardType(item) === "event");
-  if (index >= 0) {
-    const event = player.graveyard.splice(index, 1)[0];
-    player.deck.push(event);
-    shufflePlayerDeck(player);
-  }
+  if (index >= 0) player.deck.push(player.graveyard.splice(index, 1)[0]);
   drawCardsMutable(state, playerId, 1, card);
 });
 
@@ -1118,14 +1114,11 @@ registerTroopEnterEffect("josh_fresco_di_zona_coin_destroy_field_card", ({ state
   const result = flipCoin();
   addLog(state, "Josh fresco di zona lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId, card });
   if (result !== "testa") return;
-  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
-  const target = getTroopByInstance(opponent, entryPayment?.targetTroopInstanceId);
-  if (target) destroyTroopByInstance(state, opponent.id, target.card.instanceId, card);
-  else if (state.eventZone?.card) destroyEventMutable(state, { playerId, sourceCard: card, reason: "destroyed" });
-  else {
-    const first = (opponent.troops || []).find(Boolean);
-    if (first) destroyTroopByInstance(state, opponent.id, first.instanceId, card);
-  }
+  const targetId = String(entryPayment?.targetTroopInstanceId || "");
+  const targetOwner = state.players.find(owner => (owner.troops || []).some(unit => unit?.instanceId === targetId));
+  const target = targetOwner ? getTroopByInstance(targetOwner, targetId) : null;
+  if (target && targetOwner) destroyTroopByInstance(state, targetOwner.id, target.card.instanceId, card);
+  else if (state.eventZone?.card?.instanceId === targetId) destroyEventMutable(state, { playerId, sourceCard: card, reason: "destroyed" });
 });
 
 registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerId, card, entryPayment }) => {
@@ -1439,7 +1432,8 @@ registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId
 // Eventi: attivazioni di turno, durata e trigger sulle dichiarazioni di attacco.
 registerEventEffect("ti_presto_5_euro_draw_and_dignitosa_cmp_bonus", {
   onTurnStart: ({ state, playerId, eventCard }) => {
-    addLog(state, "Ti presto 5 euro: il giocatore attivo effettua la pescata di turno; le Truppe Dignitose e CMP hanno +1 Omega.", "effect", { phase: "effect", playerId, card: eventCard });
+    drawCardsMutable(state, playerId, 1, eventCard);
+    addLog(state, "Ti presto 5 euro: il giocatore attivo pesca una carta aggiuntiva; le Truppe Dignitose e CMP hanno +1 Omega.", "effect", { phase: "effect", playerId, card: eventCard });
   }
 });
 
@@ -1471,7 +1465,6 @@ registerEventEffect("lesbian_love_lock_shield_attacks_three_turns", {
       state.players.forEach(player => {
         if (player.graveyard.length) player.deck.push(player.graveyard.shift());
       });
-      state.players.forEach(player => shufflePlayerDeck(player));
       destroyEventMutable(state, { playerId, sourceCard: eventCard, reason: "destroyed" });
     }
   }
