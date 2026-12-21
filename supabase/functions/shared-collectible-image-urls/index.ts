@@ -24,8 +24,13 @@ function jsonResponse(body: unknown, status = 200) {
 
 function isSafeAssetPath(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0 || value.length > 512) return false;
-  if (value.startsWith("/") || value.includes("\") || value.split("/").includes("..")) return false;
-  return /^[A-Za-z0-9._/-]+$/.test(value) && /\.(?:webp|avif|jpe?g|png)$/i.test(value);
+  if (value.startsWith("/") || value.includes(String.fromCharCode(92)) || value.split("/").includes("..")) {
+    return false;
+  }
+  const lowerPath = value.toLowerCase();
+  const supportedExtension = [".webp", ".avif", ".jpg", ".jpeg", ".png"]
+    .some((extension) => lowerPath.endsWith(extension));
+  return /^[A-Za-z0-9._/-]+$/.test(value) && supportedExtension;
 }
 
 // These folders have a blanket authenticated-user read policy in Storage.
@@ -34,7 +39,9 @@ function isAlwaysSharedAssetPath(path: string): boolean {
 }
 
 function getOriginalCardPath(path: string): string {
-  return path.replace(/^(?:medium|thumbs)\//, "");
+  if (path.startsWith("medium/")) return path.slice("medium/".length);
+  if (path.startsWith("thumbs/")) return path.slice("thumbs/".length);
+  return path;
 }
 
 /**
