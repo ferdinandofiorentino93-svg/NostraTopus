@@ -903,10 +903,6 @@ export default function TopoloniGoatMatchUI({
   const [presentationQueue, setPresentationQueue] = useState([]);
   const [activePresentation, setActivePresentation] = useState(null);
   const [finishScreenVisible, setFinishScreenVisible] = useState(false);
-  const [isChronicleOpen, setIsChronicleOpen] = useState(false);
-  const matchRootRef = useRef(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [screenModeMessage, setScreenModeMessage] = useState("");
   const [eventRecoveryInstanceId, setEventRecoveryInstanceId] = useState("");
   const [eventDiscardInstanceId, setEventDiscardInstanceId] = useState("");
   const [eventActionOptions, setEventActionOptions] = useState({});
@@ -932,7 +928,6 @@ export default function TopoloniGoatMatchUI({
   const turnClockKey = String(gameState?.turnNumber ?? 0) + ":" + String(gameState?.activePlayerId ?? "");
   const turnTimePercent = Math.max(0, Math.min(100, (turnTimeRemaining / 220) * 100));
   const turnTimeLabel = Math.floor(turnTimeRemaining / 60) + ":" + String(turnTimeRemaining % 60).padStart(2, "0");
-  const activeArcadePresentation = activePresentation ? getArcadePresentation(activePresentation, gameState, playerId) : null;
   const finalWinnerName = gameState?.players?.find(item => item.id === gameState?.winnerId)?.name || "";
   const finalOutcome = gameState?.status === "finished"
     ? (gameState.winnerId == null ? "draw" : gameState.winnerId === playerId ? "win" : "lose")
@@ -1027,26 +1022,6 @@ export default function TopoloniGoatMatchUI({
   const canPassPriority = gameState?.phase === "battle_response"
     && !gameState?.pendingRuleResolution
     && gameState?.battle?.priorityPlayerId === playerId;
-  const turns = useMemo(() => {
-    const grouped = new Map();
-    log.forEach((entry, index) => {
-      const turn = Number(entry.turn) || 1;
-      if (!grouped.has(turn)) grouped.set(turn, []);
-      grouped.get(turn).push({ ...entry, _key: entry.id || String(index) });
-    });
-    return Array.from(grouped.entries()).sort((a, b) => a[0] - b[0]).map(([turn, entries]) => ({
-      turn,
-      phases: Array.from(entries.reduce((map, entry) => {
-        const phase = entry.phase || (entry.type === "combat" ? "combat" : "main");
-        if (!map.has(phase)) map.set(phase, []);
-        map.get(phase).push(entry);
-        return map;
-      }, new Map()).entries()).map(([phase, events]) => ({
-        phase, label: events[0]?.phaseLabel || PHASE_LABELS[phase] || phase, events
-      }))
-    }));
-  }, [log]);
-
   useEffect(() => {
     if (!gameState) {
       presentationSeenRef.current.clear();
@@ -1084,7 +1059,7 @@ export default function TopoloniGoatMatchUI({
     // Keep arcade moments readable instead of flashing past the player.
     const timeout = window.setTimeout(
       () => setActivePresentation(null),
-      Math.max(1750, activeArcadePresentation?.durationMs || 1200)
+      30000
     );
     return () => window.clearTimeout(timeout);
   }, [activePresentation, activeArcadePresentation?.durationMs]);
@@ -1147,53 +1122,6 @@ export default function TopoloniGoatMatchUI({
 
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
   useEffect(() => {
-    const syncFullscreenState = () => {
-      const active = document.fullscreenElement === matchRootRef.current;
-      setIsFullscreen(active);
-      if (!active) {
-        try { window.screen?.orientation?.unlock?.(); } catch {}
-      }
-    };
-    document.addEventListener("fullscreenchange", syncFullscreenState);
-    return () => document.removeEventListener("fullscreenchange", syncFullscreenState);
-  }, []);
-
-  async function toggleMatchFullscreen() {
-    const element = matchRootRef.current;
-    if (!element) return;
-
-    try {
-      if (document.fullscreenElement === element) {
-        await document.exitFullscreen();
-        setScreenModeMessage("");
-        return;
-      }
-
-      if (!element.requestFullscreen) {
-        setScreenModeMessage("Schermo intero non disponibile in questo browser. Ruota il telefono manualmente.");
-        return;
-      }
-
-      await element.requestFullscreen();
-      let landscapeLocked = false;
-      try {
-        if (window.screen?.orientation?.lock) {
-          await window.screen.orientation.lock("landscape");
-          landscapeLocked = true;
-        }
-      } catch {
-        landscapeLocked = false;
-      }
-
-      setScreenModeMessage(landscapeLocked
-        ? "Modalità orizzontale attiva."
-        : "Ruota il telefono in orizzontale per sfruttare tutta la plancia.");
-    } catch (error) {
-      console.warn("Modalità schermo intero non disponibile:", error?.message || error);
-      setScreenModeMessage("Il browser non consente lo schermo intero da questa schermata. Ruota il telefono manualmente.");
-    }
-  }
-  useEffect(() => {
     setEventRecoveryInstanceId("");
     setEventDiscardInstanceId("");
     setEventActionOptions({});
@@ -1210,7 +1138,7 @@ export default function TopoloniGoatMatchUI({
   }
 
   return (
-    <section ref={matchRootRef} className={"topoloni-goat-match-tools" + (isResolvingSequence ? " is-replaying" : "")}>
+    <section className={"topoloni-goat-match-tools" + (isResolvingSequence ? " is-replaying" : "")}>
       {gameState ? <>
         <header className="topoloni-goat-live-header">
           <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>Turno {gameState.turnNumber} · {gameState.players?.find(item => item.id === gameState.activePlayerId)?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
@@ -1218,20 +1146,7 @@ export default function TopoloniGoatMatchUI({
             <div><small>TEMPO TURNO</small><strong>{turnTimeLabel}</strong></div>
             <div className="topoloni-goat-turn-clock-track"><span style={{ width: turnTimePercent + "%" }} /></div>
           </div> : null}
-          <div className="topoloni-goat-live-actions">
-            {canPassPriority ? <button type="button" onClick={onPassPriority}>Passa priorità</button> : null}
-            {canBeginBattlePhase ? <button type="button" className="topoloni-goat-phase-action" onClick={onBeginBattlePhase}>Vai alla battaglia</button> : null}
-            {canSkipBattle ? <button type="button" onClick={onSkipBattlePhase}>Salta battaglia</button> : null}
-            {canFinishBattle ? <button type="button" className="topoloni-goat-phase-action" onClick={onFinishBattlePhase}>Concludi battaglia · seconda fase</button> : null}
-            {canEndTurn ? <button type="button" onClick={onEndTurn}>Termina turno</button> : null}
-            {canSurrender ? <button type="button" className="topoloni-goat-surrender" onClick={() => {
-              if (window.confirm("Vuoi davvero arrenderti? La partita terminerà subito e vincerà l'avversario.")) onSurrender?.();
-            }}>Arrenditi</button> : null}
-            <button type="button" className="topoloni-goat-fullscreen-toggle" onClick={() => void toggleMatchFullscreen()} aria-pressed={isFullscreen}>
-              {isFullscreen ? "Esci da schermo intero" : "⛶ Schermo intero"}
-            </button>
-          </div>
-          {screenModeMessage ? <small className="topoloni-goat-screen-mode-message" role="status">{screenModeMessage}</small> : null}
+
         </header>
 
         <div className="topoloni-goat-turn-progress" aria-label="Fasi del turno">
@@ -1247,47 +1162,7 @@ export default function TopoloniGoatMatchUI({
           ))}
         </div>
 
-        {activeArcadePresentation ? <div
-          key={activePresentation._presentationKey + "-arcade"}
-          className={"topoloni-goat-arcade-fx fx-" + activeArcadePresentation.kind
-            + (activeArcadePresentation.rarity ? " rarity-" + activeArcadePresentation.rarity : "")
-            + (activeArcadePresentation.outcome ? " outcome-" + activeArcadePresentation.outcome : "")}
-          aria-live="assertive"
-          aria-atomic="true"
-        >
-          <div className="topoloni-goat-arcade-flash" />
-          <div className="topoloni-goat-arcade-stage">
-            {activeArcadePresentation.kind === "phase" ? <>
-              <small>{activeArcadePresentation.eyebrow}</small>
-              <strong>{activeArcadePresentation.title}</strong>
-              {activeArcadePresentation.subtitle ? <span>{activeArcadePresentation.subtitle}</span> : null}
-            </> : <>
-              {["battle","clash","destroy"].includes(activeArcadePresentation.kind) ? (() => {
-                const attack = activePresentation?.target ? {
-                  attacker: activePresentation.card,
-                  defender: gameState?.players?.find(owner => owner.id === activePresentation.target.playerId)?.troops?.[activePresentation.target.slotIndex]
-                    || activePresentation.cards?.find(item => item?.instanceId !== activePresentation.card?.instanceId)
-                } : {
-                  attacker: activePresentation?.card,
-                  defender: activePresentation?.cards?.find(item => item?.instanceId !== activePresentation?.card?.instanceId) || null
-                };
-                return <div className={"topoloni-goat-combat-duel" + (activeArcadePresentation.title === "DOUBLE K.O." ? " is-double-ko" : (activeArcadePresentation.kind === "destroy" ? " is-single-ko" : ""))}>
-                  {[attack.attacker, attack.defender].map((fighter,index) => <div className={"topoloni-goat-combat-fighter fighter-" + index} key={fighter?.instanceId || index}>
-                    {fighter && cardImage(fighter,imageUrls) ? <img src={cardImage(fighter,imageUrls)} alt="" /> : <span className="fighter-empty">{index ? "DIFENSORE" : "ATTACCANTE"}</span>}
-                    <small>{fighter?.name || (index ? "Nessun difensore" : "Attaccante")}</small>
-                    {fighter ? <b>Ω {fighter.omega ?? fighter.constitution ?? "—"}</b> : null}
-                  </div>)}
-                </div>;
-              })() : activeArcadePresentation.card && cardImage(activeArcadePresentation.card, imageUrls)
-                ? <img src={cardImage(activeArcadePresentation.card, imageUrls)} alt="" />
-                : null}
-              <small>{activeArcadePresentation.eyebrow}</small>
-              <strong>{activeArcadePresentation.title}</strong>
-              {activeArcadePresentation.subtitle ? <span>{activeArcadePresentation.subtitle}</span> : null}
-            </>}
-          </div>
-          <div className="topoloni-goat-arcade-slash" />
-        </div> : null}
+
 
         {gameState.status === "finished" && finishScreenVisible && finalOutcome ? <section
           className={"topoloni-goat-finish-screen outcome-" + finalOutcome}
@@ -1300,14 +1175,15 @@ export default function TopoloniGoatMatchUI({
           {gameState.finishReason === "surrender" ? <small>Vittoria per resa</small> : null}
         </section> : null}
 
-        {activePresentation ? <aside className={"topoloni-goat-action-replay" + (canInteractDuringBattlePresentation ? " is-response-live" : "")} key={activePresentation._presentationKey} aria-live="polite">
-          <div className="topoloni-goat-action-replay-heading">
-            <strong>{activePresentation.phaseLabel || "Risoluzione"}</strong>
-            <small>{activePresentation.playerName ? activePresentation.playerName + " · " : ""}{presentationQueue.length ? (presentationQueue.length + " passaggi successivi") : "sequenza in corso"}</small>
+        {activePresentation ? <aside className="topoloni-goat-comic-notice" key={activePresentation._presentationKey} role="status" aria-live="polite">
+          <div className="topoloni-goat-comic-burst" aria-hidden="true">!</div>
+          <div className="topoloni-goat-comic-copy">
+            <small>{activePresentation.phaseLabel || (activePresentation.type === "combat" ? "RESOCONTO BATTAGLIA" : "DIARIO DI PARTITA")}</small>
+            <p>{activePresentation.message}</p>
+            {(activePresentation.card?.name || activePresentation.sourceCard?.name) ? <strong>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</strong> : null}
           </div>
-          <p>{activePresentation.message}</p>
-          {(activePresentation.card?.name || activePresentation.sourceCard?.name) ? <small>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</small> : null}
-          <div className="topoloni-goat-action-replay-progress"><span /></div>
+          <button type="button" onClick={() => { setActivePresentation(null); setPresentationQueue([]); }} aria-label="Chiudi resoconto">×</button>
+          <div className="topoloni-goat-comic-timer"><span /></div>
         </aside> : null}
 
         {isBattlePhase ? <div className="topoloni-goat-battle-guidance">
@@ -1315,16 +1191,7 @@ export default function TopoloniGoatMatchUI({
           <span>{Number(gameState.turnNumber) === 1 ? "Nel primo turno della partita gli attacchi sono bloccati, sia contro le Truppe sia contro gli Scudi." : "Scegli una Truppa per attaccare. Puoi effettuare più attacchi, poi concludere la battaglia e passare alla seconda fase principale."}</span>
         </div> : null}
 
-        <div className={"topoloni-goat-board-layout" + (isChronicleOpen ? " has-open-chronicle" : "")}>
-          <aside className={"topoloni-goat-match-chronicle" + (isChronicleOpen ? " is-open" : "")} aria-label="Cronaca della partita">
-        <button type="button" className="topoloni-goat-chronicle-rail" onClick={() => setIsChronicleOpen(value => !value)} aria-expanded={isChronicleOpen} aria-label={isChronicleOpen ? "Riduci cronaca" : "Apri cronaca"}>
-          <span>LOG</span><strong>{log.length}</strong><i>{isChronicleOpen ? "‹" : "›"}</i>
-        </button>
-        <div className="topoloni-goat-chronicle-content" aria-hidden={!isChronicleOpen}>
-          <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">REGISTRO DELLA PARTITA</p><h3>Cronaca turno per turno</h3></div><span>{gameState ? log.length + " eventi" : "Pronta per la partita"}</span><button type="button" onClick={() => setIsChronicleOpen(false)} aria-label="Chiudi cronaca">×</button></div>
-          {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => openCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => openCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
-        </div>
-      </aside>
+        <div className="topoloni-goat-board-layout">
           <div className="topoloni-goat-play-area">
         <div className="topoloni-goat-live-fields">
           {[
@@ -1536,6 +1403,16 @@ export default function TopoloniGoatMatchUI({
 
         
           </div>
+        </div>
+        <div className="topoloni-goat-live-actions topoloni-goat-live-actions-bottom">
+          {canPassPriority ? <button type="button" onClick={onPassPriority}>Passa priorità</button> : null}
+          {canBeginBattlePhase ? <button type="button" className="topoloni-goat-phase-action" onClick={onBeginBattlePhase}>Vai alla battaglia</button> : null}
+          {canSkipBattle ? <button type="button" onClick={onSkipBattlePhase}>Salta battaglia</button> : null}
+          {canFinishBattle ? <button type="button" className="topoloni-goat-phase-action" onClick={onFinishBattlePhase}>Concludi battaglia · seconda fase</button> : null}
+          {canEndTurn ? <button type="button" onClick={onEndTurn}>Termina turno</button> : null}
+          {canSurrender ? <button type="button" className="topoloni-goat-surrender" onClick={() => {
+            if (window.confirm("Vuoi davvero arrenderti? La partita terminerà subito e vincerà l'avversario.")) onSurrender?.();
+          }}>Arrenditi</button> : null}
         </div>
       </> : <section className="topoloni-goat-match-hand">
         <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">CARTE PESCATE</p><h3>La tua mano</h3></div><span>In attesa della partita</span></div>
