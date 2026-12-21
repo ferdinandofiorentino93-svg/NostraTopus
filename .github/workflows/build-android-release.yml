@@ -1,6 +1,16 @@
 name: Build NostraTopus Signed Release APK
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - "vite.config.js"
+      - "scripts/**"
+      - ".github/workflows/build-android-release.yml"
   workflow_dispatch:
 
 permissions:
