@@ -77,10 +77,14 @@ export default function TopoloniGoatPage(){
    const paths=[...new Set(sourcePaths.map(getGoatThumbnailPath))];
    if(paths.length){
     const variantUrls=await getSharedImageUrls(paths,{accessScope:"private"});
-    const nextImages={...variantUrls};
+    const missingSources=sourcePaths.filter(path=>!variantUrls[getGoatThumbnailPath(path)]);
+    const fallbackPaths=[...new Set(missingSources.map(path=>"thumbs/"+path))];
+    const fallbackUrls=fallbackPaths.length?await getSharedImageUrls(fallbackPaths,{accessScope:"private"}):{};
+    const nextImages={...variantUrls,...fallbackUrls};
     sourcePaths.forEach(path=>{
       const compactUrl=variantUrls[getGoatThumbnailPath(path)];
-      if(compactUrl)nextImages[path]=compactUrl;
+      const fallbackUrl=fallbackUrls["thumbs/"+path];
+      if(compactUrl||fallbackUrl)nextImages[path]=compactUrl||fallbackUrl;
      });
     setImages(nextImages);
    }else setImages({});
