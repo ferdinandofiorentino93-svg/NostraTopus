@@ -395,15 +395,30 @@ export default function TopoloniGoatPage(){
   }catch(e){setError(e.message||"Impossibile avviare la partita.");}
  }
  function handleGameAction(action,resolveViewer){
-  if(!matchState)return;
+  if(!matchState)return {ok:false,error:"La partita non è attiva."};
   try{
-   const next=action(matchState);setMatchState(next);
+   const next=action(matchState);
+   setMatchState(next);
    setViewerPlayerId(resolveViewer?resolveViewer(next):(next.battle?.priorityPlayerId||next.activePlayerId));
    setError("");
-  }catch(e){setError(e.message||"Azione non valida.");}
+   return {ok:true};
+  }catch(e){
+   const message=e.message||"Azione non valida.";
+   setError(message);
+   return {ok:false,error:message};
+  }
  }
  function handlePlayTroop(instanceId,entryPayment){
-  handleGameAction(state=>enginePlayTroop(state,state.activePlayerId,instanceId,null,entryPayment||{}));
+  return handleGameAction(state=>{
+   const actingPlayerId=state.activePlayerId;
+   const next=enginePlayTroop(state,actingPlayerId,instanceId,null,entryPayment||{});
+   const actingPlayer=next.players?.find(item=>item.id===actingPlayerId);
+   const summoned=actingPlayer?.troops?.some(item=>item?.instanceId===instanceId);
+   if(!summoned){
+    throw new Error("Il motore non ha collocato la Truppa in uno slot libero. La carta non è stata consumata.");
+   }
+   return next;
+  });
  }
  function handlePlaySpell(instanceId,targets={},battleResponse=false){
   handleGameAction(state=>battleResponse
