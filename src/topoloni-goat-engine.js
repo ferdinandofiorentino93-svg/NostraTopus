@@ -205,6 +205,12 @@ function effectiveOmegaValue(state, playerId, card) {
   return Math.max(0, value);
 }
 
+export function getEffectiveOmegaValue(state, playerId, card) {
+  if (!card) return 0;
+  if (!state || !playerId) return omegaValue(card);
+  return effectiveOmegaValue(state, playerId, card);
+}
+
 function getTroopByInstance(player, instanceId) {
   const slot = (player.troops || []).findIndex(card => card?.instanceId === String(instanceId));
   return slot < 0 ? null : { card: player.troops[slot], slotIndex: slot };
