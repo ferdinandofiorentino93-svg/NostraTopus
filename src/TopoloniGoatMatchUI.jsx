@@ -939,7 +939,7 @@ export default function TopoloniGoatMatchUI({
   const isMulliganPhase = gameState?.phase === "mulligan" && Boolean(gameState?.mulligan);
   const canChooseMulligan = Boolean(isMulliganPhase && gameState.mulligan.playerId === playerId);
   const mulliganAttempt = Number(gameState?.mulligan?.attempt) || 1;
-  const mulliganMaxCards = mulliganAttempt >= 2 ? Math.min(3, hand.length) : hand.length;
+  const mulliganMaxCards = Math.min(2, hand.length);
   const selectedAttackerCard = selectedAttackerSlot == null ? null : player?.troops?.[selectedAttackerSlot] || null;
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
