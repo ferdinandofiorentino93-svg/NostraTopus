@@ -183,6 +183,13 @@ function effectiveOmegaValue(state, playerId, card) {
     value += Math.max(0, characterCount(opponent) - characterCount(owner));
   }
   if (id === "cod_stefano_event_zone_omega" && state.eventZone?.card) value += 2;
+  if (state.eventZone?.card) {
+    const eventId = effectId(state.eventZone.card);
+    const rarity = String(card.rarity_key || "").toLowerCase();
+    const family = String(card.character_family || "");
+    if (eventId === "ti_presto_5_euro_draw_and_dignitosa_cmp_bonus" && ["dignitosa", "cmp"].includes(rarity)) value += 1;
+    if (eventId === "goffis_dynasty_family_bonus_recycle_opponent_grave" && ["Ivan", "Criminal", "Giorgia", "Marta"].includes(family)) value += 1;
+  }
   if (id === "stefano_montezuma_team_omega" && owner?.commander?.zone === "field"
     && effectId(owner.commander.card) === "stefano_montezuma_team_omega"
     && owner.commander.card.instanceId !== card.instanceId) value += 1;
@@ -206,7 +213,7 @@ function destroyTroopByInstance(state, playerId, instanceId, sourceCard = null) 
   const player = getPlayer(state, playerId);
   const found = getTroopByInstance(player, instanceId);
   if (!found) return null;
-  const destroyed = moveTroopToGraveyard(player, found.slotIndex);
+  const destroyed = moveTroopToGraveyard(player, found.slotIndex, state);
   addLog(state, `${destroyed.name || "Un personaggio"} viene distrutto.`, "effect", {
     phase: "effect", playerId, card: destroyed, sourceCard
   });
@@ -516,11 +523,15 @@ function removeFromHand(player, index) {
   return player.hand.splice(index, 1)[0];
 }
 
-function moveTroopToGraveyard(player, slotIndex) {
+function moveTroopToGraveyard(player, slotIndex, state = null) {
   const card = player.troops[slotIndex];
   if (!card) return null;
   player.troops[slotIndex] = null;
   player.graveyard.push(card);
+  if (state) {
+    const handler = TROOP_DESTROYED_EFFECTS.get(effectId(card));
+    if (handler) handler({ state, playerId: player.id, card });
+  }
   return card;
 }
 
@@ -1140,7 +1151,7 @@ registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ sta
   addLog(state, "Criminal Bombshell lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId, card });
   if (result !== "testa") return;
   const opponent = getPlayer(state, target.playerId);
-  const destroyed = moveTroopToGraveyard(opponent, target.slotIndex);
+  const destroyed = moveTroopToGraveyard(opponent, target.slotIndex, state);
   if (destroyed) {
     addLog(state, destroyed.name + " viene distrutto da Criminal Bombshell.", "effect", { phase: "effect", playerId, card: destroyed, sourceCard: card });
     helpers.grantAdditionalAttack(playerId, card.instanceId, 1);
@@ -1201,6 +1212,49 @@ registerTroopDefenseEffect("giorgia_gothic_doll_discard_negate_attack", ({ state
   addOmegaMutable(attackContext.attackerCard, -1);
   attackContext.cancelled = true;
   addLog(state, "Giorgia Ghotic Girl scarta una carta, nega l'attacco e riduce di 1 l'Omega dell'attaccante.", "effect", { phase: "effect", playerId, card, sourceCard: discarded });
+});
+
+registerTroopDestroyedEffect("ivan_nosferatu_draw_on_destroy", ({ state, playerId, card }) => {
+  drawCardsMutable(state, playerId, 1, card);
+  addLog(state, "Ivan il Noaferatu viene distrutto e il suo controllore pesca una carta.", "effect", { phase: "effect", playerId, card });
+});
+
+registerTroopActivatedEffect("enry_goat_graveyard_bottom_omega_three", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.graveyard.findIndex(item => item.instanceId === String(options?.graveyardInstanceId || ""));
+  if (index < 0) fail("ENRY_GOAT_GRAVEYARD_CARD_REQUIRED", "Scegli una carta dal tuo cimitero da mettere in fondo al mazzo.");
+  const returned = player.graveyard.splice(index, 1)[0];
+  player.deck.push(returned);
+  addOmegaMutable(card, 3, "turn");
+  addLog(state, "Enry Goat mette " + returned.name + " in fondo al mazzo e guadagna +3 Omega fino a fine turno.", "effect", { phase: "effect", playerId, card: returned, sourceCard: card });
+});
+
+registerTroopActivatedEffect("the_iacker_opponent_top_three_once_turn", ({ state, playerId, card, options }) => {
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  const top = opponent.deck.slice(0, 3);
+  if (!top.length) return;
+  const ids = Array.isArray(options?.orderedInstanceIds) ? options.orderedInstanceIds.map(String) : [];
+  const reordered = ids.length === top.length && new Set(ids).size === top.length
+    ? ids.map(id => top.find(item => item.instanceId === id)).filter(Boolean)
+    : top;
+  if (reordered.length !== top.length) fail("IACKER_ORDER_INVALID", "L'ordine indicato per le carte avversarie non è valido.");
+  opponent.deck.splice(0, top.length, ...reordered);
+  addLog(state, "The Iacker guarda e riordina le prime " + top.length + " carte del mazzo avversario.", "effect", { phase: "effect", playerId, card, cards: reordered });
+}, { oncePerTurn: true });
+
+registerTroopAttackEffect("bera_demon_slayer_attack_fetch_spell_bottom_hand", ({ state, playerId, card, attackPayment }) => {
+  const player = getPlayer(state, playerId);
+  const spellIndex = player.deck.findIndex(item => item.instanceId === String(attackPayment?.deckSpellInstanceId || "") && cardType(item) === "spell");
+  const fallbackIndex = spellIndex < 0 ? player.deck.findIndex(item => cardType(item) === "spell") : spellIndex;
+  if (fallbackIndex < 0) {
+    addLog(state, "Bera Demon Slayer non trova Spell nel mazzo.", "effect", { phase: "effect", playerId, card });
+    return;
+  }
+  const spell = player.deck.splice(fallbackIndex, 1)[0];
+  player.hand.push(spell);
+  const bottomId = String(attackPayment?.bottomHandInstanceId || "");
+  if (!bottomDeckCard(player, bottomId) && player.hand.length) player.deck.push(player.hand.shift());
+  addLog(state, "Bera Demon Slayer aggiunge " + spell.name + " alla mano e mette una carta in fondo al mazzo.", "effect", { phase: "effect", playerId, card: spell, sourceCard: card });
 });
 
 registerTroopEndTurnEffect("chef_watson_end_turn_recover_spell_omega", ({ state, playerId, card }) => {
@@ -1269,7 +1323,7 @@ registerSpellEffect("my_secret_reveal_character_reduce_attacker_omega", ({ state
 registerSpellEffect("i_am_the_blade_destroy_defender_draw", ({ state, controllerId, card, battle }) => {
   if (!battle || battle.target?.type !== "troop") fail("SPELL_REQUIRES_CHARACTER_COMBAT", "I Am The Blade si gioca durante un combattimento tra personaggi.");
   const defender = getPlayer(state, battle.target.playerId);
-  const destroyed = moveTroopToGraveyard(defender, battle.target.slotIndex);
+  const destroyed = moveTroopToGraveyard(defender, battle.target.slotIndex, state);
   if (destroyed) addLog(state, destroyed.name + " viene distrutto da I Am The Blade.", "effect", { phase: "effect", playerId: controllerId, card: destroyed, sourceCard: card });
   drawCardsMutable(state, getOtherPlayerId(state, controllerId), 1, card);
 });
@@ -1320,7 +1374,7 @@ registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId
   const own = getTroopByInstance(player, targets?.ownTroopInstanceId);
   const enemy = getTroopByInstance(opponent, targets?.enemyTroopInstanceId);
   if (!own || !enemy) fail("INIZIO_FINE_TARGETS_REQUIRED", "Scegli una tua Truppa e una Truppa avversaria.");
-  const bounced = moveTroopToGraveyard(player, own.slotIndex);
+  const bounced = moveTroopToGraveyard(player, own.slotIndex, state);
   player.graveyard.pop();
   player.hand.push(bounced);
   destroyTroopByInstance(state, opponent.id, enemy.card.instanceId, card);
@@ -1578,7 +1632,7 @@ registerCommanderEnterEffect("vullo_trumpo_coin_discard_or_destroy", ({ state, c
   if (opponent.hand.length) opponent.graveyard.push(opponent.hand.shift());
   else {
     const slot = opponent.troops.findIndex(Boolean);
-    if (slot >= 0) moveTroopToGraveyard(opponent, slot);
+    if (slot >= 0) moveTroopToGraveyard(opponent, slot, state);
   }
 });
 
@@ -1733,7 +1787,7 @@ function executeCommanderEnterEffect(state, playerId) {
         if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
           fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'abilità Commander non è valido.");
         }
-        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex);
+        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex, state);
       },
       destroyCommander: (targetPlayerId) => {
         const target = getPlayer(state, targetPlayerId);
@@ -1801,7 +1855,8 @@ export function getTroopAttackAllowance(state, playerId, troop) {
       const bonus = Number(entry.modifiers?.additionalAttacksPerTurn) || 0;
       return total + Math.max(0, Math.floor(bonus));
     }, 0);
-  return GAME_RULES.attacksPerTroopPerTurn + temporaryBonus + passiveBonus;
+  const cardBase = effectId(troop) === "gli_intelligenti_three_attacks" ? 3 : GAME_RULES.attacksPerTroopPerTurn;
+  return cardBase + temporaryBonus + passiveBonus;
 }
 
 export function canTroopAttack(state, playerId, troop) {
@@ -2304,10 +2359,10 @@ function resolveDeclaredAttackMutable(state, attack) {
   const attackerOmega = omegaValue(attackingCard);
   const defenderOmega = omegaValue(defendingCard);
   if (attackerOmega > defenderOmega) {
-    moveTroopToGraveyard(defender, attack.target.slotIndex);
+    moveTroopToGraveyard(defender, attack.target.slotIndex, state);
     addLog(state, `${attackingCard.name || "La Truppa attaccante"} prevale in Omega: la Truppa difensiva viene distrutta.`, "combat");
   } else if (attackerOmega < defenderOmega) {
-    moveTroopToGraveyard(attacker, attack.attackerSlot);
+    moveTroopToGraveyard(attacker, attack.attackerSlot, state);
     addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat");
   } else {
     moveTroopToGraveyard(attacker, attack.attackerSlot);
@@ -2361,8 +2416,8 @@ export function resolveOmegaTie(state) {
     fail("NO_PENDING_OMEGA_TIE", "Non c'è uno scontro Omega pari da recuperare.");
   }
   const pending = next.pendingRuleResolution;
-  moveTroopToGraveyard(getPlayer(next, pending.attackerId), pending.attackerSlot);
-  moveTroopToGraveyard(getPlayer(next, pending.defenderId), pending.defenderSlot);
+  moveTroopToGraveyard(getPlayer(next, pending.attackerId), pending.attackerSlot, next);
+  moveTroopToGraveyard(getPlayer(next, pending.defenderId), pending.defenderSlot, next);
   next.pendingRuleResolution = null;
   next.phase = "main";
   addLog(next, "Omega pari: entrambe le Truppe vengono distrutte.", "combat");
