@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath } from "./lib/storageImages";
 import "./card-preview-catalog.css";
 
 const LABEL = {
@@ -122,9 +122,12 @@ export default function CardPreviewCatalog({ profile }) {
     const path = activeCard?.storage_path;
     if (!path) return undefined;
     let active = true;
-    getSignedImageUrl(path).then(url => {
-      if (active && url) setImageUrls(current => ({ ...current, [path]: url }));
-    }).catch(error => console.warn("Originale ad alta risoluzione non disponibile:", error?.message || error));
+    const loadViewerImage = async () => {
+      const mediumUrl = await getSignedImageUrl(getMediumImagePath(path));
+      const imageUrl = mediumUrl || await getSignedImageUrl(path);
+      if (active && imageUrl) setImageUrls(current => ({ ...current, [path]: imageUrl }));
+    };
+    loadViewerImage().catch(error => console.warn("Immagine ingrandita non disponibile:", error?.message || error));
     return () => { active = false; };
   }, [activeCard?.id, activeCard?.storage_path]);
 
