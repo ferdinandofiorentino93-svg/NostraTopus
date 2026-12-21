@@ -1223,9 +1223,6 @@ export default function TopoloniGoatMatchUI({
             {canSurrender ? <button type="button" className="topoloni-goat-surrender" onClick={() => {
               if (window.confirm("Vuoi davvero arrenderti? La partita terminerà subito e vincerà l'avversario.")) onSurrender?.();
             }}>Arrenditi</button> : null}
-            <button type="button" className="topoloni-goat-chronicle-toggle" onClick={() => setIsChronicleOpen(value => !value)} aria-expanded={isChronicleOpen}>
-              {isChronicleOpen ? "Chiudi registro" : "Cronaca · " + log.length}
-            </button>
             <button type="button" className="topoloni-goat-fullscreen-toggle" onClick={() => void toggleMatchFullscreen()} aria-pressed={isFullscreen}>
               {isFullscreen ? "Esci da schermo intero" : "⛶ Schermo intero"}
             </button>
@@ -1299,13 +1296,15 @@ export default function TopoloniGoatMatchUI({
         </div> : null}
 
         <div className={"topoloni-goat-board-layout" + (isChronicleOpen ? " has-open-chronicle" : "")}>
-          <aside className={"topoloni-goat-match-chronicle" + (isChronicleOpen ? " is-open" : "")} aria-hidden="false">
+          <aside className={"topoloni-goat-match-chronicle" + (isChronicleOpen ? " is-open" : "")} aria-label="Cronaca della partita">
         <button type="button" className="topoloni-goat-chronicle-rail" onClick={() => setIsChronicleOpen(value => !value)} aria-expanded={isChronicleOpen} aria-label={isChronicleOpen ? "Riduci cronaca" : "Apri cronaca"}>
-          <span>CRONACA</span><strong>{log.length}</strong><i>{isChronicleOpen ? "‹" : "›"}</i>
+          <span>LOG</span><strong>{log.length}</strong><i>{isChronicleOpen ? "‹" : "›"}</i>
         </button>
-        <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">REGISTRO DELLA PARTITA</p><h3>Cronaca turno per turno</h3></div><span>{gameState ? log.length + " eventi" : "Pronta per la partita"}</span><button type="button" onClick={() => setIsChronicleOpen(false)} aria-label="Chiudi cronaca">×</button></div>
-        {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => openCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => openCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
-          </aside>
+        <div className="topoloni-goat-chronicle-content" aria-hidden={!isChronicleOpen}>
+          <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">REGISTRO DELLA PARTITA</p><h3>Cronaca turno per turno</h3></div><span>{gameState ? log.length + " eventi" : "Pronta per la partita"}</span><button type="button" onClick={() => setIsChronicleOpen(false)} aria-label="Chiudi cronaca">×</button></div>
+          {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => openCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => openCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
+        </div>
+      </aside>
           <div className="topoloni-goat-play-area">
         <div className="topoloni-goat-live-fields">
           {[
