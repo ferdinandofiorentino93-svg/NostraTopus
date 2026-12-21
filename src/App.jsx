@@ -2030,7 +2030,7 @@ function App() {
 
         {!loading && tab === "more" && <MoreHub onNavigate={setTab} isAdmin={profile?.role === "admin"} />}
         {!loading && tab === "play" && <PlayHub onNavigate={setTab} />}
-        {!loading && tab === "card-hub" && <CardsHub onNavigate={setTab} isAdmin={profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex"} canUseGoat={profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex"} />}
+        {!loading && tab === "card-hub" && <CardsHub onNavigate={setTab} isAdmin={profile?.username?.trim().toLowerCase() === "vullex"} canUseGoat={profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex"} />}
         {!loading && tab === "circolo" && (
           <Suspense fallback={<PageLoadingFallback />}>
             <LoungeChat session={session} profile={profile} />
