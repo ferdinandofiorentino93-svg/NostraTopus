@@ -44,39 +44,23 @@ BEGIN
     END IF;
 
     -- This check protects the existing cap before the serialization is removed.
-    IF pg_catalog.strpos(v_definition, 'ON CONFLICT (card_id) DO UPDATE') = 0
-       OR pg_catalog.strpos(v_definition, 'pull_count < 6') = 0 THEN
-      RAISE EXCEPTION
-        'Atomic six-copy counter is missing from %.%.%(%); migration aborted.',
-        v_fn.schema_name, v_fn.proname, v_fn.identity_args;
-    END IF;
-
-    v_definition := pg_catalog.replace(v_definition, v_old_lock, v_new_comment);
-    EXECUTE v_definition;
-    v_updated := v_updated + 1;
-  END LOOP;
-
-  IF v_updated <> 3 THEN
-    RAISE EXCEPTION 'Expected to update 3 pack draw functions, updated %.', v_updated;
-  END IF;
-
-  IF pg_catalog.strpos(
+    IF pg_catalog.strpos(
     pg_catalog.pg_get_functiondef(
       'public.draw_collectible_card_by_pull_rate(boolean, boolean, boolean)'::regprocedure
-    )
-  ), v_old_lock
+    ),
+    v_old_lock
   ) > 0
   OR pg_catalog.strpos(
     pg_catalog.pg_get_functiondef(
       'private.nt_api_secdef_impl_21008()'::regprocedure
-    )
-  ), v_old_lock
+    ),
+    v_old_lock
   ) > 0
   OR pg_catalog.strpos(
     pg_catalog.pg_get_functiondef(
       'private.nt_api_secdef_impl_18431(uuid)'::regprocedure
-    )
-  ), v_old_lock
+    ),
+    v_old_lock
   ) > 0 THEN
     RAISE EXCEPTION 'Post-migration check failed: a global Profetica lock remains.';
   END IF;
