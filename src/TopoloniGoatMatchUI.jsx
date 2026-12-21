@@ -239,7 +239,7 @@ function commanderAbilityCanActivate(effectId, kind, player, opponent, gameState
   }
 }
 
-function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, imageUrls = {}, onClose, onConfirm }) {
+function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, gameState, imageUrls = {}, onClose, onConfirm }) {
   const [selected, setSelected] = useState({});
   const [deckOrder, setDeckOrder] = useState([]);
   const isFieldAbility = kind === "field";
@@ -385,7 +385,7 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, i
       instruction = "La prima carta del mazzo deve essere un Evento. Dopo la pescata, scegli una carta dalla tua mano da mettere in fondo al mazzo.";
       choiceContent = <>
         <div className="topoloni-goat-ability-effect-preview"><strong>EVENTO RIVELATO</strong>{revealedEvent ? <><CardThumbnail card={revealedEvent} imageUrls={imageUrls} /><span>{revealedEvent.name || "Evento"}</span></> : <span>Nessun Evento in cima al mazzo</span>}</div>
-        {renderCardChoices("CARTA DA METTERE IN FONDO", hand, "bottomHandInstanceId")}
+        {renderCardChoices("CARTA DA METTERE IN FONDO", hand.length ? hand : (revealedEvent ? [revealedEvent] : []), "bottomHandInstanceId", { hint: hand.length ? "" : "L'Evento rivelato verrà pescato e potrà essere rimesso in fondo." })}
       </>;
       options = { revealedInstanceId: revealedEvent?.instanceId || "", bottomHandInstanceId: selected.bottomHandInstanceId || "" };
       canConfirm = Boolean(revealedEvent && selected.bottomHandInstanceId);
@@ -1262,7 +1262,6 @@ export default function TopoloniGoatMatchUI({
 
         <div className="topoloni-goat-board-layout">
           <aside className="topoloni-goat-match-chronicle">
-            <section className="topoloni-goat-match-chronicle">
         <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">REGISTRO DELLA PARTITA</p><h3>Cronaca turno per turno</h3></div><span>{gameState ? log.length + " eventi" : "Pronta per la partita"}</span></div>
         {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => openCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => openCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
       </section>
