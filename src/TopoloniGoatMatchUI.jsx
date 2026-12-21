@@ -52,20 +52,31 @@ function cardNumber(card) {
 
 function cardImage(card, imageUrls, preferOriginal = false) {
   if (!card) return "";
-  const imageField = card.image_url || card.imageUrl;
-  const rawPath = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath || card.image_path || card.imagePath || card.thumbnail_path || card.thumbnailPath || card.art_storage_path || card.artStoragePath || card.art_path || card.artPath || (typeof imageField === "string" && !/^https?:\/\//i.test(imageField) && !imageField.startsWith("data:") ? imageField : "");
-  const path = typeof rawPath === "string" && !/^https?:\/\//i.test(rawPath) && !rawPath.startsWith("data:") ? rawPath : "";
+  const imageField = card.image_url || card.imageUrl || card.thumbnail_url || card.thumbnailUrl
+    || card.art_url || card.artUrl || card.artwork_url || card.artworkUrl;
+  const isDirectUrl = value => typeof value === "string" && (
+    value.startsWith("https://") || value.startsWith("http://") || value.startsWith("data:")
+  );
+  const rawPath = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath
+    || card.image_path || card.imagePath || card.thumbnail_path || card.thumbnailPath
+    || card.art_storage_path || card.artStoragePath || card.art_path || card.artPath
+    || card.artwork_path || card.artworkPath || card.asset_path || card.assetPath
+    || (!isDirectUrl(imageField) && typeof imageField === "string" ? imageField : "");
+  const path = typeof rawPath === "string" && !isDirectUrl(rawPath) ? rawPath.trim() : "";
   if (path) {
     return (preferOriginal ? imageUrls?.["original/" + path] : "")
       || imageUrls?.["medium/" + path]
       || imageUrls?.["goat-thumbs/" + path]
       || imageUrls?.["thumbs/" + path]
       || imageUrls?.[path]
-      || card.imageUrl || card.image_url || card.artUrl || "";
+      || (isDirectUrl(imageField) ? imageField : "")
+      || card.imageUrl || card.image_url || card.thumbnailUrl || card.thumbnail_url
+      || card.artworkUrl || card.artwork_url || card.artUrl || card.art_url || "";
   }
-  return card.imageUrl || card.image_url || card.artUrl || "";
+  return isDirectUrl(imageField) ? imageField
+    : card.imageUrl || card.image_url || card.thumbnailUrl || card.thumbnail_url
+      || card.artworkUrl || card.artwork_url || card.artUrl || card.art_url || "";
 }
-
 function getArcadePresentation(entry, gameState, playerId) {
   if (!entry) return null;
   const phase = String(entry.phase || "");
