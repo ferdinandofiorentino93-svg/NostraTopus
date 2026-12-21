@@ -2029,3 +2029,625 @@
   .topoloni-goat-turn-clock.is-critical{animation:none}
   .topoloni-goat-turn-clock-track>span{transition:none}
 }
+
+
+/* Topoloni GOAT · compact always-visible game board */
+.topoloni-goat-match-tools{
+  width:100%;
+  min-width:0;
+  gap:7px;
+}
+.topoloni-goat-match-tools .topoloni-goat-turn-progress,
+.topoloni-goat-match-tools .topoloni-goat-action-replay,
+.topoloni-goat-match-tools .topoloni-goat-battle-guidance{
+  display:none!important;
+}
+.topoloni-goat-board-layout{
+  display:grid;
+  grid-template-columns:minmax(168px,220px) minmax(0,1fr);
+  gap:8px;
+  min-width:0;
+  min-height:0;
+  height:clamp(470px,calc(100svh - 275px),760px);
+}
+.topoloni-goat-board-layout>.topoloni-goat-match-chronicle{
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  min-width:0;
+  min-height:0;
+  max-height:100%;
+  margin:0;
+  padding:9px;
+  overflow:hidden;
+}
+.topoloni-goat-board-layout .topoloni-goat-match-section-heading{
+  margin-bottom:6px;
+}
+.topoloni-goat-board-layout .topoloni-goat-match-section-heading h3{
+  font-size:.78rem;
+}
+.topoloni-goat-board-layout .topoloni-goat-match-section-heading>span{
+  font-size:.53rem;
+}
+.topoloni-goat-board-layout .topoloni-goat-chronicle-turns{
+  height:100%;
+  max-height:none;
+  min-height:0;
+  gap:7px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.topoloni-goat-board-layout .topoloni-goat-chronicle-turn{
+  padding:7px;
+}
+.topoloni-goat-board-layout .topoloni-goat-chronicle-event{
+  padding:6px 7px;
+}
+.topoloni-goat-board-layout .topoloni-goat-chronicle-event p{
+  font-size:.59rem;
+  line-height:1.35;
+}
+.topoloni-goat-play-area{
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto;
+  gap:7px;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+.topoloni-goat-play-area>.topoloni-goat-live-fields{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:minmax(0,1fr) auto auto;
+  grid-template-areas:
+    "opponent player"
+    "event event"
+    "pending pending";
+  align-content:stretch;
+  align-items:stretch;
+  gap:6px;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+.topoloni-goat-live-player-step{display:contents}
+.topoloni-goat-live-field.is-opponent{grid-area:opponent}
+.topoloni-goat-live-field.is-player{grid-area:player}
+.topoloni-goat-play-area .topoloni-goat-live-event-zone{
+  grid-area:event;
+  display:flex;
+  flex-direction:row;
+  justify-content:flex-start;
+  align-items:center;
+  min-height:36px;
+  max-height:52px;
+  padding:4px 8px;
+  gap:8px;
+  overflow:hidden;
+  text-align:left;
+}
+.topoloni-goat-play-area .topoloni-goat-pending-rule{
+  grid-area:pending;
+  min-height:0;
+  max-height:66px;
+  padding:5px 8px;
+  overflow:auto;
+}
+.topoloni-goat-live-field{
+  grid-template-rows:auto auto minmax(0,1fr);
+  gap:5px;
+  min-width:0;
+  min-height:0;
+  padding:6px;
+  overflow:hidden;
+}
+.topoloni-goat-live-field>header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px;
+  min-width:0;
+  padding:0;
+}
+.topoloni-goat-live-field h4{font-size:.68rem}
+.topoloni-goat-live-field>header small{font-size:.46rem}
+.topoloni-goat-live-metrics{gap:3px}
+.topoloni-goat-live-metrics span{padding:3px 4px;font-size:.43rem}
+.topoloni-goat-live-outer-zones{
+  grid-template-columns:minmax(38px,.58fr) minmax(0,1.8fr) minmax(38px,.58fr);
+  gap:4px;
+}
+.topoloni-goat-live-pile{
+  min-width:0;
+  padding:3px 2px;
+}
+.topoloni-goat-live-pile span{font-size:.42rem}
+.topoloni-goat-live-pile strong{font-size:.75rem}
+.topoloni-goat-live-pile small{font-size:.4rem}
+.topoloni-goat-live-shields{gap:2px}
+.topoloni-goat-live-shields svg{width:13px;height:15px}
+.topoloni-goat-live-shields small{font-size:.39rem}
+.topoloni-goat-live-inner-zones{
+  grid-template-columns:minmax(48px,.68fr) minmax(0,2.4fr) minmax(48px,.68fr);
+  gap:4px;
+  min-height:0;
+}
+.topoloni-goat-live-commander-zone{min-width:0}
+.topoloni-goat-live-commander{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  gap:4px;
+  min-width:0;
+  min-height:0;
+  height:100%;
+  padding:4px 2px;
+}
+.topoloni-goat-live-commander>span{font-size:.43rem}
+.topoloni-goat-live-commander-card{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  width:100%;
+  min-width:0;
+  padding:0;
+  border:0;
+  color:#f5e6bf;
+  background:transparent;
+  cursor:pointer;
+}
+.topoloni-goat-live-commander-card>span:last-child{
+  display:grid;
+  width:100%;
+  min-width:0;
+  gap:1px;
+  text-align:center;
+}
+.topoloni-goat-live-commander-card strong{
+  overflow:hidden;
+  color:#f4e3bf;
+  font-size:.45rem;
+  line-height:1.15;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.topoloni-goat-live-commander-card small{
+  color:#c7b38c;
+  font-size:.4rem;
+}
+.topoloni-goat-commander-deploy,
+.topoloni-goat-commander-activate{
+  width:100%;
+  min-width:0;
+  padding:4px 3px;
+  border:1px solid #7864a5;
+  border-radius:5px;
+  color:#fff;
+  background:linear-gradient(120deg,#4c3b75,#1e5960);
+  font-size:.43rem;
+  font-weight:900;
+  line-height:1.2;
+  cursor:pointer;
+}
+.topoloni-goat-commander-deploy:disabled{opacity:.35;cursor:not-allowed}
+.topoloni-goat-commander-activate{
+  border-color:#c39b53;
+  color:#fff0c8;
+  background:linear-gradient(120deg,#6a4b20,#75404b);
+}
+.topoloni-goat-live-troops{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  min-height:0;
+  gap:4px;
+}
+.topoloni-goat-live-troop{
+  min-height:0;
+  padding:4px 2px;
+  gap:3px;
+  overflow:hidden;
+}
+.topoloni-goat-live-troop-card{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  width:100%;
+  min-width:0;
+  padding:0;
+}
+.topoloni-goat-live-troop-card>span:not(.topoloni-goat-card-thumbnail){
+  display:block;
+  width:100%;
+  overflow:hidden;
+  font-size:.44rem;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.topoloni-goat-live-troop-card small{
+  font-size:.39rem;
+  white-space:nowrap;
+}
+.topoloni-goat-select-attacker,
+.topoloni-goat-target-actions button{
+  padding:3px 4px;
+  font-size:.4rem;
+}
+.topoloni-goat-live-spell-zone{
+  min-height:0;
+  gap:3px;
+  padding:4px 2px;
+}
+.topoloni-goat-live-spell-zone>span{font-size:.43rem}
+.topoloni-goat-live-spell-zone>small{font-size:.4rem}
+.topoloni-goat-live-spell-card-button,
+.topoloni-goat-event-card-button{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:6px;
+  min-width:0;
+  max-width:100%;
+  padding:2px;
+  border:0;
+  color:#f1e7ff;
+  background:transparent;
+  text-align:left;
+  font-size:.47rem;
+  cursor:pointer;
+}
+.topoloni-goat-event-card-button>span:last-child,
+.topoloni-goat-live-spell-card-button>span:last-child{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.topoloni-goat-live-event-zone>span{font-size:.49rem;white-space:nowrap}
+.topoloni-goat-live-event-zone>div{display:flex;align-items:center;gap:7px;min-width:0}
+.topoloni-goat-live-event-zone small{font-size:.42rem;white-space:nowrap}
+.topoloni-goat-match-hand{
+  min-width:0;
+  min-height:0;
+  max-height:110px;
+  margin:0;
+  padding:7px 8px;
+  overflow:hidden;
+}
+.topoloni-goat-match-hand .topoloni-goat-match-section-heading{margin-bottom:4px}
+.topoloni-goat-hand-icons{
+  display:flex;
+  flex-wrap:wrap;
+  align-content:center;
+  align-items:center;
+  gap:4px;
+  min-height:0;
+  max-height:65px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+}
+.topoloni-goat-hand-card{
+  flex:0 0 36px;
+  width:36px;
+  height:51px;
+  padding:2px;
+}
+.topoloni-goat-card-thumbnail{
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 auto;
+  width:42px;
+  height:59px;
+  overflow:hidden;
+  border:1px solid rgba(208,190,143,.55);
+  border-radius:5px;
+  background:#10192a;
+  box-shadow:0 2px 6px rgba(0,0,0,.35);
+}
+.topoloni-goat-card-thumbnail img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:4px;
+}
+.topoloni-goat-card-thumbnail>span{font-size:1.2rem}
+.topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{
+  width:36px;
+  height:50px;
+}
+.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  width:38px;
+  height:53px;
+}
+.topoloni-goat-event-card-button .topoloni-goat-card-thumbnail,
+.topoloni-goat-spell-card-button .topoloni-goat-card-thumbnail{
+  width:26px;
+  height:36px;
+}
+
+/* Commander selection screen: card-based targeting, never dropdown menus. */
+.topoloni-goat-ability-overlay{
+  position:fixed;
+  z-index:100000;
+  inset:0;
+  display:grid;
+  place-items:center;
+  padding:12px;
+  overflow:hidden;
+  background:rgba(3,6,16,.91);
+  backdrop-filter:blur(8px);
+}
+.topoloni-goat-ability-dialog{
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  width:min(940px,100%);
+  max-height:min(94dvh,900px);
+  min-height:min(380px,90dvh);
+  overflow:hidden;
+  border:1px solid rgba(200,171,111,.48);
+  border-radius:15px;
+  background:radial-gradient(circle at 85% 0%,rgba(61,74,114,.36),transparent 40%),linear-gradient(145deg,#17223a,#080e1b);
+  box-shadow:0 28px 90px rgba(0,0,0,.65);
+}
+.topoloni-goat-ability-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 15px;
+  border-bottom:1px solid rgba(145,131,178,.3);
+}
+.topoloni-goat-ability-header>div{display:grid;gap:2px;min-width:0}
+.topoloni-goat-ability-header small{
+  color:#9fd5d5;
+  font-size:.55rem;
+  font-weight:950;
+  letter-spacing:.14em;
+}
+.topoloni-goat-ability-header h2{
+  margin:0;
+  color:#fff0c8;
+  font-size:1.1rem;
+}
+.topoloni-goat-ability-header strong{
+  color:#c8d2e8;
+  font-size:.76rem;
+}
+.topoloni-goat-ability-header>button{
+  flex:0 0 34px;
+  width:34px;
+  height:34px;
+  border:1px solid #596681;
+  border-radius:8px;
+  color:#fff;
+  background:#202b42;
+  font-size:1.35rem;
+}
+.topoloni-goat-ability-body{
+  min-height:0;
+  padding:12px 15px;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.topoloni-goat-ability-instruction{
+  margin:0 0 7px;
+  color:#f3e7c8;
+  font-size:.83rem;
+  font-weight:800;
+  line-height:1.45;
+}
+.topoloni-goat-ability-card-text{
+  margin:0 0 12px;
+  color:#aebbd3;
+  font-size:.68rem;
+  line-height:1.5;
+}
+.topoloni-goat-ability-choice{display:grid;gap:7px;margin:12px 0}
+.topoloni-goat-ability-choice-heading{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:5px 12px;
+}
+.topoloni-goat-ability-choice-heading strong{
+  color:#9fe0d6;
+  font-size:.62rem;
+  letter-spacing:.1em;
+}
+.topoloni-goat-ability-choice-heading small{
+  color:#98a6bf;
+  font-size:.57rem;
+}
+.topoloni-goat-ability-card-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(94px,1fr));
+  gap:8px;
+}
+.topoloni-goat-ability-card{
+  display:grid;
+  justify-items:center;
+  align-content:start;
+  gap:5px;
+  min-width:0;
+  padding:7px 5px;
+  border:1px solid #394765;
+  border-radius:9px;
+  color:#e7e8f4;
+  background:linear-gradient(160deg,#1b2b42,#111a2b);
+  text-align:center;
+  cursor:pointer;
+  transition:border-color .15s,background .15s,transform .15s;
+}
+.topoloni-goat-ability-card .topoloni-goat-card-thumbnail{
+  width:56px;
+  height:78px;
+}
+.topoloni-goat-ability-card>span:not(.topoloni-goat-card-thumbnail){
+  display:-webkit-box;
+  width:100%;
+  overflow:hidden;
+  color:#f5f0ff;
+  font-size:.58rem;
+  font-weight:850;
+  line-height:1.25;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+}
+.topoloni-goat-ability-card>small{
+  color:#96abc1;
+  font-size:.45rem;
+  font-weight:900;
+  text-transform:uppercase;
+}
+.topoloni-goat-ability-card.is-selected{
+  border-color:#f0c66f;
+  background:linear-gradient(160deg,#443723,#20233a);
+  box-shadow:0 0 0 2px rgba(240,198,111,.16),0 8px 18px rgba(0,0,0,.25);
+  transform:translateY(-2px);
+}
+.topoloni-goat-ability-empty{
+  margin:0;
+  padding:10px;
+  border:1px dashed #59647a;
+  border-radius:8px;
+  color:#aebbd1;
+  font-size:.68rem;
+}
+.topoloni-goat-ability-effect-preview{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:60px;
+  padding:10px;
+  border:1px solid #725f43;
+  border-radius:9px;
+  color:#f0e2c5;
+  background:rgba(84,62,31,.25);
+  font-size:.68rem;
+}
+.topoloni-goat-ability-effect-preview>strong{
+  color:#f2d18a;
+  font-size:.56rem;
+  letter-spacing:.1em;
+}
+.topoloni-goat-ability-effect-preview .topoloni-goat-card-thumbnail{
+  width:36px;
+  height:50px;
+}
+.topoloni-goat-ability-footer{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  padding:10px 15px;
+  border-top:1px solid rgba(145,131,178,.3);
+  background:rgba(5,10,20,.55);
+}
+.topoloni-goat-ability-footer button{
+  min-width:112px;
+  padding:9px 13px;
+  border:1px solid #665c80;
+  border-radius:8px;
+  color:#f2efff;
+  background:#25243d;
+  font-size:.68rem;
+  font-weight:900;
+}
+.topoloni-goat-ability-footer .topoloni-goat-ability-confirm{
+  border-color:#c5a15d;
+  color:#fff0cb;
+  background:linear-gradient(120deg,#735229,#6f3a4b);
+}
+.topoloni-goat-ability-footer .topoloni-goat-ability-confirm:disabled{
+  opacity:.35;
+  cursor:not-allowed;
+}
+@media(min-width:761px){
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-board-layout{
+    height:100%;
+    min-height:0;
+  }
+}
+.topoloni-goat-match-tools:fullscreen{
+  box-sizing:border-box;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  gap:6px;
+  width:100vw;
+  height:100dvh;
+  min-height:0;
+  max-height:100dvh;
+  padding:6px;
+  overflow:hidden;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-header{
+  min-height:0;
+  padding:6px 9px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-header h3{font-size:.78rem}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-actions{gap:5px}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-actions button{padding:5px 7px;font-size:.52rem}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-board-layout{
+  height:100%;
+  min-height:0;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand{
+  max-height:100px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field{overflow:hidden}
+@media(max-width:760px){
+  .topoloni-goat-board-layout{
+    grid-template-columns:minmax(112px,28%) minmax(0,1fr);
+    gap:5px;
+    height:clamp(450px,calc(100svh - 230px),720px);
+  }
+  .topoloni-goat-board-layout>.topoloni-goat-match-chronicle{padding:6px}
+  .topoloni-goat-board-layout .topoloni-goat-chronicle-event p{font-size:.53rem}
+  .topoloni-goat-play-area>.topoloni-goat-live-fields{gap:4px}
+  .topoloni-goat-live-field{padding:4px;gap:4px}
+  .topoloni-goat-live-inner-zones{grid-template-columns:minmax(42px,.6fr) minmax(0,2.2fr) minmax(42px,.6fr);gap:3px}
+  .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{width:30px;height:42px}
+  .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{width:31px;height:44px}
+  .topoloni-goat-commander-deploy,.topoloni-goat-commander-activate{font-size:.38rem;padding:3px 1px}
+  .topoloni-goat-live-troop-card>span:not(.topoloni-goat-card-thumbnail){font-size:.39rem}
+  .topoloni-goat-live-troop-card small{font-size:.35rem}
+  .topoloni-goat-hand-card{flex-basis:32px;width:32px;height:45px}
+  .topoloni-goat-ability-overlay{padding:6px}
+  .topoloni-goat-ability-dialog{max-height:96dvh;min-height:min(340px,92dvh)}
+  .topoloni-goat-ability-header{padding:8px 10px}
+  .topoloni-goat-ability-body{padding:9px 10px}
+  .topoloni-goat-ability-footer{padding:8px 10px}
+}
+@media(orientation:landscape) and (max-height:560px){
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-board-layout{
+    grid-template-columns:minmax(145px,190px) minmax(0,1fr);
+  }
+  .topoloni-goat-play-area>.topoloni-goat-live-fields{
+    grid-template-rows:minmax(0,1fr) auto auto;
+  }
+  .topoloni-goat-live-troop .topoloni-goat-card-thumbnail{
+    width:29px;
+    height:40px;
+  }
+  .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+    width:29px;
+    height:40px;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand{max-height:82px}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-hand-icons{max-height:48px}
+}
+@media(orientation:portrait) and (max-width:600px){
+  .topoloni-goat-board-layout{
+    grid-template-columns:100px minmax(0,1fr);
+  }
+  .topoloni-goat-play-area>.topoloni-goat-live-fields{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto auto;
+    grid-template-areas:"opponent" "player" "event" "pending";
+  }
+  .topoloni-goat-live-inner-zones{
+    grid-template-columns:minmax(35px,.52fr) minmax(0,2.3fr) minmax(35px,.52fr);
+  }
+}
