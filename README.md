@@ -147,3 +147,12 @@ Nota permessi Management API: l'endpoint di sottoscrizione richiede `organizatio
 ### Monitor consumi: periodo alternativo
 
 L'endpoint Supabase per la sottoscrizione organizzativa è in Alpha e, per l'organizzazione NostraTopus, ha restituito `This endpoint is not available yet`. Il monitor usa quindi gli endpoint separati dei meter e confronta i valori degli ultimi 30 giorni con le quote del piano Free pubblicate da Supabase. Il periodo mobile non coincide necessariamente con il ciclo ufficiale di fatturazione. Le quote egress, storage, invocazioni, MAU e Realtime sono organizzative; database size è filtrato sul progetto NostraTopus.
+
+
+### Monitor consumi: modalità compatibile
+I meter di Management API v2 e la sottoscrizione hanno restituito `403 Forbidden` con descrizione `This endpoint is not available yet` per l'organizzazione NostraTopus. Il monitor non usa più tali endpoint.
+- Database size: misurato via `pg_database_size()` nel progetto NostraTopus.
+- Storage size: somma delle dimensioni in `storage.objects` nel progetto NostraTopus.
+- La quota Database Free è per progetto (500 MB); la quota Storage è organizzativa (1 GB), quindi il numero Storage locale è mostrato come limite minimo e non totale se altri progetti contengono file.
+- Per i contatori API, il monitor prova gli endpoint Management API v1 documentati `usage.api-counts` e `usage.api-requests-count`.
+- Per Egress, MAU, invocazioni Edge e Realtime, il link alla pagina Usage ufficiale dell'organizzazione resta la fonte autorevole.
