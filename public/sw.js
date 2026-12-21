@@ -1,7 +1,11 @@
 const PRIVATE_IMAGE_CACHE = "nostratopus:private-image-bytes:v1";
 const PRIVATE_IMAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const PRIVATE_IMAGE_CACHE_MAX_BYTES = 220 * 1024 * 1024;
-const PRIVATE_IMAGE_CACHE_MAX_ENTRIES = 180;
+// The current collectible-cards bucket contains about 397 image objects
+// across originals, medium renditions, and thumbnails. Keep enough entries for
+// the full current image set plus modest catalog growth; the 220 MiB byte cap
+// and per-user LRU eviction remain the hard storage safeguards.
+const PRIVATE_IMAGE_CACHE_MAX_ENTRIES = 450;
 const privateImageCacheUsers = new Map();
 const PRIVATE_IMAGE_CACHE_ACTIVE_USER_KEY = new Request(new URL(
   "__nostratopus_private_images__/__metadata__/active-user",
