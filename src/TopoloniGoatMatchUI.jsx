@@ -1064,7 +1064,7 @@ export default function TopoloniGoatMatchUI({
       30000
     );
     return () => window.clearTimeout(timeout);
-  }, [activePresentation, activeArcadePresentation?.durationMs]);
+  }, [activePresentation]);
 
   function isPresentationCard(card) {
     if (!card || !activePresentation) return false;
