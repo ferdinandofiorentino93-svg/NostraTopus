@@ -36,6 +36,8 @@ jobs:
         run: deno check --node-modules-dir=none supabase/functions/shared-collectible-image-urls/index.ts
       - name: Install dependencies
         run: npm install
+      - name: Test Topoloni Goat game engine
+        run: npm run test:goat
       - name: Validate service worker syntax
         run: node --check public/sw.js
       - name: Validate Android Release signing script syntax
