@@ -196,7 +196,7 @@ function CardThumbnail({ card, imageUrls = {}, className = "" }) {
 function CardBack({ className = "" }) {
   return (
     <span className={"topoloni-goat-card-back " + className} aria-hidden="true">
-      <img src="/topoloni-goat-card-back.webp" alt="" loading="lazy" decoding="async" />
+      <img src="/topoloni-goat-card-back.svg" alt="" loading="lazy" decoding="async" />
     </span>
   );
 }
