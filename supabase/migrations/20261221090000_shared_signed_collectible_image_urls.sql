@@ -1,8 +1,10 @@
 create table if not exists public.collectible_asset_signed_url_cache (
-  asset_path text primary key,
+  asset_path text not null,
+  cache_scope text not null,
   signed_url text not null,
   expires_at timestamptz not null,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  primary key (asset_path, cache_scope)
 );
 
 alter table public.collectible_asset_signed_url_cache enable row level security;
@@ -14,4 +16,4 @@ create index if not exists collectible_asset_signed_url_cache_expires_at_idx
   on public.collectible_asset_signed_url_cache (expires_at);
 
 comment on table public.collectible_asset_signed_url_cache is
-  'Server-only cache for short-lived signed URLs of assets readable by every authenticated user (shared pack/fighter assets and the currently featured card only). Private collectible card images must never be stored here. The Edge Function checks each caller through Storage RLS before returning a shared URL.';
+  'Server-only cache of short-lived signed image URLs. Assets in universally readable pack/ and fighter/ folders use the shared scope; ownership-protected card art uses a per-user scope. The Edge Function rechecks every caller through Storage RLS before returning any cached URL.';
