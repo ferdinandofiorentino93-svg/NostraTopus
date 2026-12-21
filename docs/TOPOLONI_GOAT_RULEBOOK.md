@@ -59,7 +59,7 @@ Le 18 famiglie-personaggio riconosciute dal catalogo sono: **Josh, Iaio, Bisio, 
 - **CMP:** per entrare in campo deve rivelare una versione **Dignitosa** o **Non Dignitosa** della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero. La carta rivelata non viene consumata.
 - **Profetica:** per entrare in campo deve scegliere due carte della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero; entrambe vengono rimescolate nel proprio mazzo.
 - La carta **Ivan e Giorgia Conti di giardini sul cielo (#36)** appartiene alla famiglia **Ivan**.
-- Le carte Special sono escluse dal raggruppamento delle 18 famiglie e non soddisfano queste condizioni. Le Profetiche Outnumbered sono classificate come Commander, non come Truppe. **Reiner che caga** è esclusa dal gioco.
+- Le 18 carte Special sono esclusivamente collezionabili: `game_type = excluded`, non appartengono alle 18 famiglie, non hanno alcun ruolo nel gioco e non possono essere inserite nei mazzi. Le Profetiche Outnumbered sono classificate come Commander, non come Truppe. **Reiner che caga** è esclusa dal gioco.
 
 Le condizioni sono controllate dal motore al momento dell'evocazione. Le carte richieste devono appartenere al giocatore che sta evocando e devono trovarsi in una delle tre zone indicate. Un Commander nella propria zona dedicata non conta come carta in mano, terreno o cimitero.
 
@@ -118,7 +118,7 @@ Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni 
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
-- `game_type`: `troop`, `spell`, `event`, `commander` oppure `excluded`. Tutte le carte con rarità `omega`, comprese le Omega Outnumbered, hanno `game_type = event`; le 12 carte Alternative hanno `game_type = spell`. Le 10 Profetiche Outnumbered restano `commander`; Reiner che caga è `excluded`.
+- `game_type`: `troop`, `spell`, `event`, `commander` oppure `excluded`. Tutte le carte con rarità `omega`, comprese le Omega Outnumbered, hanno `game_type = event`; le 12 carte Alternative hanno `game_type = spell`. Le 10 Profetiche Outnumbered restano `commander`; le 18 carte Special e Reiner che caga sono `excluded`.
 - `character_family`: una delle 18 famiglie di personaggi, valorizzata soltanto sulle 72 carte del ciclo principale; resta NULL per Special, Commander, Eventi e carte non incluse nelle famiglie.
 - `aura_cost`;
 - `omega`, come valore di combattimento per le Truppe; non va confuso con `rarity_key = omega`, che identifica le carte Evento.
