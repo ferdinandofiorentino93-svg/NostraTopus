@@ -13,6 +13,7 @@ export const GAME_RULES = Object.freeze({
   startingShields: 3,
   auraPerTurn: 1,
   maxAura: 10,
+  attacksPerTroopPerTurn: 1,
   maxTroops: 3,
   requiredDeckTroops: 12,
   requiredDeckSpells: 5,
@@ -840,7 +841,7 @@ export function getTroopAttackAllowance(state, playerId, troop) {
       const bonus = Number(entry.modifiers?.additionalAttacksPerTurn) || 0;
       return total + Math.max(0, Math.floor(bonus));
     }, 0);
-  return 1 + temporaryBonus + passiveBonus;
+  return GAME_RULES.attacksPerTroopPerTurn + temporaryBonus + passiveBonus;
 }
 
 export function canTroopAttack(state, playerId, troop) {
