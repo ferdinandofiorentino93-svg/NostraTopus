@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI, { TopoloniGoatCardDetailDialog } from "./TopoloniGoatMatchUI.jsx";
@@ -99,9 +99,9 @@ export default function TopoloniGoatPage(){
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
  const getCardStoragePath=card=>{
-   const imageField=card?.image_url||card?.imageUrl;
-   const candidate=String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||card?.thumbnail_path||card?.thumbnailPath||card?.art_storage_path||card?.artStoragePath||card?.art_path||card?.artPath||(typeof imageField==="string"&&!/^https?:\/\//i.test(imageField)&&!imageField.startsWith("data:")?imageField:"")||"").trim();
-   return candidate&&!/^https?:\/\//i.test(candidate)&&!candidate.startsWith("data:")?candidate:"";
+   const imageField=card?.image_url||card?.imageUrl||card?.thumbnail_url||card?.thumbnailUrl||card?.art_url||card?.artUrl||card?.artwork_url||card?.artworkUrl;
+   const candidate=String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||card?.thumbnail_path||card?.thumbnailPath||card?.art_storage_path||card?.artStoragePath||card?.art_path||card?.artPath||card?.artwork_path||card?.artworkPath||card?.asset_path||card?.assetPath||(typeof imageField==="string"&&!/^https?:\\/\\//i.test(imageField)&&!imageField.startsWith("data:")?imageField:"")||"").trim();
+   return candidate&&!/^https?:\\/\\//i.test(candidate)&&!candidate.startsWith("data:")?candidate:"";
   };
   async function preloadGoatImages(sourceCards,generation){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
@@ -111,6 +111,7 @@ export default function TopoloniGoatPage(){
     const compactPaths=sourceBatch.map(getGoatThumbnailPath);
     const mediumPaths=sourceBatch.map(getMediumImagePath);
     const fallbackPaths=sourceBatch.map(getThumbnailPath);
+    const variantPaths=[...compactPaths,...mediumPaths,...fallbackPaths,...sourceBatch];
     const [compactUrls,mediumUrls,originalUrls,fallbackUrls]=await Promise.all([
      getSharedImageUrls(compactPaths,{accessScope:"private"}),
      getSharedImageUrls(mediumPaths,{accessScope:"private"}),
@@ -118,15 +119,22 @@ export default function TopoloniGoatPage(){
      getSharedImageUrls(fallbackPaths,{accessScope:"private"})
     ]);
     if(generation!==loadGeneration.current)return;
+    const sharedByPath={...compactUrls,...mediumUrls,...originalUrls,...fallbackUrls};
+    const missingPaths=variantPaths.filter(path=>!sharedByPath[path]);
+    const signedFallbacks=missingPaths.length
+     ? await getSignedImageUrls(missingPaths,{accessScope:"private"})
+     : {};
+    if(generation!==loadGeneration.current)return;
+    const urls={...sharedByPath,...signedFallbacks};
     const nextImages={};
     sourceBatch.forEach((path,index)=>{
      const compactPath=compactPaths[index];
      const mediumPath=mediumPaths[index];
      const fallbackPath=fallbackPaths[index];
-     const compactUrl=compactUrls[compactPath]||"";
-     const mediumUrl=mediumUrls[mediumPath]||"";
-     const originalUrl=originalUrls[path]||"";
-     const fallbackUrl=fallbackUrls[fallbackPath]||"";
+     const compactUrl=urls[compactPath]||"";
+     const mediumUrl=urls[mediumPath]||"";
+     const originalUrl=urls[path]||"";
+     const fallbackUrl=urls[fallbackPath]||"";
      if(compactUrl)nextImages[compactPath]=compactUrl;
      if(mediumUrl)nextImages[mediumPath]=mediumUrl;
      if(originalUrl)nextImages["original/"+path]=originalUrl;
@@ -136,7 +144,7 @@ export default function TopoloniGoatPage(){
     if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
    }
   }
-
+ 
  const load=useCallback(async(testMode=testingMode)=>{
   const generation=++loadGeneration.current;
   setLoading(true);setError("");
