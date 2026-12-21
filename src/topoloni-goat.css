@@ -4395,7 +4395,7 @@ body.topoloni-goat-session-active .topoloni-goat-live-field.is-player .topoloni-
 /* TOPOLONI GOAT · card-vs-card battle impact and draw flight. */
 body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!important}
 .topoloni-goat-battle-animation{
-  position:absolute!important;z-index:75!important;left:50%!important;top:50%!important;
+  position:absolute!important;z-index:92!important;left:50%!important;top:50%!important;
   transform:translate(-50%,-50%)!important;width:min(88%,430px)!important;
   display:flex!important;flex-direction:column!important;align-items:center!important;
   gap:7px!important;padding:10px 12px!important;pointer-events:none!important;
@@ -4428,7 +4428,7 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
   animation:goatBattleImpact .6s ease-out both!important;
 }
 .topoloni-goat-battle-caption{color:#ffe19d!important;font-size:1rem!important;font-weight:1000!important;letter-spacing:.12em!important;text-shadow:2px 2px 0 #842d48!important}
-.topoloni-goat-battle-animation.outcome-ko .topoloni-goat-battle-fighter.defender,
+.topoloni-goat-battle-animation.outcome-ko:not(.loser-attacker) .topoloni-goat-battle-fighter.defender,
 .topoloni-goat-battle-animation.outcome-ko.loser-attacker .topoloni-goat-battle-fighter.attacker{animation:goatFighterKnockout .9s .5s ease-in both!important}
 .topoloni-goat-battle-animation.outcome-double .topoloni-goat-battle-fighter{animation:goatFighterKnockout .9s .55s ease-in both!important}
 .topoloni-goat-battle-fighter.attacker{animation:goatFighterInLeft .55s ease-out both}
@@ -4439,7 +4439,7 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
 @keyframes goatBattleImpact{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-45deg)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.35) rotate(10deg)}100%{opacity:.9;transform:translate(-50%,-50%) scale(1) rotate(0)}}
 @keyframes goatFighterKnockout{0%{opacity:1;filter:brightness(1);transform:scale(1)}35%{filter:brightness(2);transform:scale(1.12) rotate(5deg)}100%{opacity:0;filter:grayscale(1);transform:translateY(25px) rotate(-16deg) scale(.45)}}
 .topoloni-goat-draw-flight{
-  position:absolute!important;z-index:78!important;left:50%!important;top:48%!important;
+  position:absolute!important;z-index:94!important;left:50%!important;top:48%!important;
   transform:translate(-50%,-50%)!important;display:flex!important;justify-content:center!important;
   align-items:center!important;gap:0!important;pointer-events:none!important;
 }
