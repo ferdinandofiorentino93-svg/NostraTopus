@@ -4440,10 +4440,10 @@
   align-items:center;
   justify-content:center;
   flex-direction:row;
-  min-height:24px;
-  max-height:30px;
-  padding:2px 6px;
-  gap:6px;
+  min-height:34px;
+  max-height:40px;
+  padding:3px 7px;
+  gap:7px;
   overflow:hidden;
   text-align:center;
 }
@@ -4951,9 +4951,32 @@
   padding:5px;
   overflow:hidden;
 }
+.topoloni-goat-page.is-board-view>.topoloni-goat-board-wrap:not(.has-active-match){
+  display:flex;
+  flex:1 1 0;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  height:auto;
+  padding:5px;
+  overflow:hidden;
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board-heading{
+  flex:0 0 auto;
+  margin-bottom:4px;
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-match-start{
+  flex:0 0 auto;
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board{
+  flex:1 1 0;
+  min-height:0;
+  height:100%;
+}
 .topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board>.topoloni-goat-field{
   display:grid;
-  grid-template-rows:12px 18px minmax(55px,1fr) 10px;
+  grid-template-rows:12px 18px 22px minmax(45px,1fr) 10px;
+  grid-template-columns:minmax(0,1fr);
   width:100%;
   height:100%;
   min-width:0;
@@ -5069,7 +5092,7 @@
     padding:3px;
   }
   .topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board>.topoloni-goat-field{
-    grid-template-rows:10px 16px minmax(50px,1fr) 8px;
+    grid-template-rows:10px 15px 20px minmax(40px,1fr) 8px;
     padding:2px 3px;
     gap:2px;
   }
@@ -5092,4 +5115,17 @@
 }
 @media(prefers-reduced-motion:reduce){
   .topoloni-goat-live-troop.is-resolving .topoloni-goat-live-troop-card{animation:none}
+}
+
+
+/* The event lane is shared at the centre, with enough height for its card. */
+.topoloni-goat-play-area .topoloni-goat-live-event-zone.has-event{
+  min-height:36px;
+  max-height:40px;
+}
+@media(max-width:760px){
+  .topoloni-goat-play-area .topoloni-goat-live-event-zone.has-event{
+    min-height:34px;
+    max-height:36px;
+  }
 }
