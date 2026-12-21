@@ -87,6 +87,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
   const [revealedCharacterInstanceId, setRevealedCharacterInstanceId] = useState("");
   const [graveyardInstanceIds, setGraveyardInstanceIds] = useState([]);
   const [millCount, setMillCount] = useState("3");
+  const [entryOptions, setEntryOptions] = useState({});
 
   useEffect(() => {
     setRevealInstanceId("");
@@ -100,6 +101,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     setRevealedCharacterInstanceId("");
     setGraveyardInstanceIds([]);
     setMillCount("3");
+    setEntryOptions({});
   }, [card?.instanceId, card?.id]);
 
   useEffect(() => {
@@ -160,6 +162,27 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     () => (opponent?.troops || []).filter(Boolean),
     [opponent?.troops]
   );
+  const allFieldTargets = useMemo(
+    () => [...ownFieldTroops.map(item=>({...item,ownerId:player?.id})),...enemyFieldTroops.map(item=>({...item,ownerId:opponent?.id}))],
+    [ownFieldTroops,enemyFieldTroops,player?.id,opponent?.id]
+  );
+  const vulloMyersTargets = enemyFieldTroops.filter(item=>["cmp","dignitosa","non-dignitosa"].includes(String(item.rarity_key||"").toLowerCase()));
+  const cardEventTargetAvailable = Boolean(opponent?.eventZone?.card || gameState?.eventZone?.card);
+  const entryEffectReady = cardEffectId === "ivan_elder_lord_enter_reduce_enemy_omega"
+    ? !enemyFieldTroops.length || Boolean(entryOptions.targetTroopInstanceId)
+    : cardEffectId === "vullo_myers_discard_destroy_cmp_or_lower"
+      ? !vulloMyersTargets.length || Boolean(entryOptions.targetTroopInstanceId && entryOptions.discardInstanceId)
+      : cardEffectId === "josh_fresco_di_zona_coin_destroy_field_card"
+        ? !allFieldTargets.length && !cardEventTargetAvailable || Boolean(entryOptions.targetTroopInstanceId || entryOptions.targetEvent)
+        : cardEffectId === "indiana_iaio_topdeck_both_draw"
+          ? !(player?.hand||[]).length || Boolean(entryOptions.topDeckHandInstanceId)
+          : cardEffectId === "enry_boy_scout_topdeck_event"
+            ? !(player?.hand||[]).some(item=>cardType(item)==="event") || Boolean(entryOptions.eventFromHandInstanceId)
+            : cardEffectId === "ferdi_parigino_fetch_marta_opponent_topdeck"
+              ? !(opponent?.deck||[]).length || Boolean(entryOptions.opponentTopDeckInstanceId)
+              : cardEffectId === "bera_alien_surgeon_recover_character_bottom_hand"
+                ? !graveyardCharacterCandidates.length || Boolean(entryOptions.graveyardCharacterInstanceId && entryOptions.bottomHandInstanceId)
+                : true;
   const validGraveyardEventSelected = graveyardEventCandidates.some(candidate => candidate.instanceId === graveyardEventInstanceId);
   const selectedReturnCandidates = candidates.filter(({ card: candidate }) => returnInstanceIds.includes(candidate.instanceId));
   const hasFreeSlot = Boolean(player?.troops?.some(slot => !slot));
@@ -179,7 +202,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
   const handRecycleReady = !hasLadyFuriosaEffect
     || handRecycleCandidates.length === 0
     || validHandRecycleSelected;
-  const requirementReady = keywordRequirementReady && graveyardSpellReady && graveyardEventReady && handRecycleReady;
+  const requirementReady = keywordRequirementReady && graveyardSpellReady && graveyardEventReady && handRecycleReady && entryEffectReady;
   const canCompleteEvocation = Boolean(canPlayTroop && slotWillBeAvailable && requirementReady);
 
   if (!card) return null;
@@ -271,6 +294,38 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               </div> : <small>Non hai Spell nel cimitero: Future Bera potrà comunque essere evocata, ma l'effetto non recupererà alcuna carta.</small>}
             </section> : null}
 
+            {!readOnly && troop && ["ivan_elder_lord_enter_reduce_enemy_omega","vullo_myers_discard_destroy_cmp_or_lower","josh_fresco_di_zona_coin_destroy_field_card","mary_holmes_shuffle_hand_draw_plus_one","indiana_iaio_topdeck_both_draw","enry_boy_scout_topdeck_event","ferdi_parigino_fetch_marta_opponent_topdeck","bera_alien_surgeon_recover_character_bottom_hand","bisio_gang_summon_bisiorezza_bonus","mary_rabbits_before_ko_topdeck_character_draw","kuma_teddy_bear_pay_aura_summon_grave","chef_a_funghi_d4_draw_two_bottom_one","samu_afrikaans_recover_prison_event"].includes(cardEffectId) ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+              <h3>Scelte dell'effetto all'ingresso</h3>
+              {cardEffectId === "ivan_elder_lord_enter_reduce_enemy_omega" ? <>
+                <p>Scegli un personaggio avversario: perderà 1 Omega.</p>
+                <select value={entryOptions.targetTroopInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,targetTroopInstanceId:event.target.value}))}><option value="">Scegli un personaggio…</option>{enemyFieldTroops.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select>
+              </> : null}
+              {cardEffectId === "vullo_myers_discard_destroy_cmp_or_lower" ? <>
+                <p>Scarta una carta e scegli un personaggio avversario di rarità CMP o inferiore da distruggere.</p>
+                <select value={entryOptions.discardInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Carta da scartare…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select>
+                <select value={entryOptions.targetTroopInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,targetTroopInstanceId:event.target.value}))}><option value="">Personaggio avversario…</option>{v ul loMyersTargets.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {candidate.rarity_key}</option>)}</select>
+              </> : null}
+              {cardEffectId === "josh_fresco_di_zona_coin_destroy_field_card" ? <>
+                <p>Se esce testa, il personaggio selezionato viene distrutto.</p>
+                <select value={entryOptions.targetTroopInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,targetTroopInstanceId:event.target.value}))}><option value="">Scegli un personaggio sul terreno…</option>{allFieldTargets.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {candidate.ownerId===player?.id?"tuo":"avversario"}</option>)}</select>
+              </> : null}
+              {cardEffectId === "mary_holmes_shuffle_hand_draw_plus_one" ? <>
+                <p>Rimescola un qualsiasi numero di carte dalla tua mano per pescare lo stesso numero di carte più una.</p>
+                {(player?.hand||[]).map(candidate=><label className="topoloni-goat-entry-option" key={candidate.instanceId}><input type="checkbox" checked={(entryOptions.shuffleHandInstanceIds||[]).includes(candidate.instanceId)} onChange={()=>setEntryOptions(old=>{const ids=old.shuffleHandInstanceIds||[];return {...old,shuffleHandInstanceIds:ids.includes(candidate.instanceId)?ids.filter(id=>id!==candidate.instanceId):[...ids,candidate.instanceId]};})}/><span><strong>{candidate.name}</strong><small>Rimescola nel mazzo</small></span></label>)}
+              </> : null}
+              {cardEffectId === "indiana_iaio_topdeck_both_draw" ? <label><span>Carta da mettere in cima al tuo mazzo</span><select value={entryOptions.topDeckHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,topDeckHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "enry_boy_scout_topdeck_event" ? <label><span>Evento da mettere in cima al mazzo</span><select value={entryOptions.eventFromHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,eventFromHandInstanceId:event.target.value}))}><option value="">Scegli un Evento…</option>{(player?.hand||[]).filter(candidate=>cardType(candidate)==="event").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "ferdi_parigino_fetch_marta_opponent_topdeck" ? <label><span>Carta da mettere in cima al mazzo avversario</span><select value={entryOptions.opponentTopDeckInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,opponentTopDeckInstanceId:event.target.value}))}><option value="">Scegli dal mazzo avversario…</option>{(opponent?.deck||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "bera_alien_surgeon_recover_character_bottom_hand" ? <>
+                <label><span>Personaggio da recuperare</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
+                <label><span>Carta da mettere in fondo al mazzo</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
+              </> : null}
+              {cardEffectId === "bisio_gang_summon_bisiorezza_bonus" ? <label><span>BisiOrezza da evocare (opzionale)</span><select value={entryOptions.bisiorezzaInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bisiorezzaInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{[...(player?.hand||[]),...(player?.graveyard||[])].filter(candidate=>String(candidate.name||"").toLowerCase()==="bisiorezza").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "mary_rabbits_before_ko_topdeck_character_draw" ? <label><span>Personaggio da mettere in cima al mazzo (opzionale)</span><select value={entryOptions.deckCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,deckCharacterInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.deck||[]).filter(candidate=>cardType(candidate)==="troop"||cardType(candidate)==="commander").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "kuma_teddy_bear_pay_aura_summon_grave" ? <label><span>Personaggio da evocare dal cimitero (opzionale · 1 Aura)</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Non attivare il recupero</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "chef_a_funghi_d4_draw_two_bottom_one" ? <label><span>Carta da mettere in fondo se il dado dà 1 o 4 (opzionale)</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "samu_afrikaans_recover_prison_event" ? <label><span>Carta da mettere in fondo dopo il recupero (opzionale)</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+            </section> : null}
             {!readOnly && troop && requirement ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Condizione di evocazione · {requirement.title}</h3>
               <p>{requirement.description}</p>
@@ -312,7 +367,8 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                     : {}),
                   ...(hasLadyFuriosaEffect && handRecycleCandidates.length
                     ? { handRecycleInstanceId }
-                    : {})
+                    : {}),
+                  ...entryOptions
                 };
                 onPlayTroop(card.instanceId, payment);
                 onClose();
