@@ -423,16 +423,23 @@ Deno.serve(async (request: Request) => {
           canonicalOutput.push({ path, signedUrl: String(row.signed_url), expiresAt: String(row.expires_at || "") });
         }
       }
-      if (canonicalOutput.length !== authorizedPaths.length) {
-        return jsonResponse({ ok: false, error: "Una o più miniature non sono ancora presenti nella cache condivisa." }, 503);
-      }
+      const missingPathCount = authorizedPaths.length - canonicalOutput.length;
       output.splice(0, output.length, ...canonicalOutput);
+      if (missingPathCount > 0) {
+        console.info(JSON.stringify({
+          event: "shared_image_url_partial_batch",
+          authorized_count: authorizedPaths.length,
+          available_count: canonicalOutput.length,
+          missing_path_count: missingPathCount
+        }));
+      }
     }
 
     timings.cache_write_ms = Math.round(performance.now() - stageStartedAt);
     console.info(JSON.stringify({
       event: "shared_image_url_timing",
-      result: "ok",
+      result: output.length < authorizedPaths.length ? "partial" : "ok",
+      missing_path_count: authorizedPaths.length - output.length,
       access_scope: accessScope,
       path_count: paths.length,
       authorized_count: authorizedPaths.length,
