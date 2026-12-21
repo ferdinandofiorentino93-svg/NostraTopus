@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls } from "./lib/storageImages";
+import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI, { TopoloniGoatCardDetailDialog } from "./TopoloniGoatMatchUI.jsx";
 import {
  createGameState,
+ performMulligan as enginePerformMulligan,
  playTroop as enginePlayTroop,
  playSpell as enginePlaySpell,
  playBattleSpell as enginePlayBattleSpell,
@@ -97,53 +98,40 @@ export default function TopoloniGoatPage(){
  }),[cards,draft,characterGallery]);
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
- async function preloadGoatImages(sourceCards,generation,commanderSourceCards=[]){
-  const sourcePaths=[...new Set((sourceCards||[]).map(card=>card?.storage_path||card?.storagePath).filter(Boolean))];
-  const commanderPathSet=new Set((commanderSourceCards||[]).map(card=>card?.storage_path||card?.storagePath).filter(Boolean));
-  for(let offset=0;offset<sourcePaths.length;offset+=24){
-   if(generation!==loadGeneration.current)return;
-   const sourceBatch=sourcePaths.slice(offset,offset+24);
-   const compactPaths=sourceBatch.map(getGoatThumbnailPath);
-   const compactUrls=await getSharedImageUrls(compactPaths,{accessScope:"private"});
-   if(generation!==loadGeneration.current)return;
-   const nextImages={};
-   const commanderPaths=sourceBatch.filter(path=>commanderPathSet.has(path));
-   if(commanderPaths.length){
-    const [originalUrls,mediumUrls]=await Promise.all([
-     getSharedImageUrls(commanderPaths,{accessScope:"private"}),
-     getSharedImageUrls(commanderPaths.map(getMediumImagePath),{accessScope:"private"})
+ const getCardStoragePath=card=>String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||"").trim();
+  async function preloadGoatImages(sourceCards,generation){
+   const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
+   for(let offset=0;offset<sourcePaths.length;offset+=24){
+    if(generation!==loadGeneration.current)return;
+    const sourceBatch=sourcePaths.slice(offset,offset+24);
+    const compactPaths=sourceBatch.map(getGoatThumbnailPath);
+    const mediumPaths=sourceBatch.map(getMediumImagePath);
+    const fallbackPaths=sourceBatch.map(getThumbnailPath);
+    const [compactUrls,mediumUrls,originalUrls,fallbackUrls]=await Promise.all([
+     getSharedImageUrls(compactPaths,{accessScope:"private"}),
+     getSharedImageUrls(mediumPaths,{accessScope:"private"}),
+     getSharedImageUrls(sourceBatch,{accessScope:"private"}),
+     getSharedImageUrls(fallbackPaths,{accessScope:"private"})
     ]);
     if(generation!==loadGeneration.current)return;
-    Object.entries(originalUrls).forEach(([path,url])=>{if(url)nextImages["original/"+path]=url;});
-    Object.assign(nextImages,mediumUrls);
-   }
-   const missingSources=[];
-   sourceBatch.forEach((path,index)=>{
-    const compactPath=compactPaths[index];
-    const compactUrl=compactUrls[compactPath];
-    if(compactUrl){
-     nextImages[compactPath]=compactUrl;
-     nextImages[path]=compactUrl;
-    }else missingSources.push(path);
-   });
-   if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
-   if(missingSources.length){
-    const fallbackPaths=missingSources.map(path=>"thumbs/"+path);
-    const fallbackUrls=await getSharedImageUrls(fallbackPaths,{accessScope:"private"});
-    if(generation!==loadGeneration.current)return;
-    const fallbackImages={};
-    missingSources.forEach((path,index)=>{
+    const nextImages={};
+    sourceBatch.forEach((path,index)=>{
+     const compactPath=compactPaths[index];
+     const mediumPath=mediumPaths[index];
      const fallbackPath=fallbackPaths[index];
-     const fallbackUrl=fallbackUrls[fallbackPath];
-     if(fallbackUrl){
-      fallbackImages[fallbackPath]=fallbackUrl;
-      fallbackImages[path]=fallbackUrl;
-     }
+     const compactUrl=compactUrls[compactPath]||"";
+     const mediumUrl=mediumUrls[mediumPath]||"";
+     const originalUrl=originalUrls[path]||"";
+     const fallbackUrl=fallbackUrls[fallbackPath]||"";
+     if(compactUrl)nextImages[compactPath]=compactUrl;
+     if(mediumUrl)nextImages[mediumPath]=mediumUrl;
+     if(originalUrl)nextImages["original/"+path]=originalUrl;
+     if(fallbackUrl)nextImages[fallbackPath]=fallbackUrl;
+     nextImages[path]=compactUrl||mediumUrl||fallbackUrl||originalUrl;
     });
-    if(Object.keys(fallbackImages).length)setImages(previous=>({...previous,...fallbackImages}));
+    if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
    }
   }
- }
 
  const load=useCallback(async(testMode=testingMode)=>{
   const generation=++loadGeneration.current;
@@ -170,7 +158,7 @@ export default function TopoloniGoatPage(){
    setMatchDeckId(current=>current||nextDecks[0]?.id||"");
    setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
    // Page content is ready now; image URLs are signed progressively in the background.
-   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation,nextCommanders);
+   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation);
   }catch(e){
    if(generation===loadGeneration.current)setError(e.message||"Errore caricamento carte e mazzi.");
   }finally{
@@ -188,14 +176,24 @@ export default function TopoloniGoatPage(){
   return {...merged,gameType:merged.game_type??merged.gameType,publicNumber:merged.public_number??merged.publicNumber,auraCost:merged.aura_cost??merged.auraCost,characterFamily:merged.character_family??merged.characterFamily};
  }
  async function loadDetailImage(card){
-  const path=card?.storage_path||card?.storagePath;
+  const path=getCardStoragePath(card);
   if(!path)return;
   const mediumPath=getMediumImagePath(path);
-  if(images[mediumPath])return;
+  const compactPath=getGoatThumbnailPath(path), fallbackPath=getThumbnailPath(path);
+  if(images[mediumPath]||images["original/"+path]||images[compactPath]||images[fallbackPath])return;
   try{
-   const urls=await getSharedImageUrls([mediumPath],{accessScope:"private"});
-   if(urls[mediumPath])setImages(old=>({...old,[mediumPath]:urls[mediumPath]}));
-  }catch(e){console.warn("Versione ad alta risoluzione della carta non disponibile:",e?.message||e);}
+   const [urls,originalUrls,thumbUrls]=await Promise.all([
+    getSharedImageUrls([mediumPath],{accessScope:"private"}),
+    getSharedImageUrls([path],{accessScope:"private"}),
+    getSharedImageUrls([compactPath,fallbackPath],{accessScope:"private"})
+   ]);
+   const nextImages={};
+   if(urls[mediumPath])nextImages[mediumPath]=urls[mediumPath];
+   if(originalUrls[path])nextImages["original/"+path]=originalUrls[path];
+   if(thumbUrls[compactPath])nextImages[compactPath]=thumbUrls[compactPath];
+   if(thumbUrls[fallbackPath])nextImages[fallbackPath]=thumbUrls[fallbackPath];
+   if(Object.keys(nextImages).length)setImages(old=>({...old,...nextImages}));
+  }catch(e){console.warn("Versione immagine della carta non disponibile:",e?.message||e);}
  }
  function openCardDetails(card,variants=[]){
   const resolved=resolveDetailCard(card);
@@ -427,6 +425,12 @@ export default function TopoloniGoatPage(){
    return {ok:false,error:message};
   }
  }
+ function handleMulligan(selectedInstanceIds=[]){
+  return handleGameAction(
+   state=>enginePerformMulligan(state,viewerPlayerId,selectedInstanceIds),
+   next=>next.mulligan?.playerId||next.activePlayerId
+  );
+ }
  function handlePlayTroop(instanceId,entryPayment){
   return handleGameAction(state=>{
    const actingPlayerId=state.activePlayerId;
@@ -617,7 +621,7 @@ export default function TopoloniGoatPage(){
     </div>
     <div className="topoloni-goat-board-caption">Magia · 3 slot Truppa · Commander</div>
    </section>
-  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}{matchState&&<TopoloniGoatMatchUI gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onCommanderEntersField={handleCommanderEntersField} onResolveTroopDefenseAbility={handleResolveTroopDefenseAbility} onEndTurn={handleEndTurn} onTurnTimeout={handleTurnTimeout} onSurrender={handleSurrender} onAttack={handleAttack} onPassPriority={handlePassPriority} onBeginBattlePhase={handleBeginBattlePhase} onSkipBattlePhase={handleSkipBattlePhase} onFinishBattlePhase={handleFinishBattlePhase} />}</section>:<TopoloniGoatRulebook />}
+  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}{matchState&&<TopoloniGoatMatchUI gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onMulligan={handleMulligan} onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onCommanderEntersField={handleCommanderEntersField} onResolveTroopDefenseAbility={handleResolveTroopDefenseAbility} onEndTurn={handleEndTurn} onTurnTimeout={handleTurnTimeout} onSurrender={handleSurrender} onAttack={handleAttack} onPassPriority={handlePassPriority} onBeginBattlePhase={handleBeginBattlePhase} onSkipBattlePhase={handleSkipBattlePhase} onFinishBattlePhase={handleFinishBattlePhase} />}</section>:<TopoloniGoatRulebook />}
   {detailCard&&<TopoloniGoatCardDetailDialog card={detailCard} imageUrls={images} onClose={()=>{setDetailCard(null);setDetailVariants([]);}} cardVariants={detailVariants} onSelectVariant={selectDetailVariant}/>}
  </section>;
 }
