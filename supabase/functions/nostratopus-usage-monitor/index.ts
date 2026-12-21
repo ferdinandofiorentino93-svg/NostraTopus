@@ -18,6 +18,26 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
+
+async function managementProbe(url: string, token: string) {
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { "Authorization": `Bearer ${token}`, "Accept": "application/json" }
+    });
+    const text = await response.text();
+    let body: any = null;
+    try { body = text ? JSON.parse(text) : null; } catch { body = text.slice(0, 200); }
+    return {
+      status: response.status,
+      ok: response.ok,
+      detail: body?.message || body?.error_description || body?.error || null
+    };
+  } catch (error) {
+    return { status: 0, ok: false, detail: error instanceof Error ? error.message : "Network error" };
+  }
+}
+
 async function managementGet(url: string, token: string, endpointLabel: string) {
   const response = await fetch(url, {
     method: "GET",
@@ -202,13 +222,24 @@ Deno.serve(async (request: Request) => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Errore sconosciuto";
-    // Return a structured application-level error with HTTP 200 so older
-    // clients using supabase.functions.invoke can display the diagnostic
-    // message from data instead of replacing it with a generic FunctionsHttpError.
+    const diagnosticToken = Deno.env.get("NOSTRATOPUS_MANAGEMENT_API_TOKEN");
+    let probes: Record<string, unknown> | null = null;
+    if (diagnosticToken) {
+      console.log("usage-monitor: eseguo controlli di accesso non modificativi");
+      const [organizations, organization, subscription] = await Promise.all([
+        managementProbe(`${MANAGEMENT_API}/v1/organizations`, diagnosticToken),
+        managementProbe(`${MANAGEMENT_API}/v1/organizations/${ORGANIZATION_SLUG}`, diagnosticToken),
+        managementProbe(`${MANAGEMENT_API}/v2/organizations/${ORGANIZATION_SLUG}/billing/subscription`, diagnosticToken)
+      ]);
+      probes = { organizationsList: organizations, organizationDetail: organization, billingSubscription: subscription };
+      console.log(JSON.stringify({ event: "management_api_diagnostics", probes }));
+    }
+    // Return structured diagnostics without revealing the PAT.
     return jsonResponse({
       ok: false,
       code: "USAGE_API_ERROR",
-      message: `Lettura della Management API non riuscita: ${message}`
+      message: `Lettura della Management API non riuscita: ${message}`,
+      diagnostics: probes
     });
   }
 });
