@@ -63,6 +63,96 @@ function cardImage(card, imageUrls) {
   return card.imageUrl || card.image_url || card.artUrl || "";
 }
 
+function getArcadePresentation(entry, gameState, playerId) {
+  if (!entry) return null;
+  const phase = String(entry.phase || "");
+  const message = String(entry.message || "");
+  const card = entry.card || null;
+  const rarity = String(card?.rarity_key || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
+
+  if (entry.type === "result" || phase === "result") {
+    const outcome = gameState?.winnerId == null ? "draw" : gameState.winnerId === playerId ? "win" : "lose";
+    const winnerName = gameState?.players?.find(item => item.id === gameState.winnerId)?.name || "";
+    return {
+      kind: "result", outcome,
+      eyebrow: "MATCH OVER",
+      title: outcome === "win" ? "WIN" : outcome === "lose" ? "LOSE" : "DRAW",
+      subtitle: winnerName ? (outcome === "draw" ? "Pareggio" : winnerName + " vince la partita") : "Partita terminata",
+      durationMs: 2800
+    };
+  }
+
+  if (phase === "turn_start") {
+    return { kind: "phase", eyebrow: "GET READY", title: "ROUND " + (entry.turn || gameState?.turnNumber || 1), subtitle: entry.playerName || "", durationMs: 1450 };
+  }
+  if (phase === "draw") {
+    return { kind: "phase", eyebrow: "AUTOMATIC STEP", title: "DRAW + AURA", subtitle: "Pescata e risorse del turno", durationMs: 1250 };
+  }
+  if (phase === "main_1") {
+    return { kind: "phase", eyebrow: "FIGHTING ROUND", title: "MAIN PHASE I", subtitle: "Preparati a giocare", durationMs: 1300 };
+  }
+  if (phase === "battle_phase") {
+    return { kind: "phase", eyebrow: "FIGHTING ROUND", title: "BATTLE PHASE", subtitle: "Che la battaglia abbia inizio", durationMs: 1400 };
+  }
+  if (phase === "main_2") {
+    return { kind: "phase", eyebrow: "FIGHTING ROUND", title: "MAIN PHASE II", subtitle: "Ultime mosse del turno", durationMs: 1300 };
+  }
+  if (phase === "turn_end") {
+    return { kind: "phase", eyebrow: "ROUND COMPLETE", title: "TURN END", subtitle: entry.playerName || "", durationMs: 1100 };
+  }
+
+  if (entry.type === "card_played" && card) {
+    if (cardType(card) === "troop") {
+      const rarityLabel = ({
+        "non-dignitosa": "NON DIGNITOSA",
+        dignitosa: "DIGNITOSA",
+        cmp: "CMP",
+        profetica: "PROFETICA"
+      })[String(card.rarity_key || "").toLowerCase()] || "TRUPPA";
+      const rank = ({
+        "non-dignitosa": 1,
+        dignitosa: 2,
+        cmp: 3,
+        profetica: 4
+      })[String(card.rarity_key || "").toLowerCase()] || 1;
+      return {
+        kind: "summon", rarity: String(card.rarity_key || "base").toLowerCase().replace(/[^a-z0-9-]/g, ""),
+        eyebrow: "CHARACTER SUMMON · TIER " + rank,
+        title: "SUMMON",
+        subtitle: (card.name || "Nuova Truppa") + " · " + rarityLabel,
+        card, durationMs: [1100, 1300, 1550, 1900][rank - 1]
+      };
+    }
+    if (cardType(card) === "event") {
+      return { kind: "event", eyebrow: "SPECIAL EVENT", title: "EVENT ACTIVATED", subtitle: card.name || "Evento nella Zona Evento", card, durationMs: 1650 };
+    }
+    if (cardType(card) === "spell") {
+      return { kind: "spell", eyebrow: "MAGIC ATTACK", title: "SPELL CAST", subtitle: card.name || "Incantesimo", card, durationMs: 1350 };
+    }
+  }
+
+  if (entry.type === "card_resolved" && cardType(card) === "spell") {
+    return { kind: "spell-impact", eyebrow: "MAGIC IMPACT", title: "SPELL RESOLVED", subtitle: card?.name || "Effetto risolto", card, durationMs: 1150 };
+  }
+
+  if ((entry.type === "combat" || entry.type === "effect") && /entrambi.*trupp|truppa.*viene distrutt|personaggio.*viene distrutt|viene distrutt[oa]|vengono distrutt[ei]|distrugge.*personaggio/i.test(message)) {
+    return { kind: "destroy", eyebrow: "KNOCK OUT", title: "K.O.", subtitle: card?.name || message, card, durationMs: 1500 };
+  }
+
+  if (entry.type === "combat" && /dichiara un attacco/i.test(message)) {
+    return { kind: "battle", eyebrow: "ARCADE BATTLE", title: "FIGHT!", subtitle: card?.name || "Attacco dichiarato", card, durationMs: 1200 };
+  }
+  if (entry.type === "combat") {
+    return { kind: "clash", eyebrow: "BATTLE IMPACT", title: "CLASH!", subtitle: message, card, durationMs: 1050 };
+  }
+
+  if (entry.type === "effect" && /Evento .* (distrutto|distrutta|e va nel cimitero)/i.test(message)) {
+    return { kind: "event-break", eyebrow: "EVENT BREAK", title: "EVENT DESTROYED", subtitle: message, card, durationMs: 1250 };
+  }
+
+  return null;
+}
+
 function entryRequirement(card) {
   const rarity = String(card?.rarity_key ?? "").trim().toLowerCase();
   const family = String(card?.character_family ?? card?.characterFamily ?? "").trim();
@@ -528,7 +618,8 @@ export default function TopoloniGoatMatchUI({
   onPassPriority,
   onBeginBattlePhase,
   onSkipBattlePhase,
-  onFinishBattlePhase
+  onFinishBattlePhase,
+  onSurrender
 }) {
   const [selectedCard, setSelectedCard] = useState(null);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
@@ -554,6 +645,11 @@ export default function TopoloniGoatMatchUI({
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
   const isResolvingSequence = Boolean(activePresentation || presentationQueue.length);
+  const activeArcadePresentation = activePresentation ? getArcadePresentation(activePresentation, gameState, playerId) : null;
+  const finalWinnerName = gameState?.players?.find(item => item.id === gameState?.winnerId)?.name || "";
+  const finalOutcome = gameState?.status === "finished"
+    ? (gameState.winnerId == null ? "draw" : gameState.winnerId === playerId ? "win" : "lose")
+    : null;
   const isActivePlayer = Boolean(gameState && playerId === gameState.activePlayerId);
   const mainPhaseNumber = Number(gameState?.mainPhaseNumber) === 2 ? 2 : 1;
   const isMainPhase = gameState?.phase === "main" && !gameState?.battle;
@@ -620,6 +716,7 @@ export default function TopoloniGoatMatchUI({
     && (player?.graveyard || []).length > 0
   );
   const canEndTurn = isActivePlayer && isMainPhase && mainPhaseNumber === 2 && gameState?.status === "active" && !gameState?.pendingRuleResolution && !isResolvingSequence;
+  const canSurrender = Boolean(gameState?.status === "active" && player && onSurrender && !isResolvingSequence);
   const phaseProgressIndex = !gameState ? 0
     : isMainPhase ? mainPhaseNumber
       : isBattlePhase || gameState?.phase === "battle_response" ? 2
@@ -680,9 +777,12 @@ export default function TopoloniGoatMatchUI({
 
   useEffect(() => {
     if (!activePresentation) return undefined;
-    const timeout = window.setTimeout(() => setActivePresentation(null), 520);
+    const timeout = window.setTimeout(
+      () => setActivePresentation(null),
+      activeArcadePresentation?.durationMs || 520
+    );
     return () => window.clearTimeout(timeout);
-  }, [activePresentation]);
+  }, [activePresentation, activeArcadePresentation?.durationMs]);
 
   function isPresentationCard(card) {
     if (!card || !activePresentation) return false;
@@ -769,6 +869,9 @@ export default function TopoloniGoatMatchUI({
             {canSkipBattle ? <button type="button" onClick={onSkipBattlePhase}>Salta battaglia</button> : null}
             {canFinishBattle ? <button type="button" className="topoloni-goat-phase-action" onClick={onFinishBattlePhase}>Concludi battaglia · seconda fase</button> : null}
             {canEndTurn ? <button type="button" onClick={onEndTurn}>Termina turno</button> : null}
+            {canSurrender ? <button type="button" className="topoloni-goat-surrender" onClick={() => {
+              if (window.confirm("Vuoi davvero arrenderti? La partita terminerà subito e vincerà l'avversario.")) onSurrender?.();
+            }}>Arrenditi</button> : null}
             <button type="button" className="topoloni-goat-fullscreen-toggle" onClick={() => void toggleMatchFullscreen()} aria-pressed={isFullscreen}>
               {isFullscreen ? "Esci da schermo intero" : "⛶ Schermo intero"}
             </button>
@@ -788,6 +891,43 @@ export default function TopoloniGoatMatchUI({
             </span>
           ))}
         </div>
+
+        {activeArcadePresentation ? <div
+          key={activePresentation._presentationKey + "-arcade"}
+          className={"topoloni-goat-arcade-fx fx-" + activeArcadePresentation.kind
+            + (activeArcadePresentation.rarity ? " rarity-" + activeArcadePresentation.rarity : "")
+            + (activeArcadePresentation.outcome ? " outcome-" + activeArcadePresentation.outcome : "")}
+          aria-live="assertive"
+          aria-atomic="true"
+        >
+          <div className="topoloni-goat-arcade-flash" />
+          <div className="topoloni-goat-arcade-stage">
+            {activeArcadePresentation.kind === "phase" ? <>
+              <small>{activeArcadePresentation.eyebrow}</small>
+              <strong>{activeArcadePresentation.title}</strong>
+              {activeArcadePresentation.subtitle ? <span>{activeArcadePresentation.subtitle}</span> : null}
+            </> : <>
+              {activeArcadePresentation.card && cardImage(activeArcadePresentation.card, imageUrls)
+                ? <img src={cardImage(activeArcadePresentation.card, imageUrls)} alt="" />
+                : null}
+              <small>{activeArcadePresentation.eyebrow}</small>
+              <strong>{activeArcadePresentation.title}</strong>
+              {activeArcadePresentation.subtitle ? <span>{activeArcadePresentation.subtitle}</span> : null}
+            </>}
+          </div>
+          <div className="topoloni-goat-arcade-slash" />
+        </div> : null}
+
+        {gameState.status === "finished" && !isResolvingSequence && finalOutcome ? <section
+          className={"topoloni-goat-finish-screen outcome-" + finalOutcome}
+          role="status"
+          aria-live="polite"
+        >
+          <p>GAME OVER</p>
+          <strong>{finalOutcome === "win" ? "WIN" : finalOutcome === "lose" ? "LOSE" : "DRAW"}</strong>
+          <span>{finalWinnerName ? (finalOutcome === "draw" ? "Pareggio" : finalWinnerName + " vince") : "Partita terminata"}</span>
+          {gameState.finishReason === "surrender" ? <small>Vittoria per resa</small> : null}
+        </section> : null}
 
         {activePresentation ? <aside className="topoloni-goat-action-replay" key={activePresentation._presentationKey} aria-live="polite">
           <div className="topoloni-goat-action-replay-heading">
