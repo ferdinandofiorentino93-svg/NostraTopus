@@ -13,6 +13,19 @@ function cardDescription(card) {
     ?? card?.effect_text ?? card?.ability_description ?? card?.rules_text ?? card?.oracle_text ?? "").trim();
 }
 
+function commanderEffectSections(card, description) {
+  if (cardType(card) !== "commander" || !description) return null;
+  const outside = /Fuori dal campo\s*:/i.exec(description);
+  const inside = /In campo(?:\s*·\s*[^:]+)?\s*:/i.exec(description);
+  if (!outside || !inside || outside.index >= inside.index) return null;
+
+  return {
+    introduction: description.slice(0, outside.index).trim(),
+    outside: description.slice(outside.index + outside[0].length, inside.index).trim(),
+    inside: description.slice(inside.index + inside[0].length).trim()
+  };
+}
+
 function cardType(card) {
   const type = String(card?.gameType ?? card?.game_type ?? card?.type ?? "").trim().toLowerCase();
   if (type === "troop" || type === "truppa") return "troop";
@@ -117,6 +130,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
   }, [card, onClose]);
 
   const description = cardDescription(card);
+  const commanderSections = commanderEffectSections(card, description);
   const src = cardImage(card, imageUrls);
   const aura = card?.auraCost ?? card?.aura_cost;
   const omega = card?.omega;
@@ -238,7 +252,17 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
             </div>
             <section className="topoloni-goat-card-effect">
               <h3>Effetto della carta</h3>
-              <p>{description || "La descrizione dell’effetto non è ancora stata inserita nel catalogo Topoloni Goat. La carta resta consultabile, ma il suo effetto non viene inventato né dedotto automaticamente."}</p>
+              {commanderSections ? <div className="topoloni-goat-commander-effect-sections">
+                {commanderSections.introduction ? <p className="topoloni-goat-commander-effect-intro">{commanderSections.introduction}</p> : null}
+                <div className="topoloni-goat-commander-effect-section">
+                  <strong>FUORI DAL CAMPO</strong>
+                  <p>{commanderSections.outside}</p>
+                </div>
+                <div className="topoloni-goat-commander-effect-section">
+                  <strong>IN CAMPO</strong>
+                  <p>{commanderSections.inside}</p>
+                </div>
+              </div> : <p>{description || "La descrizione dell’effetto non è ancora stata inserita nel catalogo Topoloni Goat. La carta resta consultabile, ma il suo effetto non viene inventato né dedotto automaticamente."}</p>}
             </section>
 
             {!readOnly && hasIaioAiMasterEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
