@@ -32,6 +32,14 @@ const label = c => {
  return type==="event" ? `EVENTO${suffix}` : type==="spell" ? `SPELL${suffix}` : type==="troop" ? `TRUPPA${suffix}` : type==="commander" ? "COMMANDER" : type==="excluded" ? "ESCLUSA" : "CATEGORIA DA VERIFICARE";
 };
 
+const CHARACTER_FAMILIES = ["Josh","Iaio","Bisio","Furiosa","Mary","Ferdi","Bera","Kuma","Giorgia","Vullo","Criminal","Chef","Ste","Samu","Pit","Marchett","Enry","Ivan"];
+const FAMILY_RARITIES = [
+ {key:"non-dignitosa",label:"Non Dignitosa"},
+ {key:"dignitosa",label:"Dignitosa"},
+ {key:"cmp",label:"CMP"},
+ {key:"profetica",label:"Profetica"}
+];
+
 export default function TopoloniGoatPage(){
  const[cards,setCards]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
  const[matchState,setMatchState]=useState(null),[matchDeckId,setMatchDeckId]=useState(""),[opponentDeckId,setOpponentDeckId]=useState(""),[viewerPlayerId,setViewerPlayerId]=useState(null);
@@ -42,6 +50,19 @@ export default function TopoloniGoatPage(){
  const selected=useMemo(()=>cards.filter(c=>Number(draft[c.id])>0),[cards,draft]);
  const commanderCards=useMemo(()=>cards.filter(c=>cardType(c)==="commander"),[cards]);
  const commanderCard=useMemo(()=>commanderCards.find(c=>c.id===commanderId)||null,[commanderCards,commanderId]);
+ const troopFamilies=useMemo(()=>CHARACTER_FAMILIES.map(family=>{
+  const familyCards=cards.filter(c=>cardType(c)==="troop"&&c.character_family===family);
+  const byRarity=Object.fromEntries(FAMILY_RARITIES.map(r=>[r.key,familyCards.find(c=>String(c.rarity_key||"").toLowerCase()===r.key)||null]));
+  const orderedCards=FAMILY_RARITIES.map(r=>byRarity[r.key]);
+  const complete=orderedCards.every(Boolean);
+  const availableCopies=complete?Math.min(...orderedCards.map(c=>Math.max(0,Number(c.quantity)||0))):0;
+  const selectedCopies=complete?Math.min(...orderedCards.map(c=>Number(draft[c.id])||0)):0;
+  const missing=FAMILY_RARITIES.filter(r=>!byRarity[r.key]||(Number(byRarity[r.key]?.quantity)||0)<1).map(r=>r.label);
+  return {family,byRarity,orderedCards,foundCount:orderedCards.filter(Boolean).length,complete,availableCopies,selectedCopies,missing};
+ }),[cards,draft]);
+ const specialTroops=useMemo(()=>cards.filter(c=>cardType(c)==="troop"&&!c.character_family),[cards]);
+ const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
+ const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
  const load=useCallback(async()=>{
   setLoading(true);setError("");
   try{
@@ -70,6 +91,36 @@ export default function TopoloniGoatPage(){
  }
  function edit(deck){setDraft(mainDeckDraft(deck));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setView("decks");}
  function setQty(card,n){setDraft(old=>{const next={...old};const type=cardType(card);if(!["troop","spell","event"].includes(type))return old;const maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(card.quantity))-(commanderId===card.id?1:0));const cap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;const currentCategory=cards.reduce((sum,c)=>sum+(cardType(c)===type?(Number(old[c.id])||0):0),0);const current=Number(old[card.id])||0;const categoryRoom=Math.max(0,cap-(currentCategory-current));const totalRoom=Math.max(0,MAX_CARDS-(count-current));const q=Math.max(0,Math.min(Number(n)||0,maxOwned,categoryRoom,totalRoom));if(q)next[card.id]=q;else delete next[card.id];return next;});}
+ function setFamilyCopies(group,requested){
+  if(!group.complete)return;
+  const currentCopies=group.selectedCopies;
+  const troopsOutsideFamily=composition.troops-currentCopies*4;
+  const roomForQuartets=Math.max(0,Math.floor((REQUIRED_TROOPS-troopsOutsideFamily)/4));
+  const target=Math.max(0,Math.min(Number(requested)||0,group.availableCopies,roomForQuartets));
+  setDraft(old=>{
+   const next={...old};
+   group.orderedCards.forEach(card=>{
+    if(!card)return;
+    if(target>0)next[card.id]=target;
+    else delete next[card.id];
+   });
+   return next;
+  });
+ }
+ function renderCardRows(list){
+  return <div className="topoloni-goat-owned-list topoloni-goat-category-list">{list.map(c=>{
+   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
+   const type=cardType(c),maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0));
+   const categoryCount=type==="troop"?composition.troops:type==="spell"?composition.spells:composition.events;
+   const categoryCap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;
+   const canAdd=q<maxOwned&&count<MAX_CARDS&&categoryCount<categoryCap;
+   return <article className="topoloni-goat-owned-card" key={c.id}>
+    <div className="topoloni-goat-card-thumb">{src?<img src={src} alt=""/>:"🃏"}</div>
+    <div className="topoloni-goat-card-copy"><strong>{c.name}</strong><small>{label(c)} · {testingMode?`copie test: ${TEST_CARD_LIMIT}`:`possedute: ${c.quantity}`}</small></div>
+    <div className="topoloni-goat-quantity"><button disabled={!q} onClick={()=>setQty(c,q-1)}>−</button><strong>{q}</strong><button disabled={!canAdd} onClick={()=>setQty(c,q+1)}>+</button></div>
+   </article>;
+  })}</div>;
+ }
  function selectCommander(id){setCommanderId(id);if(!id)return;const card=cards.find(c=>c.id===id);if(!card)return;setDraft(old=>{const next={...old};const max=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(card.quantity))-1);if(Number(next[id])>max){if(max>0)next[id]=max;else delete next[id];}return next;});}
  async function save(){if(!compositionValid||!commanderId||!commanderCard)return;setSaving(true);setError("");setNotice("");try{const{error:e}=await supabase.rpc("save_topoloni_goat_deck",{p_name:name,p_cards:selected.map(c=>({card_id:c.id,quantity:Number(draft[c.id])})),p_deck_id:editId,p_commander_card_id:commanderId,p_testing_mode:testingMode});if(e)throw e;setNotice(testingMode?"Mazzo di test salvato: non sono state modificate le copie possedute.":"Mazzo salvato e verificato rispetto alla tua collezione.");setEditId(null);await load();}catch(e){setError(e.message||"Salvataggio non riuscito.");}finally{setSaving(false);}}
  async function remove(id){if(!window.confirm("Eliminare questo mazzo?"))return;const{error:e}=await supabase.rpc("delete_topoloni_goat_deck",{p_deck_id:id});if(e)setError(e.message);else{setNotice("Mazzo eliminato.");await load();}}
@@ -136,7 +187,36 @@ export default function TopoloniGoatPage(){
     <div className="topoloni-goat-help">Composizione obbligatoria: <strong>{composition.troops}/12 Truppe</strong> · <strong>{composition.spells}/5 Spell</strong> · <strong>{composition.events}/3 Eventi</strong> · <strong>{count}/20 carte totali</strong>. Il Commander è aggiuntivo.</div>
     <label className="topoloni-goat-field">Nome del mazzo<input value={name} maxLength={40} onChange={e=>setName(e.target.value)}/></label><label className="topoloni-goat-field topoloni-goat-commander-picker">Commander · carta aggiuntiva<select value={commanderId} onChange={e=>selectCommander(e.target.value)}><option value="">Seleziona una Profetica Outnumbered…</option>{commanderCards.map(card=><option key={card.id} value={card.id}>{card.name} · possedute: {card.quantity}</option>)}</select><small>Una sola carta, fuori dal limite delle 20. Solo Profetiche Outnumbered.</small></label>{commanderCard&&<div className="topoloni-goat-commander-selected"><div className="topoloni-goat-card-thumb">{commanderCard.storage_path&&images[getThumbnailPath(commanderCard.storage_path)]||images[commanderCard.storage_path]?<img src={images[getThumbnailPath(commanderCard.storage_path)]||images[commanderCard.storage_path]} alt=""/>:"🃏"}</div><div><strong>{commanderCard.name}</strong><small>Abilità passiva · Abilità all'ingresso sul campo</small></div></div>}<div className="topoloni-goat-deck-meter"><span style={{width:`${count/20*100}%`}}/></div>
     <p className="topoloni-goat-help">Ogni mazzo deve contenere esattamente 12 Truppe, 5 Spell (carte Alternative) e 3 Eventi (tutte le carte di rarità Omega, incluse le Omega Outnumbered). Il Commander Profetica Outnumbered è separato dal mazzo: non va confuso con le Omega Outnumbered, che sono Eventi. Le Special non appartengono alle 18 famiglie di personaggi; Reiner che caga è escluso dal gioco.</p>
-    <div className="topoloni-goat-owned-list">{cards.map(c=>{const q=Number(draft[c.id])||0,src=c.storage_path?(images[getThumbnailPath(c.storage_path)]||images[c.storage_path]):"";return <article className="topoloni-goat-owned-card" key={c.id}><div className="topoloni-goat-card-thumb">{src?<img src={src} alt=""/>:"🃏"}</div><div className="topoloni-goat-card-copy"><strong>{c.name}</strong><small>{label(c)} · {testingMode?`copie test: ${TEST_CARD_LIMIT}`:`possedute: ${c.quantity}`}</small></div><div className="topoloni-goat-quantity"><button disabled={!q} onClick={()=>setQty(c,q-1)}>−</button><strong>{q}</strong><button disabled={!["troop","spell","event"].includes(cardType(c))||q>=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0))||count>=20||(cardType(c)==="troop"&&composition.troops>=REQUIRED_TROOPS)||(cardType(c)==="spell"&&composition.spells>=REQUIRED_SPELLS)||(cardType(c)==="event"&&composition.events>=REQUIRED_EVENTS)} onClick={()=>setQty(c,q+1)}>+</button></div></article>;})}{!cards.length&&<p className="topoloni-goat-empty">Non possiedi ancora carte ammesse.</p>}</div>
+    <div className="topoloni-goat-builder-section">
+     <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SEZIONE 1</p><h3>Truppe · Personaggi disponibili</h3><small>Scegli un personaggio per aggiungere insieme le sue quattro carte: Non Dignitosa, Dignitosa, CMP e Profetica.</small></div><span className="topoloni-goat-section-count">{composition.troops}/12</span></div>
+     <div className="topoloni-goat-family-grid">{troopFamilies.map(group=>{
+      const troopsOutsideFamily=composition.troops-group.selectedCopies*4;
+      const roomForQuartets=Math.max(0,Math.floor((REQUIRED_TROOPS-troopsOutsideFamily)/4));
+      const maxSelectable=Math.min(group.availableCopies,roomForQuartets);
+      const canAdd=group.complete&&group.selectedCopies<maxSelectable;
+      return <article className={`topoloni-goat-family-card ${group.complete?"is-available":"is-locked"} ${group.selectedCopies>0?"is-selected":""}`} key={group.family}>
+       <div className="topoloni-goat-family-heading"><div><strong>{group.family}</strong><small>{group.complete?"Quartetto completo":`Collezione: ${group.foundCount}/4`}</small></div><span className={group.complete?"topoloni-goat-family-status ready":"topoloni-goat-family-status"}>{group.complete?"Disponibile":"Bloccato"}</span></div>
+       <div className="topoloni-goat-family-cards">{FAMILY_RARITIES.map(r=>{
+        const card=group.byRarity[r.key],src=card?.storage_path?(images[getThumbnailPath(card.storage_path)]||images[card.storage_path]):"";
+        return <div className={`topoloni-goat-family-card-item ${card?"owned":""}`} key={r.key}>
+         <div className="topoloni-goat-family-thumb">{src?<img src={src} alt=""/>:"🃏"}</div>
+         <small>{r.label}</small>
+         <strong>{card?.name||"Non posseduta"}</strong>
+        </div>;
+       })}</div>
+       {group.complete?<div className="topoloni-goat-family-controls"><span>{group.selectedCopies} quartetti nel mazzo · fino a {group.availableCopies} disponibili</span><div className="topoloni-goat-quantity"><button disabled={!group.selectedCopies} aria-label={`Rimuovi quartetto ${group.family}`} onClick={()=>setFamilyCopies(group,group.selectedCopies-1)}>−</button><strong>{group.selectedCopies}</strong><button disabled={!canAdd} aria-label={`Aggiungi quartetto ${group.family}`} onClick={()=>setFamilyCopies(group,group.selectedCopies+1)}>+</button></div></div>:<p className="topoloni-goat-family-missing">Per selezionarlo devi possedere tutte e quattro le carte. Mancano: {group.missing.join(", ")||"carte non disponibili"}.</p>}
+      </article>;
+     })}</div>
+     {specialTroops.length>0&&<div className="topoloni-goat-special-troops"><div className="topoloni-goat-section-subheading"><div><strong>Altre Truppe · Speciali</strong><small>Non fanno parte dei quartetti dei 18 personaggi, ma restano utilizzabili nel mazzo.</small></div><span>{specialTroops.reduce((sum,c)=>sum+(Number(draft[c.id])||0),0)} carte</span></div>{renderCardRows(specialTroops)}</div>}
+    </div>
+    <div className="topoloni-goat-builder-section">
+     <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SEZIONE 2</p><h3>Spell</h3><small>Seleziona separatamente le cinque Spell previste dal mazzo.</small></div><span className="topoloni-goat-section-count">{composition.spells}/5</span></div>
+     {spellCards.length?renderCardRows(spellCards):<p className="topoloni-goat-empty">Non hai Spell disponibili nella collezione.</p>}
+    </div>
+    <div className="topoloni-goat-builder-section">
+     <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SEZIONE 3</p><h3>Eventi</h3><small>Qui trovi tutte le carte Omega, comprese le Omega Outnumbered.</small></div><span className="topoloni-goat-section-count">{composition.events}/3</span></div>
+     {eventCards.length?renderCardRows(eventCards):<p className="topoloni-goat-empty">Non hai Eventi disponibili nella collezione.</p>}
+    </div>
     <div className="topoloni-goat-builder-actions"><button className="topoloni-goat-primary" disabled={saving||!compositionValid||!name.trim()||!commanderId||!commanderCard} onClick={save}>{saving?"Salvataggio…":"Salva mazzo"}</button><button className="topoloni-goat-secondary" onClick={()=>{setDraft({});setCommanderId("");setName("Nuovo mazzo");setEditId(null);}}>Nuovo mazzo</button></div>
    </section>
    <aside className="topoloni-goat-panel topoloni-goat-saved-panel"><div className="topoloni-goat-panel-heading"><div><p className="topoloni-goat-eyebrow">COLLEZIONE PERSONALE</p><h2>Mazzi salvati</h2></div><span className="topoloni-goat-counter">{decks.length}</span></div>
