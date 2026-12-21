@@ -2710,3 +2710,14 @@
   border-radius:6px;
   font-size:.58rem;
 }
+
+/* Explicitly reserve full-width rows for the shared event and pending rule areas. */
+.topoloni-goat-play-area>.topoloni-goat-live-fields>.topoloni-goat-live-event-zone{
+  grid-area:event!important;
+}
+.topoloni-goat-play-area>.topoloni-goat-live-fields>.topoloni-goat-pending-rule{
+  grid-area:pending!important;
+}
+.topoloni-goat-page.is-board-view>.topoloni-goat-notice{
+  display:none;
+}
