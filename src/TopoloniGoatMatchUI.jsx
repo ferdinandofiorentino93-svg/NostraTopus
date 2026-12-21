@@ -135,7 +135,11 @@ function getArcadePresentation(entry, gameState, playerId) {
     return { kind: "spell-impact", eyebrow: "MAGIC IMPACT", title: "SPELL RESOLVED", subtitle: card?.name || "Effetto risolto", card, durationMs: 1150 };
   }
 
-  if ((entry.type === "combat" || entry.type === "effect") && /entrambi.*trupp|truppa.*viene distrutt|personaggio.*viene distrutt|viene distrutt[oa]|vengono distrutt[ei]|distrugge.*personaggio/i.test(message)) {
+  if (entry.type === "effect" && /Evento .* (distrutto|distrutta|e va nel cimitero)/i.test(message)) {
+    return { kind: "event-break", eyebrow: "EVENT BREAK", title: "EVENT DESTROYED", subtitle: message, card, durationMs: 1250 };
+  }
+
+  if ((entry.type === "combat" || entry.type === "effect") && /entrambe?.*truppe|trupp[ae].*viene distrutt|personaggio.*viene distrutt|viene distrutt[oa]|vengono distrutt[ei]|distrugge.*personaggio/i.test(message)) {
     return { kind: "destroy", eyebrow: "KNOCK OUT", title: "K.O.", subtitle: card?.name || message, card, durationMs: 1500 };
   }
 
@@ -144,10 +148,6 @@ function getArcadePresentation(entry, gameState, playerId) {
   }
   if (entry.type === "combat") {
     return { kind: "clash", eyebrow: "BATTLE IMPACT", title: "CLASH!", subtitle: message, card, durationMs: 1050 };
-  }
-
-  if (entry.type === "effect" && /Evento .* (distrutto|distrutta|e va nel cimitero)/i.test(message)) {
-    return { kind: "event-break", eyebrow: "EVENT BREAK", title: "EVENT DESTROYED", subtitle: message, card, durationMs: 1250 };
   }
 
   return null;
