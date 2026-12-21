@@ -4390,3 +4390,78 @@ body.topoloni-goat-session-active .topoloni-goat-live-field.is-player .topoloni-
 body.topoloni-goat-session-active .topoloni-goat-live-field.is-player .topoloni-goat-commander-corner-actions .topoloni-goat-commander-deploy:disabled{
   opacity:.38!important;
 }
+
+
+/* TOPOLONI GOAT · card-vs-card battle impact and draw flight. */
+body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!important}
+.topoloni-goat-battle-animation{
+  position:absolute!important;z-index:75!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;width:min(88%,430px)!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  gap:7px!important;padding:10px 12px!important;pointer-events:none!important;
+  border:2px solid rgba(244,215,154,.95)!important;border-radius:14px!important;
+  background:linear-gradient(145deg,rgba(13,20,39,.96),rgba(40,25,48,.94))!important;
+  box-shadow:0 10px 0 #17152b,0 18px 38px #000b!important;
+  animation:goatBattlePanel .28s ease-out both!important;
+}
+.topoloni-goat-battle-animation-label{color:#9fe8f3!important;font-size:.57rem!important;font-weight:1000!important;letter-spacing:.18em!important}
+.topoloni-goat-battle-fighters{display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important;width:100%!important}
+.topoloni-goat-battle-fighter{
+  display:flex!important;flex:0 1 43%!important;min-width:0!important;flex-direction:column!important;
+  align-items:center!important;gap:3px!important;padding:5px!important;border:1px solid #c6a45e!important;
+  border-radius:8px!important;background:linear-gradient(155deg,#202a42,#111827)!important;
+}
+.topoloni-goat-battle-fighter img{
+  display:block!important;width:clamp(54px,16vw,86px)!important;height:clamp(76px,22vw,120px)!important;
+  object-fit:contain!important;border-radius:5px!important;box-shadow:0 4px 12px #0009!important;
+}
+.topoloni-goat-battle-fighter strong{max-width:100%!important;overflow:hidden!important;color:#f6e5bb!important;font-size:.58rem!important;text-align:center!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.topoloni-goat-battle-fighter small{color:#a7efff!important;font-size:.57rem!important;font-weight:900!important}
+.topoloni-goat-battle-shield{
+  display:grid!important;place-items:center!important;width:clamp(54px,16vw,86px)!important;
+  height:clamp(76px,22vw,120px)!important;font-size:2.6rem!important;
+  background:radial-gradient(circle,#6c5735,#1a2137)!important;border:1px solid #c6a45e!important;border-radius:6px!important;
+}
+.topoloni-goat-battle-impact{
+  position:absolute!important;left:50%!important;top:48%!important;transform:translate(-50%,-50%)!important;
+  color:#ffe67f!important;font-size:2.6rem!important;text-shadow:0 0 15px #ff8a36!important;
+  animation:goatBattleImpact .6s ease-out both!important;
+}
+.topoloni-goat-battle-caption{color:#ffe19d!important;font-size:1rem!important;font-weight:1000!important;letter-spacing:.12em!important;text-shadow:2px 2px 0 #842d48!important}
+.topoloni-goat-battle-animation.outcome-ko .topoloni-goat-battle-fighter.defender,
+.topoloni-goat-battle-animation.outcome-ko.loser-attacker .topoloni-goat-battle-fighter.attacker{animation:goatFighterKnockout .9s .5s ease-in both!important}
+.topoloni-goat-battle-animation.outcome-double .topoloni-goat-battle-fighter{animation:goatFighterKnockout .9s .55s ease-in both!important}
+.topoloni-goat-battle-fighter.attacker{animation:goatFighterInLeft .55s ease-out both}
+.topoloni-goat-battle-fighter.defender{animation:goatFighterInRight .55s ease-out both}
+@keyframes goatBattlePanel{0%{opacity:0;transform:translate(-50%,-44%) scale(.75)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes goatFighterInLeft{0%{opacity:0;transform:translateX(-90px) rotate(-12deg) scale(.7)}75%{opacity:1;transform:translateX(10px) rotate(3deg) scale(1.05)}100%{opacity:1;transform:translateX(0) rotate(0) scale(1)}}
+@keyframes goatFighterInRight{0%{opacity:0;transform:translateX(90px) rotate(12deg) scale(.7)}75%{opacity:1;transform:translateX(-10px) rotate(-3deg) scale(1.05)}100%{opacity:1;transform:translateX(0) rotate(0) scale(1)}}
+@keyframes goatBattleImpact{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-45deg)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.35) rotate(10deg)}100%{opacity:.9;transform:translate(-50%,-50%) scale(1) rotate(0)}}
+@keyframes goatFighterKnockout{0%{opacity:1;filter:brightness(1);transform:scale(1)}35%{filter:brightness(2);transform:scale(1.12) rotate(5deg)}100%{opacity:0;filter:grayscale(1);transform:translateY(25px) rotate(-16deg) scale(.45)}}
+.topoloni-goat-draw-flight{
+  position:absolute!important;z-index:78!important;left:50%!important;top:48%!important;
+  transform:translate(-50%,-50%)!important;display:flex!important;justify-content:center!important;
+  align-items:center!important;gap:0!important;pointer-events:none!important;
+}
+.topoloni-goat-draw-flight-card{
+  position:relative!important;display:flex!important;flex-direction:column!important;align-items:center!important;
+  width:clamp(75px,22vw,112px)!important;padding:4px!important;border:2px solid #e4c47d!important;
+  border-radius:9px!important;background:#121b31!important;box-shadow:0 12px 35px #000b!important;
+  animation:goatDrawCardFlight 1.45s cubic-bezier(.2,.8,.25,1) both!important;
+  animation-delay:calc(var(--draw-index,0) * 90ms)!important;
+}
+.topoloni-goat-draw-flight-card img{
+  display:block!important;width:100%!important;height:auto!important;aspect-ratio:5 / 7!important;
+  object-fit:contain!important;border-radius:5px!important;
+}
+.topoloni-goat-draw-flight-card strong{max-width:100%!important;overflow:hidden!important;color:#f5e4bd!important;font-size:.48rem!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+@keyframes goatDrawCardFlight{
+  0%{opacity:0;transform:translate(110px,105px) scale(.22) rotate(28deg)}
+  20%{opacity:1;transform:translate(0,-6px) scale(1.55) rotate(-3deg)}
+  58%{opacity:1;transform:translate(-4px,-12px) scale(1.7) rotate(1deg)}
+  82%{opacity:1;transform:translate(-58px,65px) scale(.82) rotate(-8deg)}
+  100%{opacity:0;transform:translate(-118px,145px) scale(.38) rotate(-14deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  .topoloni-goat-battle-animation,.topoloni-goat-battle-fighter,.topoloni-goat-battle-impact,.topoloni-goat-draw-flight-card{animation:none!important}
+}
