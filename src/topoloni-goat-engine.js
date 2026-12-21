@@ -464,6 +464,10 @@ function destroyEventMutable(state, { playerId = null, sourceCard = null, reason
 }
 
 function putEventInPlayMutable(state, playerId, eventCard, sourceCard = null) {
+  const handlers = EVENT_EFFECTS.get(effectId(eventCard));
+  if (!effectId(eventCard) || !handlers) {
+    fail("EVENT_EFFECT_NOT_REGISTERED", `L'effetto dell'Evento "${eventCard?.name || eventCard?.id || "senza nome"}" non è registrato. La carta non può sostituire l'Evento attivo.`);
+  }
   if (state.eventZone?.card) destroyEventMutable(state, { playerId, sourceCard, reason: "replaced" });
   state.eventZone = {
     card: eventCard,
@@ -476,8 +480,7 @@ function putEventInPlayMutable(state, playerId, eventCard, sourceCard = null) {
   addLog(state, `${getPlayer(state, playerId).name} gioca ${eventCard.name || "un Evento"} senza costo Aura: il suo effetto entra nella Zona Evento condivisa.`, "card_played", {
     phase: "main", playerId, card: eventCard, sourceCard
   });
-  const handlers = EVENT_EFFECTS.get(effectId(eventCard));
-  if (handlers?.onEnter) handlers.onEnter({
+  if (handlers.onEnter) handlers.onEnter({
     state, playerId, eventCard, sourceCard,
     helpers: {
       grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
