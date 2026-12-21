@@ -444,7 +444,8 @@ export default function TopoloniGoatMatchUI({
   const [eventRecoveryInstanceId, setEventRecoveryInstanceId] = useState("");
   const [eventDiscardInstanceId, setEventDiscardInstanceId] = useState("");
   const [eventActionOptions, setEventActionOptions] = useState({});
-  const [prigioneChoiceInstanceId, setPrigioneChoiceInstanceId] = useState("");
+  const [prigioneDiscardChoiceId, setPrigioneDiscardChoiceId] = useState("");
+  const [prigioneDestroyChoiceId, setPrigioneDestroyChoiceId] = useState("");
   const [commanderActionOptions, setCommanderActionOptions] = useState({});
   const [troopActionOptions, setTroopActionOptions] = useState({});
   const [attackPayment, setAttackPayment] = useState({});
@@ -541,7 +542,8 @@ export default function TopoloniGoatMatchUI({
     setEventRecoveryInstanceId("");
     setEventDiscardInstanceId("");
     setEventActionOptions({});
-    setPrigioneChoiceInstanceId("");
+    setPrigioneDiscardChoiceId("");
+    setPrigioneDestroyChoiceId("");
     setCommanderActionOptions({});
     setTroopActionOptions({});
     setAttackPayment({});
@@ -624,10 +626,10 @@ export default function TopoloniGoatMatchUI({
         {gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action">
           <strong>Scarta la prigione, altrimenti…</strong>
           <p>Per continuare il turno, scegli se scartare una carta dalla mano oppure distruggere un personaggio che controlli.</p>
-          <label><span>Scarta una carta</span><select value={prigioneChoiceInstanceId} onChange={event=>setPrigioneChoiceInstanceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
-          <button type="button" disabled={!prigioneChoiceInstanceId} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"discard",instanceId:prigioneChoiceInstanceId});setPrigioneChoiceInstanceId("");}}>Scarta carta</button>
-          <label><span>Oppure distruggi un personaggio</span><select value={prigioneChoiceInstanceId} onChange={event=>setPrigioneChoiceInstanceId(event.target.value)}><option value="">Scegli sul terreno…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
-          <button type="button" disabled={!prigioneChoiceInstanceId || !(player?.troops||[]).some(card=>card?.instanceId===prigioneChoiceInstanceId)} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"destroy",instanceId:prigioneChoiceInstanceId});setPrigioneChoiceInstanceId("");}}>Distruggi personaggio</button>
+          <label><span>Scarta una carta</span><select value={prigioneDiscardChoiceId} onChange={event=>setPrigioneDiscardChoiceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+          <button type="button" disabled={!prigioneDiscardChoiceId} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"discard",instanceId:prigioneDiscardChoiceId});setPrigioneDiscardChoiceId("");}}>Scarta carta</button>
+          <label><span>Oppure distruggi un personaggio</span><select value={prigioneDestroyChoiceId} onChange={event=>setPrigioneDestroyChoiceId(event.target.value)}><option value="">Scegli sul terreno…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+          <button type="button" disabled={!prigioneDestroyChoiceId} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"destroy",instanceId:prigioneDestroyChoiceId});setPrigioneDestroyChoiceId("");}}>Distruggi personaggio</button>
         </section> : null}
 
         <div className="topoloni-goat-live-fields">
@@ -639,7 +641,37 @@ export default function TopoloniGoatMatchUI({
                 <header><div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "La tua mano è privata in questa schermata" : "Campo avversario"}</small></div><div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura ?? 0} lib. · {fieldPlayer.auraTapped ?? 0} tapp.</b></span><span>SCUDI <b>{fieldPlayer.shields}</b></span><span>MAZZO <b>{fieldPlayer.deck?.length || 0}</b></span><span>CIMITERO <b>{fieldPlayer.graveyard?.length || 0}</b></span></div></header>
                 <div className="topoloni-goat-live-commander">
                   <span>COMMANDER</span>
-                  {fieldPlayer.commander?.card ? <button type="button" onClick={() => openCard(fieldPlayer.commander.card)}>{fieldPlayer.commander.card.name} · {fieldPlayer.commander.zone === "graveyard" ? "Cimitero" : fieldPlayer.commander.zone === "field" ? "Sul campo" : "Zona Commander"}</button> : <small>Nessun Commander</small>}
+                  {fieldPlayer.commander?.card ? <>
+                    <button type="button" onClick={() => openCard(fieldPlayer.commander.card)}>{fieldPlayer.commander.card.name} · {fieldPlayer.commander.zone === "graveyard" ? "Cimitero" : fieldPlayer.commander.zone === "field" ? "Sul campo" : "Zona Commander"}</button>
+                    {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander.zone === "commander" ? <div className="topoloni-goat-event-turn-action">
+                      <button type="button" disabled={Number(fieldPlayer.aura)||0 < Number(fieldPlayer.commander.card.aura_cost??6)} onClick={()=>onCommanderEntersField?.({})}>Schiera Commander · {fieldPlayer.commander.card.aura_cost??6} Aura</button>
+                      <p>Abilità attivabile fuori dal campo</p>
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "el_pharaon_recycle_grave_gain_aura" ? <select value={commanderActionOptions.graveyardInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,graveyardInstanceId:event.target.value}))}><option value="">Scegli una carta dal cimitero…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "criminal_dux_discard_team_buff" ? <select value={commanderActionOptions.discardInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Scegli una carta da scartare…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "stefano_montezuma_pay_aura_draw_bottom" ? <select value={commanderActionOptions.bottomHandInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Carta da mettere in fondo…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "lady_furiosa_commander_discard_pressure" ? <>
+                        <select value={commanderActionOptions.discardInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Tua carta da scartare…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select>
+                        <select value={commanderActionOptions.opponentDiscardInstanceId||"mill"} onChange={event=>setCommanderActionOptions(old=>({...old,opponentDiscardInstanceId:event.target.value==="mill"?"":event.target.value}))}><option value="mill">L'avversario non scarta: manda 2 carte del mazzo al cimitero</option>{(opponent?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name} · carta avversaria da scartare</option>)}</select>
+                      </> : null}
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "iaio_e_bisio_hand_bottom_team_omega" || fieldPlayer.commander.card.commander_activated_effect_id === "bera_e_kuma_bottom_up_to_two_draw_same" ? <div className="topoloni-goat-entry-options">{(player?.hand||[]).map(card=><label className="topoloni-goat-entry-option" key={card.instanceId}><input type="checkbox" checked={(commanderActionOptions.handInstanceIds||[]).includes(card.instanceId)} onChange={()=>setCommanderActionOptions(old=>{const ids=old.handInstanceIds||[];return {...old,handInstanceIds:ids.includes(card.instanceId)?ids.filter(id=>id!==card.instanceId):ids.length<2?[...ids,card.instanceId]:ids};})}/><span><strong>{card.name}</strong><small>Metti in fondo al mazzo</small></span></label>)}</div> : null}
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "giorgia_darco_replace_draw_two" ? <>
+                        <select value={commanderActionOptions.firstTopInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,firstTopInstanceId:event.target.value}))}><option value="">Prima carta da prendere…</option>{(player?.deck||[]).slice(0,2).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select>
+                        <select value={commanderActionOptions.secondTopInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,secondTopInstanceId:event.target.value}))}><option value="">Seconda carta da rimettere sotto…</option>{(player?.deck||[]).slice(0,2).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select>
+                      </> : null}
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "ivan_kira_pay_two_delayed_destroy" ? <select value={commanderActionOptions.targetTroopInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,targetTroopInstanceId:event.target.value}))}><option value="">Scegli un personaggio sul terreno…</option>{allFieldTroops.map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "re_stregone_reveal_event_extra_draw" ? <>
+                        <select value={commanderActionOptions.revealedInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,revealedInstanceId:event.target.value}))}><option value="">Rivela la prima carta del mazzo…</option>{(player?.deck||[]).slice(0,1).filter(card=>cardType(card)==="event").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select>
+                        <select value={commanderActionOptions.bottomHandInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Carta da mettere in fondo…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select>
+                      </> : null}
+                      {fieldPlayer.commander.card.commander_activated_effect_id === "vullo_trumpo_pay_aura_mill_opponent" ? <small>Costo: 1 Aura.</small> : null}
+                      <button type="button" onClick={()=>{onActivateCommanderAbility?.(commanderActionOptions);setCommanderActionOptions({});}}>Attiva abilità fuori dal campo</button>
+                    </div> : null}
+                    {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander.zone === "field" && fieldPlayer.commander.card.commander_field_activated_effect_id ? <div className="topoloni-goat-event-turn-action">
+                      <p>Abilità attivabile mentre il Commander è sul campo.</p>
+                      {fieldPlayer.commander.card.commander_field_activated_effect_id === "lady_furiosa_commander_recover_spell_mill" ? <select value={commanderActionOptions.graveyardSpellInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,graveyardSpellInstanceId:event.target.value}))}><option value="">Scegli una Spell dal cimitero…</option>{(player?.graveyard||[]).filter(card=>cardType(card)==="spell").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
+                      <button type="button" onClick={()=>{onActivateCommanderFieldAbility?.(commanderActionOptions);setCommanderActionOptions({});}}>Attiva abilità sul campo</button>
+                    </div> : null}
+                  </> : <small>Nessun Commander</small>}
                 </div>
                 <div className="topoloni-goat-live-troops">
                   {(fieldPlayer.troops || []).map((troop, index) => (
