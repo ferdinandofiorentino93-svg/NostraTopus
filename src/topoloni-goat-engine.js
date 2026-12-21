@@ -483,6 +483,13 @@ function buildDeck(player, cardsById, random) {
       fail("CARD_NOT_ALLOWED_IN_DECK", `La carta "${base.name || cardId}" non appartiene a una categoria ammessa per Topoloni Goat.`);
     }
     const nextUsed = (usedCounts.get(cardId) || 0) + quantity;
+    if ((gameType === "spell" || gameType === "event") && nextUsed > 1) {
+      const typeLabel = gameType === "spell" ? "Spell" : "Evento";
+      fail(
+        gameType === "spell" ? "DUPLICATE_SPELL_IN_DECK" : "DUPLICATE_EVENT_IN_DECK",
+        `Nel mazzo puoi inserire una sola copia di ogni ${typeLabel}: "${base.name || cardId}" è presente più volte.`
+      );
+    }
     if (!ownedCounts.has(cardId) || nextUsed > Number(ownedCounts.get(cardId))) {
       fail("CARD_NOT_OWNED", `La carta "${base.name || cardId}" non è posseduta in quantità sufficiente nel catalogo personale.`);
     }
