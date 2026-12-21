@@ -11,7 +11,7 @@
 export const GAME_RULES = Object.freeze({
   startingHand: 4,
   startingShields: 3,
-  auraPerTurn: 1,
+  auraPerTurn: 2,
   maxAura: 10,
   attacksPerTroopPerTurn: 1,
   maxTroops: 3,
