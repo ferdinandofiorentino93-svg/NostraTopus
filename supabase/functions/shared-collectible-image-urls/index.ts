@@ -214,7 +214,6 @@ Deno.serve(async (request: Request) => {
       (cachedRows || []).map((row: any) => [`${row.asset_path}:${row.cache_scope}`, row])
     );
     const now = Date.now();
-    const refreshBefore = now + REFRESH_BEFORE_MS;
     const output = [];
     const rowsToUpsert = [];
 
