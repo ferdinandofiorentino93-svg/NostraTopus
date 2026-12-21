@@ -6049,3 +6049,20 @@
 @media(prefers-reduced-motion:reduce){
   .topoloni-goat-live-troop.is-resolving .topoloni-goat-live-troop-card{animation:none}
 }
+
+
+/* Final alignment fixes for preview symmetry and the centre Event lane. */
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer>.topoloni-goat-deck-pile{
+  grid-area:deck!important;
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer>.topoloni-goat-graveyard{
+  grid-area:graveyard!important;
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer>.topoloni-goat-shields{
+  grid-area:shields!important;
+}
+.topoloni-goat-live-event-zone.is-empty{
+  display:flex!important;
+  min-height:26px;
+  height:28px;
+}
