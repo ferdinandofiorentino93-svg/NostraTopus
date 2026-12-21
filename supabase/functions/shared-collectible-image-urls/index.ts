@@ -27,19 +27,11 @@ function isSafeAssetPath(value: unknown): value is string {
   return /^[A-Za-z0-9._/-]+$/.test(value) && /\.(?:webp|avif|jpe?g|png)$/i.test(value);
 }
 
-function getSourceAssetPath(path: string): string {
-  if (path.startsWith("medium/") || path.startsWith("thumbs/")) {
-    return path.slice(path.indexOf("/") + 1);
-  }
-  return path;
-}
-
-// These folders are readable by every authenticated user under the current
-// Storage RLS policy. All other card assets remain user-scoped unless they are
-// the single currently featured card explicitly exposed by latest_special_find.
+// Only these exact object folders have a blanket authenticated-user read policy.
+// Renditions under medium/ and thumbs/ are not globally shared: their own RLS
+// policies continue to enforce card ownership.
 function isAlwaysSharedAssetPath(path: string): boolean {
-  const sourcePath = getSourceAssetPath(path);
-  return sourcePath.startsWith("pack/") || sourcePath.startsWith("fighter/");
+  return path.startsWith("pack/") || path.startsWith("fighter/");
 }
 
 
