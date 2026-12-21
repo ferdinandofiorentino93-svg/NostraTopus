@@ -393,25 +393,29 @@ Deno.serve(async (request: Request) => {
 
     timings.sign_and_fallback_ms = Math.round(performance.now() - stageStartedAt);
     stageStartedAt = performance.now();
+    let canonicalWrittenRows: any[] = [];
     if (rowsToUpsert.length && !cacheReadError) {
-      const { error: cacheWriteError } = await serviceClient
+      const { data: writtenRows, error: cacheWriteError } = await serviceClient
         .from(CACHE_TABLE)
-        .upsert(rowsToUpsert, { onConflict: "asset_path,cache_scope" });
+        .upsert(rowsToUpsert, { onConflict: "asset_path,cache_scope" })
+        .select("asset_path,cache_scope,signed_url,expires_at");
       if (cacheWriteError) {
         console.warn("Signed image URL cache write failed:", cacheWriteError.message);
         if (requireShared) return jsonResponse({ ok: false, error: "Impossibile salvare la URL condivisa." }, 503);
+      } else {
+        canonicalWrittenRows = writtenRows || [];
       }
     }
 
     if (requireShared) {
-      const cacheScopes = [...new Set(authorizedPaths.map((path) => scopeForPath(path)))];
-      const { data: canonicalRows, error: canonicalError } = await serviceClient
-        .from(CACHE_TABLE)
-        .select("asset_path,cache_scope,signed_url,expires_at")
-        .in("asset_path", authorizedPaths)
-        .in("cache_scope", cacheScopes);
-      if (canonicalError) return jsonResponse({ ok: false, error: "Impossibile leggere le URL condivise." }, 503);
-      const canonicalByKey = new Map((canonicalRows || []).map((row: any) => [`${row.asset_path}:${row.cache_scope}`, row]));
+      // Warm-cache requests already have the canonical rows from the first SELECT.
+      // Only refreshed/missing entries need rows returned from the UPSERT.
+      const canonicalByKey = new Map(
+        (cachedRows || []).map((row: any) => [`${row.asset_path}:${row.cache_scope}`, row])
+      );
+      canonicalWrittenRows.forEach((row: any) => {
+        canonicalByKey.set(`${row.asset_path}:${row.cache_scope}`, row);
+      });
       const canonicalOutput: Array<{ path: string; signedUrl: string; expiresAt: string }> = [];
       for (const path of authorizedPaths) {
         const row = canonicalByKey.get(`${path}:${scopeForPath(path)}`) as any;
