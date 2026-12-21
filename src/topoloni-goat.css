@@ -2682,3 +2682,31 @@
     height:clamp(470px,calc(100svh - 150px),760px);
   }
 }
+
+/* Do not keep deck setup controls above a live match. */
+.topoloni-goat-board-wrap.has-active-match{
+  display:block;
+  margin-top:0;
+}
+.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-board-heading{
+  display:none;
+}
+.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start{
+  display:flex;
+  justify-content:flex-end;
+  min-height:0;
+  margin:0 0 4px;
+  padding:0;
+  border:0;
+  background:transparent;
+}
+.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start label,
+.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start>.topoloni-goat-primary,
+.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start p{
+  display:none;
+}
+.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start>.topoloni-goat-secondary{
+  padding:4px 8px;
+  border-radius:6px;
+  font-size:.58rem;
+}
