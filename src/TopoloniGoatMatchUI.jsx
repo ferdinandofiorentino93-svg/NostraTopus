@@ -1,5 +1,5 @@
 import { canTroopAttack, getTroopAttackAllowance } from "./topoloni-goat-engine.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 const PHASE_LABELS = {
   setup: "Preparazione", turn_start: "Inizio turno", resource: "Fase Aura",
@@ -188,7 +188,7 @@ function CardThumbnail({ card, imageUrls = {}, className = "" }) {
   const src = cardImage(card, imageUrls);
   return (
     <span className={"topoloni-goat-card-thumbnail " + className}>
-      {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">🃏</span>}
+      {src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span aria-hidden="true">🃏</span>}
     </span>
   );
 }
@@ -196,7 +196,7 @@ function CardThumbnail({ card, imageUrls = {}, className = "" }) {
 function CardBack({ className = "" }) {
   return (
     <span className={"topoloni-goat-card-back " + className} aria-hidden="true">
-      <img src={import.meta.env.BASE_URL + "topoloni-goat-card-back.svg"} alt="" loading="lazy" decoding="async" />
+      <img src={import.meta.env.BASE_URL + "topoloni-goat-card-back.svg"} alt="" loading="eager" decoding="async" />
     </span>
   );
 }
@@ -1331,7 +1331,7 @@ export default function TopoloniGoatMatchUI({
             const deckCount = Math.max(0, Number(fieldPlayer.deck?.length) || 0);
             const hiddenHandCount = Math.max(0, Number(fieldPlayer.hand?.length) || 0);
             return (
-              <div className="topoloni-goat-live-player-step" key={fieldPlayer.id}>
+              <Fragment key={fieldPlayer.id}>
                 {fieldIndex === 1 ? <>
         <section className={"topoloni-goat-live-event-zone " + (gameState.eventZone?.card ? "has-event" : "is-empty") + (isPresentationCard(gameState.eventZone?.card) ? " is-resolving" : "")}>
           <span>ZONA EVENTO</span>
@@ -1405,10 +1405,6 @@ export default function TopoloniGoatMatchUI({
                 <header>
                   <div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "Il tuo campo" : "Campo avversario"}</small></div>
                   <div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura ?? 0} lib. · {fieldPlayer.auraTapped ?? 0} tapp.</b></span></div>
-                  {!isViewer && hiddenHandCount > 0 ? <div className="topoloni-goat-hidden-hand" aria-label={hiddenHandCount + " carte coperte nella mano avversaria"}>
-                    {Array.from({ length: Math.min(5, hiddenHandCount) }, (_, index) => <CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
-                    <small>{hiddenHandCount}</small>
-                  </div> : null}
                 </header>
                 <div className={"topoloni-goat-live-outer-zones " + (isViewer ? "is-player" : "is-opponent")}>
                   <div className="topoloni-goat-live-pile deck">
@@ -1434,7 +1430,7 @@ export default function TopoloniGoatMatchUI({
                 {isViewer ? <div className="topoloni-goat-field-hand" aria-label="La tua mano">
                   {(fieldPlayer.hand || []).map((card,index) => {
                     const src=cardImage(card,imageUrls);
-                    return <button type="button" className="topoloni-goat-hand-card" key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-label={"Seleziona " + (card.name || "carta")} title={card.name || "Apri carta"}>{src ? <img src={src} alt="" /> : <span>🃏</span>}</button>;
+                    return <button type="button" className="topoloni-goat-hand-card" key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-label={"Seleziona " + (card.name || "carta")} title={card.name || "Apri carta"}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
                   })}
                 </div> : <div className="topoloni-goat-field-hand opponent-hand" aria-label={hiddenHandCount + " carte avversarie coperte"}>
                   {Array.from({length:Math.min(5,hiddenHandCount)},(_,index)=><CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
@@ -1513,7 +1509,7 @@ export default function TopoloniGoatMatchUI({
                   </div>
                 </div>
               </article>
-              </div>
+              </Fragment>
             );
           })}
         </div>
