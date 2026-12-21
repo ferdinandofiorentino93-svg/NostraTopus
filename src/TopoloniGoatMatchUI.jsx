@@ -553,15 +553,16 @@ export default function TopoloniGoatMatchUI({
   const selectedAttackerCard = selectedAttackerSlot == null ? null : player?.troops?.[selectedAttackerSlot] || null;
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
+  const isResolvingSequence = Boolean(activePresentation || presentationQueue.length);
   const isActivePlayer = Boolean(gameState && playerId === gameState.activePlayerId);
   const mainPhaseNumber = Number(gameState?.mainPhaseNumber) === 2 ? 2 : 1;
   const isMainPhase = gameState?.phase === "main" && !gameState?.battle;
   const isBattlePhase = gameState?.phase === "battle" && !gameState?.battle;
-  const canBeginBattlePhase = isActivePlayer && isMainPhase && mainPhaseNumber === 1 && gameState?.status === "active";
+  const canBeginBattlePhase = isActivePlayer && isMainPhase && mainPhaseNumber === 1 && gameState?.status === "active" && !gameState?.pendingRuleResolution && !isResolvingSequence;
   const canSkipBattle = canBeginBattlePhase;
-  const canFinishBattle = isActivePlayer && isBattlePhase && gameState?.status === "active";
+  const canFinishBattle = isActivePlayer && isBattlePhase && gameState?.status === "active" && !gameState?.pendingRuleResolution && !isResolvingSequence;
   const canPlayTroop = Boolean(
-    selectedCard && player && isActivePlayer && isMainPhase
+    selectedCard && player && isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution && !isResolvingSequence
     && cardType(selectedCard) === "troop"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null
@@ -570,7 +571,7 @@ export default function TopoloniGoatMatchUI({
     && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
   const canPlaySpell = Boolean(
-    selectedCard && player && isActivePlayer && isMainPhase
+    selectedCard && player && isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution && !isResolvingSequence
     && cardType(selectedCard) === "spell"
     && ["salva_anche_me_chef_recover_character", "l_inizio_della_fine_bounce_destroy"].includes(String(selectedCard.effect_id || ""))
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
@@ -578,13 +579,14 @@ export default function TopoloniGoatMatchUI({
   );
   const canPlayBattleSpell = Boolean(
     selectedCard && player && gameState?.phase === "battle_response"
+    && !gameState?.pendingRuleResolution && !isResolvingSequence
     && gameState?.battle?.priorityPlayerId === playerId
     && cardType(selectedCard) === "spell"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
   const canPlayEvent = Boolean(
-    selectedCard && player && isActivePlayer && isMainPhase
+    selectedCard && player && isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution && !isResolvingSequence
     && cardType(selectedCard) === "event"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
   );
@@ -592,7 +594,7 @@ export default function TopoloniGoatMatchUI({
   const activeEventId = String(activeEvent?.card?.effect_id || "");
   const isGiAvengersActive = activeEventId === "giavengers_family_omega_graveyard_cycle";
   const allFieldTroops = (gameState?.players || []).flatMap(owner => (owner.troops || []).filter(Boolean).map(card => ({ ...card, ownerId: owner.id })));
-  const canUseEventAbility = Boolean(isActivePlayer && isMainPhase && activeEvent?.turnPlayerId === playerId && activeEvent?.turnNumber === gameState?.turnNumber);
+  const canUseEventAbility = Boolean(isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution && !isResolvingSequence && activeEvent?.turnPlayerId === playerId && activeEvent?.turnNumber === gameState?.turnNumber);
   const eventTargetTroops = allFieldTroops;
   const eventActionReady = activeEventId === "mai_far_arrabbiare_la_sposa_three_activations"
     ? Boolean(eventActionOptions.discardInstanceId && eventActionOptions.targetTroopInstanceId)
@@ -617,7 +619,7 @@ export default function TopoloniGoatMatchUI({
     && !activeEvent.turnEffectUsed
     && (player?.graveyard || []).length > 0
   );
-  const canEndTurn = isActivePlayer && isMainPhase && mainPhaseNumber === 2 && gameState?.status === "active";
+  const canEndTurn = isActivePlayer && isMainPhase && mainPhaseNumber === 2 && gameState?.status === "active" && !gameState?.pendingRuleResolution && !isResolvingSequence;
   const phaseProgressIndex = !gameState ? 0
     : isMainPhase ? mainPhaseNumber
       : isBattlePhase || gameState?.phase === "battle_response" ? 2
@@ -627,6 +629,7 @@ export default function TopoloniGoatMatchUI({
       : isBattlePhase ? "Fase battaglia"
         : PHASE_LABELS[gameState?.phase] || gameState?.phase;
   const canPassPriority = gameState?.phase === "battle_response"
+    && !gameState?.pendingRuleResolution && !isResolvingSequence
     && gameState?.battle?.priorityPlayerId === playerId;
   const turns = useMemo(() => {
     const grouped = new Map();
@@ -756,7 +759,7 @@ export default function TopoloniGoatMatchUI({
   }
 
   return (
-    <section ref={matchRootRef} className="topoloni-goat-match-tools">
+    <section ref={matchRootRef} className={"topoloni-goat-match-tools" + (isResolvingSequence ? " is-replaying" : "")}>
       {gameState ? <>
         <header className="topoloni-goat-live-header">
           <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>Turno {gameState.turnNumber} · {gameState.players?.find(item => item.id === gameState.activePlayerId)?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
