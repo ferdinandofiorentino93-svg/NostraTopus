@@ -87,6 +87,7 @@ const sections = [
 ];
 
 const pendingRules = [
+  "Le finestre temporali in cui è possibile schierare le Truppe restano da definire.",
   "I valori Aura/Omega e gli effetti specifici delle singole carte potranno essere bilanciati durante il testing.",
   "Le interazioni particolari delle Spell e degli Eventi, compreso il comportamento operativo della Zona Evento, verranno verificate e rifinite durante il testing."
 ];
