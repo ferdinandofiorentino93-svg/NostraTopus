@@ -1182,7 +1182,7 @@ export default function TopoloniGoatMatchUI({
             <p>{activePresentation.message}</p>
             {(activePresentation.card?.name || activePresentation.sourceCard?.name) ? <strong>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</strong> : null}
           </div>
-          <button type="button" onClick={() => { setActivePresentation(null); setPresentationQueue([]); }} aria-label="Chiudi resoconto">×</button>
+          <button type="button" onClick={() => setActivePresentation(null)} aria-label="Chiudi resoconto">×</button>
           <div className="topoloni-goat-comic-timer"><span /></div>
         </aside> : null}
 
