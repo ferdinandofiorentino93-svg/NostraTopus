@@ -3364,3 +3364,24 @@
  .topoloni-goat-live-field .topoloni-goat-live-troop-card,
  .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card{animation:none;transition:none}
 }
+
+
+/* Specificity guard: the old board layout rule reserved 168–220px for a
+   permanent log column. The log is now a 25px rail, so give the whole
+   remaining width to the table and eliminate that dead strip. */
+.topoloni-goat-match-tools .topoloni-goat-board-layout{
+  grid-template-columns:25px minmax(0,1fr)!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  gap:4px!important;
+}
+.topoloni-goat-match-tools .topoloni-goat-board-layout>.topoloni-goat-match-chronicle{
+  width:25px!important;
+  min-width:25px!important;
+  max-width:25px!important;
+}
+.topoloni-goat-match-tools .topoloni-goat-board-layout>.topoloni-goat-match-chronicle.is-open{
+  width:min(285px,58vw)!important;
+  max-width:calc(100% - 34px)!important;
+}
