@@ -5129,3 +5129,24 @@
     max-height:36px;
   }
 }
+
+
+/* The static pre-match event placeholder is a slim centre divider too. */
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board>.topoloni-goat-event-zone{
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:center;
+  min-height:14px;
+  max-height:16px;
+  height:16px;
+  padding:1px 5px;
+  gap:5px;
+  overflow:hidden;
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board>.topoloni-goat-event-zone>span{
+  font-size:.39rem;
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board>.topoloni-goat-event-zone>small{
+  font-size:.32rem;
+}
