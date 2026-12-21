@@ -1,5 +1,5 @@
 import { canTroopAttack, getTroopAttackAllowance } from "./topoloni-goat-engine.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const PHASE_LABELS = {
   setup: "Preparazione", turn_start: "Inizio turno", resource: "Fase Aura",
@@ -527,6 +527,9 @@ export default function TopoloniGoatMatchUI({
 }) {
   const [selectedCard, setSelectedCard] = useState(null);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
+  const matchRootRef = useRef(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [screenModeMessage, setScreenModeMessage] = useState("");
   const [eventRecoveryInstanceId, setEventRecoveryInstanceId] = useState("");
   const [eventDiscardInstanceId, setEventDiscardInstanceId] = useState("");
   const [eventActionOptions, setEventActionOptions] = useState({});
@@ -626,6 +629,53 @@ export default function TopoloniGoatMatchUI({
 
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
   useEffect(() => {
+    const syncFullscreenState = () => {
+      const active = document.fullscreenElement === matchRootRef.current;
+      setIsFullscreen(active);
+      if (!active) {
+        try { window.screen?.orientation?.unlock?.(); } catch {}
+      }
+    };
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreenState);
+  }, []);
+
+  async function toggleMatchFullscreen() {
+    const element = matchRootRef.current;
+    if (!element) return;
+
+    try {
+      if (document.fullscreenElement === element) {
+        await document.exitFullscreen();
+        setScreenModeMessage("");
+        return;
+      }
+
+      if (!element.requestFullscreen) {
+        setScreenModeMessage("Schermo intero non disponibile in questo browser. Ruota il telefono manualmente.");
+        return;
+      }
+
+      await element.requestFullscreen();
+      let landscapeLocked = false;
+      try {
+        if (window.screen?.orientation?.lock) {
+          await window.screen.orientation.lock("landscape");
+          landscapeLocked = true;
+        }
+      } catch {
+        landscapeLocked = false;
+      }
+
+      setScreenModeMessage(landscapeLocked
+        ? "Modalità orizzontale attiva."
+        : "Ruota il telefono in orizzontale per sfruttare tutta la plancia.");
+    } catch (error) {
+      console.warn("Modalità schermo intero non disponibile:", error?.message || error);
+      setScreenModeMessage("Il browser non consente lo schermo intero da questa schermata. Ruota il telefono manualmente.");
+    }
+  }
+  useEffect(() => {
     setEventRecoveryInstanceId("");
     setEventDiscardInstanceId("");
     setEventActionOptions({});
@@ -642,14 +692,18 @@ export default function TopoloniGoatMatchUI({
   }
 
   return (
-    <section className="topoloni-goat-match-tools">
+    <section ref={matchRootRef} className="topoloni-goat-match-tools">
       {gameState ? <>
         <header className="topoloni-goat-live-header">
           <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>Turno {gameState.turnNumber} · {gameState.players?.find(item => item.id === gameState.activePlayerId)?.name || "Giocatore"}</h3><span>{gameState.status === "finished" ? "Partita terminata" : PHASE_LABELS[gameState.phase] || gameState.phase}</span></div>
           <div className="topoloni-goat-live-actions">
             {canPassPriority ? <button type="button" onClick={onPassPriority}>Passa priorità</button> : null}
             {canEndTurn ? <button type="button" onClick={onEndTurn}>Termina turno</button> : null}
+            <button type="button" className="topoloni-goat-fullscreen-toggle" onClick={() => void toggleMatchFullscreen()} aria-pressed={isFullscreen}>
+              {isFullscreen ? "Esci da schermo intero" : "⛶ Schermo intero"}
+            </button>
           </div>
+          {screenModeMessage ? <small className="topoloni-goat-screen-mode-message" role="status">{screenModeMessage}</small> : null}
         </header>
 
         <section className="topoloni-goat-live-event-zone">
@@ -711,7 +765,7 @@ export default function TopoloniGoatMatchUI({
               </div>
             : <small>Nessun Evento attualmente in gioco</small>}
         </section>
-        {gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action">
+        {gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
           <strong>Scarta la prigione, altrimenti…</strong>
           <p>Per continuare il turno, scegli se scartare una carta dalla mano oppure distruggere un personaggio che controlli.</p>
           <label><span>Scarta una carta</span><select value={prigioneDiscardChoiceId} onChange={event=>setPrigioneDiscardChoiceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
