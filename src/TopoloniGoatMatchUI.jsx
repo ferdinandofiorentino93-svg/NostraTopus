@@ -804,6 +804,21 @@ export default function TopoloniGoatMatchUI({
           <span>{Number(gameState.turnNumber) === 1 ? "Nel primo turno della partita gli attacchi sono bloccati, sia contro le Truppe sia contro gli Scudi." : "Scegli una Truppa per attaccare. Puoi effettuare più attacchi, poi concludere la battaglia e passare alla seconda fase principale."}</span>
         </div> : null}
 
+        <div className="topoloni-goat-live-fields">
+          {[
+            (gameState.players || []).find(item => item.id !== playerId),
+            (gameState.players || []).find(item => item.id === playerId)
+          ].filter(Boolean).map((fieldPlayer, fieldIndex) => {
+            const isViewer = fieldPlayer.id === playerId;
+            const commanderAbilityId = String(fieldPlayer.commander?.card?.commander_activated_effect_id || "");
+            const commanderAbilityUsed = Boolean(commanderAbilityId && fieldPlayer.commander?.card?.effectUseByTurn?.[commanderAbilityId] === gameState.turnNumber);
+            const commanderFieldAbilityId = String(fieldPlayer.commander?.card?.commander_field_activated_effect_id || "");
+            const commanderFieldAbilityUsed = Boolean(commanderFieldAbilityId && fieldPlayer.commander?.card?.effectUseByTurn?.[commanderFieldAbilityId] === gameState.turnNumber);
+            const fieldSpells = (gameState.battle?.stack || []).filter(item => item.controllerId === fieldPlayer.id && item.card);
+            const canChooseTargets = isActivePlayer && isBattlePhase && !isViewer && selectedAttackerSlot !== null;
+            return (
+              <div className="topoloni-goat-live-player-step" key={fieldPlayer.id}>
+                {fieldIndex === 1 ? <>
         <section className={"topoloni-goat-live-event-zone" + (isPresentationCard(gameState.eventZone?.card) ? " is-resolving" : "")}>
           <span>ZONA EVENTO</span>
           {gameState.eventZone?.card
@@ -871,18 +886,26 @@ export default function TopoloniGoatMatchUI({
           <label><span>Oppure distruggi un personaggio</span><select value={prigioneDestroyChoiceId} onChange={event=>setPrigioneDestroyChoiceId(event.target.value)}><option value="">Scegli sul terreno…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
           <button type="button" disabled={!prigioneDestroyChoiceId} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"destroy",instanceId:prigioneDestroyChoiceId});setPrigioneDestroyChoiceId("");}}>Distruggi personaggio</button>
         </section> : null}
-
-        <div className="topoloni-goat-live-fields">
-          {(gameState.players || []).map(fieldPlayer => {
-            const isViewer = fieldPlayer.id === playerId;
-            const commanderAbilityId = String(fieldPlayer.commander?.card?.commander_activated_effect_id || "");
-            const commanderAbilityUsed = Boolean(commanderAbilityId && fieldPlayer.commander?.card?.effectUseByTurn?.[commanderAbilityId] === gameState.turnNumber);
-            const commanderFieldAbilityId = String(fieldPlayer.commander?.card?.commander_field_activated_effect_id || "");
-            const commanderFieldAbilityUsed = Boolean(commanderFieldAbilityId && fieldPlayer.commander?.card?.effectUseByTurn?.[commanderFieldAbilityId] === gameState.turnNumber);
-            const canChooseTargets = isActivePlayer && isBattlePhase && !isViewer && selectedAttackerSlot !== null;
-            return (
-              <article className={"topoloni-goat-live-field " + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")} key={fieldPlayer.id}>
-                <header><div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "La tua mano è privata in questa schermata" : "Campo avversario"}</small></div><div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura ?? 0} lib. · {fieldPlayer.auraTapped ?? 0} tapp.</b></span><span>SCUDI <b>{fieldPlayer.shields}</b></span><span>MAZZO <b>{fieldPlayer.deck?.length || 0}</b></span><span>CIMITERO <b>{fieldPlayer.graveyard?.length || 0}</b></span></div></header>
+                </> : null}
+              <article className={"topoloni-goat-live-field " + (isViewer ? "is-player " : "is-opponent ") + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")}>
+                <header>
+                  <div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "Il tuo campo" : "Campo avversario"}</small></div>
+                  <div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura ?? 0} lib. · {fieldPlayer.auraTapped ?? 0} tapp.</b></span></div>
+                </header>
+                <div className={"topoloni-goat-live-outer-zones " + (isViewer ? "is-player" : "is-opponent")}>
+                  <div className="topoloni-goat-live-pile deck">
+                    <span>MAZZO</span><strong>{fieldPlayer.deck?.length || 0}</strong><small>carte</small>
+                  </div>
+                  <div className="topoloni-goat-live-shields" aria-label={String(fieldPlayer.shields || 0) + " scudi rimanenti"}>
+                    {Array.from({length:Math.max(0,Math.min(3,Number(fieldPlayer.shields)||0))},(_,index)=><svg key={index} viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg>)}
+                    <small>SCUDI · {fieldPlayer.shields}</small>
+                  </div>
+                  <div className="topoloni-goat-live-pile graveyard">
+                    <span>CIMITERO</span><strong>{fieldPlayer.graveyard?.length || 0}</strong><small>carte</small>
+                  </div>
+                </div>
+                <div className={"topoloni-goat-live-inner-zones " + (isViewer ? "is-player" : "is-opponent")}>
+                  <div className="topoloni-goat-live-commander-zone">
                 <div className={"topoloni-goat-live-commander" + (isPresentationCard(fieldPlayer.commander?.card) ? " is-resolving" : "")}>
                   <span>COMMANDER</span>
                   {fieldPlayer.commander?.card ? <>
@@ -921,6 +944,7 @@ export default function TopoloniGoatMatchUI({
                     </div> : null}
                   </> : <small>Nessun Commander</small>}
                 </div>
+                  </div>
                 <div className="topoloni-goat-live-troops">
                   {(fieldPlayer.troops || []).map((troop, index) => (
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty") + (isPresentationCard(troop) ? " is-resolving" : "")} key={index}>
@@ -965,7 +989,15 @@ export default function TopoloniGoatMatchUI({
                       </>
                     : <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca gli scudi</button>}
                 </div> : null}
+                  <div className="topoloni-goat-live-spell-zone">
+                    <span>MAGIA</span>
+                    {fieldSpells.length
+                      ? fieldSpells.map((item,index)=><button type="button" key={item.card.instanceId || index} onClick={()=>openCard(item.card)}>{item.card.name || "Spell in catena"}</button>)
+                      : <small>Nessuna Spell in catena</small>}
+                  </div>
+                </div>
               </article>
+              </div>
             );
           })}
         </div>
