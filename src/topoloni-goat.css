@@ -929,3 +929,99 @@
   pointer-events:none;
   opacity:.62;
 }
+
+/* Landscape layout: keep the exact vertical reading order of the standard match screen. */
+/* Su telefoni/tablet in orizzontale la schermata segue il flusso naturale:
+   intestazione, fasi, zona evento, campi, mano e infine cronaca.
+   I campi dei due giocatori restano affiancati tra loro. */
+@media (orientation:landscape) and (max-height:560px) and (max-width:900px){
+  .topoloni-goat-match-tools:fullscreen,
+  .topoloni-goat-match-tools:not(:fullscreen){
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:none;
+    grid-template-areas:none;
+    grid-auto-flow:row;
+    grid-auto-rows:auto;
+    align-content:start;
+    gap:7px;
+    overflow-x:hidden;
+    overflow-y:auto;
+  }
+  .topoloni-goat-match-tools:fullscreen{
+    width:100vw;
+    height:auto;
+    min-height:100dvh;
+    max-height:none;
+    margin:0;
+    padding:8px;
+    overscroll-behavior:contain;
+  }
+  .topoloni-goat-match-tools:not(:fullscreen){
+    min-height:260px;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-header,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-header,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-turn-progress,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-turn-progress,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-action-replay,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-action-replay,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-battle-guidance,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-battle-guidance,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-event-zone,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-event-zone,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-pending-rule,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-pending-rule,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-fields,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-match-hand,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-chronicle,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-match-chronicle{
+    grid-area:auto;
+    min-width:0;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-event-zone,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-event-zone,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-pending-rule,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-pending-rule{
+    max-height:none;
+    overflow:visible;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-fields{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    min-height:0;
+    overflow:visible;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-field{
+    min-height:0;
+    max-height:none;
+    overflow:visible;
+    align-content:start;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-match-hand,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-chronicle,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-match-chronicle{
+    min-height:0;
+    max-height:none;
+    margin:0;
+    overflow:visible;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-chronicle-turns,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-chronicle-turns{
+    height:auto;
+    max-height:min(55vh,440px);
+    overflow:auto;
+  }
+}
+@media (orientation:landscape) and (max-height:560px) and (max-width:680px){
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields,
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-fields{
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+
