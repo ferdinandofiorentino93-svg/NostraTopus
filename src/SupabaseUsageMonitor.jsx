@@ -87,7 +87,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
         <div className="supabase-usage-setup">
           <strong>Configurazione necessaria per leggere i consumi reali.</strong>
           <ol>
-            <li>Crea un token personale Supabase con accesso limitato alla sola organizzazione NostraTopus e permesso <code>billing_read</code>.</li>
+            <li>Crea un token personale con accesso all'organizzazione NostraTopus e autorizzazioni <code>Organizations → Read only</code> (<code>organizations:read</code>) e <code>Organization Billing And Invoices → Read only</code> (<code>billing_read</code>).</li>
             <li>Nel progetto Supabase apri <strong>Edge Functions → Secrets</strong>.</li>
             <li>Aggiungi il segreto <code>NOSTRATOPUS_MANAGEMENT_API_TOKEN</code> con il valore del token.</li>
             <li>Torna qui e premi <strong>Aggiorna</strong>.</li>
