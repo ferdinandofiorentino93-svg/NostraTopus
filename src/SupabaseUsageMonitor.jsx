@@ -73,7 +73,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
         <div>
           <p className="eyebrow">STATO DEL PIANO · MONITORAGGIO</p>
           <h2>Consumi Supabase</h2>
-          <p>Quote incluse e utilizzo aggiornato del ciclo di fatturazione.</p>
+          <p>Quote del piano Free e utilizzo misurato sugli ultimi 30 giorni.</p>
         </div>
         <button type="button" className="ghost refresh-button" onClick={refresh} disabled={loading}>
           {loading ? "Lettura…" : "↻ Aggiorna"}
@@ -100,7 +100,8 @@ export default function SupabaseUsageMonitor({ supabase }) {
         <>
           <div className="supabase-usage-meta">
             <span>Piano: <strong>{data.planName || data.planId || "—"}</strong></span>
-            <span>Ciclo: {formatDate(data.cycle?.start)} – {formatDate(data.cycle?.end)}</span>
+            <span>Contatori disponibili: <strong>{data.availableCount ?? metrics.filter((metric) => !metric.error).length}/{metrics.length}</strong></span>
+            <span>Periodo: {formatDate(data.window?.start)} – {formatDate(data.window?.end)}</span>
             <span>Aggiornato: {formatDate(data.refreshedAt)}</span>
           </div>
 
@@ -139,7 +140,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
           )}
 
           <p className="supabase-usage-note">
-            Fonte: contatori ufficiali della Management API Supabase. L'interfaccia dei consumi è sperimentale e i dati possono avere un breve ritardo di aggiornamento; il confronto usa il ciclo di fatturazione effettivo dell'organizzazione.
+            Fonte: Management API Supabase e quote pubblicate del piano Free. Il periodo è mobile di 30 giorni, non coincide necessariamente con il ciclo ufficiale di fatturazione. Le quote di egress, storage, funzioni, utenti attivi e realtime sono a livello di organizzazione; il database è misurato sul progetto NostraTopus.
           </p>
         </>
       )}
