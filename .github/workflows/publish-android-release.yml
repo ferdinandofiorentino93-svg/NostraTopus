@@ -9,7 +9,7 @@ on:
       source_run_id:
         description: GitHub Actions run ID containing the signed APK artifact
         required: true
-        default: "50706139836"
+        default: "50781233722"
         type: string
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
         with:
           name: NostraTopus-Android-release-signed
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.source_run_id || '50706139836' }}
+          run-id: ${{ inputs.source_run_id || '50781233722' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: release-files
 
@@ -50,9 +50,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.0 \
+          gh release create v1.0.1 \
             release-files/NostraTopus-release-signed.apk \
             release-files/SHA256SUMS.txt \
-            --title "NostraTopus Android 1.0.0" \
-            --notes "Prima versione Android ufficialmente firmata di NostraTopus. APK verificata automaticamente durante la build." \
+            --title "NostraTopus Android 1.0.1" \
+            --notes "Aggiornamento Android 1.0.1 di NostraTopus. Include le ultime modifiche dell’app ed è firmato con lo stesso certificato della release precedente. APK verificata automaticamente durante la build." \
             --latest
