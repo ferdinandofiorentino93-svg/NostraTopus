@@ -1623,6 +1623,58 @@ export function registerCommanderEnterEffect(id, handler) {
  * Ogni handler restituisce modificatori di regola, che il livello partita
  * potrà applicare al contesto dell'azione in corso.
  */
+function markEffectUsed(card, effectKey, turnNumber) {
+  card.effectUseByTurn = card.effectUseByTurn || {};
+  if (card.effectUseByTurn[effectKey] === turnNumber) return false;
+  card.effectUseByTurn[effectKey] = turnNumber;
+  return true;
+}
+
+export function activateCommanderAbility(state, playerId, options = {}) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  const player = getPlayer(next, playerId);
+  const commander = player.commander;
+  if (!commander || commander.zone !== "commander") fail("COMMANDER_NOT_IN_COMMAND_ZONE", "Questa abilità è disponibile soltanto quando il Commander è fuori dal campo.");
+  const key = String(commander.card.commander_activated_effect_id || "");
+  const registered = COMMANDER_ACTIVATED_EFFECTS.get(key);
+  if (!key || !registered) fail("COMMANDER_ABILITY_NOT_REGISTERED", "L'abilità fuori dal campo di questo Commander non è disponibile nel motore.");
+  if (registered.oncePerTurn && !markEffectUsed(commander.card, key, next.turnNumber)) fail("COMMANDER_ABILITY_ALREADY_USED", "Hai già utilizzato questa abilità Commander in questo turno.");
+  registered.handler({ state: next, playerId, card: commander.card, options: options || {} });
+  addLog(next, player.name + " attiva l'abilità fuori dal campo di " + commander.card.name + ".", "effect", { phase: "effect", playerId, card: commander.card });
+  return next;
+}
+
+export function activateCommanderFieldAbility(state, playerId, options = {}) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  const player = getPlayer(next, playerId);
+  const commander = player.commander;
+  if (!commander || commander.zone !== "field") fail("COMMANDER_NOT_ON_FIELD", "Il Commander deve essere sul campo per usare questa abilità.");
+  const key = String(commander.card.commander_field_activated_effect_id || "");
+  const registered = COMMANDER_FIELD_ACTIVATED_EFFECTS.get(key);
+  if (!key || !registered) fail("COMMANDER_FIELD_ABILITY_NOT_REGISTERED", "Questo Commander non ha un'abilità attivabile registrata sul campo.");
+  if (registered.oncePerTurn && !markEffectUsed(commander.card, key, next.turnNumber)) fail("COMMANDER_FIELD_ABILITY_ALREADY_USED", "Hai già usato questa abilità in questo turno.");
+  registered.handler({ state: next, playerId, card: commander.card, options: options || {} });
+  addLog(next, player.name + " attiva l'abilità sul campo di " + commander.card.name + ".", "effect", { phase: "effect", playerId, card: commander.card });
+  return next;
+}
+
+export function activateTroopAbility(state, playerId, troopInstanceId, options = {}) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  const player = getPlayer(next, playerId);
+  const selected = getTroopByInstance(player, troopInstanceId);
+  if (!selected) fail("TROOP_ABILITY_CARD_NOT_FOUND", "Scegli una tua Truppa presente sul campo.");
+  const key = effectId(selected.card);
+  const registered = TROOP_ACTIVATED_EFFECTS.get(key);
+  if (!registered) fail("TROOP_ABILITY_NOT_REGISTERED", "Questa Truppa non ha un'abilità manuale registrata.");
+  if (registered.oncePerTurn && !markEffectUsed(selected.card, key, next.turnNumber)) fail("TROOP_ABILITY_ALREADY_USED", "Hai già usato questa abilità in questo turno.");
+  registered.handler({ state: next, playerId, card: selected.card, options: options || {} });
+  addLog(next, player.name + " attiva l'abilità di " + selected.card.name + ".", "effect", { phase: "effect", playerId, card: selected.card });
+  return next;
+}
+
 export function evaluateCommanderPassives(state, context = {}) {
   return state.players.flatMap((player) => {
     const commander = player.commander;
