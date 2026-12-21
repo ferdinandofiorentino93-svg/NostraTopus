@@ -3385,3 +3385,50 @@
   width:min(285px,58vw)!important;
   max-width:calc(100% - 34px)!important;
 }
+
+
+/* Card artwork is never cropped inside a battlefield slot. */
+.topoloni-goat-live-field .topoloni-goat-card-thumbnail>img{
+  width:100%!important;
+  height:100%!important;
+  object-fit:contain!important;
+  object-position:center!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  width:auto!important;
+  height:calc(100% - 24px)!important;
+  max-width:100%!important;
+  aspect-ratio:.72!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-spell-card-button .topoloni-goat-card-thumbnail{
+  width:auto!important;
+  height:calc(100% - 24px)!important;
+  max-width:100%!important;
+  aspect-ratio:.72!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{
+  width:auto!important;
+  height:calc(100% - 25px)!important;
+  max-width:100%!important;
+  aspect-ratio:.72!important;
+}
+.topoloni-goat-match-tools .topoloni-goat-board-layout{
+  grid-template-columns:25px minmax(0,1fr)!important;
+  height:clamp(470px,calc(100svh - 275px),760px)!important;
+  min-height:470px!important;
+  max-height:calc(100svh - 125px)!important;
+}
+@media(max-width:760px){
+  .topoloni-goat-match-tools .topoloni-goat-board-layout{
+    grid-template-columns:25px minmax(0,1fr)!important;
+    height:clamp(470px,calc(100svh - 150px),760px)!important;
+    min-height:470px!important;
+    max-height:calc(100svh - 125px)!important;
+  }
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-board-layout{
+  grid-template-columns:25px minmax(0,1fr)!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+}
