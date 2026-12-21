@@ -388,6 +388,7 @@ export default function TopoloniGoatPage(){
     <div className="topoloni-goat-board-outer player"><div className="topoloni-goat-graveyard"><span>CIMITERO</span><strong>0</strong></div><div className="topoloni-goat-shields" role="img" aria-label="Tre scudi del giocatore" title="Tre scudi">
      {[1,2,3].map(n=><svg key={n} viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg>)}
      <small>SCUDI · 3</small>
+    </div><div className="topoloni-goat-deck-pile"><span>MAZZO</span><strong>20</strong><small>Pesca</small></div>
     </div>
     <div className="topoloni-goat-board-caption">Magia · 3 slot Truppa · Commander</div>
    </section>
