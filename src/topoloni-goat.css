@@ -7205,3 +7205,167 @@
     height:17px!important;min-height:17px!important
   }
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   GRID FIX: keep the INNER ZONES as a real 3-column grid.
+   The former display:contents flattened its children into the
+   player grid, so the troop row lost its containing slot and
+   the cards drifted into the left edge, leaving a dead centre.
+   ───────────────────────────────────────────────────────────── */
+.topoloni-goat-live-field{
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:16px 21px 45px minmax(0,1fr) 20px!important;
+  grid-template-areas:
+    "head"
+    "shields"
+    "hand"
+    "battle"
+    "resources"!important;
+  gap:3px!important;
+}
+.topoloni-goat-live-outer-zones{
+  display:contents!important;
+}
+.topoloni-goat-live-shields{
+  grid-area:shields!important;
+  width:100%!important;
+}
+.topoloni-goat-field-hand{
+  grid-area:hand!important;
+  justify-content:center!important;
+  width:100%!important;
+}
+.topoloni-goat-live-inner-zones,
+.topoloni-goat-live-inner-zones.is-player,
+.topoloni-goat-live-inner-zones.is-opponent{
+  grid-area:battle!important;
+  display:grid!important;
+  grid-template-columns:minmax(64px,.76fr) minmax(0,3.2fr) minmax(64px,.76fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  grid-template-areas:"spell troops commander"!important;
+  align-items:stretch!important;
+  justify-items:stretch!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  gap:5px!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-live-inner-zones>.topoloni-goat-live-commander-zone{
+  grid-area:commander!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+}
+.topoloni-goat-live-inner-zones>.topoloni-goat-live-troops{
+  grid-area:troops!important;
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  gap:5px!important;
+}
+.topoloni-goat-live-inner-zones>.topoloni-goat-live-spell-zone{
+  grid-area:spell!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+}
+.topoloni-goat-live-inner-zones>.topoloni-goat-target-actions{
+  grid-area:troops!important;
+  z-index:8!important;
+  align-self:end!important;
+  justify-self:stretch!important;
+  max-width:100%!important;
+}
+.topoloni-goat-live-pile.graveyard{
+  grid-area:resources!important;
+  justify-self:start!important;
+  width:calc((100% - 10px) * .19)!important;
+  height:20px!important;
+  min-height:20px!important;
+  margin:0!important;
+}
+.topoloni-goat-live-pile.deck{
+  grid-area:resources!important;
+  justify-self:end!important;
+  width:calc((100% - 10px) * .19)!important;
+  height:20px!important;
+  min-height:20px!important;
+  margin:0!important;
+}
+/* Side resource cells sit directly beneath the matching side-card bay. */
+.topoloni-goat-live-pile.graveyard{transform:translateX(0)!important}
+.topoloni-goat-live-pile.deck{transform:translateX(0)!important}
+.topoloni-goat-live-troop{
+  border:1px solid rgba(211,181,119,.7)!important;
+  border-radius:8px!important;
+  background:
+    linear-gradient(145deg,rgba(45,52,67,.94),rgba(12,19,36,.97)),
+    radial-gradient(ellipse at center,rgba(191,151,82,.12),transparent 72%)!important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.035),0 2px 6px rgba(0,0,0,.24)!important;
+}
+.topoloni-goat-live-troop.empty:after{
+  content:"SLOT TRUPPA"!important;
+  display:block!important;
+  color:rgba(222,202,160,.55)!important;
+  font-size:clamp(.38rem,.75vw,.58rem)!important;
+  letter-spacing:.08em!important;
+  text-align:center!important;
+}
+.topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail,
+.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail,
+.topoloni-goat-live-spell-card-button .topoloni-goat-card-thumbnail{
+  max-width:100%!important;
+  max-height:100%!important;
+  width:auto!important;
+  height:auto!important;
+  object-fit:contain!important;
+}
+.topoloni-goat-live-commander,
+.topoloni-goat-live-spell-zone{
+  border:1px solid rgba(211,181,119,.7)!important;
+  border-radius:8px!important;
+  background:linear-gradient(145deg,rgba(48,43,51,.96),rgba(14,20,36,.98))!important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.035)!important;
+}
+.topoloni-goat-live-pile.graveyard,
+.topoloni-goat-live-pile.deck{
+  border:1px solid rgba(211,181,119,.58)!important;
+  border-radius:6px!important;
+  background:rgba(10,18,34,.95)!important;
+}
+@media(max-width:760px){
+  .topoloni-goat-live-field{
+    grid-template-rows:14px 19px 42px minmax(0,1fr) 18px!important;
+    gap:2px!important;
+  }
+  .topoloni-goat-live-inner-zones,
+  .topoloni-goat-live-inner-zones.is-player,
+  .topoloni-goat-live-inner-zones.is-opponent{
+    grid-template-columns:minmax(56px,.78fr) minmax(0,3fr) minmax(56px,.78fr)!important;
+    gap:3px!important;
+  }
+  .topoloni-goat-live-inner-zones>.topoloni-goat-live-troops{gap:3px!important}
+  .topoloni-goat-live-troop{padding:2px!important}
+  .topoloni-goat-live-troop.empty:after{font-size:.34rem!important}
+  .topoloni-goat-live-pile.graveyard,
+  .topoloni-goat-live-pile.deck{
+    width:calc((100% - 6px) * .22)!important;
+    height:18px!important;min-height:18px!important;
+  }
+}
+@media(orientation:landscape) and (max-height:620px){
+  .topoloni-goat-live-field{
+    grid-template-rows:13px 17px 36px minmax(0,1fr) 17px!important;
+  }
+  .topoloni-goat-live-pile.graveyard,
+  .topoloni-goat-live-pile.deck{height:17px!important;min-height:17px!important}
+}
