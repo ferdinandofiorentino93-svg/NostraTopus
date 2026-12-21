@@ -1,6 +1,6 @@
 create table if not exists public.collectible_asset_signed_url_cache (
   asset_path text not null,
-  cache_scope text not null,
+  cache_scope text not null check (cache_scope in ('shared', 'market')),
   signed_url text not null,
   expires_at timestamptz not null,
   updated_at timestamptz not null default now(),
@@ -16,4 +16,4 @@ create index if not exists collectible_asset_signed_url_cache_expires_at_idx
   on public.collectible_asset_signed_url_cache (expires_at);
 
 comment on table public.collectible_asset_signed_url_cache is
-  'Server-only cache of short-lived signed image URLs. Assets in universally readable pack/ and fighter/ folders use the shared scope; ownership-protected card art uses a per-user scope. The Edge Function rechecks every caller through Storage RLS before returning any cached URL.';
+  'Server-only cache of short-lived signed image URLs. Universally readable assets and ownership-protected card images use one shared URL per path after the caller passes Storage RLS; currently listed marketplace assets use a separate shared scope after active-listing verification. Signed URLs are bearer tokens and remain usable until expiry.';
