@@ -39,6 +39,9 @@ const TROOP_SHIELD_DESTROYED_EFFECTS = new Map();
 const TROOP_ENTER_EFFECTS = new Map();
 const EVENT_EFFECTS = new Map();
 const TROOP_ATTACK_EFFECTS = new Map();
+const TROOP_DEFENSE_EFFECTS = new Map();
+const TROOP_END_TURN_EFFECTS = new Map();
+const COMMANDER_ACTIVATED_EFFECTS = new Map();
 
 function fail(code, message) {
   throw new GameRuleError(code, message);
@@ -71,11 +74,144 @@ function auraCost(card) {
 }
 
 function omegaValue(card) {
-  const value = Number(card?.omega);
+  const raw = card?.omega ?? card?.constitution ?? 0;
+  const value = Number(raw);
   if (!Number.isFinite(value) || value < 0) {
-    fail("INVALID_OMEGA", `Valore Omega non valido per "${card?.name || card?.id || "truppa"}".`);
+    fail("INVALID_OMEGA", `Valore Omega/Costituzione non valido per "${card?.name || card?.id || "truppa"}".`);
   }
   return value;
+}
+
+function rollDie(sides) {
+  return Math.floor(Math.random() * sides) + 1;
+}
+
+function flipCoin() {
+  return Math.random() < 0.5 ? "testa" : "croce";
+}
+
+function characterCards(player) {
+  return [
+    ...(player.troops || []).filter(Boolean),
+    ...(player.commander?.zone === "field" ? [player.commander.card] : [])
+  ];
+}
+
+function characterCount(player) {
+  return characterCards(player).length;
+}
+
+function drawCardsMutable(state, playerId, amount = 1, sourceCard = null) {
+  const player = getPlayer(state, playerId);
+  const drawn = [];
+  for (let index = 0; index < Math.max(0, Number(amount) || 0); index += 1) {
+    if (!player.deck.length) break;
+    const card = player.deck.shift();
+    player.hand.push(card);
+    drawn.push(card);
+  }
+  if (drawn.length) addLog(state, `${player.name} pesca ${drawn.length} carta/e.`, "draw", {
+    phase: "effect", playerId, cards: drawn, sourceCard
+  });
+  return drawn;
+}
+
+function bottomDeckCard(player, instanceId) {
+  const index = player.hand.findIndex(card => card.instanceId === String(instanceId));
+  if (index < 0) return null;
+  const [card] = player.hand.splice(index, 1);
+  player.deck.push(card);
+  return card;
+}
+
+function addOmegaMutable(card, amount, duration = null) {
+  const delta = Number(amount);
+  if (!Number.isFinite(delta)) return;
+  const current = omegaValue(card);
+  if (duration === "turn" || duration === "battle") {
+    const key = duration === "battle" ? "battleOmegaBase" : "turnOmegaBase";
+    if (card[key] == null) card[key] = current;
+    card.omega = Math.max(0, current + delta);
+    card[duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus"] =
+      (Number(card[duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus"]) || 0) + delta;
+  } else {
+    card.omega = Math.max(0, current + delta);
+  }
+}
+
+function cleanupTemporaryOmega(state, duration) {
+  const baseKey = duration === "battle" ? "battleOmegaBase" : "turnOmegaBase";
+  const bonusKey = duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus";
+  state.players.forEach(player => characterCards(player).forEach(card => {
+    if (card[baseKey] == null) return;
+    card.omega = card[baseKey];
+    delete card[baseKey];
+    delete card[bonusKey];
+  }));
+}
+
+function effectiveOmegaValue(state, playerId, card) {
+  let value = omegaValue(card);
+  const owner = state.players.find(player => player.id === playerId);
+  const opponent = state.players.find(player => player.id !== playerId);
+  const id = effectId(card);
+  if (id === "josh_osi_graveyard_omega_and_attack_cost") {
+    value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(item => cardType(item) === "troop").length, 0);
+  }
+  if (id === "stefano_bbq_king_graveyard_character_count") {
+    value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(item => cardType(item) === "troop").length, 0);
+  }
+  if (id === "older_bisio_family_field_grave_omega") {
+    value += state.players.reduce((sum, player) =>
+      sum + characterCards(player).filter(item => item !== card && String(item.character_family || "") === "Bisio").length
+        + (player.graveyard || []).filter(item => String(item.character_family || "") === "Bisio").length, 0);
+  }
+  if (id === "ivan_giorgia_family_condition_omega") {
+    const giorgiaPresent = state.players.some(player =>
+      characterCards(player).some(item => String(item.character_family || "") === "Giorgia")
+      || (player.graveyard || []).some(item => String(item.character_family || "") === "Giorgia"));
+    if (giorgiaPresent) value += 4;
+  }
+  if (id === "vullo_re_dei_giochi_summon_vullo_blatta") {
+    if (owner?.troops?.some(item => item && item.effect_id === "vullo_blatta_marker")) value += 1;
+    else if (owner?.troops?.some(item => item && item.public_number === 90)) value += 1;
+  }
+  if (id === "mary_rabbit_opponent_field_difference_omega" && owner && opponent) {
+    value += Math.max(0, characterCount(opponent) - characterCount(owner));
+  }
+  if (id === "cod_stefano_event_zone_omega" && state.eventZone?.card) value += 2;
+  if (id === "stefano_montezuma_team_omega" && owner?.commander?.zone === "field"
+    && effectId(owner.commander.card) === "stefano_montezuma_team_omega"
+    && owner.commander.card.instanceId !== card.instanceId) value += 1;
+  if (state.eventZone?.card) {
+    const eventId = effectId(state.eventZone.card);
+    const family = String(card.character_family || "");
+    if (eventId === "goffis_dynasty_family_bonus_recycle_opponent_grave"
+      && ["Ivan", "Criminal", "Giorgia", "Marta"].includes(family)) value += 1;
+    if (eventId === "ti_presto_5_euro_draw_and_dignitosa_cmp_bonus"
+      && ["dignitosa", "cmp"].includes(String(card.rarity_key || ""))) value += 1;
+  }
+  return Math.max(0, value);
+}
+
+function getTroopByInstance(player, instanceId) {
+  const slot = (player.troops || []).findIndex(card => card?.instanceId === String(instanceId));
+  return slot < 0 ? null : { card: player.troops[slot], slotIndex: slot };
+}
+
+function destroyTroopByInstance(state, playerId, instanceId, sourceCard = null) {
+  const player = getPlayer(state, playerId);
+  const found = getTroopByInstance(player, instanceId);
+  if (!found) return null;
+  const destroyed = moveTroopToGraveyard(player, found.slotIndex);
+  addLog(state, `${destroyed.name || "Un personaggio"} viene distrutto.`, "effect", {
+    phase: "effect", playerId, card: destroyed, sourceCard
+  });
+  return destroyed;
+}
+
+function isCharacterCard(card) {
+  return cardType(card) === "troop" || cardType(card) === "commander";
 }
 
 function effectId(card) {
