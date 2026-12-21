@@ -3742,3 +3742,289 @@ body:has(.topoloni-goat-page.is-match-immersive) .app-shell{
 @media(prefers-reduced-motion:reduce){
   .topoloni-goat-page.is-match-immersive *{scroll-behavior:auto!important}
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   TOPOLONI GOAT · IMMERSIVE PORTRAIT VIEWPORT
+   While a local match is running, the game replaces the app chrome:
+   no global topbar, page breadcrumb, tabs or bottom navigation.
+   The board uses the full height left by the mobile browser viewport.
+   ───────────────────────────────────────────────────────────── */
+html:has(body.topoloni-goat-session-active),
+body.topoloni-goat-session-active{
+  height:100%;
+  min-height:100%;
+  overflow:hidden!important;
+}
+body.topoloni-goat-session-active #root{
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+body.topoloni-goat-session-active .app-shell{
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:100dvh;
+  min-height:0;
+  max-height:100dvh;
+  overflow:hidden;
+}
+body.topoloni-goat-session-active .dashboard-topbar,
+body.topoloni-goat-session-active .nt-page-context,
+body.topoloni-goat-session-active .nt-bottom-nav,
+body.topoloni-goat-session-active .dashboard-footer{
+  display:none!important;
+}
+body.topoloni-goat-session-active .content.dashboard-content{
+  display:flex!important;
+  flex:1 1 auto;
+  flex-direction:column;
+  width:100%!important;
+  max-width:none!important;
+  height:100dvh!important;
+  min-height:0!important;
+  max-height:100dvh!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+body.topoloni-goat-session-active .content.dashboard-content>.notice,
+body.topoloni-goat-session-active .content.dashboard-content>.loading-panel{
+  display:none!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-page.is-board-view{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  margin:0!important;
+  padding:0!important;
+  gap:0!important;
+  overflow:hidden!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-page.is-board-view>.topoloni-goat-tabs,
+body.topoloni-goat-session-active .topoloni-goat-page.is-board-view>.topoloni-goat-hero,
+body.topoloni-goat-session-active .topoloni-goat-page.is-board-view>.topoloni-goat-testing-control{
+  display:none!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  margin:0!important;
+  padding:3px!important;
+  gap:3px!important;
+  overflow:hidden!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start{
+  display:flex!important;
+  flex:0 0 27px!important;
+  min-height:27px!important;
+  height:27px!important;
+  margin:0!important;
+  padding:0 2px!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-tools{
+  display:grid!important;
+  flex:1 1 auto!important;
+  grid-template-rows:auto minmax(0,1fr)!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:0!important;
+  gap:4px!important;
+  overflow:hidden!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-match-tools .topoloni-goat-board-layout{
+  display:grid!important;
+  grid-template-columns:23px minmax(0,1fr)!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  padding:2px!important;
+  gap:3px!important;
+  overflow:hidden!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-play-area{
+  grid-template-rows:minmax(0,1fr)!important;
+  height:100%!important;
+  min-height:0!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-play-area>.topoloni-goat-live-fields{
+  grid-template-rows:minmax(0,1fr) 34px minmax(0,1fr)!important;
+  height:100%!important;
+  min-height:0!important;
+}
+
+/* Horizontal troop slots: three equal framed card bays, never a vertical stack. */
+.topoloni-goat-live-field>.topoloni-goat-live-inner-zones{
+  display:grid!important;
+  grid-template-columns:minmax(0,19fr) minmax(0,62fr) minmax(0,19fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  grid-template-areas:"spell troops commander"!important;
+  align-items:stretch!important;
+  justify-items:stretch!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:100%!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-troops{
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  align-items:stretch!important;
+  justify-content:stretch!important;
+  grid-area:troops!important;
+  grid-template-columns:none!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  gap:5px!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-troops>.topoloni-goat-live-troop{
+  display:flex!important;
+  flex:1 1 0!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  grid-column:auto!important;
+  grid-row:auto!important;
+  width:0!important;
+  min-width:0!important;
+  max-width:none!important;
+  height:100%!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:4px 3px!important;
+  overflow:hidden!important;
+  border:1px solid rgba(211,181,119,.84)!important;
+  border-radius:9px!important;
+  background:linear-gradient(145deg,rgba(45,52,67,.96),rgba(12,19,36,.98))!important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.04),0 3px 8px rgba(0,0,0,.25)!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-troops>.topoloni-goat-live-troop.empty:after{
+  content:"TRUPPA";
+  display:block;
+  color:rgba(222,202,160,.68);
+  font-size:clamp(.38rem,.7vw,.6rem);
+  font-weight:850;
+  letter-spacing:.08em;
+  text-align:center;
+}
+.topoloni-goat-live-field .topoloni-goat-live-troop-card{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:1px!important;
+  gap:3px!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{
+  display:block!important;
+  width:auto!important;
+  height:auto!important;
+  max-width:100%!important;
+  max-height:calc(100% - 23px)!important;
+  aspect-ratio:.72!important;
+  object-fit:contain!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-troop-card>span:not(.topoloni-goat-card-thumbnail){
+  width:100%!important;
+  max-width:100%!important;
+  overflow:hidden!important;
+  font-size:clamp(.36rem,.62vw,.58rem)!important;
+  line-height:1.05!important;
+  text-align:center!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+}
+.topoloni-goat-live-field .topoloni-goat-live-troop-card small{
+  font-size:.32rem!important;
+  line-height:1!important;
+  text-align:center!important;
+  white-space:nowrap!important;
+}
+
+/* Portrait board fills the complete browser viewport after app chrome is hidden. */
+@media(max-width:760px){
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match{
+    padding:2px!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-header{
+    grid-template-columns:minmax(0,1fr) auto!important;
+    grid-template-areas:"title clock" "actions actions"!important;
+    padding:5px 7px!important;
+    gap:4px 6px!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-header h3{
+    font-size:clamp(.68rem,3.2vw,.86rem)!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-actions{
+    flex-wrap:nowrap!important;
+    gap:3px!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-actions button{
+    flex:1 1 0!important;
+    min-width:0!important;
+    min-height:25px!important;
+    padding:4px 3px!important;
+    font-size:clamp(.38rem,1.8vw,.48rem)!important;
+    white-space:nowrap!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field{
+    grid-template-rows:16px minmax(0,1fr) 31px 48px!important;
+    padding:3px!important;
+    gap:2px!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field>.topoloni-goat-live-inner-zones{
+    grid-template-columns:minmax(0,19fr) minmax(0,62fr) minmax(0,19fr)!important;
+    gap:3px!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-troops{
+    gap:3px!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-troops>.topoloni-goat-live-troop{
+    padding:3px 2px!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail,
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-spell-card-button .topoloni-goat-card-thumbnail{
+    max-width:100%!important;
+    max-height:calc(100% - 20px)!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{
+    max-height:calc(100% - 22px)!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-fields>.topoloni-goat-live-event-zone{
+    width:min(64%,360px)!important;
+  }
+}
+
+/* Landscape receives no special composition; it uses the same slot ratios. */
+@media(orientation:landscape) and (max-height:620px){
+  body.topoloni-goat-session-active .topoloni-goat-live-field{
+    grid-template-rows:14px minmax(0,1fr) 27px 40px!important;
+  }
+}
