@@ -101,7 +101,7 @@ function getArcadePresentation(entry, gameState, playerId) {
     return { kind: "phase", eyebrow: "ROUND COMPLETE", title: "TURN END", subtitle: entry.playerName || "", durationMs: 1100 };
   }
 
-  if (entry.type === "card_played" && card) {
+  if (card && (entry.type === "card_played" || (entry.type === "effect" && /evoca|entra in campo/i.test(message)))) {
     if (cardType(card) === "troop") {
       const rarityLabel = ({
         "non-dignitosa": "NON DIGNITOSA",
@@ -123,10 +123,10 @@ function getArcadePresentation(entry, gameState, playerId) {
         card, durationMs: [1100, 1300, 1550, 1900][rank - 1]
       };
     }
-    if (cardType(card) === "event") {
+    if (entry.type === "card_played" && cardType(card) === "event") {
       return { kind: "event", eyebrow: "SPECIAL EVENT", title: "EVENT ACTIVATED", subtitle: card.name || "Evento nella Zona Evento", card, durationMs: 1650 };
     }
-    if (cardType(card) === "spell") {
+    if (entry.type === "card_played" && cardType(card) === "spell") {
       return { kind: "spell", eyebrow: "MAGIC ATTACK", title: "SPELL CAST", subtitle: card.name || "Incantesimo", card, durationMs: 1350 };
     }
   }
