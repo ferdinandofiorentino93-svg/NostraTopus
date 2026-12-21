@@ -4127,3 +4127,86 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field
   .topoloni-goat-arcade-fx.fx-clash .topoloni-goat-combat-fighter,
   .topoloni-goat-arcade-fx.fx-destroy .topoloni-goat-combat-fighter{animation:none!important}
 }
+
+
+/* TOPOLONI GOAT · full-height portrait board, no side log rail. */
+body.topoloni-goat-session-active .topoloni-goat-match-tools{
+  display:flex!important;flex-direction:column!important;flex:1 1 0!important;
+  width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+  gap:4px!important;overflow:hidden!important;position:relative!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-header{
+  flex:0 0 auto!important;grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-areas:"title clock"!important;padding:5px 7px!important;gap:4px 6px!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-header .topoloni-goat-live-actions{display:none!important}
+body.topoloni-goat-session-active .topoloni-goat-turn-progress{flex:0 0 auto!important;margin:0!important}
+body.topoloni-goat-session-active .topoloni-goat-board-layout{
+  display:block!important;flex:1 1 0!important;min-height:0!important;height:auto!important;
+  width:100%!important;max-height:none!important;padding:2px!important;margin:0!important;overflow:hidden!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-play-area{
+  display:grid!important;grid-template-rows:minmax(0,1fr)!important;
+  width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-play-area>.topoloni-goat-live-fields{
+  display:grid!important;grid-template-rows:minmax(0,1fr) 30px minmax(0,1fr)!important;
+  width:100%!important;height:100%!important;min-height:0!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-actions-bottom{
+  display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;gap:4px!important;
+  width:100%!important;margin:0!important;padding:4px 3px max(5px,env(safe-area-inset-bottom))!important;
+  justify-content:stretch!important;align-items:stretch!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-actions-bottom button{
+  flex:1 1 0!important;min-width:0!important;min-height:34px!important;padding:5px 3px!important;
+  font-size:clamp(.48rem,2.1vw,.68rem)!important;white-space:normal!important;line-height:1.05!important;
+}
+/* Equal Commander art dimensions for both sides of the board. */
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card{
+  flex:1 1 auto!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;height:100%!important;min-height:0!important;overflow:hidden!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  display:block!important;width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;
+  aspect-ratio:.72!important;object-fit:contain!important;
+}
+/* Compact comic-style event recap; dismissible, auto-dismisses after 30 seconds. */
+.topoloni-goat-comic-notice{
+  position:absolute!important;z-index:80!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;width:min(88%,440px)!important;
+  display:grid!important;grid-template-columns:42px minmax(0,1fr) 28px!important;align-items:center!important;
+  gap:9px!important;padding:12px 12px 15px!important;overflow:hidden!important;
+  border:3px solid #f5dfb1!important;border-radius:15px 11px 16px 10px!important;
+  background:linear-gradient(145deg,#fff3d4 0%,#f2d69f 100%)!important;color:#242033!important;
+  box-shadow:0 10px 0 #17152b,0 18px 38px #000b!important;
+  animation:topoloniComicPop .38s cubic-bezier(.16,.9,.28,1.2) both!important;
+}
+.topoloni-goat-comic-burst{
+  display:grid;place-items:center;width:40px;height:40px;border:3px solid #242033;border-radius:50%;
+  background:#e54a50;color:#fff;font-size:1.55rem;font-weight:1000;
+  box-shadow:3px 3px 0 #242033;transform:rotate(-9deg);
+}
+.topoloni-goat-comic-copy{min-width:0}
+.topoloni-goat-comic-copy>small{display:block;color:#a52e38;font-size:.57rem;font-weight:1000;letter-spacing:.11em}
+.topoloni-goat-comic-copy>p{margin:3px 0 0!important;color:#242033!important;font-size:clamp(.68rem,2.8vw,.86rem)!important;font-weight:850!important;line-height:1.25!important}
+.topoloni-goat-comic-copy>strong{display:block;margin-top:4px;color:#60418a;font-size:.63rem}
+.topoloni-goat-comic-notice>button{
+  align-self:start;display:grid;place-items:center;width:28px;height:28px;border:2px solid #242033;border-radius:50%;
+  background:#fff;color:#242033;font-size:1.2rem;font-weight:1000;line-height:1;
+}
+.topoloni-goat-comic-timer{position:absolute;left:0;right:0;bottom:0;height:5px;background:#d7bd8e}
+.topoloni-goat-comic-timer>span{display:block;width:100%;height:100%;background:#a63d46;transform-origin:left;animation:topoloniComicTimer 30s linear forwards}
+@keyframes topoloniComicPop{0%{opacity:0;transform:translate(-50%,-42%) scale(.78) rotate(-2deg)}70%{opacity:1;transform:translate(-50%,-52%) scale(1.025) rotate(.6deg)}100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}}
+@keyframes topoloniComicTimer{to{transform:scaleX(0)}}
+@media(max-width:760px){
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match{padding:1px!important;gap:2px!important}
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start{
+    flex-basis:22px!important;min-height:22px!important;height:22px!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-header h3{font-size:clamp(.68rem,3.2vw,.86rem)!important}
+  body.topoloni-goat-session-active .topoloni-goat-live-actions-bottom button{font-size:clamp(.43rem,2vw,.6rem)!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .topoloni-goat-comic-notice,.topoloni-goat-comic-timer>span{animation:none!important}
+}
