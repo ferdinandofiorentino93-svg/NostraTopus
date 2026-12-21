@@ -4093,6 +4093,8 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field
 .topoloni-goat-arcade-fx.fx-battle .fighter-1,
 .topoloni-goat-arcade-fx.fx-clash .fighter-1{animation:goatDuelReceive 1.05s cubic-bezier(.16,.84,.35,1) both}
 .topoloni-goat-arcade-fx.fx-destroy .topoloni-goat-combat-fighter{animation:goatDuelDestroyed 1.15s ease-in both}
+.topoloni-goat-combat-duel.is-single-ko .fighter-0{animation:none}
+.topoloni-goat-combat-duel.is-double-ko .topoloni-goat-combat-fighter{animation:goatDuelDestroyed 1.15s ease-in both}
 @keyframes goatDuelCharge{
   0%{opacity:.55;transform:translateX(-65px) scale(.86)}
   60%{opacity:1;transform:translateX(15px) scale(1.05)}
