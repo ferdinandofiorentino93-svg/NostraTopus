@@ -101,3 +101,262 @@ body { background:radial-gradient(ellipse at 50% -18%,rgba(106,62,191,.25),trans
   .nt-restricted { font-size:.47rem; }
 }
 @media (prefers-reduced-motion:reduce) { .nt-hub-link,.nt-home-shortcut { transition:none; } .nt-hub-link:hover { transform:none; } }
+
+
+/* ─────────────────────────────────────────────────────────────
+   Shared interior-page theme: carry the Fantasy Premium system
+   into existing feature pages without changing their behaviour.
+   ───────────────────────────────────────────────────────────── */
+
+.dashboard-content {
+  color: var(--nt-ink);
+}
+.dashboard-content .section-kicker,
+.dashboard-content .nt-eyebrow,
+.dashboard-content .topoloni-goat-eyebrow {
+  color: var(--nt-cyan);
+}
+.dashboard-content .section-hint,
+.dashboard-content .muted {
+  color: #b7c0df;
+}
+
+/* Breadcrumb stays compact: each feature keeps its own page title. */
+.nt-page-context {
+  min-height: 48px;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  background: linear-gradient(120deg,rgba(30,25,75,.9),rgba(15,24,57,.92));
+}
+.nt-page-context-copy { min-width: 0; }
+.nt-breadcrumb { flex-wrap: wrap; line-height: 1.4; }
+.nt-breadcrumb strong { color: #e9e2ff; font-weight: 750; }
+
+/* Shared hero language across games, community and collections. */
+.dashboard-content :is(
+  .challenge-hero, .bingo-hero, .jumanji-hero,
+  .movie-corner-header, .topoloni-goat-hero, .collectible-hero
+) {
+  border: 1px solid rgba(151,121,255,.42);
+  border-radius: 19px;
+  color: var(--nt-ink);
+  background:
+    radial-gradient(ellipse at 86% 12%,rgba(111,75,208,.26),transparent 42%),
+    radial-gradient(ellipse at 8% 100%,rgba(58,125,190,.16),transparent 48%),
+    linear-gradient(125deg,#211749 0%,#17183d 58%,#102346 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05),0 16px 38px rgba(0,0,0,.19);
+}
+.dashboard-content :is(
+  .challenge-hero h2, .bingo-hero h2, .jumanji-hero h2,
+  .movie-corner-header h1, .topoloni-goat-hero h1
+) {
+  color: #f5efff;
+  text-shadow: 0 3px 18px rgba(0,0,0,.22);
+}
+.dashboard-content :is(
+  .challenge-hero p:not(.section-kicker), .bingo-hero .section-hint,
+  .jumanji-hero-copy>p:not(.section-kicker),
+  .movie-corner-header p:not(.section-kicker),
+  .topoloni-goat-hero-copy>p:not(.section-kicker),
+  .collectible-lead
+) { color: #c4c8e4; }
+.dashboard-content :is(
+  .challenge-hero-stamp, .bingo-hero-mark, .jumanji-emblem,
+  .movie-corner-header-mark, .topoloni-goat-emblem
+) {
+  border-color: rgba(139,216,255,.52);
+  color: var(--nt-cyan);
+  background: rgba(16,18,52,.56);
+  box-shadow: inset 0 0 0 4px rgba(139,216,255,.055),0 0 25px rgba(109,117,239,.12);
+}
+.dashboard-content :is(.challenge-hero .section-kicker,.bingo-hero .section-kicker,.jumanji-hero .section-kicker,.movie-corner-header .section-kicker,.topoloni-goat-hero .section-kicker) {
+  color: var(--nt-cyan);
+}
+
+/* Consistent surfaces: one radius, one depth, restrained outlines. */
+.dashboard-content :is(
+  .challenge-rules > div, .challenge-mode-card, .challenge-start-panel,
+  .challenge-game, .challenge-question-card, .challenge-duel-card,
+  .bingo-round-card, .bingo-empty-card, .bingo-ticket-card,
+  .jumanji-create-panel, .jumanji-lobby-section, .jumanji-action-panel,
+  .jumanji-question-panel, .jumanji-player-panel, .jumanji-progress-panel,
+  .jumanji-feedback, .jumanji-event-card, .jumanji-victory-panel,
+  .movie-corner-form, .movie-corner-recommendation, .movie-corner-film-card,
+  .lounge-chat, .lounge-chat-room, .lounge-chat-sidebar,
+  .topoloni-goat-panel, .topoloni-goat-board-wrap,
+  .collectible-admin-preview
+) {
+  border-color: rgba(139,130,231,.29);
+  border-radius: 14px;
+  background: linear-gradient(145deg,rgba(27,24,67,.96),rgba(13,22,52,.97));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.025),0 12px 28px rgba(0,0,0,.12);
+}
+
+/* Cards within those surfaces remain legible and visually related. */
+.dashboard-content :is(
+  .challenge-mode-card, .challenge-duel-card,
+  .bingo-drawn-card, .jumanji-game-card,
+  .movie-corner-recommendation, .movie-corner-film-card,
+  .topoloni-goat-owned-card
+) {
+  border-color: rgba(126,148,229,.25);
+  border-radius: 11px;
+  background: linear-gradient(135deg,rgba(34,39,91,.83),rgba(16,24,57,.94));
+  color: #e9e5ff;
+}
+.dashboard-content :is(
+  .challenge-mode-card strong, .challenge-duel-card strong,
+  .bingo-round-heading h3, .bingo-ticket-heading h3,
+  .jumanji-create-panel h3, .jumanji-section-heading h3,
+  .jumanji-player-panel h3, .jumanji-question-heading h3,
+  .jumanji-match-top h3, .jumanji-victory-panel h3,
+  .movie-corner-recommendation h3, .movie-corner-film-title-row h3,
+  .topoloni-goat-panel h2, .topoloni-goat-board-heading h2
+) { color: #f0ebff; }
+.dashboard-content :is(
+  .challenge-mode-card > span:not(.challenge-mode-icon),
+  .challenge-duel-card p, .bingo-round-heading p,
+  .jumanji-create-panel p:not(.section-kicker),
+  .jumanji-game-card-main small, .movie-corner-film-title-row p,
+  .topoloni-goat-help, .topoloni-goat-card-copy small
+) { color: #b5bedc; }
+
+.dashboard-content :is(
+  .challenge-mode-card.selected, .topoloni-goat-tabs button.active
+) {
+  border-color: rgba(139,216,255,.72);
+  background: linear-gradient(135deg,rgba(76,57,147,.76),rgba(23,66,111,.8));
+  box-shadow: inset 0 0 0 1px rgba(139,216,255,.13),0 0 20px rgba(105,102,220,.12);
+}
+.dashboard-content :is(
+  .challenge-mode-icon, .bingo-history-section .section-symbol,
+  .movie-corner-step, .movie-corner-type,
+  .topoloni-goat-counter, .topoloni-goat-panel-heading .topoloni-goat-counter
+) { color: var(--nt-cyan); }
+
+/* Forms and selects use the same accessible high-contrast field treatment. */
+.dashboard-content :is(
+  .challenge-start-panel select, .challenge-admin input, .challenge-admin textarea,
+  .jumanji-create-controls select, .movie-corner-page input,
+  .movie-corner-page textarea, .movie-corner-page select,
+  .lounge-chat-compose input, .topoloni-goat-field input,
+  .topoloni-goat-field select, .collectible-admin-preview-field select
+) {
+  border: 1px solid rgba(130,151,226,.36);
+  border-radius: 10px;
+  color: #f0edff;
+  background: #0e1534;
+}
+.dashboard-content :is(
+  .challenge-start-panel select:focus, .challenge-admin input:focus,
+  .challenge-admin textarea:focus, .jumanji-create-controls select:focus,
+  .movie-corner-page input:focus, .movie-corner-page textarea:focus,
+  .movie-corner-page select:focus, .lounge-chat-compose input:focus,
+  .topoloni-goat-field input:focus, .topoloni-goat-field select:focus,
+  .collectible-admin-preview-field select:focus
+) {
+  border-color: rgba(139,216,255,.78);
+  box-shadow: 0 0 0 3px rgba(99,159,230,.12);
+  outline: none;
+}
+.dashboard-content :is(input,textarea,select)::placeholder { color: #8995bd; }
+
+/* Buttons on feature pages echo the new indigo/cyan interaction language. */
+.dashboard-content :is(
+  .challenge-start-button, .challenge-admin .primary,
+  .bingo-submit-button, .jumanji-primary-button,
+  .movie-corner-form button.primary, .lounge-chat-compose button,
+  .topoloni-goat-primary
+) {
+  border-color: rgba(139,216,255,.42);
+  border-radius: 11px;
+  background: linear-gradient(115deg,#51418e,#244c83);
+  color: #f4f1ff;
+  box-shadow: 0 7px 18px rgba(29,34,91,.22);
+}
+.dashboard-content :is(
+  .challenge-start-button:hover:not(:disabled), .jumanji-primary-button:hover:not(:disabled),
+  .topoloni-goat-primary:hover:not(:disabled), .lounge-chat-compose button:hover:not(:disabled)
+) { filter: brightness(1.12); }
+.dashboard-content :is(.challenge-rules strong,.bingo-round-stats strong,.jumanji-player-panel strong) {
+  color: var(--nt-gold);
+}
+
+/* The Circle chat is a social room, not a separate green-themed product. */
+.lounge-chat { margin: 0; }
+.lounge-chat-heading .section-kicker,
+.lounge-chat-room-icon, .lounge-online-icon { color: var(--nt-cyan); }
+.lounge-chat-heading h2 { color: #f3efff; }
+.lounge-chat-heading p, .lounge-chat-online-counter { color: #b1bad8; }
+.dashboard-content :is(.lounge-chat-room-top,.lounge-online-heading,.lounge-chat-compose) {
+  border-color: rgba(139,130,231,.25);
+  background: rgba(25,27,69,.9);
+}
+.dashboard-content :is(.lounge-chat-room,.lounge-chat-sidebar) {
+  background: rgba(9,15,42,.78);
+}
+.dashboard-content .lounge-message-avatar {
+  border-color: rgba(139,216,255,.3);
+  background: linear-gradient(145deg,#49417d,#1c4268);
+  color: #e7e5ff;
+}
+.dashboard-content .lounge-message.own .lounge-message-avatar {
+  border-color: rgba(139,216,255,.42);
+  background: linear-gradient(145deg,#315b8e,#29265f);
+  color: #f3f1ff;
+}
+
+/* TCG uses its own dense board design; only its outer shell is harmonised. */
+.topoloni-goat-page { margin: 0 0 26px; }
+.topoloni-goat-hero { padding: clamp(17px,3vw,26px); }
+.topoloni-goat-panel,.topoloni-goat-board-wrap {
+  border-color: rgba(139,130,231,.34);
+  border-radius: 15px;
+  background: linear-gradient(145deg,#17183e,#101a38);
+}
+.topoloni-goat-tabs {
+  border-color: rgba(139,130,231,.35);
+  border-radius: 13px;
+  background: #101432;
+}
+.topoloni-goat-tabs button.active {
+  color: #f5f2ff;
+}
+.topoloni-goat-owned-card {
+  border-color: rgba(126,148,229,.25);
+  border-radius: 10px;
+  background: rgba(10,17,43,.9);
+}
+.topoloni-goat-field { color: #c8c8e3; }
+
+/* Collection remains immersive: keep card art untouched, simplify its shell. */
+.collectible-page { gap: 20px; }
+.collectible-hero {
+  border-radius: 19px;
+  padding: clamp(16px,3vw,27px);
+}
+.collectible-pack-frame { border-radius: 16px; }
+.collectible-catalog-message { color: #c4dfff; }
+
+/* Mobile ergonomics for the longer interactive sections. */
+@media (max-width: 620px) {
+  .dashboard-content :is(.challenge-hero,.bingo-hero,.jumanji-hero,.movie-corner-header,.topoloni-goat-hero) {
+    padding: 17px 15px;
+    gap: 12px;
+    border-radius: 16px;
+  }
+  .dashboard-content :is(.challenge-hero-stamp,.bingo-hero-mark,.jumanji-emblem,.topoloni-goat-emblem) {
+    flex-basis: 58px;
+    width: 58px;
+    height: 58px;
+    font-size: 1.45rem;
+  }
+  .dashboard-content :is(.challenge-rules,.challenge-mode-grid,.bingo-round-stats) {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .dashboard-content :is(.challenge-mode-card,.challenge-duel-card,.bingo-round-card,.jumanji-create-panel,.movie-corner-form,.movie-corner-recommendation,.lounge-chat) {
+    border-radius: 12px;
+  }
+  .dashboard-content .lounge-chat-room { min-height: 390px; }
+  .dashboard-content .lounge-chat-messages { max-height: 285px; }
+}
