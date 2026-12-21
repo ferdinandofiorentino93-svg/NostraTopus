@@ -150,6 +150,10 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "troop" || cardType(candidate) === "commander"),
     [player?.graveyard]
   );
+  const graveyardSpellEventCandidates = useMemo(
+    () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "spell" || cardType(candidate) === "event"),
+    [player?.graveyard]
+  );
   const revealCharacterCandidates = useMemo(
     () => (player?.hand || []).filter(candidate => cardType(candidate) === "troop" || cardType(candidate) === "commander"),
     [player?.hand]
@@ -181,7 +185,9 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               ? !(opponent?.deck||[]).length || Boolean(entryOptions.opponentTopDeckInstanceId)
               : cardEffectId === "bera_alien_surgeon_recover_character_bottom_hand"
                 ? !graveyardCharacterCandidates.length || Boolean(entryOptions.graveyardCharacterInstanceId && entryOptions.bottomHandInstanceId)
-                : true;
+                : ["gabray_punk_rocker_recover_event_bottom_hand","lara_croft_furiosa_recover_spell_event"].includes(cardEffectId)
+                  ? !graveyardSpellEventCandidates.length || Boolean(entryOptions.graveyardEventInstanceId && entryOptions.bottomHandInstanceId)
+                  : true;
   const validGraveyardEventSelected = graveyardEventCandidates.some(candidate => candidate.instanceId === graveyardEventInstanceId);
   const selectedReturnCandidates = candidates.filter(({ card: candidate }) => returnInstanceIds.includes(candidate.instanceId));
   const hasFreeSlot = Boolean(player?.troops?.some(slot => !slot));
@@ -293,7 +299,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               </div> : <small>Non hai Spell nel cimitero: Future Bera potrà comunque essere evocata, ma l'effetto non recupererà alcuna carta.</small>}
             </section> : null}
 
-            {!readOnly && troop && ["ivan_elder_lord_enter_reduce_enemy_omega","vullo_myers_discard_destroy_cmp_or_lower","josh_fresco_di_zona_coin_destroy_field_card","mary_holmes_shuffle_hand_draw_plus_one","indiana_iaio_topdeck_both_draw","enry_boy_scout_topdeck_event","ferdi_parigino_fetch_marta_opponent_topdeck","bera_alien_surgeon_recover_character_bottom_hand","bisio_gang_summon_bisiorezza_bonus","mary_rabbits_before_ko_topdeck_character_draw","kuma_teddy_bear_pay_aura_summon_grave","chef_a_funghi_d4_draw_two_bottom_one","samu_afrikaans_recover_prison_event"].includes(cardEffectId) ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+            {!readOnly && troop && ["ivan_elder_lord_enter_reduce_enemy_omega","vullo_myers_discard_destroy_cmp_or_lower","josh_fresco_di_zona_coin_destroy_field_card","mary_holmes_shuffle_hand_draw_plus_one","indiana_iaio_topdeck_both_draw","enry_boy_scout_topdeck_event","ferdi_parigino_fetch_marta_opponent_topdeck","bera_alien_surgeon_recover_character_bottom_hand","bisio_gang_summon_bisiorezza_bonus","mary_rabbits_before_ko_topdeck_character_draw","kuma_teddy_bear_pay_aura_summon_grave","chef_a_funghi_d4_draw_two_bottom_one","samu_afrikaans_recover_prison_event","gabray_punk_rocker_recover_event_bottom_hand","lara_croft_furiosa_recover_spell_event"].includes(cardEffectId) ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Scelte dell'effetto all'ingresso</h3>
               {cardEffectId === "ivan_elder_lord_enter_reduce_enemy_omega" ? <>
                 <p>Scegli un personaggio avversario: perderà 1 Omega.</p>
@@ -315,6 +321,10 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               {cardEffectId === "indiana_iaio_topdeck_both_draw" ? <label><span>Carta da mettere in cima al tuo mazzo</span><select value={entryOptions.topDeckHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,topDeckHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
               {cardEffectId === "enry_boy_scout_topdeck_event" ? <label><span>Evento da mettere in cima al mazzo</span><select value={entryOptions.eventFromHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,eventFromHandInstanceId:event.target.value}))}><option value="">Scegli un Evento…</option>{(player?.hand||[]).filter(candidate=>cardType(candidate)==="event").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
               {cardEffectId === "ferdi_parigino_fetch_marta_opponent_topdeck" ? <label><span>Carta da mettere in cima al mazzo avversario</span><select value={entryOptions.opponentTopDeckInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,opponentTopDeckInstanceId:event.target.value}))}><option value="">Scegli dal mazzo avversario…</option>{(opponent?.deck||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {["gabray_punk_rocker_recover_event_bottom_hand","lara_croft_furiosa_recover_spell_event"].includes(cardEffectId) ? <>
+                <label><span>{cardEffectId === "gabray_punk_rocker_recover_event_bottom_hand" ? "Evento da recuperare" : "Spell o Evento da recuperare"}</span><select value={entryOptions.graveyardEventInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardEventInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{graveyardSpellEventCandidates.filter(candidate=>cardEffectId!=="gabray_punk_rocker_recover_event_bottom_hand"||cardType(candidate)==="event").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
+                <label><span>Carta da mettere in fondo al mazzo</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
+              </> : null}
               {cardEffectId === "bera_alien_surgeon_recover_character_bottom_hand" ? <>
                 <label><span>Personaggio da recuperare</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
                 <label><span>Carta da mettere in fondo al mazzo</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
