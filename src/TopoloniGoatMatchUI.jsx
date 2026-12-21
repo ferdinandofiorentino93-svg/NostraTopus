@@ -1,4 +1,4 @@
-import { canTroopAttack, getTroopAttackAllowance } from "./topoloni-goat-engine.js";
+import { canTroopAttack, getTroopAttackAllowance, getSpellActivationTiming } from "./topoloni-goat-engine.js";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 const PHASE_LABELS = {
@@ -830,17 +830,22 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                     ...(cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" ? { revealCharacterInstanceId: revealedCharacterInstanceId } : {}),
                     ...(cardEffectId === "l_inizio_della_fine_bounce_destroy" ? { ownTroopInstanceId, enemyTroopInstanceId } : {})
                   };
-                  onPlaySpell?.(card.instanceId, targets, false);
-                  onClose();
+                  const result = onPlaySpell?.(card.instanceId, targets, false);
+                  if (result === false || result?.ok === false) setActionError(result?.error || "La Spell non può essere attivata in questa situazione.");
+                  else onClose();
                 }}>Gioca Spell · {aura ?? "—"} Aura</button> : null}
-                {canPlayBattleSpell ? <button type="button" onClick={() => {
+                {canPlayBattleSpell ? <button type="button" disabled={
+                  (cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" && !revealCharacterCandidates.some(item => item.instanceId === revealedCharacterInstanceId))
+                  || (cardEffectId === "l_ascensione_graveyard_shuffle_combat_omega" && graveyardInstanceIds.some(id => !(player?.graveyard || []).some(item => item.instanceId === id)))
+                } onClick={() => {
                   const targets = {
                     ...(cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" ? { revealCharacterInstanceId } : {}),
                     ...(cardEffectId === "l_ascensione_graveyard_shuffle_combat_omega" ? { graveyardInstanceIds } : {}),
                     ...(cardEffectId === "possessione_mill_reduce_enemy_omega" ? { millCount: Number(millCount) } : {})
                   };
-                  onPlaySpell?.(card.instanceId, targets, true);
-                  onClose();
+                  const result = onPlaySpell?.(card.instanceId, targets, true);
+                  if (result === false || result?.ok === false) setActionError(result?.error || "La Spell non può essere attivata in questa situazione.");
+                  else onClose();
                 }}>Gioca Spell nella finestra di risposta · {aura ?? "—"} Aura</button> : null}
                 {!canPlaySpell && !canPlayBattleSpell ? <small>La Spell è disponibile quando sei il giocatore attivo in fase principale, oppure quando hai la priorità durante una risposta all'attacco. È necessario avere Aura sufficiente.</small> : null}
               </div>
@@ -903,6 +908,10 @@ export default function TopoloniGoatMatchUI({
   const presentationSeenRef = useRef(new Set());
   const [presentationQueue, setPresentationQueue] = useState([]);
   const [activePresentation, setActivePresentation] = useState(null);
+  const drawAnimationSeenRef = useRef(new Set());
+  const battleAnimationSeenRef = useRef(new Set());
+  const [activeDrawAnimation, setActiveDrawAnimation] = useState(null);
+  const [activeBattleAnimation, setActiveBattleAnimation] = useState(null);
   const [finishScreenVisible, setFinishScreenVisible] = useState(false);
   const [eventRecoveryInstanceId, setEventRecoveryInstanceId] = useState("");
   const [eventDiscardInstanceId, setEventDiscardInstanceId] = useState("");
@@ -963,7 +972,7 @@ export default function TopoloniGoatMatchUI({
   const canPlaySpell = Boolean(
     selectedCard && player && isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution && !isResolvingSequence
     && cardType(selectedCard) === "spell"
-    && ["salva_anche_me_chef_recover_character", "l_inizio_della_fine_bounce_destroy"].includes(String(selectedCard.effect_id || ""))
+    && getSpellActivationTiming(selectedCard) === "main"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
@@ -972,6 +981,7 @@ export default function TopoloniGoatMatchUI({
     && !gameState?.pendingRuleResolution
     && gameState?.battle?.priorityPlayerId === playerId
     && cardType(selectedCard) === "spell"
+    && getSpellActivationTiming(selectedCard) === "battle_response"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
@@ -1045,6 +1055,7 @@ export default function TopoloniGoatMatchUI({
 
     const recapEntries = freshEntries.filter(entry =>
       ["card_played", "card_resolved", "combat", "result", "warning"].includes(String(entry.type || ""))
+      || (entry.type === "effect" && (cardType(entry.card) === "event" || cardType(entry.sourceCard) === "event"))
     );
     if (recapEntries.length) {
       setPresentationQueue(current => [...current, ...recapEntries]);
@@ -1056,6 +1067,62 @@ export default function TopoloniGoatMatchUI({
     setActivePresentation(presentationQueue[0]);
     setPresentationQueue(current => current.slice(1));
   }, [activePresentation, presentationQueue]);
+  useEffect(() => {
+    if (!gameState) {
+      drawAnimationSeenRef.current.clear();
+      battleAnimationSeenRef.current.clear();
+      setActiveDrawAnimation(null);
+      setActiveBattleAnimation(null);
+      return;
+    }
+    const freshDraws = log.filter(entry => {
+      const key = String(entry.id || [entry.turn, entry.type, entry.message].join(":"));
+      if (entry.type !== "draw" || drawAnimationSeenRef.current.has(key)) return false;
+      drawAnimationSeenRef.current.add(key);
+      return Boolean(entry.cards?.length || entry.card);
+    });
+    if (freshDraws.length) {
+      const entry = freshDraws[freshDraws.length - 1];
+      setActiveDrawAnimation({
+        ...entry,
+        _animationKey: String(entry.id || Date.now()),
+        cards: entry.cards?.length ? entry.cards : entry.card ? [entry.card] : []
+      });
+    }
+    const freshBattles = log.filter(entry => {
+      const key = String(entry.id || [entry.turn, entry.type, entry.message].join(":"));
+      if (entry.type !== "combat" || battleAnimationSeenRef.current.has(key)) return false;
+      battleAnimationSeenRef.current.add(key);
+      return true;
+    });
+    if (freshBattles.length) {
+      const entry = freshBattles[freshBattles.length - 1];
+      const message = String(entry.message || "");
+      setActiveBattleAnimation({
+        ...entry,
+        _animationKey: String(entry.id || Date.now()),
+        cards: entry.cards?.length ? entry.cards : entry.card ? [entry.card] : [],
+        outcome: /entrambe le Truppe vengono distrutte|Omega pari/i.test(message)
+          ? "double"
+          : /viene distrutta|viene distrutto/i.test(message) ? "ko" : "clash",
+        loser: /Truppa attaccante viene distrutta/i.test(message) ? "attacker"
+          : /Truppa difensiva viene distrutta/i.test(message) ? "defender" : ""
+      });
+    }
+  }, [gameState, log]);
+
+  useEffect(() => {
+    if (!activeDrawAnimation) return undefined;
+    const timeout = window.setTimeout(() => setActiveDrawAnimation(null), 1550);
+    return () => window.clearTimeout(timeout);
+  }, [activeDrawAnimation]);
+
+  useEffect(() => {
+    if (!activeBattleAnimation) return undefined;
+    const timeout = window.setTimeout(() => setActiveBattleAnimation(null), 2650);
+    return () => window.clearTimeout(timeout);
+  }, [activeBattleAnimation]);
+
 
   useEffect(() => {
     if (!activePresentation) return undefined;
@@ -1189,6 +1256,32 @@ export default function TopoloniGoatMatchUI({
           <div className="topoloni-goat-comic-timer"><span /></div>
         </aside> : null}
 
+        {activeBattleAnimation ? <div className={"topoloni-goat-battle-animation outcome-" + activeBattleAnimation.outcome + (activeBattleAnimation.loser ? " loser-" + activeBattleAnimation.loser : "")} key={activeBattleAnimation._animationKey} aria-hidden="true">
+          <div className="topoloni-goat-battle-animation-label">BATTLE CLASH</div>
+          <div className="topoloni-goat-battle-fighters">
+            {[0,1].map(index => {
+              const card = activeBattleAnimation.cards?.[index] || null;
+              const image = card ? cardImage(card,imageUrls) : "";
+              const fighterClass = index === 0 ? "attacker" : "defender";
+              return <div className={"topoloni-goat-battle-fighter " + fighterClass} key={card?.instanceId || index}>
+                {image ? <img src={image} alt="" /> : <div className="topoloni-goat-battle-shield">🛡</div>}
+                <strong>{card?.name || (index === 0 ? "ATTACCANTE" : activeBattleAnimation.target?.type === "player" ? "SCUDI" : "DIFENSORE")}</strong>
+                {card ? <small>Ω {card.omega ?? card.constitution ?? "—"}</small> : null}
+              </div>;
+            })}
+          </div>
+          <div className="topoloni-goat-battle-impact">⚡</div>
+          <span className="topoloni-goat-battle-caption">{activeBattleAnimation.outcome === "double" ? "DOUBLE K.O." : activeBattleAnimation.outcome === "ko" ? "K.O." : "FIGHT!"}</span>
+        </div> : null}
+        {activeDrawAnimation?.cards?.length ? <div className="topoloni-goat-draw-flight" key={activeDrawAnimation._animationKey} aria-hidden="true">
+          {activeDrawAnimation.cards.map((card,index) => {
+            const image = cardImage(card,imageUrls);
+            return <div className="topoloni-goat-draw-flight-card" key={card.instanceId || index} style={{ "--draw-index": index }}>
+              {image ? <img src={image} alt="" /> : <div className="topoloni-goat-draw-flight-back"><CardBack /></div>}
+              <strong>{card.name || "Carta pescata"}</strong>
+            </div>;
+          })}
+        </div> : null}
         {isBattlePhase ? <div className="topoloni-goat-battle-guidance">
           <strong>Fase battaglia</strong>
           <span>{Number(gameState.turnNumber) === 1 ? "Nel primo turno della partita gli attacchi sono bloccati, sia contro le Truppe sia contro gli Scudi." : "Scegli una Truppa per attaccare. Puoi effettuare più attacchi, poi concludere la battaglia e passare alla seconda fase principale."}</span>
