@@ -282,7 +282,13 @@ Deno.serve(async (request: Request) => {
     );
     const now = Date.now();
     const output = [];
-    const rowsToUpsert = [];
+    const rowsToUpsert: Array<{
+      asset_path: string;
+      cache_scope: string;
+      signed_url: string;
+      expires_at: string;
+      updated_at: string;
+    }> = [];
     const sharedPathsToSign = [];
     const marketPathsToSign = [];
 
