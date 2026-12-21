@@ -92,12 +92,16 @@ export default function TopoloniGoatPage(){
  },[testingMode]);
  useEffect(()=>{load();},[load]);
  function mainDeckDraft(deck){
-  const allowedIds=new Set(cards.filter(c=>["troop","spell","event"].includes(cardType(c))).map(c=>c.id));
-  return Object.fromEntries((deck.cards||[]).filter(x=>allowedIds.has(x.card_id??x.cardId??x.id)).map(x=>[x.card_id??x.cardId??x.id,Number(x.quantity)]));
- }
- function edit(deck){setDraft(mainDeckDraft(deck));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setView("decks");}
- function setQty(card,n){setDraft(old=>{const next={...old};const type=cardType(card);if(!["troop","spell","event"].includes(type))return old;const maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(card.quantity))-(commanderId===card.id?1:0));const cap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;const currentCategory=cards.reduce((sum,c)=>sum+(cardType(c)===type?(Number(old[c.id])||0):0),0);const current=Number(old[card.id])||0;const categoryRoom=Math.max(0,cap-(currentCategory-current));const totalRoom=Math.max(0,MAX_CARDS-(count-current));const q=Math.max(0,Math.min(Number(n)||0,maxOwned,categoryRoom,totalRoom));if(q)next[card.id]=q;else delete next[card.id];return next;});}
- function setFamilyCopies(group,requested){
+   const allowedCards=new Map(cards.filter(c=>["troop","spell","event"].includes(cardType(c))).map(c=>[c.id,c]));
+   return Object.fromEntries((deck.cards||[]).filter(x=>allowedCards.has(x.card_id??x.cardId??x.id)).map(x=>{
+    const id=x.card_id??x.cardId??x.id;
+    const quantity=Number(x.quantity)||0;
+    return [id,cardType(allowedCards.get(id))==="troop"?quantity:Math.min(quantity,1)];
+   }));
+  }
+  function edit(deck){setDraft(mainDeckDraft(deck));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setView("decks");}
+ function setQty(card,n){setDraft(old=>{const next={...old};const type=cardType(card);if(!["troop","spell","event"].includes(type))return old;const maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(card.quantity))-(commanderId===card.id?1:0));const maxCopies=type==="troop"?maxOwned:Math.min(1,maxOwned);const cap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;const currentCategory=cards.reduce((sum,c)=>sum+(cardType(c)===type?(Number(old[c.id])||0):0),0);const current=Number(old[card.id])||0;const categoryRoom=Math.max(0,cap-(currentCategory-current));const totalRoom=Math.max(0,MAX_CARDS-(count-current));const q=Math.max(0,Math.min(Number(n)||0,maxCopies,categoryRoom,totalRoom));if(q)next[card.id]=q;else delete next[card.id];return next;});}
+  function setFamilyCopies(group,requested){
   if(!group.complete)return;
   const currentCopies=group.selectedCopies;
   const troopsOutsideFamily=composition.troops-currentCopies*4;
@@ -119,7 +123,8 @@ export default function TopoloniGoatPage(){
    const type=cardType(c),maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0));
    const categoryCount=type==="troop"?composition.troops:type==="spell"?composition.spells:composition.events;
    const categoryCap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;
-   const canAdd=q<maxOwned&&count<MAX_CARDS&&categoryCount<categoryCap;
+   const maxCopies=type==="troop"?maxOwned:Math.min(1,maxOwned);
+    const canAdd=q<maxCopies&&count<MAX_CARDS&&categoryCount<categoryCap;
    return <article className="topoloni-goat-owned-card" key={c.id}>
     <div className="topoloni-goat-card-thumb">{src?<img src={src} alt=""/>:"🃏"}</div>
     <div className="topoloni-goat-card-copy"><strong>{c.name}</strong><small>{label(c)} · {testingMode?`copie test: ${TEST_CARD_LIMIT}`:`possedute: ${c.quantity}`}</small></div>
@@ -211,7 +216,7 @@ export default function TopoloniGoatPage(){
      })}</div>
      <small className="topoloni-goat-commander-note">Il Commander selezionato è aggiuntivo: non occupa uno dei 20 posti del mazzo. Serve una copia realmente posseduta; in modalità Testing le dieci scelte sono disponibili virtualmente.</small>
     </div><div className="topoloni-goat-deck-meter"><span style={{width:`${count/20*100}%`}}/></div>
-    <p className="topoloni-goat-help">Ogni mazzo deve contenere esattamente 12 Truppe, 5 Spell (carte Alternative) e 3 Eventi (tutte le carte di rarità Omega, incluse le Omega Outnumbered). Il Commander Profetica Outnumbered è separato dal mazzo: non va confuso con le Omega Outnumbered, che sono Eventi. Le carte Special sono esclusivamente da collezione e non hanno alcun ruolo nel gioco; Reiner che caga è esclusa dal gioco.</p>
+    <p className="topoloni-goat-help">Ogni mazzo deve contenere esattamente 12 Truppe, 5 Spell (carte Alternative) e 3 Eventi (tutte le carte di rarità Omega, incluse le Omega Outnumbered). Per ogni singola Spell e per ogni singolo Evento è consentita una sola copia: le cinque Spell e i tre Eventi devono quindi essere tutti differenti. Il Commander Profetica Outnumbered è separato dal mazzo: non va confuso con le Omega Outnumbered, che sono Eventi. Le carte Special sono esclusivamente da collezione e non hanno alcun ruolo nel gioco; Reiner che caga è esclusa dal gioco.</p>
     <div className="topoloni-goat-builder-section">
      <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SELEZIONE PERSONAGGI · ARCADE</p><h3>Choose your fighter</h3><small>18 personaggi, rappresentati dalla miniatura della propria Profetica. Seleziona un personaggio per aggiungere il suo quartetto completo; i ritratti oscurati non sono ancora disponibili nella tua collezione.</small></div><span className="topoloni-goat-section-count">{composition.troops}/12</span></div>
      <div className="topoloni-goat-character-grid">{troopFamilies.map(group=>{
@@ -238,11 +243,11 @@ export default function TopoloniGoatPage(){
      })}</div>
     </div>
     <div className="topoloni-goat-builder-section">
-     <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SEZIONE 2</p><h3>Spell</h3><small>Seleziona separatamente le cinque Spell previste dal mazzo.</small></div><span className="topoloni-goat-section-count">{composition.spells}/5</span></div>
+     <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SEZIONE 2</p><h3>Spell</h3><small>Seleziona cinque Spell differenti: una sola copia per ciascuna carta.</small></div><span className="topoloni-goat-section-count">{composition.spells}/5</span></div>
      {spellCards.length?renderCardRows(spellCards):<p className="topoloni-goat-empty">Non hai Spell disponibili nella collezione.</p>}
     </div>
     <div className="topoloni-goat-builder-section">
-     <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SEZIONE 3</p><h3>Eventi</h3><small>Qui trovi tutte le carte Omega, comprese le Omega Outnumbered.</small></div><span className="topoloni-goat-section-count">{composition.events}/3</span></div>
+     <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SEZIONE 3</p><h3>Eventi</h3><small>Seleziona tre Eventi differenti: una sola copia per ciascuna carta.</small></div><span className="topoloni-goat-section-count">{composition.events}/3</span></div>
      {eventCards.length?renderCardRows(eventCards):<p className="topoloni-goat-empty">Non hai Eventi disponibili nella collezione.</p>}
     </div>
     <div className="topoloni-goat-builder-actions"><button className="topoloni-goat-primary" disabled={saving||!compositionValid||!name.trim()||!commanderId||!commanderCard} onClick={save}>{saving?"Salvataggio…":"Salva mazzo"}</button><button className="topoloni-goat-secondary" onClick={()=>{setDraft({});setCommanderId("");setName("Nuovo mazzo");setEditId(null);}}>Nuovo mazzo</button></div>
