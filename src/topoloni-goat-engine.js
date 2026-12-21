@@ -8,6 +8,8 @@
  * Le abilità Spell e Commander hanno registri indipendenti.
  */
 
+// Resource model: aura is currently available; auraTapped is spent until the owner's next turn.
+// Troops start with one attack per turn; registered effects may explicitly grant additional attacks.
 export const GAME_RULES = Object.freeze({
   startingHand: 4,
   startingShields: 3,
