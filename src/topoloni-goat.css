@@ -1096,3 +1096,230 @@
     grid-template-columns:minmax(0,1fr);
   }
 }
+
+
+/* Reorganized Topoloni Goat playmat: opponent above, shared event at center,
+   current player's field below; each side follows the supplied tabletop diagram. */
+.topoloni-goat-board{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:9px;
+}
+.topoloni-goat-field.opponent{transform:none}
+.topoloni-goat-board-outer,
+.topoloni-goat-board-inner{
+  display:grid;
+  align-items:stretch;
+  gap:7px;
+  min-width:0;
+}
+.topoloni-goat-board-outer{
+  grid-template-columns:minmax(58px,.72fr) minmax(0,2fr) minmax(58px,.72fr);
+}
+.topoloni-goat-board-outer.opponent{grid-template-areas:"deck shields graveyard"}
+.topoloni-goat-board-outer.player{grid-template-areas:"graveyard shields deck"}
+.topoloni-goat-board-outer>.topoloni-goat-deck-pile{grid-area:deck;min-width:0;width:auto;flex:auto}
+.topoloni-goat-board-outer>.topoloni-goat-graveyard{grid-area:graveyard;min-width:0;width:auto;flex:auto}
+.topoloni-goat-board-outer>.topoloni-goat-shields{grid-area:shields;min-width:0}
+.topoloni-goat-board-inner{
+  grid-template-columns:minmax(68px,.72fr) minmax(0,2.3fr) minmax(68px,.72fr);
+}
+.topoloni-goat-board-inner.opponent{grid-template-areas:"commander troops spell"}
+.topoloni-goat-board-inner.player{grid-template-areas:"spell troops commander"}
+.topoloni-goat-board-inner>.topoloni-goat-commander-slot{grid-area:commander;min-width:0;min-height:104px}
+.topoloni-goat-board-inner>.topoloni-goat-troop-row{grid-area:troops;min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.topoloni-goat-board-inner>.topoloni-goat-spell-slot{grid-area:spell;grid-column:auto;min-width:0;min-height:104px}
+.topoloni-goat-board-inner .topoloni-goat-troop-slot{min-width:0;min-height:86px;padding:5px 3px}
+.topoloni-goat-board .topoloni-goat-shields{display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:4px;padding:6px}
+.topoloni-goat-board .topoloni-goat-shields svg{width:clamp(17px,2.7vw,25px)}
+.topoloni-goat-board .topoloni-goat-shields small{flex:0 0 100%;color:#e4d7b4;font-size:.48rem;font-weight:850;text-align:center}
+.topoloni-goat-board-caption{margin-top:0}
+.topoloni-goat-board .topoloni-goat-event-zone{min-height:72px}
+
+/* Live board uses the same spatial order as the static reference. */
+.topoloni-goat-live-fields{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:none!important;
+  grid-template-areas:none!important;
+  grid-auto-flow:row;
+  grid-auto-rows:auto;
+  gap:8px;
+  min-width:0;
+}
+.topoloni-goat-live-player-step{display:contents}
+.topoloni-goat-live-fields>.topoloni-goat-live-event-zone,
+.topoloni-goat-live-fields>.topoloni-goat-pending-rule{grid-area:auto!important;min-width:0}
+.topoloni-goat-live-field{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  min-width:0;
+  padding:9px;
+}
+.topoloni-goat-live-field>header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-width:0;
+  padding-bottom:2px;
+}
+.topoloni-goat-live-field>header>div:first-child{
+  display:grid;
+  align-content:center;
+  justify-content:start;
+  gap:2px;
+  min-width:0;
+}
+.topoloni-goat-live-field h4{font-size:.77rem}
+.topoloni-goat-live-field>header small{font-size:.52rem}
+.topoloni-goat-live-metrics{justify-content:flex-end;gap:4px}
+.topoloni-goat-live-metrics span{padding:4px 6px;font-size:.5rem}
+.topoloni-goat-live-outer-zones{
+  display:grid;
+  grid-template-columns:minmax(58px,.72fr) minmax(0,2fr) minmax(58px,.72fr);
+  gap:6px;
+  align-items:stretch;
+  min-width:0;
+}
+.topoloni-goat-live-outer-zones.is-opponent{grid-template-areas:"deck shields graveyard"}
+.topoloni-goat-live-outer-zones.is-player{grid-template-areas:"graveyard shields deck"}
+.topoloni-goat-live-pile{
+  display:grid;
+  place-items:center;
+  align-content:center;
+  gap:3px;
+  min-width:0;
+  min-height:68px;
+  padding:5px 3px;
+  border:1px solid rgba(112,101,157,.65);
+  border-radius:7px;
+  background:linear-gradient(145deg,#242641,#111827);
+  text-align:center;
+}
+.topoloni-goat-live-pile.deck{grid-area:deck}
+.topoloni-goat-live-pile.graveyard{grid-area:graveyard;border-style:dashed;background:#111827}
+.topoloni-goat-live-pile>span{color:#c6c4df;font-size:.5rem;font-weight:950;letter-spacing:.07em}
+.topoloni-goat-live-pile>strong{color:#f3e5b9;font-size:1.04rem;line-height:1}
+.topoloni-goat-live-pile>small{color:#8794ad;font-size:.43rem}
+.topoloni-goat-live-shields{
+  grid-area:shields;
+  display:flex;
+  flex-wrap:wrap;
+  align-content:center;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-width:0;
+  min-height:68px;
+  padding:5px;
+  border:1px solid rgba(142,126,87,.48);
+  border-radius:7px;
+  background:linear-gradient(110deg,rgba(49,43,35,.76),rgba(21,29,43,.9));
+}
+.topoloni-goat-live-shields svg{width:clamp(18px,2.8vw,26px);height:auto}
+.topoloni-goat-live-shields svg path:first-child{fill:#284557;stroke:#e2c47a;stroke-width:1.35;stroke-linejoin:round}
+.topoloni-goat-live-shields svg path:last-child{fill:none;stroke:#b9eee8;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+.topoloni-goat-live-shields small{flex:0 0 100%;color:#e4d7b4;font-size:.46rem;font-weight:900;text-align:center}
+.topoloni-goat-live-inner-zones{
+  display:grid;
+  grid-template-columns:minmax(68px,.72fr) minmax(0,2.3fr) minmax(68px,.72fr);
+  gap:6px;
+  align-items:stretch;
+  min-width:0;
+}
+.topoloni-goat-live-inner-zones.is-opponent{grid-template-areas:"commander troops spell"}
+.topoloni-goat-live-inner-zones.is-player{grid-template-areas:"spell troops commander"}
+.topoloni-goat-live-commander-zone{grid-area:commander;display:grid;align-content:start;min-width:0}
+.topoloni-goat-live-commander{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:flex-start;
+  gap:6px;
+  min-width:0;
+  min-height:100%;
+  padding:6px 5px;
+}
+.topoloni-goat-live-commander>span{text-align:center;font-size:.5rem}
+.topoloni-goat-live-commander>button{
+  max-width:100%;
+  overflow-wrap:anywhere;
+  text-align:center;
+  white-space:normal;
+  font-size:.55rem;
+  line-height:1.25;
+}
+.topoloni-goat-live-commander>small{text-align:center;font-size:.48rem}
+.topoloni-goat-live-commander .topoloni-goat-event-turn-action{
+  width:100%;
+  min-width:0;
+  gap:5px;
+  padding:5px;
+}
+.topoloni-goat-live-commander .topoloni-goat-event-turn-action p{font-size:.48rem;line-height:1.3}
+.topoloni-goat-live-commander .topoloni-goat-event-turn-action select,
+.topoloni-goat-live-commander .topoloni-goat-event-turn-action button{width:100%;min-width:0;max-width:100%;font-size:.48rem}
+.topoloni-goat-live-troops{
+  grid-area:troops;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:stretch;
+  gap:5px;
+  min-width:0;
+}
+.topoloni-goat-live-troop{min-width:0;min-height:90px;padding:5px 3px;gap:5px}
+.topoloni-goat-live-troop-card{min-width:0;max-width:100%;padding:0 2px;font-size:.55rem}
+.topoloni-goat-live-troop-card span{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+.topoloni-goat-live-troop-card small{font-size:.46rem}
+.topoloni-goat-live-select-attacker{font-size:.46rem}
+.topoloni-goat-live-spell-zone{
+  grid-area:spell;
+  display:grid;
+  align-content:start;
+  justify-items:stretch;
+  gap:6px;
+  min-width:0;
+  min-height:90px;
+  padding:7px 5px;
+  border:1px dashed #8167a7;
+  border-radius:7px;
+  color:#d7c6ff;
+  background:linear-gradient(150deg,#302542,#171c31);
+  text-align:center;
+}
+.topoloni-goat-live-spell-zone>span{font-size:.55rem;font-weight:950;letter-spacing:.1em}
+.topoloni-goat-live-spell-zone>small{align-self:center;color:#a89bbf;font-size:.47rem;line-height:1.3}
+.topoloni-goat-live-spell-zone>button{
+  width:100%;
+  min-width:0;
+  padding:4px 2px;
+  border:1px solid rgba(151,125,190,.5);
+  border-radius:5px;
+  color:#eee4ff;
+  background:rgba(10,14,28,.55);
+  font-size:.48rem;
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+.topoloni-goat-live-inner-zones>.topoloni-goat-target-actions,
+.topoloni-goat-live-inner-zones>.topoloni-goat-event-turn-action{grid-column:1/-1}
+.topoloni-goat-live-field.is-opponent{border-color:rgba(124,92,122,.62)}
+.topoloni-goat-live-field.is-player{border-color:rgba(156,134,85,.72)}
+@media(max-width:520px){
+  .topoloni-goat-board-outer,
+  .topoloni-goat-live-outer-zones{
+    grid-template-columns:minmax(52px,.68fr) minmax(0,1.65fr) minmax(52px,.68fr);
+    gap:4px;
+  }
+  .topoloni-goat-board-inner,
+  .topoloni-goat-live-inner-zones{
+    grid-template-columns:minmax(62px,.68fr) minmax(0,2.05fr) minmax(62px,.68fr);
+    gap:4px;
+  }
+  .topoloni-goat-board-inner>.topoloni-goat-commander-slot,
+  .topoloni-goat-board-inner>.topoloni-goat-spell-slot{min-height:96px;padding:5px 3px}
+  .topoloni-goat-board-inner .topoloni-goat-troop-slot{min-height:78px;font-size:.48rem}
+  .topoloni-goat-live-field{padding:7px}
+  .topoloni-goat-live-troop{min-height:82px}
+}
