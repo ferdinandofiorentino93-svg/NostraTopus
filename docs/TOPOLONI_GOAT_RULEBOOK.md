@@ -112,6 +112,7 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 
 - **Definito:** ogni Truppa dichiara un solo attacco per turno, salvo attacchi aggiuntivi concessi esplicitamente da effetti di Truppe, Spell, Eventi o Commander.
 - **Definito:** l'Aura pagata viene tappata e torna disponibile all'inizio del turno successivo del proprietario; il limite di 10 si applica al totale disponibile più tappato.
+- **Da definire:** le finestre temporali in cui è possibile schierare le Truppe.
 - **Da rifinire in testing:** valori Aura/Omega e singoli effetti delle carte, abilità dei Commander, interazioni delle Spell e degli Eventi e comportamento operativo della Zona Evento. Le correzioni verranno introdotte dopo aver verificato le partite di prova.
 
 
