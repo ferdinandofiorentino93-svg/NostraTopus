@@ -14,4 +14,4 @@ create index if not exists collectible_asset_signed_url_cache_expires_at_idx
   on public.collectible_asset_signed_url_cache (expires_at);
 
 comment on table public.collectible_asset_signed_url_cache is
-  'Server-only cache of shared, short-lived signed URLs for collectible images. Edge Function authorizes every caller through Storage RLS before returning a cached URL.';
+  'Server-only cache for short-lived signed URLs of assets readable by every authenticated user (shared pack/fighter assets and the currently featured card only). Private collectible card images must never be stored here. The Edge Function checks each caller through Storage RLS before returning a shared URL.';
