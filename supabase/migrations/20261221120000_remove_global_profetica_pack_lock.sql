@@ -8,12 +8,12 @@ DECLARE
   v_old_lock constant text := 'PERFORM pg_catalog.pg_advisory_xact_lock(913202612, 7);';
   v_new_comment constant text := '-- The per-card conditional UPSERT enforces the six-copy cap atomically.';
   v_replacements integer;
-  v_expected integer;
   v_updated integer := 0;
 BEGIN
   FOR v_fn IN
     SELECT
       p.oid,
+      n.nspname AS schema_name,
       p.proname,
       pg_catalog.pg_get_function_identity_arguments(p.oid) AS identity_args,
       CASE
@@ -22,6 +22,7 @@ BEGIN
         ELSE 1
       END AS expected_replacements
     FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
     WHERE p.oid IN (
       'public.draw_collectible_card_by_pull_rate(boolean, boolean, boolean)'::regprocedure,
       'private.nt_api_secdef_impl_21008()'::regprocedure,
@@ -38,16 +39,16 @@ BEGIN
     IF v_replacements <> v_fn.expected_replacements THEN
       RAISE EXCEPTION
         'Expected % Profetica global locks in %.%(%), found %.',
-        v_fn.expected_replacements, v_fn.proname, v_fn.proname,
+        v_fn.expected_replacements, v_fn.schema_name, v_fn.proname,
         v_fn.identity_args, v_replacements;
     END IF;
 
     -- This check protects the existing cap before the serialization is removed.
-    IF pg_catalog.position('ON CONFLICT (card_id) DO UPDATE' IN v_definition) = 0
-       OR pg_catalog.position('pull_count < 6' IN v_definition) = 0 THEN
+    IF pg_catalog.strpos(v_definition, 'ON CONFLICT (card_id) DO UPDATE') = 0
+       OR pg_catalog.strpos(v_definition, 'pull_count < 6') = 0 THEN
       RAISE EXCEPTION
-        'Atomic six-copy counter is missing from %.%(%); migration aborted.',
-        v_fn.proname, v_fn.proname, v_fn.identity_args;
+        'Atomic six-copy counter is missing from %.%.%(%); migration aborted.',
+        v_fn.schema_name, v_fn.proname, v_fn.identity_args;
     END IF;
 
     v_definition := pg_catalog.replace(v_definition, v_old_lock, v_new_comment);
@@ -59,20 +60,23 @@ BEGIN
     RAISE EXCEPTION 'Expected to update 3 pack draw functions, updated %.', v_updated;
   END IF;
 
-  IF pg_catalog.position(
-    v_old_lock IN pg_catalog.pg_get_functiondef(
+  IF pg_catalog.strpos(
+    pg_catalog.pg_get_functiondef(
       'public.draw_collectible_card_by_pull_rate(boolean, boolean, boolean)'::regprocedure
     )
+  ), v_old_lock
   ) > 0
-  OR pg_catalog.position(
-    v_old_lock IN pg_catalog.pg_get_functiondef(
+  OR pg_catalog.strpos(
+    pg_catalog.pg_get_functiondef(
       'private.nt_api_secdef_impl_21008()'::regprocedure
     )
+  ), v_old_lock
   ) > 0
-  OR pg_catalog.position(
-    v_old_lock IN pg_catalog.pg_get_functiondef(
+  OR pg_catalog.strpos(
+    pg_catalog.pg_get_functiondef(
       'private.nt_api_secdef_impl_18431(uuid)'::regprocedure
     )
+  ), v_old_lock
   ) > 0 THEN
     RAISE EXCEPTION 'Post-migration check failed: a global Profetica lock remains.';
   END IF;
