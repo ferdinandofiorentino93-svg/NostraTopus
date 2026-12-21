@@ -620,7 +620,6 @@ function beginTurnMutable(state, playerId) {
       }
     });
   }
-  gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
   if (player.deck.length) {
     const card = player.deck.shift();
     player.hand.push(card);
@@ -628,6 +627,7 @@ function beginTurnMutable(state, playerId) {
   } else {
     addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning", { phase: "draw", playerId });
   }
+  gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
   state.phase = "main";
   state.mainPhaseNumber = 1;
   state.battle = null;
