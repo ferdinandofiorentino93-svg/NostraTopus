@@ -3,7 +3,6 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 
 const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
-const MAINTENANCE_END_AT = 1797872400000; // Maintenance ends at 18:00 Europe/Rome on 2026-12-21.
 const DASHBOARD_REQUEST_TIMEOUT_MS = 12_000;
 
 function withDashboardRequestTimeout(request) {
@@ -156,7 +155,7 @@ function base64UrlToUint8Array(value) {
 function App() {
   const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(false);
-  const [maintenanceEnded, setMaintenanceEnded] = useState(() => Date.now() >= MAINTENANCE_END_AT);
+  const [maintenanceEnded, setMaintenanceEnded] = useState(false);
   const [profile, setProfile] = useState(null);
   const [tab, setTab] = useState("home");
 
@@ -295,13 +294,30 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const remaining = MAINTENANCE_END_AT - Date.now();
-    if (remaining <= 0) {
+    if (!supabase) {
       setMaintenanceEnded(true);
       return undefined;
     }
-    const timer = window.setTimeout(() => setMaintenanceEnded(true), remaining);
-    return () => window.clearTimeout(timer);
+
+    let active = true;
+    const checkMaintenanceAccess = async () => {
+      try {
+        const { data, error } = await supabase.rpc("nostratopus_access_allowed");
+        if (error) throw error;
+        if (active) setMaintenanceEnded(data === true);
+      } catch (error) {
+        console.warn("Impossibile verificare lo stato della manutenzione:", error);
+        // Fail closed: during a maintenance-check outage, non-admin users stay blocked.
+        if (active) setMaintenanceEnded(false);
+      }
+    };
+
+    void checkMaintenanceAccess();
+    const intervalId = window.setInterval(checkMaintenanceAccess, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
   }, []);
 
   useEffect(() => {
@@ -1767,7 +1783,7 @@ function App() {
           <h1>NostraTopus</h1>
           <p className="muted">Stiamo ottimizzando il catalogo delle carte e alleggerendo il caricamento del sito.</p>
           <p className="muted"><strong>Accesso temporaneamente sospeso.</strong></p>
-          <p className="muted">NostraTopus resterà in manutenzione fino alle 18:00 del 21 dicembre 2026. Fino ad allora l’accesso è riservato all’amministratore.</p>
+          <p className="muted">L’accesso è temporaneamente riservato all’amministratore. Il sito tornerà disponibile al termine degli interventi.</p>
         </section>
       </main>
     );
