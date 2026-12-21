@@ -63,10 +63,10 @@ export default function TopoloniGoatPage(){
  const specialTroops=useMemo(()=>cards.filter(c=>cardType(c)==="troop"&&!c.character_family),[cards]);
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
- const load=useCallback(async()=>{
+ const load=useCallback(async(testMode=testingMode)=>{
   setLoading(true);setError("");
   try{
-   const[a,b,permission]=await Promise.all([supabase.rpc("get_topoloni_goat_available_cards"),supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),supabase.rpc("can_use_topoloni_goat_testing")]);
+   const[a,b,permission]=await Promise.all([supabase.rpc(testMode?"get_topoloni_goat_available_cards":"get_topoloni_goat_owned_cards"),supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),supabase.rpc("can_use_topoloni_goat_testing")]);
    if(a.error)throw a.error;if(b.error)throw b.error;if(permission.error)throw permission.error;
    setTestingAllowed(Boolean(permission.data));
    setCards(a.data||[]);const nextDecks=b.data||[];setDecks(nextDecks);setMatchDeckId(current=>current||nextDecks[0]?.id||"");setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
@@ -83,7 +83,7 @@ export default function TopoloniGoatPage(){
     setImages(nextImages);
    }else setImages({});
   }catch(e){setError(e.message||"Errore caricamento carte e mazzi.");}finally{setLoading(false);}
- },[]);
+ },[testingMode]);
  useEffect(()=>{load();},[load]);
  function mainDeckDraft(deck){
   const allowedIds=new Set(cards.filter(c=>["troop","spell","event"].includes(cardType(c))).map(c=>c.id));
