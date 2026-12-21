@@ -68,11 +68,11 @@ async function getCurrentlyListedImagePaths(serviceClient: any, requestedPaths: 
     return new Set<string>();
   }
 
-  const cardIdByOriginalPath = new Map(
+  const cardIdByOriginalPath = new Map<string, string>(
     cards.filter((card: any) => card.id && card.storage_path)
-      .map((card: any) => [card.storage_path, card.id])
+      .map((card: any) => [String(card.storage_path), String(card.id)] as [string, string])
   );
-  const cardIds = [...new Set([...cardIdByOriginalPath.values()])];
+  const cardIds: string[] = [...new Set<string>([...cardIdByOriginalPath.values()])];
   if (cardIds.length === 0) return new Set<string>();
 
   const nowIso = new Date().toISOString();
@@ -137,10 +137,13 @@ Deno.serve(async (request: Request) => {
     const paths: string[] = [...new Set(rawPaths.filter(isSafeAssetPath))];
     if (paths.length === 0) return jsonResponse({ urls: [] });
 
-    const requestedForceRefresh = Array.isArray(body?.forceRefreshPaths)
-      ? new Set(body.forceRefreshPaths.filter(isSafeAssetPath))
-      : new Set<string>();
-    const forceRefreshPaths = new Set([...requestedForceRefresh].filter((path) => paths.includes(path)));
+    const rawForceRefreshPaths = Array.isArray(body?.forceRefreshPaths)
+      ? body.forceRefreshPaths as unknown[]
+      : [];
+    const requestedForceRefresh = new Set<string>(rawForceRefreshPaths.filter(isSafeAssetPath));
+    const forceRefreshPaths = new Set<string>(
+      [...requestedForceRefresh].filter((path: string) => paths.includes(path))
+    );
 
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authorization } },
