@@ -4346,123 +4346,56 @@ body.topoloni-goat-session-active .topoloni-goat-board-layout>.topoloni-goat-mat
 }
 
 
-/* Only the lower/player Commander thumbnail: match the opponent's visible card size. */
-body.topoloni-goat-session-active .topoloni-goat-live-field.is-player
-.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
-  flex:0 0 auto!important;
-  width:clamp(34px,8.7vw,46px)!important;
-  height:clamp(47px,12vw,64px)!important;
-  max-width:100%!important;
-  max-height:100%!important;
-  aspect-ratio:.72!important;
-  object-fit:contain!important;
-}
 
 
-/* Player Commander artwork: match the opponent card's actual visual footprint.
-   Only the lower/player thumbnail is affected; board and commander slot stay fixed. */
-body.topoloni-goat-session-active
-.topoloni-goat-live-field.is-player
-.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
-  display:block!important;
-  flex:0 0 auto!important;
-  width:clamp(52px,15vw,62px)!important;
-  height:clamp(72px,21vw,86px)!important;
-  max-width:100%!important;
-  max-height:calc(100% - 18px)!important;
-  aspect-ratio:.72!important;
-  object-fit:contain!important;
-}
-
-
-/* SAME EXACT COMMANDER THUMBNAIL SIZE FOR BOTH PLAYERS.
-   One shared rule prevents player/opponent size drift. */
-body.topoloni-goat-session-active
-.topoloni-goat-live-field
-.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
-  display:block!important;
-  flex:0 0 84px!important;
-  width:60px!important;
-  min-width:60px!important;
-  max-width:60px!important;
-  height:84px!important;
-  min-height:84px!important;
-  max-height:84px!important;
-  aspect-ratio:5 / 7!important;
-  object-fit:contain!important;
-  object-position:center!important;
-}
-
-
-/* COMMANDER FIX v2
-   The lower player's Commander button was shrinking because the deploy action
-   shared the same vertical flex column. Reserve the card's full area explicitly,
-   then keep the deploy controls compact. Both players use the same artwork size. */
+/* COMMANDER CARD + CONTROLS
+   Both players get the same complete portrait image. The active player's
+   deploy/effect actions sit in their own bottom-right column. */
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander{
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  justify-content:flex-start!important;
-  gap:1px!important;
-  padding:2px 1px!important;
-  min-height:0!important;
-  overflow:hidden!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  justify-content:flex-start!important;gap:3px!important;padding:3px 2px!important;
+  min-width:0!important;min-height:0!important;overflow:hidden!important;
 }
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander>span:first-child{
-  display:block!important;
-  flex:0 0 8px!important;
-  height:8px!important;
-  line-height:8px!important;
-  margin:0!important;
+  display:block!important;flex:0 0 auto!important;width:100%!important;margin:0!important;
+  text-align:center!important;line-height:1!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-commander-content{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  align-items:end!important;justify-items:center!important;gap:3px!important;
+  width:100%!important;min-width:0!important;min-height:0!important;flex:1 1 auto!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-commander-content.has-actions{
+  grid-template-columns:50px minmax(0,1fr)!important;
 }
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card{
-  display:flex!important;
-  flex:0 0 84px!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  justify-content:center!important;
-  width:100%!important;
-  height:84px!important;
-  min-height:84px!important;
-  max-height:84px!important;
-  min-width:0!important;
-  margin:0!important;
-  padding:0!important;
-  overflow:visible!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 auto!important;width:50px!important;min-width:50px!important;max-width:50px!important;
+  height:70px!important;min-height:70px!important;max-height:70px!important;
+  margin:0!important;padding:0!important;overflow:visible!important;
+  border:0!important;background:transparent!important;
 }
-body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
-  display:block!important;
-  flex:0 0 84px!important;
-  width:60px!important;
-  min-width:60px!important;
-  max-width:60px!important;
-  height:84px!important;
-  min-height:84px!important;
-  max-height:84px!important;
-  aspect-ratio:5 / 7!important;
-  object-fit:contain!important;
-  object-position:center!important;
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-commander-thumbnail{
+  display:block!important;flex:0 0 70px!important;width:50px!important;min-width:50px!important;
+  max-width:50px!important;height:70px!important;min-height:70px!important;max-height:70px!important;
+  aspect-ratio:5 / 7!important;overflow:hidden!important;object-fit:contain!important;
+  object-position:center!important;border-radius:4px!important;
 }
-body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail>img{
-  display:block!important;
-  width:100%!important;
-  height:100%!important;
-  max-width:none!important;
-  max-height:none!important;
-  object-fit:contain!important;
-  object-position:center!important;
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-commander-thumbnail>img{
+  display:block!important;width:100%!important;height:100%!important;max-width:none!important;
+  max-height:none!important;object-fit:contain!important;object-position:center!important;
 }
-body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-commander-deploy,
-body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-commander-activate{
-  flex:0 0 13px!important;
-  width:100%!important;
-  min-height:13px!important;
-  height:13px!important;
-  max-height:13px!important;
-  margin:0!important;
-  padding:0 1px!important;
-  overflow:hidden!important;
-  font-size:.34rem!important;
-  line-height:1!important;
-  white-space:nowrap!important;
+body.topoloni-goat-session-active .topoloni-goat-commander-actions{
+  display:flex!important;flex-direction:column!important;justify-content:flex-end!important;
+  align-items:stretch!important;gap:3px!important;width:100%!important;min-width:0!important;
+  max-width:100%!important;padding:0 0 1px!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-commander-actions button{
+  display:block!important;width:100%!important;min-width:0!important;min-height:24px!important;
+  height:auto!important;max-height:none!important;margin:0!important;padding:4px 2px!important;
+  overflow-wrap:anywhere!important;white-space:normal!important;text-align:center!important;
+  font-size:clamp(.34rem,1.25vw,.46rem)!important;line-height:1.08!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-commander-actions .topoloni-goat-commander-deploy:disabled{
+  opacity:.38!important;
 }
