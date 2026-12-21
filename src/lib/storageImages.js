@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 
 const BUCKET = "collectible-cards";
-const SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
+const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
 const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
 const PRIVATE_IMAGE_VIRTUAL_PATH = "__nostratopus_private_images__/asset/";
@@ -229,9 +229,8 @@ function getCachedUrl(path, userId) {
   return persisted.url;
 }
 
-async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = []) {
+async function signPaths(paths, requestGeneration, userId) {
   const signedByPath = new Map();
-  const expiresAtByPath = new Map();
   if (!supabase || paths.length === 0) return signedByPath;
 
   const generationsAtStart = new Map(
@@ -241,81 +240,59 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
     })
   );
 
-  let signedItems = [];
+  let signedData = null;
   let signedError = null;
 
   try {
-    const { data, error } = await supabase.functions.invoke(
-      "shared-collectible-image-urls",
-      { body: { paths, forceRefreshPaths } }
-    );
-    if (error) throw error;
-    signedItems = Array.isArray(data?.urls) ? data.urls : [];
-    if (!Array.isArray(data?.urls)) {
-      throw new Error("La cache condivisa delle immagini ha restituito una risposta non valida.");
-    }
+    const response = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
+    signedData = response?.data || null;
+    signedError = response?.error || null;
   } catch (error) {
     signedError = error;
-    console.warn(
-      "Cache condivisa delle immagini non disponibile; uso la firma Storage standard:",
-      error?.message || error
-    );
   }
 
   if (signedError) {
-    try {
-      const response = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
-      if (response?.error) throw response.error;
-      signedItems = Array.isArray(response?.data) ? response.data : [];
-    } catch (error) {
-      console.warn("Firma multipla delle immagini non disponibile:", error?.message || error);
-      signedItems = [];
-    }
+    console.warn("Firma multipla delle immagini non disponibile:", signedError.message || signedError);
   }
+
+  const signedItems = Array.isArray(signedData)
+    ? signedData
+    : Array.isArray(signedData?.signedUrls)
+      ? signedData.signedUrls
+      : [];
 
   signedItems.forEach((item, index) => {
     const path = item?.path || paths[index];
-    const url = item?.signedUrl;
-    if (!path || !url) return;
-    signedByPath.set(path, url);
-    const parsedExpiry = Date.parse(item?.expiresAt || "");
-    if (Number.isFinite(parsedExpiry)) expiresAtByPath.set(path, parsedExpiry);
+    if (path && item?.signedUrl) signedByPath.set(path, item.signedUrl);
   });
 
-  // Recover only missing original-size entries. A partial batch response must
-  // not block the rest of the catalog or force already-signed paths to sign again.
-  const missingPaths = paths.filter(
-    (path) =>
-      !signedByPath.has(path) &&
-      !path.startsWith("thumbs/") &&
-      !path.startsWith("medium/")
-  );
+  // Recover only missing entries. A partial batch response must not block
+  // the rest of the catalog or force already-signed paths to be signed again.
+  const missingPaths = paths.filter((path) => !signedByPath.has(path) && !path.startsWith("thumbs/") && !path.startsWith("medium/"));
   if (missingPaths.length) {
-    const recovered = await Promise.all(
-      missingPaths.map(async (path) => {
-        try {
-          const { data, error } = await supabase.storage
-            .from(BUCKET)
-            .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+    const recovered = await Promise.all(missingPaths.map(async (path) => {
+      try {
+        const { data, error } = await supabase.storage
+          .from(BUCKET)
+          .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
 
-          if (error || !data?.signedUrl) {
-            console.warn(
-              "Immagine privata non disponibile:",
-              path,
-              error?.message || "URL firmato non restituito."
-            );
-            return [path, ""];
-          }
-
-          return [path, data.signedUrl];
-        } catch (error) {
-          console.warn("Immagine privata non disponibile:", path, error?.message || error);
+        if (error || !data?.signedUrl) {
+          console.warn(
+            "Immagine privata non disponibile:",
+            path,
+            error?.message || "URL firmato non restituito."
+          );
           return [path, ""];
         }
-      })
-    );
+
+        return [path, data.signedUrl];
+      } catch (error) {
+        console.warn("Immagine privata non disponibile:", path, error?.message || error);
+        return [path, ""];
+      }
+    }));
 
     recovered.forEach(([path, url]) => {
       if (url) signedByPath.set(path, url);
@@ -323,15 +300,11 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
   }
 
   if (requestGeneration === cacheGeneration) {
-    const defaultExpiry = Date.now() + SIGNED_URL_TTL_SECONDS * 1000 - 60_000;
+    const expiresAt = Date.now() + SIGNED_URL_TTL_SECONDS * 1000;
     signedByPath.forEach((url, path) => {
       const key = scopedCacheKey(path, userId);
       if ((pathGenerations.get(key) || 0) === generationsAtStart.get(key)) {
-        const cached = {
-          url,
-          expiresAt: expiresAtByPath.get(path) || defaultExpiry,
-          userId
-        };
+        const cached = { url, expiresAt, userId };
         signedUrlCache.set(key, cached);
         persistUrl(path, cached, userId);
       }
@@ -341,7 +314,7 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
   return signedByPath;
 }
 
-export async function getSignedImageUrls(paths, options = {}) {
+export async function getSignedImageUrls(paths) {
   if (!supabase || !Array.isArray(paths) || paths.length === 0) return {};
 
   const uniquePaths = [...new Set(paths.filter((path) => typeof path === "string" && path.trim()))];
@@ -361,14 +334,11 @@ export async function getSignedImageUrls(paths, options = {}) {
 
   const result = {};
   const pathsToSign = [];
-  const forceRefreshPaths = new Set(
-    Array.isArray(options?.forceRefreshPaths) ? options.forceRefreshPaths : []
-  );
 
   uniquePaths.forEach((path) => {
     const key = scopedCacheKey(path, userId);
     const cachedUrl = getCachedUrl(path, userId);
-    if (cachedUrl && !forceRefreshPaths.has(path)) {
+    if (cachedUrl) {
       result[path] = cachedUrl;
     } else if (!pendingUrlRequests.has(key)) {
       pathsToSign.push(path);
@@ -377,12 +347,7 @@ export async function getSignedImageUrls(paths, options = {}) {
 
   if (pathsToSign.length) {
     const requestGeneration = cacheGeneration;
-    const batchPromise = signPaths(
-      pathsToSign,
-      requestGeneration,
-      userId,
-      pathsToSign.filter((path) => forceRefreshPaths.has(path))
-    );
+    const batchPromise = signPaths(pathsToSign, requestGeneration, userId);
 
     pathsToSign.forEach((path) => {
       const key = scopedCacheKey(path, userId);
@@ -441,8 +406,7 @@ export async function refreshSignedImageUrl(path) {
   removePersistentUrl(path, userId);
   pendingUrlRequests.delete(key);
 
-  const refreshed = await getSignedImageUrls([path], { forceRefreshPaths: [path] });
-  return refreshed[path] || "";
+  return getSignedImageUrl(path);
 }
 
 export function clearSignedImageUrlCache() {
