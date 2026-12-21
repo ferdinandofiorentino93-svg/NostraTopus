@@ -31,22 +31,27 @@ function lazyWithChunkRecovery(importer, pageKey) {
   return lazy(() => importer()
     .then(module => {
       try { window.sessionStorage.removeItem(retryKey); } catch {}
+      const currentUrl = new URL(window.location.href);
+      if (currentUrl.searchParams.has("nt_refresh")) {
+        currentUrl.searchParams.delete("nt_refresh");
+        window.history.replaceState(window.history.state, "", currentUrl.toString());
+      }
       return module;
     })
     .catch(error => {
       const message = String(error?.message || error || "");
-      const isChunkLoadFailure = /failed to fetch dynamically imported module|importing a module script failed|loading chunk [\\w-]+ failed|unable to preload css/i.test(message);
+      const isChunkLoadFailure = /failed to fetch dynamically imported module|importing a module script failed|loading chunk [\w-]+ failed|unable to preload css/i.test(message);
       if (!isChunkLoadFailure || typeof window === "undefined") throw error;
 
-      let alreadyRetried = false;
-      try { alreadyRetried = window.sessionStorage.getItem(retryKey) === "1"; } catch {}
+      const refreshUrl = new URL(window.location.href);
+      let alreadyRetried = refreshUrl.searchParams.has("nt_refresh");
+      try { alreadyRetried = alreadyRetried || window.sessionStorage.getItem(retryKey) === "1"; } catch {}
       if (alreadyRetried) {
         try { window.sessionStorage.removeItem(retryKey); } catch {}
         throw error;
       }
 
       try { window.sessionStorage.setItem(retryKey, "1"); } catch {}
-      const refreshUrl = new URL(window.location.href);
       refreshUrl.searchParams.set("tab", pageKey);
       refreshUrl.searchParams.set("nt_refresh", String(Date.now()));
       window.location.replace(refreshUrl.toString());
