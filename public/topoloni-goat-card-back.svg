@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="540" viewBox="0 0 360 540">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#21183f"/><stop offset=".38" stop-color="#66346f"/><stop offset=".67" stop-color="#252b57"/><stop offset="1" stop-color="#101a35"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#754621"/><stop offset=".22" stop-color="#f9d999"/><stop offset=".48" stop-color="#fff0bd"/><stop offset=".72" stop-color="#b7793e"/><stop offset="1" stop-color="#f8d48c"/></linearGradient>
+  <linearGradient id="medallion" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#513072"/><stop offset=".5" stop-color="#1b1a3c"/><stop offset="1" stop-color="#713a76"/></linearGradient>
+  <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d5a5a9"/><stop offset=".4" stop-color="#786080"/><stop offset="1" stop-color="#342b50"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#f9df9e" stop-opacity=".55"/><stop offset="1" stop-color="#f9df9e" stop-opacity="0"/></radialGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+  <clipPath id="clip"><rect x="11" y="11" width="338" height="518" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#clip)">
+  <rect width="360" height="540" fill="url(#bg)"/>
+  <path d="M-25 115C38 38 82 49 116 111s-17 74-82 109-95-20-59-105Z" fill="#e052a1" opacity=".58"/>
+  <path d="M258 20c80 4 136 89 91 151s-79 32-104-12-52-108 13-139Z" fill="#a34dd1" opacity=".64"/>
+  <path d="M-35 385c60-69 114-53 137 7s-19 105-85 122-92-64-52-129Z" fill="#2590ba" opacity=".6"/>
+  <path d="M297 360c59-42 101 12 77 79s-76 78-111 32 0-84 34-111Z" fill="#ef6a9c" opacity=".45"/>
+  <circle cx="181" cy="254" r="205" fill="url(#glow)" opacity=".55"/>
+  <g opacity=".95">
+    <path d="M-12 223V180C9 75 82 39 180 39s171 36 192 141v43" fill="none" stroke="#17142e" stroke-width="31"/>
+    <path d="M-8 219V180C17 91 85 57 180 57s163 34 188 123v39" fill="none" stroke="url(#stone)" stroke-width="19"/>
+    <path d="M-8 179C26 100 90 76 180 76s154 24 188 103" fill="none" stroke="url(#gold)" stroke-width="5"/>
+    <path d="M25 158v91m43-112v117m44-129v135m68-139v140m68-135v129m44-117v111m43-91v81" stroke="#d8b5a2" stroke-width="7" opacity=".55"/>
+    <path d="M16 166h328M10 222h340" stroke="#f2d39a" stroke-width="4" opacity=".65"/>
+    <path d="M12 181h336M10 232h340" stroke="#20172f" stroke-width="9" opacity=".6"/>
+  </g>
+  <path d="M41 145h56l9 23H32Zm222 0h56l9 23h-74Z" fill="#4a2146" stroke="url(#gold)" stroke-width="3"/>
+  <path d="M69 150v59l-24-14v-45m246 0v59l24-14v-45" fill="#8f285b" stroke="url(#gold)" stroke-width="2"/>
+  <path d="M56 172c8-11 21-11 28 0-7 11-20 11-28 0m220 0c8-11 21-11 28 0-7 11-20 11-28 0" fill="none" stroke="#f5d48e" stroke-width="3"/>
+  <g transform="translate(180 323)">
+    <circle r="139" fill="#090d20" opacity=".7" filter="url(#shadow)"/>
+    <circle r="125" fill="#241938" stroke="url(#gold)" stroke-width="8"/>
+    <circle r="113" fill="none" stroke="#f8dfac" stroke-width="2" opacity=".65"/>
+    <circle r="104" fill="url(#medallion)" stroke="url(#gold)" stroke-width="5"/>
+    <circle r="92" fill="none" stroke="#edc989" stroke-width="1.5" stroke-dasharray="2 7" opacity=".9"/>
+    <path d="M0-137 15-111 0-91-15-111ZM137 0l-26 15-20-15 20-15ZM0 137l-15-26 15-20 15 20ZM-137 0l26-15 20 15-20 15Z" fill="url(#gold)" stroke="#4c2940" stroke-width="3"/>
+    <path d="M-58-55c26-20 59-18 83 0 16 13 27 30 33 51-15-13-31-15-46-8-20 9-33 29-34 51-1 18 7 31 18 43-34-6-62-34-64-69-2-26 13-49 37-60-17-1-35 4-49 15 3-10 11-19 22-23Z" fill="url(#gold)" opacity=".93"/>
+    <path d="M58-55c-26-20-59-18-83 0-16 13-27 30-33 51 15-13 31-15 46-8 20 9 33 29 34 51 1 18-7 31-18 43 34-6 62-34 64-69 2-26-13-49-37-60 17-1 35 4 49 15-3-10-11-19-22-23Z" fill="none" stroke="#fff0c1" stroke-width="5"/>
+    <path d="M0-80 17-32 0-10-17-32Z" fill="#fff0bd" stroke="#9e6335" stroke-width="4"/>
+    <text x="0" y="25" text-anchor="middle" fill="#fff0bd" stroke="#5d3d5c" stroke-width="2" paint-order="stroke" font-family="Georgia,serif" font-size="94" font-weight="bold">N</text>
+    <path d="M-71 61Q0 91 71 61M-58 75Q0 102 58 75" fill="none" stroke="url(#gold)" stroke-width="4"/>
+    <path d="M-80-9Q-117-61-91-96M80-9Q117-61 91-96" fill="none" stroke="url(#gold)" stroke-width="5"/>
+    <g fill="#eacb8b" stroke="#69432e" stroke-width="1.5">
+      <path d="M-91-40q-25-10-33-28 25-2 33 28Zm-10 18q-28-3-42-20 23-8 42 20Zm8 18q-26 7-45-4 18-15 45 4Zm6 18q-22 16-43 12 10-21 43-12Z"/>
+      <path d="M91-40q25-10 33-28-25-2-33 28Zm10 18q28-3 42-20-23-8-42 20Zm-8 18q26 7 45-4-18-15-45 4Zm-6 18q22 16 43 12-10-21-43-12Z"/>
+    </g>
+  </g>
+  <path d="M35 458 162 380l-14 40-87 67 21 9-7 14-50-25Zm290 0L198 380l14 40 87 67-21 9 7 14 50-25Z" fill="#bd793e" stroke="url(#gold)" stroke-width="3"/>
+  <path d="M13 13h334v514H13Z" fill="none" stroke="url(#gold)" stroke-width="7"/>
+  <path d="M23 23h314v494H23Z" fill="none" stroke="#f9e3b2" stroke-width="1.5" opacity=".67"/>
+  <path d="M27 27 57 27 27 57Zm306 0-30 0 30 30ZM27 513l30 0-30-30Zm306 0-30 0 30-30Z" fill="url(#gold)"/>
+  <path d="M65 34h230l14 17H51Zm-10 465h250l-16 20H71Z" fill="#211831" stroke="url(#gold)" stroke-width="2"/>
+  <text x="180" y="46" text-anchor="middle" fill="#fbe8bc" font-family="Georgia,serif" font-size="15" font-weight="bold" letter-spacing="3">NOSTRATOPUS</text>
+  <text x="180" y="511" text-anchor="middle" fill="#f1d99f" font-family="Georgia,serif" font-size="10" letter-spacing="3">TOPOLONI GOAT</text>
+</g>
+</svg>
