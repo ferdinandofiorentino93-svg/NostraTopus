@@ -3069,3 +3069,383 @@
  .topoloni-goat-editing-banner{align-items:flex-start;flex-direction:column}
  .topoloni-goat-editing-banner button{width:100%}
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   TOPOLONI GOAT · MIRRORED ARENA BOARD
+   Main field always owns the viewport; the chronicle is secondary.
+   ───────────────────────────────────────────────────────────── */
+.topoloni-goat-page.is-board-view{
+  display:flex;
+  flex-direction:column;
+  height:calc(100dvh - 260px);
+  max-height:calc(100dvh - 260px);
+  min-height:420px;
+  overflow:hidden;
+}
+.topoloni-goat-page.is-board-view>.topoloni-goat-tabs{
+  flex:0 0 auto;
+}
+.topoloni-goat-page.is-board-view>.topoloni-goat-board-wrap.has-active-match{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+  overflow:hidden;
+}
+.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start{
+  flex:0 0 auto;
+}
+.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-tools{
+  display:grid;
+  flex:1 1 auto;
+  grid-template-rows:auto minmax(0,1fr);
+  min-height:0;
+  height:auto;
+  max-height:none;
+  overflow:hidden;
+}
+.topoloni-goat-match-tools{
+  min-height:0;
+  overflow:hidden;
+}
+.topoloni-goat-board-layout{
+  position:relative;
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:none;
+  padding:6px;
+  overflow:hidden;
+}
+.topoloni-goat-board-layout>.topoloni-goat-match-chronicle{
+  display:none!important;
+  position:absolute;
+  z-index:40;
+  inset:8px auto 8px 8px;
+  width:min(340px,88%);
+  max-width:calc(100% - 16px);
+  max-height:none;
+  padding:10px;
+  overflow:hidden;
+  border:1px solid rgba(218,184,119,.75);
+  border-radius:14px;
+  background:linear-gradient(150deg,rgba(31,35,48,.985),rgba(8,15,28,.99));
+  box-shadow:0 18px 48px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,230,174,.08);
+  backdrop-filter:blur(10px);
+}
+.topoloni-goat-board-layout>.topoloni-goat-match-chronicle.is-open{
+  display:grid!important;
+  grid-template-rows:auto minmax(0,1fr);
+}
+.topoloni-goat-board-layout>.topoloni-goat-match-chronicle .topoloni-goat-match-section-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.topoloni-goat-board-layout>.topoloni-goat-match-chronicle .topoloni-goat-match-section-heading>button{
+  flex:0 0 30px;
+  width:30px;
+  height:30px;
+  border:1px solid #77684b;
+  border-radius:8px;
+  color:#fff0c8;
+  background:#2b2b35;
+  font-size:1.2rem;
+}
+.topoloni-goat-board-layout>.topoloni-goat-match-chronicle .topoloni-goat-chronicle-turns{
+  min-height:0;
+  overflow:auto;
+}
+.topoloni-goat-play-area{
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  gap:5px;
+  overflow:hidden;
+}
+.topoloni-goat-play-area>.topoloni-goat-live-fields{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr) auto minmax(0,1fr) auto!important;
+  grid-template-areas:
+    "opponent"
+    "event"
+    "player"
+    "pending"!important;
+  align-content:stretch;
+  align-items:stretch;
+  min-width:0;
+  min-height:0;
+  height:100%;
+  padding:5px;
+  gap:5px;
+  overflow:hidden;
+}
+.topoloni-goat-live-player-step{display:contents}
+.topoloni-goat-live-field.is-opponent{
+  grid-area:opponent!important;
+  transform:rotate(180deg);
+  transform-origin:center;
+}
+.topoloni-goat-live-field.is-player{
+  grid-area:player!important;
+  transform:none;
+}
+.topoloni-goat-play-area .topoloni-goat-live-event-zone{
+  grid-area:event!important;
+  min-height:30px;
+  max-height:42px;
+  padding:3px 8px;
+  overflow:hidden;
+}
+.topoloni-goat-play-area .topoloni-goat-pending-rule{
+  grid-area:pending!important;
+  min-height:0;
+  max-height:54px;
+  padding:4px 8px;
+  overflow:auto;
+}
+.topoloni-goat-live-field{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr);
+  min-width:0;
+  min-height:0;
+  height:100%;
+  padding:5px 7px;
+  gap:4px;
+  overflow:hidden;
+}
+.topoloni-goat-live-field>header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:nowrap;
+  min-width:0;
+  min-height:25px;
+  gap:7px;
+  padding:0 0 3px;
+}
+.topoloni-goat-live-field>header>div:first-child{min-width:0}
+.topoloni-goat-live-field h4{
+  overflow:hidden;
+  font-size:clamp(.65rem,1.1vw,.86rem);
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.topoloni-goat-live-field>header small{font-size:.52rem}
+.topoloni-goat-live-metrics span{padding:3px 6px;font-size:.48rem}
+.topoloni-goat-live-outer-zones{
+  grid-template-columns:minmax(44px,.56fr) minmax(0,1.8fr) minmax(44px,.56fr);
+  min-height:48px;
+  gap:4px;
+}
+.topoloni-goat-live-pile{min-height:46px;padding:2px}
+.topoloni-goat-live-pile>span{font-size:.45rem}
+.topoloni-goat-live-shields{min-height:46px;gap:3px;padding:3px}
+.topoloni-goat-live-shields svg{width:clamp(14px,2.2vw,21px)}
+.topoloni-goat-live-shields small{font-size:.42rem}
+.topoloni-goat-live-inner-zones{
+  grid-template-columns:minmax(54px,.62fr) minmax(0,2.6fr) minmax(54px,.62fr);
+  min-height:0;
+  height:100%;
+  gap:5px;
+}
+.topoloni-goat-live-commander{
+  align-items:center;
+  justify-content:flex-start;
+  min-height:0;
+  padding:3px;
+  gap:3px;
+}
+.topoloni-goat-live-commander>span{font-size:.48rem}
+.topoloni-goat-live-commander-card{
+  align-items:center;
+  gap:2px;
+}
+.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  width:clamp(38px,5.2vw,56px);
+  height:auto;
+  aspect-ratio:0.72;
+}
+.topoloni-goat-live-commander-card strong{font-size:.5rem}
+.topoloni-goat-live-commander-card small{font-size:.43rem}
+.topoloni-goat-live-troops{
+  align-items:stretch;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  min-width:0;
+  min-height:0;
+  height:100%;
+  gap:5px;
+}
+.topoloni-goat-live-troop{
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  min-width:0;
+  min-height:90px;
+  height:100%;
+  padding:4px 2px;
+  gap:3px;
+}
+.topoloni-goat-live-troop-card{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-width:0;
+  gap:3px;
+  padding:0;
+}
+.topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{
+  width:clamp(40px,5.2vw,58px);
+  height:auto;
+  aspect-ratio:0.72;
+}
+.topoloni-goat-live-troop-card>span:not(.topoloni-goat-card-thumbnail){
+  font-size:clamp(.46rem,.72vw,.62rem);
+  line-height:1.15;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:center;
+}
+.topoloni-goat-live-troop-card small{
+  font-size:.42rem;
+  white-space:normal;
+  text-align:center;
+}
+.topoloni-goat-live-troop.is-resolving .topoloni-goat-live-troop-card{
+  visibility:visible;
+  opacity:1;
+  animation:topoloniGoatSummonLand .62s cubic-bezier(.16,.84,.32,1) both;
+}
+@keyframes topoloniGoatSummonLand{
+  0%{opacity:.55;transform:translateY(-9px) scale(.92)}
+  68%{opacity:1;transform:translateY(2px) scale(1.035)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+.topoloni-goat-live-select-attacker,
+.topoloni-goat-target-actions button{
+  padding:4px 6px;
+  font-size:.46rem;
+}
+.topoloni-goat-live-spell-zone{
+  min-height:0;
+  padding:3px;
+  gap:3px;
+}
+.topoloni-goat-live-spell-zone>span{font-size:.47rem}
+.topoloni-goat-live-spell-zone>small{font-size:.44rem}
+.topoloni-goat-live-spell-card-button .topoloni-goat-card-thumbnail{
+  width:27px;
+  height:38px;
+}
+.topoloni-goat-match-hand{
+  max-height:88px;
+  min-height:72px;
+  padding:5px 8px;
+  overflow:hidden;
+}
+.topoloni-goat-match-hand .topoloni-goat-match-section-heading{
+  margin-bottom:3px;
+}
+.topoloni-goat-match-hand .topoloni-goat-match-section-heading h3{font-size:.72rem}
+.topoloni-goat-hand-icons{
+  display:flex;
+  align-items:center;
+  flex-wrap:nowrap;
+  gap:5px;
+  max-height:60px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding-bottom:2px;
+}
+.topoloni-goat-hand-card{
+  flex:0 0 40px;
+  width:40px;
+  height:56px;
+}
+.topoloni-goat-chronicle-toggle{
+  border-color:rgba(195,158,92,.72)!important;
+  color:#f5ddb0!important;
+  background:linear-gradient(120deg,#55442d,#3d3540)!important;
+}
+.topoloni-goat-summon-error{
+  display:block;
+  margin-top:5px;
+  padding:6px 8px;
+  border:1px solid rgba(230,107,117,.5);
+  border-radius:7px;
+  color:#ffc8cc!important;
+  background:rgba(100,31,44,.35);
+  font-size:.58rem!important;
+  line-height:1.35;
+}
+@media(min-width:761px) and (orientation:landscape){
+  .topoloni-goat-board-layout{height:100%}
+}
+@media(orientation:landscape) and (max-height:760px){
+  .topoloni-goat-page.is-board-view{
+    height:calc(100dvh - 120px);
+    max-height:calc(100dvh - 120px);
+    min-height:0;
+  }
+  .topoloni-goat-match-tools:fullscreen{height:100dvh}
+  .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail,
+  .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+    width:clamp(32px,4vw,48px);
+  }
+  .topoloni-goat-match-hand{min-height:64px;max-height:76px}
+}
+@media(max-width:760px){
+  .topoloni-goat-page.is-board-view{
+    height:calc(100dvh - 215px);
+    max-height:calc(100dvh - 215px);
+    min-height:390px;
+  }
+  .topoloni-goat-board-layout{padding:3px}
+  .topoloni-goat-live-field{padding:4px;gap:3px}
+  .topoloni-goat-live-field>header{min-height:22px;gap:4px}
+  .topoloni-goat-live-field h4{font-size:.63rem}
+  .topoloni-goat-live-field>header small{font-size:.43rem}
+  .topoloni-goat-live-metrics span{padding:2px 4px;font-size:.42rem}
+  .topoloni-goat-live-outer-zones{
+    grid-template-columns:minmax(38px,.5fr) minmax(0,1.8fr) minmax(38px,.5fr);
+    min-height:42px;
+    gap:3px;
+  }
+  .topoloni-goat-live-pile{min-height:40px}
+  .topoloni-goat-live-inner-zones{
+    grid-template-columns:minmax(44px,.54fr) minmax(0,2.6fr) minmax(44px,.54fr);
+    gap:3px;
+  }
+  .topoloni-goat-live-troops{gap:3px}
+  .topoloni-goat-live-troop{min-height:76px;padding:3px 1px}
+  .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{width:clamp(33px,6.2vw,46px)}
+  .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{width:clamp(32px,5.7vw,43px)}
+  .topoloni-goat-live-commander>span{font-size:.42rem}
+  .topoloni-goat-live-commander-card strong{font-size:.44rem}
+  .topoloni-goat-live-troop-card>span:not(.topoloni-goat-card-thumbnail){font-size:.43rem}
+  .topoloni-goat-live-troop-card small{font-size:.37rem}
+  .topoloni-goat-match-hand{min-height:62px;max-height:80px;padding:4px 6px}
+  .topoloni-goat-hand-card{flex-basis:35px;width:35px;height:49px}
+  .topoloni-goat-match-tools .topoloni-goat-live-header{gap:6px}
+  .topoloni-goat-live-actions{gap:4px}
+  .topoloni-goat-live-actions button{padding:4px 6px;font-size:.48rem}
+  .topoloni-goat-chronicle-toggle{font-size:.48rem!important}
+}
+@media(max-width:420px){
+  .topoloni-goat-live-inner-zones{grid-template-columns:minmax(38px,.48fr) minmax(0,2.5fr) minmax(38px,.48fr)}
+  .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{width:34px}
+  .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{width:32px}
+}
+@media(prefers-reduced-motion:reduce){
+  .topoloni-goat-live-troop.is-resolving .topoloni-goat-live-troop-card{animation:none}
+}
