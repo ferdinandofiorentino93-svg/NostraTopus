@@ -107,23 +107,28 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
 
   const refreshLobby = useCallback(async () => {
     if (!myId) return null;
-    const { data, error } = await supabase.rpc("get_battleship_lobby");
+
+    // Retrieve the lobby and its current game snapshot in one database round trip.
+    // The fallback id preserves the previous behavior while a completed game is
+    // being settled and the lobby no longer reports it as the current game.
+    const fallbackGameId = activeGameIdRef.current;
+    const { data, error } = await supabase.rpc("get_battleship_lobby_bundle", {
+      p_fallback_game_id: fallbackGameId
+    });
     if (error) throw error;
-    const nextLobby = { ...emptyLobby, ...(data || {}) };
+
+    const nextLobby = { ...emptyLobby, ...(data?.lobby || {}) };
     setLobby(nextLobby);
 
-    const targetGameId = nextLobby.current_game_id || activeGameIdRef.current;
+    const targetGameId = nextLobby.current_game_id || fallbackGameId;
     if (targetGameId) {
-      const { data: game, error: gameError } = await supabase.rpc("get_battleship_game_state", {
-        p_game_id: targetGameId
-      });
-      if (gameError) throw gameError;
+      const game = data?.game || null;
       setGameSnapshot(game);
-      if (["open", "setup", "active"].includes(game.status)) {
+      if (game && ["open", "setup", "active"].includes(game.status)) {
         activeGameIdRef.current = game.id;
       } else {
         activeGameIdRef.current = null;
-        if (walletRefreshForGameRef.current === game.id) {
+        if (game && walletRefreshForGameRef.current === game.id) {
           walletRefreshForGameRef.current = null;
           await onWalletUpdate?.();
         }
