@@ -20,7 +20,7 @@ await access(keystorePath);
 const gradlePath = path.resolve("android/app/build.gradle");
 let gradle = await readFile(gradlePath, "utf8");
 
-const defaultConfigMatch = /\\bdefaultConfig\\s*\\{/.exec(gradle);
+const defaultConfigMatch = /\bdefaultConfig\s*\{/.exec(gradle);
 if (!defaultConfigMatch) {
   throw new Error("Blocco defaultConfig { } non trovato nel progetto Android generato.");
 }
@@ -41,15 +41,15 @@ if (defaultConfigCloseBrace < 0) {
   throw new Error("Blocco defaultConfig { } non bilanciato.");
 }
 let defaultConfig = gradle.slice(defaultConfigOpenBrace + 1, defaultConfigCloseBrace);
-if (/\\bversionCode\\s+\\d+/.test(defaultConfig)) {
-  defaultConfig = defaultConfig.replace(/\\bversionCode\\s+\\d+/, "versionCode 2");
+if (/\bversionCode\s+\d+/.test(defaultConfig)) {
+  defaultConfig = defaultConfig.replace(/\bversionCode\s+\d+/, "versionCode 2");
 } else {
-  defaultConfig = "\\n        versionCode 2" + defaultConfig;
+  defaultConfig = "\n        versionCode 2" + defaultConfig;
 }
-if (/\\bversionName\\s+["'][^"']*["']/.test(defaultConfig)) {
-  defaultConfig = defaultConfig.replace(/\\bversionName\\s+["'][^"']*["']/, 'versionName "1.0.1"');
+if (/\bversionName\s+["'][^"']*["']/.test(defaultConfig)) {
+  defaultConfig = defaultConfig.replace(/\bversionName\s+["'][^"']*["']/, 'versionName "1.0.1"');
 } else {
-  defaultConfig += '\\n        versionName "1.0.1"\\n    ';
+  defaultConfig += '\n        versionName "1.0.1"\n    ';
 }
 gradle = gradle.slice(0, defaultConfigOpenBrace + 1)
   + defaultConfig
