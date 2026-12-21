@@ -1329,7 +1329,7 @@ export default function TopoloniGoatMatchUI({
                   <div className="topoloni-goat-live-commander-zone">
                 <div className={"topoloni-goat-live-commander" + (isPresentationCard(fieldPlayer.commander?.card) ? " is-resolving" : "")}>
                   <span>COMMANDER</span>
-                  {fieldPlayer.commander?.card ? <div className="topoloni-goat-commander-content">
+                  {fieldPlayer.commander?.card ? <div className={"topoloni-goat-commander-content" + (isViewer && isActivePlayer && isMainPhase ? " has-actions" : "")}>
                     <button type="button" className="topoloni-goat-live-commander-card" onClick={() => openCard(fieldPlayer.commander.card)} aria-label={"Apri dettagli Commander " + fieldPlayer.commander.card.name}>
                       <CardThumbnail card={fieldPlayer.commander.card} imageUrls={imageUrls} className="topoloni-goat-commander-thumbnail" />
                     </button>
