@@ -16,6 +16,42 @@ export function getMediumImagePath(path) {
   return "medium/" + path;
 }
 
+export function getGoatThumbnailPath(path) {
+  if (typeof path !== "string" || !path.trim()) return "";
+  return "goat-thumbs/" + path.replace(/^\\/+/, "");
+}
+
+/**
+ * Topoloni Goat miniatures use only the shared central URL cache.
+ * Unlike getSignedImageUrls(), this helper never falls back to caller-specific
+ * Storage signed URLs, so every authorized user receives the same cached URL.
+ */
+export async function getSharedImageUrls(paths, options = {}) {
+  if (!supabase || !Array.isArray(paths) || paths.length === 0) return {};
+  const uniquePaths = [...new Set(paths.filter((path) => typeof path === "string" && path.trim()))];
+  if (!uniquePaths.length) return {};
+
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      "shared-collectible-image-urls",
+      { body: { paths: uniquePaths, accessScope: options?.accessScope === "market" ? "market" : "private", requireShared: true } }
+    );
+    if (error) throw error;
+    if (!Array.isArray(data?.urls)) throw new Error("Risposta della cache condivisa non valida.");
+
+    const result = {};
+    data.urls.forEach((item) => {
+      if (uniquePaths.includes(item?.path) && typeof item?.signedUrl === "string" && item.signedUrl) {
+        result[item.path] = item.signedUrl;
+      }
+    });
+    return result;
+  } catch (error) {
+    console.warn("Miniature TCG non disponibili nella cache URL condivisa:", error?.message || error);
+    return {};
+  }
+}
+
 const signedUrlCache = new Map();
 const pendingUrlRequests = new Map();
 const pathGenerations = new Map();
