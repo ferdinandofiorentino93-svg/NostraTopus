@@ -19,8 +19,7 @@ export function NavigationPageHeader({ tab, onHome }) {
     <div className="nt-page-context">
       <button type="button" className="nt-back-home" onClick={onHome} aria-label="Torna alla Home">⌂</button>
       <div className="nt-page-context-copy">
-        <div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>{group}</span></div>
-        <h1>{title}</h1>
+        <div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>{group}</span><span aria-hidden="true">›</span><strong>{title}</strong></div>
       </div>
     </div>
   );
