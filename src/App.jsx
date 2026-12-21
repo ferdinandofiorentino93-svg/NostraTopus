@@ -200,6 +200,7 @@ function App() {
   const [stalkingResults, setStalkingResults] = useState(null);
   const [prepTimeResults, setPrepTimeResults] = useState(null);
   const [massimoBoldiResults, setMassimoBoldiResults] = useState(null);
+  const [scooterResults, setScooterResults] = useState(null);
   const [wheelEvent, setWheelEvent] = useState(null);
   const [wheelDataLoading, setWheelDataLoading] = useState(false);
   const [wheelSpins, setWheelSpins] = useState([]);
@@ -344,6 +345,7 @@ function App() {
       setStalkingResults(null);
       setPrepTimeResults(null);
       setMassimoBoldiResults(null);
+      setScooterResults(null);
       setWheelEvent(null);
       setWheelDataLoading(false);
       setWheelSpins([]);
@@ -1401,11 +1403,19 @@ function App() {
         setPrepTimeResults(data);
         setStalkingResults(null);
         setMassimoBoldiResults(null);
+        setScooterResults(null);
       }
       if (data?.ability === "massimo_boldi" && !data?.blocked && Array.isArray(data?.players)) {
         setMassimoBoldiResults(data);
         setPrepTimeResults(null);
         setStalkingResults(null);
+        setScooterResults(null);
+      }
+      if (data?.ability === "scooter" && !data?.blocked && Array.isArray(data?.players)) {
+        setScooterResults(data);
+        setStalkingResults(null);
+        setPrepTimeResults(null);
+        setMassimoBoldiResults(null);
       }
       setNotice(data?.message || "Strumento attivato.");
       await loadData();
@@ -3099,6 +3109,9 @@ function App() {
                     {ability.status === "active" && !expired && ability.ability_code === "non_e_dignitoso" && (
                       <div className="ability-active-note">Protezione pronta: il prossimo effetto di un'abilità diretto contro di te verrà annullato.</div>
                     )}
+                    {ability.status === "active" && !expired && ability.ability_code === "sono_batman" && (
+                      <div className="ability-active-note">Sei invisibile ai radar Prep Time e Massimo Boldi. Il primo radar che ti intercetta consuma questa protezione; poi torni visibile.</div>
+                    )}
 
                     {ability.status === "purchased" && ["macumba", "stalking", "pioggia_di_tunori"].includes(ability.ability_code) && (
                       <label className="ability-target-select">Scegli il Topolone
@@ -3152,6 +3165,8 @@ function App() {
                           : ability.ability_code === "massimo_boldi" ? "Scansiona gli scudi"
                           : ability.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
                           : ability.ability_code === "prep_time" ? "Attiva Prep Time"
+                          : ability.ability_code === "sono_batman" ? "Attiva invisibilità"
+                          : ability.ability_code === "scooter" ? "Mostra la classifica Aura"
                           : ability.ability_code === "dentro_il_prepuzio" ? "Recupera l'Aura persa"
                           : ability.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
                           : ability.ability_code === "smarmellata" ? "Annulla la puntata selezionata"
@@ -3191,6 +3206,47 @@ function App() {
                     </article>
                   ))}
                   {(stalkingResults.answers || []).length === 0 && <p className="muted">Questo Topolone non ha ancora inviato risposte.</p>}
+                </div>
+              </section>
+            )}
+
+            {scooterResults && (
+              <section className="dashboard-section stalking-results scooter-results">
+                <div className="section-title-row">
+                  <div>
+                    <p className="section-kicker">STRUMENTO CONSUMATO · REPORT RISERVATO</p>
+                    <h2>Scooter · Classifica Aura</h2>
+                    <p className="section-hint">
+                      Fotografia privata dei saldi Aura al momento dell'attivazione. I valori sono visibili soltanto a chi ha utilizzato Scooter.
+                    </p>
+                  </div>
+                </div>
+                <div className="prep-time-summary">
+                  <div><strong>{(scooterResults.players || []).length}</strong><span>Topoloni in classifica</span></div>
+                  <div><strong>{scooterResults.scanned_at ? formatDate(scooterResults.scanned_at) : "—"}</strong><span>Rilevazione</span></div>
+                </div>
+                <div className="leaderboard-table-wrap">
+                  <table className="leaderboard-table">
+                    <thead>
+                      <tr><th>Posizione</th><th>Topolone</th><th>Aura disponibile</th></tr>
+                    </thead>
+                    <tbody>
+                      {(scooterResults.players || []).map((player) => (
+                        <tr key={player.position}>
+                          <td>
+                            <span className={player.position <= 3 ? `rank-medal rank-${player.position}` : "rank-number"}>
+                              {player.position === 1 ? "👑" : player.position === 2 ? "🥈" : player.position === 3 ? "🥉" : player.position}
+                            </span>
+                          </td>
+                          <td><strong>{player.username || "Topolone"}</strong></td>
+                          <td className="aura-points">{Number(player.aura || 0).toLocaleString("it-IT")} <small>Aura</small></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {(scooterResults.players || []).length === 0 && (
+                    <div className="empty-state compact-empty"><strong>Classifica vuota</strong></div>
+                  )}
                 </div>
               </section>
             )}
