@@ -16,8 +16,8 @@ export const GAME_RULES = Object.freeze({
   maxTroops: 3,
   requiredDeckTroops: 12,
   requiredDeckSpells: 5,
-  maxDeckEvents: 3,
-  minDeckSize: 17,
+  requiredDeckEvents: 3,
+  minDeckSize: 20,
   maxDeckSize: 20
 });
 
@@ -440,11 +440,11 @@ function buildDeck(player, cardsById, random) {
   if (spellCount !== GAME_RULES.requiredDeckSpells) {
     fail("INVALID_SPELL_COUNT", `Il mazzo deve contenere esattamente 5 Spell; ne hai selezionate ${spellCount}.`);
   }
-  if (eventCount > GAME_RULES.maxDeckEvents) {
-    fail("TOO_MANY_EVENTS", `Puoi inserire al massimo 3 carte Evento; ne hai selezionate ${eventCount}.`);
+  if (eventCount !== GAME_RULES.requiredDeckEvents) {
+    fail("INVALID_EVENT_COUNT", `Il mazzo deve contenere esattamente 3 carte Evento; ne hai selezionate ${eventCount}.`);
   }
-  if (cards.length < GAME_RULES.minDeckSize || cards.length > GAME_RULES.maxDeckSize) {
-    fail("INVALID_DECK_SIZE", "Il mazzo deve contenere da 17 a 20 carte: 12 Truppe, 5 Spell e da 0 a 3 Eventi.");
+  if (cards.length !== GAME_RULES.maxDeckSize) {
+    fail("INVALID_DECK_SIZE", "Il mazzo deve contenere esattamente 20 carte: 12 Truppe, 5 Spell e 3 Eventi.");
   }
 
   for (let index = cards.length - 1; index > 0; index -= 1) {
