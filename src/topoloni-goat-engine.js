@@ -35,6 +35,7 @@ const COMMANDER_ENTER_EFFECTS = new Map();
 const TROOP_SHIELD_DESTROYED_EFFECTS = new Map();
 const TROOP_ENTER_EFFECTS = new Map();
 const EVENT_EFFECTS = new Map();
+const TROOP_ATTACK_EFFECTS = new Map();
 
 function fail(code, message) {
   throw new GameRuleError(code, message);
@@ -136,6 +137,7 @@ function payAura(player, card) {
     fail("NOT_ENOUGH_AURA", `Aura insufficiente: servono ${cost}, disponibili ${player.aura}.`);
   }
   player.aura -= cost;
+  player.auraTapped = (Number(player.auraTapped) || 0) + cost;
 }
 
 const LOG_PHASE_LABELS = {
@@ -249,7 +251,13 @@ function destroyEventMutable(state, { playerId = null, sourceCard = null, reason
   const active = state.eventZone;
   if (!active?.card) return null;
   const handlers = EVENT_EFFECTS.get(effectId(active.card));
-  if (handlers?.onExit) handlers.onExit({ state, eventCard: active.card, playerId, sourceCard, reason });
+  if (handlers?.onExit) handlers.onExit({
+    state, eventCard: active.card, playerId, sourceCard, reason,
+    helpers: {
+      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+        grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+    }
+  });
   const ownerId = active.ownerId ?? active.controllerId ?? playerId ?? state.activePlayerId;
   getPlayer(state, ownerId).graveyard.push(active.card);
   state.eventZone = null;
@@ -274,7 +282,13 @@ function putEventInPlayMutable(state, playerId, eventCard, sourceCard = null) {
     phase: "main", playerId, card: eventCard, sourceCard
   });
   const handlers = EVENT_EFFECTS.get(effectId(eventCard));
-  if (handlers?.onEnter) handlers.onEnter({ state, playerId, eventCard, sourceCard });
+  if (handlers?.onEnter) handlers.onEnter({
+    state, playerId, eventCard, sourceCard,
+    helpers: {
+      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+        grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+    }
+  });
   return state.eventZone;
 }
 
@@ -282,7 +296,13 @@ function applyActiveEventToEnteringTroop(state, playerId, troop) {
   const eventCard = state.eventZone?.card;
   if (!eventCard) return;
   const handlers = EVENT_EFFECTS.get(effectId(eventCard));
-  if (handlers?.onTroopEnter) handlers.onTroopEnter({ state, playerId, troop, eventCard });
+  if (handlers?.onTroopEnter) handlers.onTroopEnter({
+    state, playerId, troop, eventCard,
+    helpers: {
+      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+        grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+    }
+  });
 }
 
 export function destroyEvent(state, { playerId = null, sourceCard = null } = {}) {
@@ -292,6 +312,10 @@ export function destroyEvent(state, { playerId = null, sourceCard = null } = {})
   return next;
 }
 
+function totalAura(player) {
+  return Math.max(0, Number(player.aura) || 0) + Math.max(0, Number(player.auraTapped) || 0);
+}
+
 function gainAuraMutable(state, targetPlayerId, amount) {
   const value = Number(amount);
   if (!Number.isInteger(value) || value < 0) {
@@ -299,11 +323,28 @@ function gainAuraMutable(state, targetPlayerId, amount) {
   }
 
   const player = getPlayer(state, targetPlayerId);
-  const before = Math.min(GAME_RULES.maxAura, Math.max(0, Number(player.aura) || 0));
-  player.aura = Math.min(GAME_RULES.maxAura, before + value);
-  const gained = player.aura - before;
-  addLog(state, `${player.name} guadagna ${gained} Aura (totale: ${player.aura}/${GAME_RULES.maxAura}).`, "resource", { phase: "resource", playerId: targetPlayerId });
+  const before = Math.min(GAME_RULES.maxAura, totalAura(player));
+  const gained = Math.max(0, Math.min(GAME_RULES.maxAura, before + value) - before);
+  player.aura = Math.max(0, Number(player.aura) || 0) + gained;
+  addLog(state, `${player.name} guadagna ${gained} Aura (disponibile: ${player.aura}, tappata: ${Math.max(0, Number(player.auraTapped) || 0)}, totale: ${totalAura(player)}/${GAME_RULES.maxAura}).`, "resource", { phase: "resource", playerId: targetPlayerId });
   return gained;
+}
+
+function grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount = 1) {
+  const value = Number(amount);
+  if (!Number.isInteger(value) || value < 1) {
+    fail("INVALID_EXTRA_ATTACK_COUNT", "Il numero di attacchi aggiuntivi deve essere un intero positivo.");
+  }
+  const player = getPlayer(state, targetPlayerId);
+  const troop = (player.troops || []).find((card) => card?.instanceId === String(troopInstanceId));
+  if (!troop) {
+    fail("EXTRA_ATTACK_TROOP_NOT_FOUND", "La Truppa scelta per ricevere un attacco aggiuntivo non è sul campo.");
+  }
+  troop.additionalAttacksThisTurn = (Number(troop.additionalAttacksThisTurn) || 0) + value;
+  addLog(state, `${troop.name || "La Truppa"} ottiene ${value} attacco/i aggiuntivo/i per questo turno.`, "effect", {
+    phase: "effect", playerId: targetPlayerId, card: troop
+  });
+  return troop.additionalAttacksThisTurn;
 }
 
 function finishWhenBothDecksEmptyMutable(state) {
@@ -352,10 +393,34 @@ function moveCommanderToGraveyard(player) {
 function beginTurnMutable(state, playerId) {
   const player = getPlayer(state, playerId);
   addLog(state, `${player.name}: inizia il turno ${state.turnNumber}.`, "phase", { phase: "turn_start", playerId });
+
+  const refreshedAura = Math.max(0, Number(player.auraTapped) || 0);
+  player.aura = Math.min(GAME_RULES.maxAura, Math.max(0, Number(player.aura) || 0) + refreshedAura);
+  player.auraTapped = 0;
+  if (refreshedAura > 0) {
+    addLog(state, `${player.name} stappa ${refreshedAura} Aura: ora ha ${player.aura} Aura disponibile.`, "resource", {
+      phase: "resource", playerId
+    });
+  }
+
+  (player.troops || []).forEach((troop) => {
+    if (!troop) return;
+    troop.attacksThisTurn = 0;
+    troop.additionalAttacksThisTurn = 0;
+  });
+
   if (state.eventZone?.card) {
     state.eventZone.turnEffectUsed = false;
     state.eventZone.turnPlayerId = playerId;
     state.eventZone.turnNumber = state.turnNumber;
+    const eventHandlers = EVENT_EFFECTS.get(effectId(state.eventZone.card));
+    if (eventHandlers?.onTurnStart) eventHandlers.onTurnStart({
+      state, playerId, eventCard: state.eventZone.card,
+      helpers: {
+        grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+          grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+      }
+    });
   }
   gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
   if (player.deck.length) {
@@ -517,6 +582,15 @@ export function registerTroopEnterEffect(id, handler) {
   return () => TROOP_ENTER_EFFECTS.delete(key);
 }
 
+export function registerTroopAttackEffect(id, handler) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") {
+    fail("INVALID_TROOP_ATTACK_EFFECT_REGISTRATION", "Per registrare un effetto di attacco servono un ID e una funzione.");
+  }
+  TROOP_ATTACK_EFFECTS.set(key, handler);
+  return () => TROOP_ATTACK_EFFECTS.delete(key);
+}
+
 registerTroopEnterEffect("lady_furiosa_shuffle_draw", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
   if (!player.hand.length) {
@@ -655,7 +729,13 @@ export function evaluateCommanderPassives(state, context = {}) {
       effectId: id,
       registered: Boolean(handler),
       modifiers: handler
-        ? handler({ state, playerId: player.id, commander: commander.card, context })
+        ? handler({
+            state, playerId: player.id, commander: commander.card, context,
+            helpers: {
+              grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+                grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+            }
+          })
         : null
     }];
   });
@@ -704,7 +784,9 @@ function executeCommanderEnterEffect(state, playerId) {
         const target = getPlayer(state, targetPlayerId);
         const destroyed = moveCommanderToGraveyard(target);
         if (destroyed) addLog(state, `Il Commander di ${target.name} viene distrutto: la sua abilità passiva si disattiva.`, "combat");
-      }
+      },
+      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+        grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
     }
   });
   finishWhenBothDecksEmptyMutable(state);
@@ -745,10 +827,31 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
           fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'effetto non è valido.");
         }
         moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex);
-      }
+      },
+      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+        grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
     }
   });
   finishWhenBothDecksEmptyMutable(state);
+}
+
+export function getTroopAttackAllowance(state, playerId, troop) {
+  if (!troop) return 0;
+  const temporaryBonus = Math.max(0, Number(troop.additionalAttacksThisTurn) || 0);
+  const passiveBonus = evaluateCommanderPassives(state, {
+    action: "troop_attack_limit", playerId, troop
+  })
+    .filter((entry) => entry.playerId === playerId)
+    .reduce((total, entry) => {
+      const bonus = Number(entry.modifiers?.additionalAttacksPerTurn) || 0;
+      return total + Math.max(0, Math.floor(bonus));
+    }, 0);
+  return 1 + temporaryBonus + passiveBonus;
+}
+
+export function canTroopAttack(state, playerId, troop) {
+  if (!troop) return false;
+  return (Number(troop.attacksThisTurn) || 0) < getTroopAttackAllowance(state, playerId, troop);
 }
 
 export function createGameState({ players, cardsById = {}, random = Math.random }) {
@@ -774,7 +877,8 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
       troops: Array(GAME_RULES.maxTroops).fill(null),
       commander,
       shields: GAME_RULES.startingShields,
-      aura: 0
+      aura: 0,
+      auraTapped: 0
     };
   });
 
@@ -957,14 +1061,23 @@ export function playTroop(state, playerId, instanceId, slotIndex = null, entryPa
   if (player.troops[destinationSlot]) fail("TROOP_SLOT_OCCUPIED", "Questo slot truppa è già occupato.");
 
   const { card: playedCard, index } = findHandCard(player, instanceId);
-  player.troops[destinationSlot] = removeFromHand(player, index);
+  const fieldTroop = removeFromHand(player, index);
+  fieldTroop.attacksThisTurn = 0;
+  fieldTroop.additionalAttacksThisTurn = 0;
+  player.troops[destinationSlot] = fieldTroop;
   addLog(next, `${player.name} evoca ${playedCard.name || "una Truppa"} nello slot ${destinationSlot + 1}.`, "card_played", {
     phase: "main", playerId, card: playedCard
   });
   applyActiveEventToEnteringTroop(next, playerId, playedCard);
   const enterEffectKey = effectId(playedCard);
   const enterEffect = enterEffectKey ? TROOP_ENTER_EFFECTS.get(enterEffectKey) : null;
-  if (enterEffect) enterEffect({ state: next, playerId, card: playedCard, entryPayment });
+  if (enterEffect) enterEffect({
+    state: next, playerId, card: playedCard, entryPayment,
+    helpers: {
+      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+        grantAdditionalAttackMutable(next, targetPlayerId, troopInstanceId, amount)
+    }
+  });
   else if (enterEffectKey && ["future_bera_recover_spell", "iaio_ai_master_replace_event", "lady_furiosa_shuffle_draw"].includes(enterEffectKey)) {
     fail("TROOP_ENTER_EFFECT_NOT_REGISTERED", `L'effetto all'ingresso della Truppa "${playedCard.name || playedCard.id}" non è implementato.`);
   }
@@ -1052,6 +1165,12 @@ export function declareAttack(state, attackerId, troopSlotIndex, target) {
   const attackingCard = attacker.troops[troopSlotIndex];
   if (!attackingCard) fail("EMPTY_ATTACKER_SLOT", "Non c'è una Truppa da cui dichiarare l'attacco.");
 
+  const attacksAlreadyMade = Number(attackingCard.attacksThisTurn) || 0;
+  const attackAllowance = getTroopAttackAllowance(next, attackerId, attackingCard);
+  if (attacksAlreadyMade >= attackAllowance) {
+    fail("TROOP_ATTACK_ALREADY_USED", `${attackingCard.name || "Questa Truppa"} ha già effettuato tutti gli attacchi disponibili in questo turno.`);
+  }
+
   const defenderId = getOtherPlayerId(next, attackerId);
   if (!target || !["player", "troop"].includes(target.type) || target.playerId !== defenderId) {
     fail("INVALID_ATTACK_TARGET", "Il bersaglio deve appartenere al giocatore avversario.");
@@ -1064,6 +1183,18 @@ export function declareAttack(state, attackerId, troopSlotIndex, target) {
   if (target.type === "player" && defender.troops.some(Boolean) && !canBypassTroopShield) {
     fail("SHIELDS_PROTECTED_BY_TROOPS", "Non puoi attaccare gli scudi finché il difensore ha almeno una Truppa sul campo, salvo abilità che consentono l'attacco diretto.");
   }
+
+  attackingCard.attacksThisTurn = attacksAlreadyMade + 1;
+
+  const troopAttackHandler = TROOP_ATTACK_EFFECTS.get(effectId(attackingCard));
+  if (troopAttackHandler) troopAttackHandler({
+    state: next, playerId: attackerId, card: attackingCard,
+    target: { ...target },
+    helpers: {
+      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+        grantAdditionalAttackMutable(next, targetPlayerId, troopInstanceId, amount)
+    }
+  });
 
   if (effectId(attackingCard) === "call_me_pit_team_omega_on_attack") {
     const buffedTroops = attacker.troops.filter(Boolean);
@@ -1124,7 +1255,13 @@ function triggerTroopShieldDestroyedEffects(state, shieldsDestroyed) {
       if (!card) return;
       const key = effectId(card);
       const handler = key ? TROOP_SHIELD_DESTROYED_EFFECTS.get(key) : null;
-      if (handler) handler({ state, playerId: player.id, card, shieldsDestroyed });
+      if (handler) handler({
+        state, playerId: player.id, card, shieldsDestroyed,
+        helpers: {
+          grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+            grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+        }
+      });
     });
   });
 }
