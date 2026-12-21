@@ -923,8 +923,7 @@ export default function TopoloniGoatMatchUI({
   const selectedAttackerCard = selectedAttackerSlot == null ? null : player?.troops?.[selectedAttackerSlot] || null;
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
-  const isResolvingSequence = Boolean(activePresentation || presentationQueue.length);
-  const canInteractDuringBattlePresentation = Boolean(gameState?.phase === "battle_response" && gameState?.battle?.priorityPlayerId === playerId && !gameState?.pendingRuleResolution);
+  const isResolvingSequence = false;
   const turnClockKey = String(gameState?.turnNumber ?? 0) + ":" + String(gameState?.activePlayerId ?? "");
   const turnTimePercent = Math.max(0, Math.min(100, (turnTimeRemaining / 220) * 100));
   const turnTimeLabel = Math.floor(turnTimeRemaining / 60) + ":" + String(turnTimeRemaining % 60).padStart(2, "0");
@@ -1043,8 +1042,11 @@ export default function TopoloniGoatMatchUI({
       freshEntries.push({ ...entry, _presentationKey: key });
     });
 
-    if (freshEntries.length) {
-      setPresentationQueue(current => [...current, ...freshEntries]);
+    const recapEntries = freshEntries.filter(entry =>
+      ["card_played", "card_resolved", "combat", "result", "warning"].includes(String(entry.type || ""))
+    );
+    if (recapEntries.length) {
+      setPresentationQueue(current => [...current, ...recapEntries]);
     }
   }, [gameState, log]);
 
