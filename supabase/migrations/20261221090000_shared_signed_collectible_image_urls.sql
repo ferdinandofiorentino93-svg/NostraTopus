@@ -16,4 +16,4 @@ create index if not exists collectible_asset_signed_url_cache_expires_at_idx
   on public.collectible_asset_signed_url_cache (expires_at);
 
 comment on table public.collectible_asset_signed_url_cache is
-  'Server-only cache of short-lived signed image URLs. Universally readable assets and ownership-protected card images use one shared URL per path after the caller passes Storage RLS; currently listed marketplace assets use a separate shared scope after active-listing verification. Signed URLs are bearer tokens and remain usable until expiry.';
+  'Server-only cache of short-lived signed image URLs. Universally readable assets and ownership-protected card images use one shared URL per path after the caller passes Storage RLS; currently listed marketplace assets use a separate shared scope after active-listing verification. Signed URLs are bearer credentials: anyone who obtains one can use it, and CDN-cached bytes may remain available beyond token expiry.';
