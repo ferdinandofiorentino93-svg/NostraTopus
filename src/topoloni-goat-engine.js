@@ -159,7 +159,7 @@ function effectiveOmegaValue(state, playerId, card) {
   const opponent = state.players.find(player => player.id !== playerId);
   const id = effectId(card);
   if (id === "josh_osi_graveyard_omega_and_attack_cost") {
-    value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(item => cardType(item) === "troop").length, 0);
+    value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(item => isCharacterCard(item)).length, 0);
   }
   if (id === "stefano_bbq_king_graveyard_character_count") {
     value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(item => cardType(item) === "troop").length, 0);
@@ -191,8 +191,11 @@ function effectiveOmegaValue(state, playerId, card) {
     if (eventId === "goffis_dynasty_family_bonus_recycle_opponent_grave" && ["Ivan", "Criminal", "Giorgia", "Marta"].includes(family)) value += 1;
   }
   if (id === "stefano_montezuma_team_omega" && owner?.commander?.zone === "field"
-    && effectId(owner.commander.card) === "stefano_montezuma_team_omega"
+    && owner.commander.card.commander_passive_effect_id === "stefano_montezuma_team_omega"
     && owner.commander.card.instanceId !== card.instanceId) value += 1;
+  if (card.commander_passive_effect_id === "ivan_kira_graveyard_omega" && owner && opponent) {
+    value += (opponent.graveyard || []).filter(item => isCharacterCard(item)).length;
+  }
   if (state.eventZone?.card) {
     const eventId = effectId(state.eventZone.card);
     const family = String(card.character_family || "");
@@ -906,6 +909,15 @@ registerTroopEnterEffect("iaio_ai_master_replace_event", ({ state, playerId, car
   });
 });
 
+registerTroopShieldDestroyedEffect("lady_furiosa_bat_down_return_from_grave_on_shield", ({ state, playerId, card }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.graveyard.findIndex(item => item.instanceId === card.instanceId);
+  if (index < 0) return;
+  const recovered = player.graveyard.splice(index, 1)[0];
+  player.hand.push(recovered);
+  addLog(state, "Uno scudo viene distrutto: Lady Furiosa e Bat Down torna dal cimitero alla mano.", "effect", { phase: "effect", playerId, card: recovered });
+});
+
 registerTroopShieldDestroyedEffect("criminal_moriarty_shield_omega", ({ state, playerId, card, shieldsDestroyed }) => {
   const before = omegaValue(card);
   card.omega = before + shieldsDestroyed;
@@ -1137,6 +1149,18 @@ registerTroopEnterEffect("kuma_teddy_bear_pay_aura_summon_grave", ({ state, play
   summoned.additionalAttacksThisTurn = 0;
   player.troops[player.troops.findIndex(item => !item)] = summoned;
   addOmegaMutable(card, 1, "turn");
+});
+
+registerTroopAttackEffect("kuma_prince_charming_recover_spell_attack", ({ state, playerId, card, attackPayment }) => {
+  const player = getPlayer(state, playerId);
+  const wanted = String(attackPayment?.graveyardSpellInstanceId || "");
+  let index = player.graveyard.findIndex(item => item.instanceId === wanted && cardType(item) === "spell");
+  if (index < 0) index = player.graveyard.findIndex(item => cardType(item) === "spell");
+  if (index >= 0) {
+    const spell = player.graveyard.splice(index, 1)[0];
+    player.hand.push(spell);
+    addLog(state, "Kuma Prince Charming recupera " + spell.name + " dal cimitero durante l'attacco.", "effect", { phase: "effect", playerId, card: spell, sourceCard: card });
+  }
 });
 
 registerTroopAttackEffect("marchett_tekken_king_d4_attack_omega", ({ state, playerId, card }) => {
@@ -1750,7 +1774,7 @@ export function evaluateCommanderPassives(state, context = {}) {
   });
 }
 
-function executeCommanderEnterEffect(state, playerId) {
+function executeCommanderEnterEffect(state, playerId, options = {}) {
   const player = getPlayer(state, playerId);
   const commander = player.commander;
   const id = commanderEnterEffectId(commander?.card);
@@ -1764,6 +1788,7 @@ function executeCommanderEnterEffect(state, playerId) {
   handler(state, {
     card: commander.card,
     controllerId: playerId,
+    options: options || {},
     helpers: {
       dealDirectDamage: (targetPlayerId, amount = 1) =>
         applyDirectDamageMutable(state, targetPlayerId, amount, playerId),
@@ -1926,7 +1951,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
  * La regola di costo/tempo di schieramento non è ancora stata definita:
  * questa funzione rappresenta il passaggio di zona e attiva l'effetto ETB.
  */
-export function commanderEntersField(state, playerId) {
+export function commanderEntersField(state, playerId, options = {}) {
   const next = cloneState(state);
   ensureActiveGame(next);
   const player = getPlayer(next, playerId);
@@ -1938,7 +1963,7 @@ export function commanderEntersField(state, playerId) {
   // are intentionally not enforced until the game designer defines them.
   player.commander.zone = "field";
   addLog(next, `${player.name} porta ${player.commander.card.name || "il Commander"} sul campo.`);
-  executeCommanderEnterEffect(next, playerId);
+  executeCommanderEnterEffect(next, playerId, options);
   return next;
 }
 
@@ -2334,11 +2359,10 @@ export function playBattleSpell(state, playerId, instanceId, targets = {}) {
 
 function triggerTroopShieldDestroyedEffects(state, shieldsDestroyed) {
   if (shieldsDestroyed < 1) return;
-  state.players.forEach((player) => {
-    (player.troops || []).forEach((card) => {
+  state.players.forEach(player => {
+    (player.troops || []).forEach(card => {
       if (!card) return;
-      const key = effectId(card);
-      const handler = key ? TROOP_SHIELD_DESTROYED_EFFECTS.get(key) : null;
+      const handler = TROOP_SHIELD_DESTROYED_EFFECTS.get(effectId(card));
       if (handler) handler({
         state, playerId: player.id, card, shieldsDestroyed,
         helpers: {
@@ -2346,6 +2370,10 @@ function triggerTroopShieldDestroyedEffects(state, shieldsDestroyed) {
             grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
         }
       });
+    });
+    [...(player.graveyard || [])].forEach(card => {
+      const handler = TROOP_SHIELD_DESTROYED_EFFECTS.get(effectId(card));
+      if (handler) handler({ state, playerId: player.id, card, shieldsDestroyed });
     });
   });
 }
@@ -2492,6 +2520,17 @@ export function endTurn(state, playerId) {
     if (handler) handler({ state: next, playerId, card });
   });
   cleanupTemporaryOmega(next, "turn");
+  const pendingDestructions = next.delayedDestruction || [];
+  next.delayedDestruction = pendingDestructions.filter(entry => {
+    if (entry.ownerId !== playerId || Number(entry.dueTurnNumber) > next.turnNumber) return true;
+    const targetPlayer = getPlayer(next, entry.ownerId === playerId ? entry.ownerId : entry.ownerId);
+    const target = getTroopByInstance(targetPlayer, entry.instanceId);
+    if (target) {
+      destroyTroopByInstance(next, targetPlayer.id, target.card.instanceId, entry.sourceCard);
+      addLog(next, target.card.name + " viene distrutto per l'effetto ritardato di Ivan Kira.", "effect", { phase: "effect", playerId, card: target.card, sourceCard: entry.sourceCard });
+    }
+    return false;
+  });
   const nextPlayerId = getOtherPlayerId(next, playerId);
   next.activePlayerId = nextPlayerId;
   next.turnNumber += 1;
