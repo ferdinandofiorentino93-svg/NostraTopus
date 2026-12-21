@@ -343,42 +343,57 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     )];
     if (!mediumPaths.length) return;
 
+    const applyImageUrls = (urlByPath) => {
+      const availablePaths = new Set(
+        Object.entries(urlByPath)
+          .filter(([, url]) => typeof url === "string" && url.length > 0)
+          .map(([path]) => path)
+      );
+
+      setPackCards((current) => current.map((card) => {
+        const mediumPath = getMediumImagePath(card.storage_path);
+        const imageUrl = urlByPath[mediumPath] || urlByPath[card.storage_path] || "";
+        return imageUrl ? { ...card, imageUrl } : card;
+      }));
+
+      // Prioritize the first revealed card; preload the others opportunistically.
+      if (typeof Image !== "undefined") {
+        cards.forEach((card, index) => {
+          const imageUrl = urlByPath[getMediumImagePath(card.storage_path)]
+            || urlByPath[card.storage_path];
+          if (!imageUrl) return;
+          const image = new Image();
+          image.decoding = "async";
+          if ("fetchPriority" in image) image.fetchPriority = index === 0 ? "high" : "low";
+          image.src = imageUrl;
+        });
+      }
+
+      return availablePaths;
+    };
+
+    // Show medium images as soon as their URLs are ready. Previously we waited
+    // for the original-size fallback batch before updating any card, so even
+    // successfully signed thumbnails stayed hidden behind the loading message.
     const mediumUrlByPath = await getSignedImageUrls(mediumPaths);
+    applyImageUrls(mediumUrlByPath);
+
     const missingCards = cards.filter(
       (card) => !mediumUrlByPath[getMediumImagePath(card.storage_path)]
     );
     const originalPaths = [...new Set(
       missingCards.map((card) => card.storage_path).filter(Boolean)
     )];
-    const fallbackUrlByPath = originalPaths.length
-      ? await getSignedImageUrls(originalPaths)
-      : {};
 
-    const imageUrlByPath = new Map();
-    for (const card of cards) {
-      const mediumPath = getMediumImagePath(card.storage_path);
-      const imageUrl = mediumUrlByPath[mediumPath] || fallbackUrlByPath[card.storage_path] || "";
-      if (imageUrl) imageUrlByPath.set(card.storage_path, imageUrl);
+    if (originalPaths.length) {
+      const fallbackUrlByPath = await getSignedImageUrls(originalPaths);
+      applyImageUrls(fallbackUrlByPath);
     }
 
-    setPackCards((current) => current.map((card) => {
-      const imageUrl = imageUrlByPath.get(card.storage_path);
-      return imageUrl ? { ...card, imageUrl } : card;
-    }));
-
-    // Preload the smaller 1024px assets without delaying the user's first reveal.
-    if (typeof Image !== "undefined") {
-      cards.forEach((card, index) => {
-        const imageUrl = imageUrlByPath.get(card.storage_path);
-        if (!imageUrl) return;
-        const image = new Image();
-        image.decoding = "async";
-        if ("fetchPriority" in image) image.fetchPriority = index === 0 ? "high" : "low";
-        image.src = imageUrl;
-      });
-    }
-
-    const unavailable = cards.filter((card) => !imageUrlByPath.has(card.storage_path));
+    const unavailable = cards.filter((card) =>
+      !mediumUrlByPath[getMediumImagePath(card.storage_path)]
+      && !originalPaths.includes(card.storage_path)
+    );
     if (unavailable.length) {
       console.warn("Illustrazioni temporaneamente non disponibili durante lo sbusto:", unavailable.map((card) => card.storage_path));
     }
