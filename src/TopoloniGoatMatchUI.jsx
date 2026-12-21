@@ -1,3 +1,4 @@
+import { canTroopAttack, getTroopAttackAllowance } from "./topoloni-goat-engine.js";
 import { useEffect, useMemo, useState } from "react";
 
 const PHASE_LABELS = {
@@ -421,7 +422,7 @@ export default function TopoloniGoatMatchUI({
             const canChooseTargets = isActivePlayer && isMainPhase && !isViewer && selectedAttackerSlot !== null;
             return (
               <article className={"topoloni-goat-live-field " + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "")} key={fieldPlayer.id}>
-                <header><div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "La tua mano è privata in questa schermata" : "Campo avversario"}</small></div><div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura}/10</b></span><span>SCUDI <b>{fieldPlayer.shields}</b></span><span>MAZZO <b>{fieldPlayer.deck?.length || 0}</b></span><span>CIMITERO <b>{fieldPlayer.graveyard?.length || 0}</b></span></div></header>
+                <header><div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "La tua mano è privata in questa schermata" : "Campo avversario"}</small></div><div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura ?? 0} lib. · {fieldPlayer.auraTapped ?? 0} tapp.</b></span><span>SCUDI <b>{fieldPlayer.shields}</b></span><span>MAZZO <b>{fieldPlayer.deck?.length || 0}</b></span><span>CIMITERO <b>{fieldPlayer.graveyard?.length || 0}</b></span></div></header>
                 <div className="topoloni-goat-live-commander">
                   <span>COMMANDER</span>
                   {fieldPlayer.commander?.card ? <button type="button" onClick={() => openCard(fieldPlayer.commander.card)}>{fieldPlayer.commander.card.name} · {fieldPlayer.commander.zone === "graveyard" ? "Cimitero" : fieldPlayer.commander.zone === "field" ? "Sul campo" : "Zona Commander"}</button> : <small>Nessun Commander</small>}
@@ -429,8 +430,8 @@ export default function TopoloniGoatMatchUI({
                 <div className="topoloni-goat-live-troops">
                   {(fieldPlayer.troops || []).map((troop, index) => (
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty")} key={index}>
-                      {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)}><span>{troop.name}</span><small>OMEGA {troop.omega ?? "—"}</small></button>
-                        {isViewer && isActivePlayer && isMainPhase ? <button type="button" className="topoloni-goat-select-attacker" onClick={() => setSelectedAttackerSlot(index)}>{selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
+                      {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)}><span>{troop.name}</span><small>OMEGA {troop.omega ?? "—"} · ATTACCHI {Number(troop.attacksThisTurn)||0}/{getTroopAttackAllowance(gameState, fieldPlayer.id, troop)}</small></button>
+                        {isViewer && isActivePlayer && isMainPhase ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
                       </> : <><b>Slot {index + 1}</b><small>Truppa libero</small></>}
                     </div>
                   ))}
