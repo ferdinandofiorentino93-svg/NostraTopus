@@ -42,10 +42,6 @@ function isAlwaysSharedAssetPath(path: string): boolean {
   return sourcePath.startsWith("pack/") || sourcePath.startsWith("fighter/");
 }
 
-function isSharedAssetPath(path: string, latestSpecialPath: string): boolean {
-  const sourcePath = getSourceAssetPath(path);
-  return isAlwaysSharedAssetPath(path) || Boolean(latestSpecialPath && sourcePath === latestSpecialPath);
-}
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
