@@ -7860,12 +7860,12 @@
 }
 .topoloni-goat-live-field .topoloni-goat-live-spell-zone{
   order:1!important;
-  flex:0 0 19%!important;
+  flex:0 0 18%!important;
   display:flex!important;
   flex-direction:column!important;
   align-items:center!important;
   justify-content:center!important;
-  width:19%!important;
+  width:18%!important;
   min-width:0!important;
   min-height:0!important;
   height:100%!important;
@@ -8140,7 +8140,7 @@
   display:flex!important;
   align-items:center!important;
   justify-content:center!important;
-  width:min(100%,330px)!important;
+  width:min(100%,300px)!important;
   height:62px!important;
   min-width:0!important;
   min-height:62px!important;
@@ -8217,7 +8217,7 @@
   .topoloni-goat-live-field .topoloni-goat-live-commander-zone{
     flex-basis:20%!important;width:20%!important;
   }
-  .topoloni-goat-live-field>.topoloni-goat-live-field-hand{
+   .topoloni-goat-live-field>.topoloni-goat-field-hand{
     height:56px!important;min-height:56px!important;
   }
   .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card{
