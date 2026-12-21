@@ -282,3 +282,123 @@
  .topoloni-goat-card-variants button>small{font-size:.4rem}
  .topoloni-goat-character-pick{font-size:.49rem}
 }
+
+
+/* Deck builder: dettaglio carta essenziale, leggibile e con overlay traslucido. */
+.topoloni-goat-card-dialog-readonly{
+  padding:clamp(10px,2.5vw,24px);
+  background:rgba(5,8,18,.66);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-shell{
+  width:min(760px,100%);
+  height:min(680px,88dvh);
+  border:1px solid rgba(151,139,196,.58);
+  border-radius:18px;
+  background:linear-gradient(145deg,rgba(23,31,53,.94),rgba(8,15,30,.96));
+  box-shadow:0 24px 90px rgba(0,0,0,.42);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-content{
+  grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
+  align-items:center;
+  gap:clamp(14px,2.4vw,24px);
+  padding:clamp(14px,2.8vw,26px);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-art{
+  padding:clamp(8px,1.5vw,14px);
+  border-color:rgba(116,132,170,.28);
+  background:rgba(5,12,26,.34);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-art img{
+  width:auto;
+  height:auto;
+  max-width:100%;
+  max-height: min(70dvh,620px);
+  object-fit:contain;
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-info{
+  justify-content:center;
+  gap:2px;
+  padding:8px 4px;
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-info h2{
+  font-size:clamp(1.25rem,2.6vw,1.8rem);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-meta{
+  margin-top:12px;
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect{
+  margin-top:18px;
+  padding:14px;
+  border-color:rgba(115,132,171,.32);
+  background:rgba(10,19,36,.58);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect h3{
+  font-size:.9rem;
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect p{
+  font-size:.82rem;
+  line-height:1.6;
+}
+@media(max-width:680px){
+  .topoloni-goat-card-dialog-readonly{
+    padding:12px;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-shell{
+    width:100%;
+    height:min(78dvh,680px);
+    border-radius:16px;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-content{
+    grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
+    grid-template-rows:minmax(0,1fr);
+    gap:10px;
+    padding:12px;
+    overflow:hidden;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-art{
+    min-height:0;
+    padding:5px;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-art img{
+    width:100%;
+    max-width:100%;
+    max-height:68dvh;
+    height:auto;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-info{
+    min-height:0;
+    padding:4px 2px;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-info h2{
+    font-size:1.05rem;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-meta{
+    gap:5px;
+    margin-top:8px;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-meta span{
+    padding:5px 6px;
+    font-size:.55rem;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-stats{
+    flex-wrap:wrap;
+    gap:5px;
+    margin-top:10px;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-stats>div{
+    padding:6px 7px;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect{
+    margin-top:12px;
+    padding:10px;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect h3{
+    font-size:.76rem;
+  }
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect p{
+    font-size:.68rem;
+    line-height:1.5;
+  }
+}
