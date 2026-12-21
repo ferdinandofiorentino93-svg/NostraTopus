@@ -765,7 +765,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                 }
                 setActionError("");
                 onClose();
-              }}>Evoca Truppa</button>
+              }}>Gioca Truppa</button>
               {actionError ? <small className="topoloni-goat-summon-error" role="alert">{actionError}</small> : null}
               {!canPlayTroop ? <small>Per evocarla servono Aura sufficiente e i valori Aura/Omega della carta. Se non hai uno slot libero, la Profetica può liberarlo rimescolando una Truppa del terreno.</small> : null}
               {canPlayTroop && !requirementReady ? <small>Completa la condizione di evocazione per continuare.</small> : null}
