@@ -1,12 +1,13 @@
 name: Publish NostraTopus Android Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      source_run_id:
-        description: GitHub Actions run ID containing the signed APK artifact
-        required: true
-        type: string
+  workflow_run:
+    workflows:
+      - Build NostraTopus Signed Release APK
+    types:
+      - completed
+    branches:
+      - main
 
 permissions:
   actions: read
@@ -15,6 +16,7 @@ permissions:
 jobs:
   publish:
     name: Publish signed Android APK
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -25,7 +27,7 @@ jobs:
         with:
           name: NostraTopus-Android-release-signed
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: release-files
 
@@ -50,5 +52,5 @@ jobs:
             release-files/NostraTopus-release-signed.apk \
             release-files/SHA256SUMS.txt \
             --title "NostraTopus Android 1.0.2" \
-            --notes "Aggiornamento Android 1.0.2 di NostraTopus: migliora la velocità e l’affidabilità dello sbusto delle bustine. È firmato con lo stesso certificato delle release precedenti. Include le ultime modifiche dell’app ed è firmato con lo stesso certificato della release precedente. APK verificata automaticamente durante la build." \
+            --notes "Aggiornamento Android 1.0.2 di NostraTopus: migliora la velocità e l’affidabilità dello sbusto delle bustine. È firmato con lo stesso certificato delle release precedenti e verificato automaticamente durante la build." \
             --latest
