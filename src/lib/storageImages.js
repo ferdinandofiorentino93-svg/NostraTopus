@@ -32,12 +32,12 @@ const SHARED_URL_BATCH_SIZE = 32;
 const sharedImageUrlCache = new Map();
 const sharedImageUrlPending = new Map();
 
-function sharedImageCacheKey(path, accessScope) {
-  return accessScope + ":" + path;
+function sharedImageCacheKey(path, accessScope, userId) {
+  return (userId || "anonymous") + ":" + accessScope + ":" + path;
 }
 
-function readSharedImageUrl(path, accessScope) {
-  const key = sharedImageCacheKey(path, accessScope);
+function readSharedImageUrl(path, accessScope, userId) {
+  const key = sharedImageCacheKey(path, accessScope, userId);
   const cached = sharedImageUrlCache.get(key);
   if (!cached) return "";
   if (cached.expiresAt - Date.now() <= SHARED_URL_REFRESH_BEFORE_MS) {
@@ -49,11 +49,11 @@ function readSharedImageUrl(path, accessScope) {
   return cached.url;
 }
 
-function storeSharedImageUrl(path, url, expiresAt, accessScope) {
+function storeSharedImageUrl(path, url, expiresAt, accessScope, userId) {
   const parsedExpiry = Date.parse(expiresAt || "");
   const safeExpiry = Number.isFinite(parsedExpiry) ? parsedExpiry : Date.now() + 55 * 60 * 1000;
   if (safeExpiry - Date.now() <= SHARED_URL_REFRESH_BEFORE_MS) return;
-  const key = sharedImageCacheKey(path, accessScope);
+  const key = sharedImageCacheKey(path, accessScope, userId);
   sharedImageUrlCache.delete(key);
   sharedImageUrlCache.set(key, { url, expiresAt: safeExpiry });
   while (sharedImageUrlCache.size > SHARED_URL_CACHE_MAX_ENTRIES) {
@@ -64,10 +64,13 @@ function storeSharedImageUrl(path, url, expiresAt, accessScope) {
 /** Explicit invalidation for admin workflows that replace an image in Storage. */
 export function clearSharedImageUrlCache(paths, options = {}) {
   const scope = options?.accessScope === "market" ? "market" : "private";
+  const userId = options?.userId || null;
   if (!Array.isArray(paths) || paths.length === 0) {
     if (options?.accessScope) {
       for (const key of sharedImageUrlCache.keys()) {
-        if (key.startsWith(scope + ":")) sharedImageUrlCache.delete(key);
+        if (key.includes(":" + scope + ":") && (!userId || key.startsWith(userId + ":"))) {
+          sharedImageUrlCache.delete(key);
+        }
       }
     } else {
       sharedImageUrlCache.clear();
@@ -76,12 +79,17 @@ export function clearSharedImageUrlCache(paths, options = {}) {
   }
   paths.forEach((path) => {
     if (typeof path === "string" && path.trim()) {
-      sharedImageUrlCache.delete(sharedImageCacheKey(path, scope));
+      if (userId) sharedImageUrlCache.delete(sharedImageCacheKey(path, scope, userId));
+      else {
+        for (const key of sharedImageUrlCache.keys()) {
+          if (key.endsWith(":" + scope + ":" + path)) sharedImageUrlCache.delete(key);
+        }
+      }
     }
   });
 }
 
-async function requestSharedImageUrlBatch(paths, accessScope) {
+async function requestSharedImageUrlBatch(paths, accessScope, userId) {
   try {
     const { data, error } = await supabase.functions.invoke(
       "shared-collectible-image-urls",
@@ -93,7 +101,7 @@ async function requestSharedImageUrlBatch(paths, accessScope) {
     data.urls.forEach((item) => {
       if (paths.includes(item?.path) && typeof item?.signedUrl === "string" && item.signedUrl) {
         urls[item.path] = item.signedUrl;
-        storeSharedImageUrl(item.path, item.signedUrl, item.expiresAt, accessScope);
+        storeSharedImageUrl(item.path, item.signedUrl, item.expiresAt, accessScope, userId);
       }
     });
     return urls;
@@ -109,17 +117,19 @@ export async function getSharedImageUrls(paths, options = {}) {
   if (!uniquePaths.length) return {};
 
   const accessScope = options?.accessScope === "market" ? "market" : "private";
+  const userId = await getCurrentUserId();
+  if (!userId) return {};
   const result = {};
   const pendingResults = [];
   const pathsToRequest = [];
 
   uniquePaths.forEach((path) => {
-    const cachedUrl = readSharedImageUrl(path, accessScope);
+    const cachedUrl = readSharedImageUrl(path, accessScope, userId);
     if (cachedUrl) {
       result[path] = cachedUrl;
       return;
     }
-    const pending = sharedImageUrlPending.get(sharedImageCacheKey(path, accessScope));
+    const pending = sharedImageUrlPending.get(sharedImageCacheKey(path, accessScope, userId));
     if (pending) {
       pendingResults.push(pending.then((url) => {
         if (url) result[path] = url;
@@ -131,9 +141,9 @@ export async function getSharedImageUrls(paths, options = {}) {
 
   for (let offset = 0; offset < pathsToRequest.length; offset += SHARED_URL_BATCH_SIZE) {
     const batch = pathsToRequest.slice(offset, offset + SHARED_URL_BATCH_SIZE);
-    const batchRequest = requestSharedImageUrlBatch(batch, accessScope);
+    const batchRequest = requestSharedImageUrlBatch(batch, accessScope, userId);
     batch.forEach((path) => {
-      const key = sharedImageCacheKey(path, accessScope);
+      const key = sharedImageCacheKey(path, accessScope, userId);
       let pathPromise;
       pathPromise = batchRequest.then((urls) => urls[path] || "").finally(() => {
         if (sharedImageUrlPending.get(key) === pathPromise) sharedImageUrlPending.delete(key);
@@ -607,6 +617,7 @@ supabase?.auth.onAuthStateChange((event, session) => {
 
   if (event === "SIGNED_IN" || event === "SIGNED_OUT" || previousUserId !== nextUserId) {
     clearSignedImageUrlCache();
+    clearSharedImageUrlCache();
   }
 
   activeUserId = nextUserId;
