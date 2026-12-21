@@ -58,6 +58,17 @@ async function getRlsAuthorizedPaths(
 ): Promise<Set<string>> {
   if (requestedPaths.length === 0) return new Set<string>();
 
+  // Admins already have an explicit Storage policy for every object in this
+  // bucket. Resolve that privilege once instead of evaluating the full Storage
+  // RLS policy separately for hundreds of thumbnail paths.
+  const { data: isAdmin, error: adminError } = await userClient.rpc("is_admin");
+  if (!adminError && isAdmin === true) {
+    return new Set<string>(requestedPaths);
+  }
+  if (adminError) {
+    console.warn("Could not verify admin image access; falling back to Storage RLS:", adminError.message);
+  }
+
   const { data, error } = await userClient.storage
     .from(BUCKET)
     .createSignedUrls(requestedPaths, 60);
