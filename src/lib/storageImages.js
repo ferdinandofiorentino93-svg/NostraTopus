@@ -350,7 +350,8 @@ export async function getSignedImageUrls(paths, options = {}) {
   const userId = await getCurrentUserId();
   if (!userId) return {};
 
-  await setServiceWorkerImageCacheUser(userId);
+  // The authentication listener scopes the Service Worker cache in the background.
+  // Never wait for its ready/controller/message handshake in the card-opening path.
 
   // After a full app relaunch the in-memory React state is gone. Check the
   // durable image cache first so an offline launch can render local image URLs
