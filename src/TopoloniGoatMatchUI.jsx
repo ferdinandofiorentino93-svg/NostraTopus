@@ -82,6 +82,10 @@ function getArcadePresentation(entry, gameState, playerId) {
     };
   }
 
+  if (entry.type === "warning" && /Tempo scaduto per/i.test(message)) {
+    return { kind: "timeout", eyebrow: "TIME UP", title: "TIME OVER", subtitle: "Il turno termina automaticamente", durationMs: 1400 };
+  }
+
   if (phase === "turn_start") {
     return { kind: "phase", eyebrow: "GET READY", title: "ROUND " + (entry.turn || gameState?.turnNumber || 1), subtitle: entry.playerName || "", durationMs: 1450 };
   }
