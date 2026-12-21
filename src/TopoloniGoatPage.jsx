@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrls, getThumbnailPath, getMediumImagePath } from "./lib/storageImages";
+import { getGoatThumbnailPath, getSharedImageUrls } from "./lib/storageImages";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI from "./TopoloniGoatMatchUI.jsx";
@@ -41,7 +41,7 @@ const FAMILY_RARITIES = [
 ];
 
 export default function TopoloniGoatPage(){
- const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
+ const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
  const[matchState,setMatchState]=useState(null),[matchDeckId,setMatchDeckId]=useState(""),[opponentDeckId,setOpponentDeckId]=useState(""),[viewerPlayerId,setViewerPlayerId]=useState(null);
  const[testingMode,setTestingMode]=useState(false),[testingAllowed,setTestingAllowed]=useState(false);
  const count=useMemo(()=>Object.values(draft).reduce((s,n)=>s+Number(n||0),0),[draft]);
@@ -49,6 +49,10 @@ export default function TopoloniGoatPage(){
  const compositionValid=composition.troops===REQUIRED_TROOPS&&composition.spells===REQUIRED_SPELLS&&composition.events===REQUIRED_EVENTS&&count===MAX_CARDS;
  const selected=useMemo(()=>cards.filter(c=>Number(draft[c.id])>0),[cards,draft]);
  const commanderCards=useMemo(()=>cards.filter(c=>cardType(c)==="commander"),[cards]);
+ const commanderRoster=useMemo(()=>commanderGallery.map(card=>({
+  ...card,
+  ownedCard:commanderCards.find(owned=>owned.id===card.id)||null
+ })),[commanderGallery,commanderCards]);
  const commanderCard=useMemo(()=>commanderCards.find(c=>c.id===commanderId)||null,[commanderCards,commanderId]);
  const troopFamilies=useMemo(()=>CHARACTER_FAMILIES.map(family=>{
   const familyCards=cards.filter(c=>cardType(c)==="troop"&&c.character_family===family);
@@ -65,19 +69,18 @@ export default function TopoloniGoatPage(){
  const load=useCallback(async(testMode=testingMode)=>{
   setLoading(true);setError("");
   try{
-   const[a,b,permission,gallery]=await Promise.all([supabase.rpc(testMode?"get_topoloni_goat_available_cards":"get_topoloni_goat_owned_cards"),supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),supabase.rpc("can_use_topoloni_goat_testing"),supabase.rpc("get_topoloni_goat_character_gallery")]);
-   if(a.error)throw a.error;if(b.error)throw b.error;if(permission.error)throw permission.error;if(gallery.error)throw gallery.error;
+   const[a,b,permission,gallery,commanders]=await Promise.all([supabase.rpc(testMode?"get_topoloni_goat_available_cards":"get_topoloni_goat_owned_cards"),supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),supabase.rpc("can_use_topoloni_goat_testing"),supabase.rpc("get_topoloni_goat_character_gallery"),supabase.rpc("get_topoloni_goat_commander_gallery")]);
+   if(a.error)throw a.error;if(b.error)throw b.error;if(permission.error)throw permission.error;if(gallery.error)throw gallery.error;if(commanders.error)throw commanders.error;
    setTestingAllowed(Boolean(permission.data));
-   setCards(a.data||[]);setCharacterGallery(gallery.data||[]);const nextDecks=b.data||[];setDecks(nextDecks);setMatchDeckId(current=>current||nextDecks[0]?.id||"");setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
-   const sourcePaths=[...new Set([...(a.data||[]),...(gallery.data||[])].filter(c=>c.storage_path).map(c=>c.storage_path))];
-   const paths=[...new Set(sourcePaths.flatMap(path=>[getThumbnailPath(path),getMediumImagePath(path)]))];
+   setCards(a.data||[]);setCharacterGallery(gallery.data||[]);setCommanderGallery(commanders.data||[]);const nextDecks=b.data||[];setDecks(nextDecks);setMatchDeckId(current=>current||nextDecks[0]?.id||"");setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
+   const sourcePaths=[...new Set([...(a.data||[]),...(gallery.data||[]),...(commanders.data||[])].filter(c=>c.storage_path).map(c=>c.storage_path))];
+   const paths=[...new Set(sourcePaths.map(getGoatThumbnailPath))];
    if(paths.length){
-    const variantUrls=await getSignedImageUrls(paths);
+    const variantUrls=await getSharedImageUrls(paths,{accessScope:"private"});
     const nextImages={...variantUrls};
     sourcePaths.forEach(path=>{
-      const mediumUrl=variantUrls[getMediumImagePath(path)];
-      const thumbnailUrl=variantUrls[getThumbnailPath(path)];
-      if(mediumUrl||thumbnailUrl)nextImages[path]=mediumUrl||thumbnailUrl;
+      const compactUrl=variantUrls[getGoatThumbnailPath(path)];
+      if(compactUrl)nextImages[path]=compactUrl;
      });
     setImages(nextImages);
    }else setImages({});
@@ -108,7 +111,7 @@ export default function TopoloniGoatPage(){
  }
  function renderCardRows(list){
   return <div className="topoloni-goat-owned-list topoloni-goat-category-list">{list.map(c=>{
-   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
+   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getGoatThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
    const type=cardType(c),maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0));
    const categoryCount=type==="troop"?composition.troops:type==="spell"?composition.spells:composition.events;
    const categoryCap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;
@@ -184,7 +187,26 @@ export default function TopoloniGoatPage(){
   {loading?<div className="topoloni-goat-loading">Caricamento carte e mazzi…</div>:view==="decks"?<div className="topoloni-goat-builder-layout">
    <section className="topoloni-goat-panel"><div className="topoloni-goat-panel-heading"><div><p className="topoloni-goat-eyebrow">DECK BUILDER</p><h2>{editId?"Modifica mazzo":"Crea un mazzo"}</h2></div><span className="topoloni-goat-counter">{count}/20</span></div>
     <div className="topoloni-goat-help">Composizione obbligatoria: <strong>{composition.troops}/12 Truppe</strong> · <strong>{composition.spells}/5 Spell</strong> · <strong>{composition.events}/3 Eventi</strong> · <strong>{count}/20 carte totali</strong>. Il Commander è aggiuntivo.</div>
-    <label className="topoloni-goat-field">Nome del mazzo<input value={name} maxLength={40} onChange={e=>setName(e.target.value)}/></label><label className="topoloni-goat-field topoloni-goat-commander-picker">Commander · carta aggiuntiva<select value={commanderId} onChange={e=>selectCommander(e.target.value)}><option value="">Seleziona una Profetica Outnumbered…</option>{commanderCards.map(card=><option key={card.id} value={card.id}>{card.name} · possedute: {card.quantity}</option>)}</select><small>Una sola carta, fuori dal limite delle 20. Solo Profetiche Outnumbered.</small></label>{commanderCard&&<div className="topoloni-goat-commander-selected"><div className="topoloni-goat-card-thumb">{commanderCard.storage_path&&images[getThumbnailPath(commanderCard.storage_path)]||images[commanderCard.storage_path]?<img src={images[getThumbnailPath(commanderCard.storage_path)]||images[commanderCard.storage_path]} alt=""/>:"🃏"}</div><div><strong>{commanderCard.name}</strong><small>Abilità passiva · Abilità all'ingresso sul campo</small></div></div>}<div className="topoloni-goat-deck-meter"><span style={{width:`${count/20*100}%`}}/></div>
+    <label className="topoloni-goat-field">Nome del mazzo<input value={name} maxLength={40} onChange={e=>setName(e.target.value)}/></label><div className="topoloni-goat-builder-section">
+     <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SELEZIONE COMMANDER · ARCADE</p><h3>Choose your Commander</h3><small>Scegli una Profetica Outnumbered tra le dieci disponibili. I Commander posseduti sono illuminati; quelli non ancora in collezione restano oscurati e bloccati.</small></div><span className="topoloni-goat-section-count">{commanderId? "1/1":"0/1"}</span></div>
+     <div className="topoloni-goat-character-grid">{commanderRoster.map(option=>{
+      const owned=Boolean(option.ownedCard&&Number(option.ownedCard.quantity)>0);
+      const isSelected=commanderId===option.id;
+      const src=option.storage_path?(images[getGoatThumbnailPath(option.storage_path)]||images[option.storage_path]):"";
+      return <div className={`topoloni-goat-character-slot ${owned?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={option.id}>
+       <button type="button" className="topoloni-goat-character-select" disabled={!owned} aria-pressed={isSelected} title={owned?`Commander posseduto · ${option.ownedCard.quantity} copia/e`:"Commander non posseduto"} onClick={()=>selectCommander(option.id)}>
+        <span className="topoloni-goat-character-art">{src?<img src={src} alt={option.name} loading="lazy" decoding="async"/>:<span className="topoloni-goat-character-placeholder">?</span>}
+         {!owned&&<span className="topoloni-goat-character-lock">LOCKED</span>}
+         {owned&&<span className="topoloni-goat-character-ready">READY</span>}
+         {isSelected&&<span className="topoloni-goat-character-picked">★</span>}
+        </span>
+        <strong>{option.name}</strong>
+        <small>{owned?`Posseduto ×${option.ownedCard.quantity}`:"Non posseduto"}</small>
+       </button>
+      </div>;
+     })}</div>
+     <small className="topoloni-goat-commander-note">Il Commander selezionato è aggiuntivo: non occupa uno dei 20 posti del mazzo. Serve una copia realmente posseduta; in modalità Testing le dieci scelte sono disponibili virtualmente.</small>
+    </div><div className="topoloni-goat-deck-meter"><span style={{width:`${count/20*100}%`}}/></div>
     <p className="topoloni-goat-help">Ogni mazzo deve contenere esattamente 12 Truppe, 5 Spell (carte Alternative) e 3 Eventi (tutte le carte di rarità Omega, incluse le Omega Outnumbered). Il Commander Profetica Outnumbered è separato dal mazzo: non va confuso con le Omega Outnumbered, che sono Eventi. Le carte Special sono esclusivamente da collezione e non hanno alcun ruolo nel gioco; Reiner che caga è esclusa dal gioco.</p>
     <div className="topoloni-goat-builder-section">
      <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SELEZIONE PERSONAGGI · ARCADE</p><h3>Choose your fighter</h3><small>18 personaggi, rappresentati dalla miniatura della propria Profetica. Seleziona un personaggio per aggiungere il suo quartetto completo; i ritratti oscurati non sono ancora disponibili nella tua collezione.</small></div><span className="topoloni-goat-section-count">{composition.troops}/12</span></div>
@@ -195,7 +217,7 @@ export default function TopoloniGoatPage(){
       const canAdd=group.complete&&group.selectedCopies<maxSelectable;
       const isSelected=group.selectedCopies>0;
       const preview=group.profeticaPreview;
-      const src=preview?.storage_path?(images[getThumbnailPath(preview.storage_path)]||images[preview.storage_path]):"";
+      const src=preview?.storage_path?(images[getGoatThumbnailPath(preview.storage_path)]||images[preview.storage_path]):"";
       const tooltip=group.complete?group.availableCopies>0?`Quartetto completo · ${group.availableCopies} copia/e disponibili`:"Quartetto completo, ma copie già impegnate":`Bloccato · completa il quartetto per sbloccare ${group.family}`;
       return <div className={`topoloni-goat-character-slot ${group.complete?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={group.family}>
        <button type="button" className="topoloni-goat-character-select" disabled={!group.complete||(!isSelected&&!canAdd)} aria-pressed={isSelected} title={tooltip} onClick={()=>setFamilyCopies(group,isSelected?group.selectedCopies-1:1)}>
