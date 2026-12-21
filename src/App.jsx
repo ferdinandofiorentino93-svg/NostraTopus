@@ -1739,7 +1739,7 @@ function App() {
       <div className="leaderboard-table-wrap">
         <table className="leaderboard-table">
           <thead>
-            <tr><th>#</th><th>Topolone</th><th>Aura disponibile</th><th>Valutazioni</th></tr>
+            <tr><th>Posizione</th><th>Topolone</th></tr>
           </thead>
           <tbody>
             {leaderboard.map((row, index) => (
@@ -1755,8 +1755,6 @@ function App() {
                     <span>{row.username}{row.user_id === session.user.id ? <small>Sei tu</small> : null}</span>
                   </div>
                 </td>
-                <td className="aura-points">{row.total_points ?? 0} <small>Aura</small></td>
-                <td>{row.graded_answers ?? 0}</td>
               </tr>
             ))}
           </tbody>
@@ -1765,7 +1763,7 @@ function App() {
           <div className="empty-state compact-empty">
             <span className="empty-icon">✦</span>
             <strong>Il podio è ancora vuoto</strong>
-            <p>La prima aura arriverà con le prime risposte valutate.</p>
+            <p>Le prime posizioni arriveranno con le attività valutate.</p>
           </div>
         )}
       </div>
@@ -2012,7 +2010,7 @@ function App() {
             </summary>
             <div className="nav-group-menu">
               <button type="button" className={tab === "ranking" ? "selected" : ""} aria-current={tab === "ranking" ? "page" : undefined} onClick={(event) => { setTab("ranking"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Classifica Aura</span><small>Saldo e posizioni</small>
+                <span>Classifica</span><small>Posizioni del circolo</small>
               </button>
               <button type="button" className={tab === "archive" ? "selected" : ""} aria-current={tab === "archive" ? "page" : undefined} onClick={(event) => { setTab("archive"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
                 <span>Archivio</span><small>Previsioni concluse</small>
@@ -2317,7 +2315,7 @@ function App() {
 
             <div className="home-activity-heading">
               <div><p className="section-kicker">PANORAMICA</p><h2>Risultati del circolo</h2></div>
-              <span>Classifica e punteggi</span>
+              <span>Posizioni del circolo</span>
             </div>
 
             <details className="dashboard-section leaderboard-section home-fold">
@@ -2325,7 +2323,7 @@ function App() {
                 <div>
                   <p className="section-kicker">IL PODIO DEL CIRCOLO</p>
                   <h2>Classifica generale</h2>
-                  <p className="section-hint">La classifica mostra lo stesso saldo Aura del portafoglio. Le Aura visualizzate qui sono tutte spendibili per strumenti, bustine e scommesse.</p>
+                  <p className="section-hint">La graduatoria è ordinata in base al saldo Aura, ma i saldi individuali non vengono mostrati.</p>
                 </div>
                 <span className="section-symbol ranking-symbol" aria-hidden="true">⌄</span>
               </summary>
@@ -3343,7 +3341,7 @@ function App() {
               <div>
                 <p className="section-kicker">IL PODIO DEI TOPOLONI</p>
                 <h2>Classifica generale</h2>
-                <p className="section-hint">La classifica considera punti delle previsioni, portafoglio e bonus; i premi già conteggiati nelle previsioni vengono esclusi dal secondo conteggio.</p>
+                <p className="section-hint">La graduatoria è ordinata in base al saldo Aura disponibile. Sono visibili soltanto le posizioni, non i saldi individuali.</p>
               </div>
               <button className="ghost refresh-button" onClick={loadData}>↻ Aggiorna</button>
             </div>
