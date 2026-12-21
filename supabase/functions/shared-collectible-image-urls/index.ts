@@ -42,6 +42,7 @@ function isAlwaysSharedAssetPath(path: string): boolean {
 function getOriginalCardPath(path: string): string {
   if (path.startsWith("medium/")) return path.slice("medium/".length);
   if (path.startsWith("thumbs/")) return path.slice("thumbs/".length);
+  if (path.startsWith("goat-thumbs/")) return path.slice("goat-thumbs/".length);
   return path;
 }
 
