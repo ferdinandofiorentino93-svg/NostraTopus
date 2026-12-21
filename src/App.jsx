@@ -511,68 +511,132 @@ function App() {
   }, [session?.user?.id, maintenanceEnded]);
 
   async function loadData(quiet = false, includeExtended = true) {
-    if (!quiet) setLoading(true);
+    if (!quiet) {
+      setLoading(true);
+      setNotice("");
+    }
     const userId = session?.user?.id;
+    if (!userId || !supabase) {
+      if (!quiet) setLoading(false);
+      return;
+    }
+
     try {
-      // Fetch the profile and dashboard data together: the previous flow waited
-      // for the profile request before even starting the other dashboard requests.
-      // Bound each initial dashboard request so a single stalled API call cannot
-      // keep the entire application on the loading screen indefinitely.
-      const [profileRes, qRes, aRes, boardRes, betsRes, myBetEntriesRes, walletRes, transactionsRes, abilitiesRes, notificationsRes, pushConfigRes] = await Promise.all([
-        withDashboardRequestTimeout(supabase.from("profiles").select("*").eq("id", userId).maybeSingle()),
-        withDashboardRequestTimeout(supabase.from("questions").select("*").order("created_at", { ascending: false })),
-        withDashboardRequestTimeout(supabase.from("answers").select("*").eq("user_id", userId)),
-        withDashboardRequestTimeout(supabase.from("leaderboard").select("*").order("total_points", { ascending: false })),
-        includeExtended
-          ? withDashboardRequestTimeout(supabase.from("betting_questions").select("*").order("created_at", { ascending: false }))
-          : Promise.resolve({ data: [], error: null }),
-        includeExtended
-          ? withDashboardRequestTimeout(supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false }))
-          : Promise.resolve({ data: [], error: null }),
-        withDashboardRequestTimeout(supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle()),
-        includeExtended
-          ? withDashboardRequestTimeout(supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30))
-          : Promise.resolve({ data: [], error: null }),
-        includeExtended
-          ? withDashboardRequestTimeout(supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false }))
-          : Promise.resolve({ data: [], error: null }),
-        withDashboardRequestTimeout(supabase.from("user_notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(40)),
-        withDashboardRequestTimeout(supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle())
-      ]);
-      if (profileRes.error) throw profileRes.error;
-      const userProfile = profileRes.data;
-      setProfile(userProfile);
-      if (qRes.error) throw qRes.error;
-      if (aRes.error) throw aRes.error;
-      if (boardRes.error) throw boardRes.error;
-      if (betsRes.error) throw betsRes.error;
-      if (myBetEntriesRes.error) throw myBetEntriesRes.error;
-      if (walletRes.error) throw walletRes.error;
-      if (transactionsRes.error) throw transactionsRes.error;
-      if (abilitiesRes.error) throw abilitiesRes.error;
-      if (notificationsRes.error) throw notificationsRes.error;
-      if (pushConfigRes.error) throw pushConfigRes.error;
-      setNotifications(notificationsRes.data || []);
-      setVapidPublicKey(pushConfigRes.data?.vapid_public_key || "");
-      setQuestions(qRes.data || []);
-      setAnswers(aRes.data || []);
-      setLeaderboard(boardRes.data || []);
-      setBettingQuestions(betsRes.data || []);
-      setBetEntries(myBetEntriesRes.data || []);
-      setAuraBalance(walletRes.data?.balance ?? 0);
-      setBetTransactions(transactionsRes.data || []);
-      setUserAbilities(abilitiesRes.data || []);
-      if (userProfile?.role === "admin") {
-        const { data: people, error: peopleError } = await withDashboardRequestTimeout(
-          supabase.from("profiles").select("id,username").order("username")
+      // Load identity first. The admin navigation must not depend on unrelated
+      // dashboard queries such as notifications, bets or the leaderboard.
+      let userProfile = profile?.id === userId ? profile : null;
+      if (!userProfile) {
+        const profileRes = await withDashboardRequestTimeout(
+          supabase.from("profiles").select("*").eq("id", userId).maybeSingle()
         );
-        if (peopleError) throw peopleError;
-        setProfiles(people || []);
-      } else {
+        if (profileRes.error) throw profileRes.error;
+        userProfile = profileRes.data;
+        setProfile(userProfile);
+      }
+
+      // Render the app shell as soon as the signed-in profile is known.
+      // Remaining dashboard sections fill in independently below.
+      if (!quiet) setLoading(false);
+
+      const requests = [
+        withDashboardRequestTimeout(
+          supabase.from("questions").select("*").order("created_at", { ascending: false })
+        ),
+        withDashboardRequestTimeout(
+          supabase.from("answers").select("*").eq("user_id", userId)
+        ),
+        withDashboardRequestTimeout(
+          supabase.from("leaderboard").select("*").order("total_points", { ascending: false })
+        ),
+        includeExtended
+          ? withDashboardRequestTimeout(
+              supabase.from("betting_questions").select("*").order("created_at", { ascending: false })
+            )
+          : Promise.resolve({ data: [], error: null }),
+        includeExtended
+          ? withDashboardRequestTimeout(
+              supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false })
+            )
+          : Promise.resolve({ data: [], error: null }),
+        withDashboardRequestTimeout(
+          supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle()
+        ),
+        includeExtended
+          ? withDashboardRequestTimeout(
+              supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30)
+            )
+          : Promise.resolve({ data: [], error: null }),
+        includeExtended
+          ? withDashboardRequestTimeout(
+              supabase.from("user_abilities").select("*").eq("user_id", userId).neq("status", "used").order("purchased_at", { ascending: false })
+            )
+          : Promise.resolve({ data: [], error: null }),
+        withDashboardRequestTimeout(
+          supabase.from("user_notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(40)
+        ),
+        withDashboardRequestTimeout(
+          supabase.from("notification_settings").select("vapid_public_key").eq("id", 1).maybeSingle()
+        ),
+        userProfile?.role === "admin"
+          ? withDashboardRequestTimeout(
+              supabase.from("profiles").select("id,username").order("username")
+            )
+          : Promise.resolve({ data: [], error: null })
+      ];
+
+      const results = await Promise.allSettled(requests);
+      const failedSections = [];
+      const readData = (index, label) => {
+        const result = results[index];
+        if (result.status !== "fulfilled" || result.value?.error) {
+          failedSections.push(label);
+          console.warn(
+            "Sezione dashboard non disponibile:",
+            label,
+            result.status === "rejected" ? result.reason : result.value?.error
+          );
+          return undefined;
+        }
+        return result.value?.data;
+      };
+
+      const questionsData = readData(0, "pronostici");
+      const answersData = readData(1, "risposte");
+      const leaderboardData = readData(2, "classifica");
+      const betsData = readData(3, "scommesse");
+      const betEntriesData = readData(4, "schedine");
+      const walletData = readData(5, "portafoglio");
+      const transactionsData = readData(6, "movimenti Aura");
+      const abilitiesData = readData(7, "abilità");
+      const notificationsData = readData(8, "notifiche");
+      const pushConfigData = readData(9, "notifiche push");
+      const peopleData = readData(10, "utenti amministrabili");
+
+      if (questionsData !== undefined) setQuestions(questionsData || []);
+      if (answersData !== undefined) setAnswers(answersData || []);
+      if (leaderboardData !== undefined) setLeaderboard(leaderboardData || []);
+      if (betsData !== undefined) setBettingQuestions(betsData || []);
+      if (betEntriesData !== undefined) setBetEntries(betEntriesData || []);
+      if (walletData !== undefined) setAuraBalance(walletData?.balance ?? 0);
+      if (transactionsData !== undefined) setBetTransactions(transactionsData || []);
+      if (abilitiesData !== undefined) setUserAbilities(abilitiesData || []);
+      if (notificationsData !== undefined) setNotifications(notificationsData || []);
+      if (pushConfigData !== undefined) setVapidPublicKey(pushConfigData?.vapid_public_key || "");
+      if (userProfile?.role === "admin" && peopleData !== undefined) {
+        setProfiles(peopleData || []);
+      } else if (userProfile?.role !== "admin") {
         setProfiles([]);
       }
+
+      if (failedSections.length && !quiet) {
+        setNotice("Connessione lenta: alcune sezioni non sono disponibili al momento. Il profilo e i permessi restano attivi.");
+      }
     } catch (error) {
-      setNotice(error.message || "Errore durante il caricamento dei dati.");
+      console.warn("Caricamento del profilo NostraTopus non riuscito:", error);
+      const message = error?.name === "TimeoutError"
+        ? "Connessione lenta: non è stato possibile recuperare il profilo. Riprova tra poco."
+        : (error.message || "Errore durante il caricamento del profilo.");
+      setNotice(message);
     } finally {
       if (!quiet) setLoading(false);
     }
