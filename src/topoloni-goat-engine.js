@@ -42,6 +42,9 @@ const TROOP_ATTACK_EFFECTS = new Map();
 const TROOP_DEFENSE_EFFECTS = new Map();
 const TROOP_END_TURN_EFFECTS = new Map();
 const COMMANDER_ACTIVATED_EFFECTS = new Map();
+const COMMANDER_FIELD_ACTIVATED_EFFECTS = new Map();
+const TROOP_ACTIVATED_EFFECTS = new Map();
+const TROOP_DESTROYED_EFFECTS = new Map();
 
 function fail(code, message) {
   throw new GameRuleError(code, message);
@@ -717,6 +720,48 @@ export function registerTroopShieldDestroyedEffect(id, handler) {
   }
   TROOP_SHIELD_DESTROYED_EFFECTS.set(key, handler);
   return () => TROOP_SHIELD_DESTROYED_EFFECTS.delete(key);
+}
+
+export function registerTroopDefenseEffect(id, handler) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") fail("INVALID_TROOP_DEFENSE_REGISTRATION", "Per registrare un effetto difensivo servono un ID e una funzione.");
+  TROOP_DEFENSE_EFFECTS.set(key, handler);
+  return () => TROOP_DEFENSE_EFFECTS.delete(key);
+}
+
+export function registerTroopEndTurnEffect(id, handler) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") fail("INVALID_TROOP_END_TURN_REGISTRATION", "Per registrare un effetto di fine turno servono un ID e una funzione.");
+  TROOP_END_TURN_EFFECTS.set(key, handler);
+  return () => TROOP_END_TURN_EFFECTS.delete(key);
+}
+
+export function registerTroopDestroyedEffect(id, handler) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") fail("INVALID_TROOP_DESTROYED_REGISTRATION", "Per registrare un effetto di distruzione servono un ID e una funzione.");
+  TROOP_DESTROYED_EFFECTS.set(key, handler);
+  return () => TROOP_DESTROYED_EFFECTS.delete(key);
+}
+
+export function registerTroopActivatedEffect(id, handler, options = {}) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") fail("INVALID_TROOP_ACTIVATED_REGISTRATION", "Per registrare un'abilità Truppa attivabile servono un ID e una funzione.");
+  TROOP_ACTIVATED_EFFECTS.set(key, { handler, oncePerTurn: Boolean(options.oncePerTurn) });
+  return () => TROOP_ACTIVATED_EFFECTS.delete(key);
+}
+
+export function registerCommanderActivatedEffect(id, handler, options = {}) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") fail("INVALID_COMMANDER_ACTIVATED_REGISTRATION", "Per registrare un'abilità Commander attivabile servono un ID e una funzione.");
+  COMMANDER_ACTIVATED_EFFECTS.set(key, { handler, oncePerTurn: Boolean(options.oncePerTurn) });
+  return () => COMMANDER_ACTIVATED_EFFECTS.delete(key);
+}
+
+export function registerCommanderFieldActivatedEffect(id, handler, options = {}) {
+  const key = String(id || "").trim();
+  if (!key || typeof handler !== "function") fail("INVALID_COMMANDER_FIELD_REGISTRATION", "Per registrare un'abilità del Commander sul campo servono un ID e una funzione.");
+  COMMANDER_FIELD_ACTIVATED_EFFECTS.set(key, { handler, oncePerTurn: Boolean(options.oncePerTurn) });
+  return () => COMMANDER_FIELD_ACTIVATED_EFFECTS.delete(key);
 }
 
 export function registerTroopEnterEffect(id, handler) {
