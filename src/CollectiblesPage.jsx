@@ -369,13 +369,15 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
     const storagePath = currentCard.storage_path;
     try {
-      // The shared cache checks expiry each time the full-size view is opened.
-      const signedUrl = await getSignedImageUrl(storagePath);
-      if (signedUrl) {
-        setFullCardImageUrls((current) => ({ ...current, [storagePath]: signedUrl }));
+      // Prefer the existing medium WebP rendition for the expanded card.
+      // All catalog cards currently have this rendition; keep the original as a safe fallback.
+      const mediumUrl = await getSignedImageUrl(getMediumImagePath(storagePath));
+      const imageUrl = mediumUrl || await getSignedImageUrl(storagePath);
+      if (imageUrl) {
+        setFullCardImageUrls((current) => ({ ...current, [storagePath]: imageUrl }));
       }
     } catch (error) {
-      console.warn("Originale ad alta risoluzione non disponibile:", error);
+      console.warn("Immagine ingrandita non disponibile:", error);
     }
     setShowCardFullscreen(true);
   }

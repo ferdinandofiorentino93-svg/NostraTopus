@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { getSignedImageUrl, getThumbnailPath } from "./lib/storageImages";
 import "./marketplace.css";
 
-const BUCKET = "collectible-cards";
 const RARITY_LABELS = {
   "indegna": "Indegna",
   "non-dignitosa": "Non Dignitosa",
@@ -21,11 +21,7 @@ const DURATIONS = [
   { value: 168, label: "7 giorni" }
 ];
 
-function imageUrl(path) {
-  return path && supabase
-    ? supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
-    : "";
-}
+
 
 function formatAura(value) {
   return Number(value || 0).toLocaleString("it-IT");
@@ -58,8 +54,50 @@ function Rarity({ value }) {
 }
 
 function CardThumb({ path, name }) {
-  return <div className="market-card-thumb">
-    {path ? <img src={imageUrl(path)} alt={name || "Carta"} loading="lazy" /> : <span>✧</span>}
+  const [src, setSrc] = useState("");
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    let observer = null;
+    setSrc("");
+
+    if (!path || !supabase) {
+      return () => { active = false; };
+    }
+
+    const loadImage = async () => {
+      try {
+        const thumbnailPath = getThumbnailPath(path);
+        const thumbnailUrl = await getSignedImageUrl(thumbnailPath);
+        const imageUrl = thumbnailUrl || await getSignedImageUrl(path);
+        if (active) setSrc(imageUrl || "");
+      } catch (error) {
+        console.warn("Miniatura della Bacheca non disponibile:", error?.message || error);
+      }
+    };
+
+    const element = containerRef.current;
+    if (element && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          observer?.disconnect();
+          void loadImage();
+        }
+      }, { rootMargin: "200px" });
+      observer.observe(element);
+    } else {
+      void loadImage();
+    }
+
+    return () => {
+      active = false;
+      observer?.disconnect();
+    };
+  }, [path]);
+
+  return <div className="market-card-thumb" ref={containerRef}>
+    {src ? <img src={src} alt={name || "Carta"} loading="lazy" decoding="async" /> : <span>✧</span>}
   </div>;
 }
 
