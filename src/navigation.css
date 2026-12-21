@@ -360,3 +360,101 @@ body { background:radial-gradient(ellipse at 50% -18%,rgba(106,62,191,.25),trans
   .dashboard-content .lounge-chat-room { min-height: 390px; }
   .dashboard-content .lounge-chat-messages { max-height: 285px; }
 }
+
+
+/* Shared dashboard cards, profile tools and results pages. */
+.dashboard-content :is(
+  .dashboard-stats .stat-tile, .leaderboard-section,
+  .bet-wallet-card, .betting-rules, .bet-card, .bet-history-card,
+  .prediction-card, .answered-card, .archive-context,
+  .archive-question, .admin-layout .panel, .admin-fold,
+  .admin-betting-panel, .review-card, .ability-card,
+  .ability-inflation-panel, .market-offers-panel
+) {
+  border-color: rgba(139,130,231,.3);
+  border-radius: 15px;
+  background: linear-gradient(145deg,rgba(26,23,65,.96),rgba(12,21,49,.97));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.025),0 12px 30px rgba(0,0,0,.13);
+}
+.dashboard-content .dashboard-stats .stat-tile {
+  min-height: 74px;
+  padding: 12px 14px;
+}
+.dashboard-content .stat-tile small,
+.dashboard-content .bet-wallet-card span,
+.dashboard-content .bet-wallet-card em {
+  color: #b6badd;
+}
+.dashboard-content .stat-tile strong,
+.dashboard-content .bet-wallet-card strong {
+  color: #f3efff;
+}
+.dashboard-content .stat-tile .stat-icon {
+  border: 1px solid rgba(139,216,255,.25);
+  background: rgba(80,91,178,.18);
+  color: var(--nt-cyan);
+}
+.dashboard-content .bet-wallet-card strong { color: var(--nt-cyan); }
+.dashboard-content .betting-rules strong,
+.dashboard-content .bet-card h3,
+.dashboard-content .archive-question h4,
+.dashboard-content .admin-fold-summary strong,
+.dashboard-content .ability-card h3 {
+  color: #f1ecff;
+}
+.dashboard-content :is(.betting-rules,.bet-card,.bet-history-card,.prediction-card,.answered-card,.archive-question,.review-card,.ability-card) {
+  border-radius: 13px;
+}
+.dashboard-content .betting-rules { color: #c4c6e1; }
+.dashboard-content .bet-history-card,
+.dashboard-content .answered-card {
+  background: linear-gradient(135deg,rgba(31,30,79,.9),rgba(13,22,51,.96));
+}
+.dashboard-content .leaderboard-section {
+  border-radius: 17px;
+  background: linear-gradient(145deg,rgba(25,23,66,.96),rgba(10,19,45,.98));
+}
+.dashboard-content .leaderboard-table th { color: #9eabd4; }
+.dashboard-content .leaderboard-table td { color: #e4e6f8; }
+.dashboard-content .leaderboard-table tr.is-me { background: rgba(120,98,220,.17); }
+.dashboard-content .leaderboard-table tr.is-me td { border-color: rgba(139,216,255,.14); }
+.dashboard-content .leader-avatar {
+  background: linear-gradient(135deg,#8270d4,#4d92b7);
+  color: #fff;
+}
+.dashboard-content .admin-layout .panel { padding: clamp(14px,2.4vw,22px); }
+.dashboard-content .admin-fold-summary { color: #f2edff; }
+.dashboard-content .admin-row { border-color: rgba(139,130,231,.2); }
+.dashboard-content .review-card { padding: 14px; }
+.dashboard-content .ability-card {
+  border-color: rgba(139,130,231,.36);
+  background:
+    radial-gradient(circle at 100% 0%,rgba(121,98,220,.14),transparent 12rem),
+    linear-gradient(145deg,rgba(28,24,70,.97),rgba(12,19,47,.98));
+}
+.dashboard-content .ability-card h3 { color: #f0ebff; }
+.dashboard-content .ability-card p { color: #c0bad9; }
+.dashboard-content .ability-owned { color: #9fe2ed; }
+.dashboard-content :is(.primary,.ghost) { border-radius: 10px; }
+.dashboard-content .primary {
+  background: linear-gradient(115deg,#7162c4,#356d9d);
+  color: #fff;
+  border: 1px solid rgba(157,202,255,.23);
+}
+.dashboard-content .primary:hover:not(:disabled) { filter: brightness(1.1); }
+.dashboard-content .ghost {
+  border: 1px solid rgba(141,151,226,.32);
+  background: rgba(38,42,94,.66);
+  color: #e2e4ff;
+}
+.dashboard-content .ghost:hover:not(:disabled) { background: rgba(62,65,133,.78); }
+
+/* Remove overly wide gaps inherited from older feature-specific layouts. */
+.dashboard-content :is(.betting-page,.topo-previsione-page,.archive-page,.ranking-page,.admin-layout) {
+  gap: 16px;
+}
+.dashboard-content .dashboard-section { margin-top: 20px; margin-bottom: 24px; }
+.dashboard-content :is(.section-title-row h2,.home-activity-heading h2) {
+  color: #f2edff;
+}
+.dashboard-content :is(.section-hint,.review-meta span,.admin-row small) { color: #b3bad8; }
