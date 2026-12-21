@@ -1767,7 +1767,7 @@ function App() {
           <h1>NostraTopus</h1>
           <p className="muted">Stiamo ottimizzando il catalogo delle carte e alleggerendo il caricamento del sito.</p>
           <p className="muted"><strong>Accesso temporaneamente sospeso.</strong></p>
-          <p className="muted">NostraTopus resterà in manutenzione fino alle 12:00 del 21 dicembre 2026. Fino ad allora l’accesso è riservato all’amministratore.</p>
+          <p className="muted">NostraTopus resterà in manutenzione fino alle 18:00 del 21 dicembre 2026. Fino ad allora l’accesso è riservato all’amministratore.</p>
         </section>
       </main>
     );
