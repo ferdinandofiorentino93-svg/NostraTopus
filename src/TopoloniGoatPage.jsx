@@ -99,8 +99,9 @@ export default function TopoloniGoatPage(){
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
  const getCardStoragePath=card=>{
-   const candidate=String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||card?.thumbnail_path||card?.thumbnailPath||card?.art_storage_path||card?.artStoragePath||card?.art_path||card?.artPath||"").trim();
-   return candidate&&!/^https?:\\/\\//i.test(candidate)&&!candidate.startsWith("data:")?candidate:"";
+   const imageField=card?.image_url||card?.imageUrl;
+   const candidate=String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||card?.thumbnail_path||card?.thumbnailPath||card?.art_storage_path||card?.artStoragePath||card?.art_path||card?.artPath||(typeof imageField==="string"&&!/^https?:\/\//i.test(imageField)&&!imageField.startsWith("data:")?imageField:"")||"").trim();
+   return candidate&&!/^https?:\/\//i.test(candidate)&&!candidate.startsWith("data:")?candidate:"";
   };
   async function preloadGoatImages(sourceCards,generation){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
