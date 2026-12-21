@@ -129,3 +129,30 @@ Il workflow **Build NostraTopus Android APK** compila un APK di debug su ogni pu
 ### Memoria delle immagini
 
 Nell'app Android la cache delle immagini usa il profilo WebView locale, isolato dagli altri browser e dalle altre app sul dispositivo. Mantiene la cache per account già introdotta nel Service Worker, con limite di 220 MiB e pulizia al logout. Il bucket Supabase resta privato; autenticazione, dati di gioco e operazioni online continuano a usare Supabase.
+
+## Monitor dei consumi Supabase
+
+Il pannello **Admin → Consumi Supabase** legge il ciclo di fatturazione e le quote incluse dalla Management API ufficiale. Per abilitarlo:
+
+1. Crea un token personale Supabase con accesso limitato all'organizzazione NostraTopus e autorizzazione di sola lettura **billing_read**.
+2. Nel progetto Supabase apri **Edge Functions → Secrets** e aggiungi `NOSTRATOPUS_MANAGEMENT_API_TOKEN`.
+3. Apri il pannello Admin e premi **Aggiorna**.
+
+Il token è letto esclusivamente dalla Edge Function `nostratopus-usage-monitor`, che verifica la sessione e il ruolo amministratore prima di interrogare la Management API. Non viene inserito nel client o nel bundle Android. I contatori di utilizzo della Management API sono attualmente sperimentali e possono essere soggetti a modifiche.
+
+
+Nota permessi Management API: l'endpoint di sottoscrizione richiede `organizations:read` e `billing_read`. Gli endpoint dei meter richiedono `billing_read` oppure `organization_admin_read` insieme a `analytics_usage_read`. Il PAT deve includere l'organizzazione come risorsa, non soltanto il singolo progetto.
+
+
+### Monitor consumi: periodo alternativo
+
+L'endpoint Supabase per la sottoscrizione organizzativa è in Alpha e, per l'organizzazione NostraTopus, ha restituito `This endpoint is not available yet`. Il monitor usa quindi gli endpoint separati dei meter e confronta i valori degli ultimi 30 giorni con le quote del piano Free pubblicate da Supabase. Il periodo mobile non coincide necessariamente con il ciclo ufficiale di fatturazione. Le quote egress, storage, invocazioni, MAU e Realtime sono organizzative; database size è filtrato sul progetto NostraTopus.
+
+
+### Monitor consumi: modalità compatibile
+I meter di Management API v2 e la sottoscrizione hanno restituito `403 Forbidden` con descrizione `This endpoint is not available yet` per l'organizzazione NostraTopus. Il monitor non usa più tali endpoint.
+- Database size: misurato via `pg_database_size()` nel progetto NostraTopus.
+- Storage size: somma delle dimensioni in `storage.objects` nel progetto NostraTopus.
+- La quota Database Free è per progetto (500 MB); la quota Storage è organizzativa (1 GB), quindi il numero Storage locale è mostrato come limite minimo e non totale se altri progetti contengono file.
+- Per i contatori API, il monitor prova gli endpoint Management API v1 documentati `usage.api-counts` e `usage.api-requests-count`.
+- Per Egress, MAU, invocazioni Edge e Realtime, il link alla pagina Usage ufficiale dell'organizzazione resta la fonte autorevole.
