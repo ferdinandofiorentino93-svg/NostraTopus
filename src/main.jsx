@@ -6,6 +6,7 @@ import "./layout-refresh.css";
 import "./nostratopus-foil.css";
 import "./nostratopus-commander.css";
 import "./nostratopus-commander-layout.css";
+import "./navigation.css";
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { BottomNavigation, NavigationPageHeader, MoreHub, PlayHub, CardsHub, SpecialFindHub } from "./MainNavigation.jsx";
 
 const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
 const DASHBOARD_REQUEST_TIMEOUT_MS = 12_000;
@@ -234,7 +235,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "topoloni-goat", "admin", "preview"].includes(requestedTab)) {
+    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "topoloni-goat", "admin", "preview", "play", "card-hub", "more", "circolo", "special"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -372,7 +373,7 @@ function App() {
 
   useEffect(() => {
     const userId = session?.user?.id;
-    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID) || tab !== "home") return undefined;
+    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID) || tab !== "special") return undefined;
 
     let cancelled = false;
     const loadSpecialFindData = async () => {
@@ -1921,158 +1922,8 @@ function App() {
         </div>
       </header>
 
-      <main className="content dashboard-content" onClick={(event) => { if (!event.target.closest(".dashboard-tabs")) { event.currentTarget.querySelectorAll(".dashboard-tabs details.nav-group[open]").forEach((group) => group.removeAttribute("open")); } }}>
-        {tab !== "home" && (
-          <>
-        <section className="dashboard-hero">
-          <img className="hero-art" src={import.meta.env.BASE_URL + "before-the-ko-pack-hd.svg"} alt="" aria-hidden="true" />
-          <div className="hero-glow hero-glow-one" />
-          <div className="hero-glow hero-glow-two" />
-          <div className="hero-copy">
-            <p className="hero-kicker"><span className="live-dot" /> IL PORTALE È APERTO</p>
-            <h1>Nostra<span>Topus</span></h1>
-            <p className="hero-subtitle">Misura la tua aura, sfida i topoloni.</p>
-            <p className="hero-description">Decifra gli astri. Lancia il tuo pronostico. Conquista il tuo destino.</p>
-          </div>
-          <div className="hero-stamp" aria-hidden="true">
-            <span className="stamp-orbit">✧</span>
-            <strong>☾</strong>
-            <small>IL SIGILLO</small>
-          </div>
-          <div className="hero-bottom-line">
-            <span>ARCANI • PRONOSTICI • AURA</span>
-            <span>LE STELLE OSSERVANO</span>
-          </div>
-        </section>
-
-        <section className="dashboard-stats">
-          <div className="stat-tile">
-            <span className="stat-icon">♛</span>
-            <div><small>La tua posizione</small><strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong></div>
-          </div>
-          <div className="stat-tile">
-            <span className="stat-icon">◎</span>
-            <div><small>Da pronosticare</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
-          </div>
-          <div className="stat-tile">
-            <span className="stat-icon">✓</span>
-            <div><small>Previsioni inviate</small><strong>{allAnsweredQuestions.length}</strong></div>
-          </div>
-          <div className="stat-tile betting-wallet-stat">
-            <span className="stat-icon">♙</span>
-            <div><small>Aura disponibile</small><strong>{auraBalance} <em>Aura</em></strong></div>
-          </div>
-        </section>
-
-        <nav className="tabs dashboard-tabs home-nav-menu" aria-label="Navigazione principale">
-          <button type="button" className={tab === "home" ? "selected" : ""} aria-current={tab === "home" ? "page" : undefined} onClick={() => setTab("home")}>
-            <span className="nav-icon" aria-hidden="true">⌂</span><span className="nav-copy"><strong>Area</strong><small>Riepilogo</small></span>
-          </button>
-          <button type="button" className={tab === "predictions" ? "selected" : ""} aria-current={tab === "predictions" ? "page" : undefined} onClick={() => setTab("predictions")}>
-            <span className="nav-icon" aria-hidden="true">🔮</span><span className="nav-copy"><strong>Topo Previsione</strong><small>Pronostici e Top Oscar</small></span>
-          </button>
-
-          <details className={["bets", "challenges", "wheel", "bingo", "jumanji", "topoloni-goat"].includes(tab) ? "nav-group has-active" : "nav-group"}>
-            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
-              <span className="nav-icon" aria-hidden="true">⚔</span><span className="nav-copy"><strong>Gioca</strong><small>Giochi e sfide</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
-            </summary>
-            <div className="nav-group-menu">
-              <button type="button" className={tab === "bets" ? "selected" : ""} aria-current={tab === "bets" ? "page" : undefined} onClick={(event) => { setTab("bets"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Scommesse</span><small>Pronostici e puntate</small>
-              </button>
-              <button type="button" className={tab === "challenges" ? "selected" : ""} aria-current={tab === "challenges" ? "page" : undefined} onClick={(event) => { setTab("challenges"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>La Sfida</span><small>Giochi e duelli</small>
-              </button>
-              <button type="button" className={tab === "wheel" ? "selected" : ""} aria-current={tab === "wheel" ? "page" : undefined} onClick={(event) => { setTab("wheel"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>La Ruota</span><small>Gira e conquista premi</small>
-              </button>
-              <button type="button" className={tab === "bingo" ? "selected" : ""} aria-current={tab === "bingo" ? "page" : undefined} onClick={(event) => { setTab("bingo"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Bingo</span><small>Estrazioni e premi</small>
-              </button>
-              <button type="button" className={tab === "jumanji" ? "selected" : ""} aria-current={tab === "jumanji" ? "page" : undefined} onClick={(event) => { setTab("jumanji"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>JumanJi</span><small>Il gioco dell'oca dei Topoloni</small>
-              </button>
-              {(profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") && (
-                <button type="button" className={tab === "topoloni-goat" ? "selected" : ""} aria-current={tab === "topoloni-goat" ? "page" : undefined} onClick={(event) => { setTab("topoloni-goat"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                  <span>Topoloni Goat</span><small>TCG · Area riservata</small>
-                </button>
-              )}
-            </div>
-          </details>
-
-          <details className={["cards", "collection", "preview"].includes(tab) ? "nav-group has-active" : "nav-group"}>
-            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
-              <span className="nav-icon" aria-hidden="true">▣</span><span className="nav-copy"><strong>Collezione</strong><small>Carte e album</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
-            </summary>
-            <div className="nav-group-menu">
-              <button type="button" className={tab === "cards" ? "selected" : ""} aria-current={tab === "cards" ? "page" : undefined} onClick={(event) => { setTab("cards"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Carte collezionabili</span><small>Esplora il catalogo</small>
-              </button>
-              <button type="button" className={tab === "collection" ? "selected" : ""} aria-current={tab === "collection" ? "page" : undefined} onClick={(event) => { setTab("collection"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Catalogo personale</span><small>La tua raccolta</small>
-              </button>
-              {profile?.username?.trim().toLowerCase() === "vullex" && (
-                <button type="button" className={tab === "preview" ? "selected" : ""} aria-current={tab === "preview" ? "page" : undefined} onClick={(event) => { setTab("preview"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                  <span>Preview TCG</span><small>Archivio completo</small>
-                </button>
-              )}
-            </div>
-          </details>
-
-          <details className={["bacheca", "watch", "topoloni"].includes(tab) ? "nav-group has-active" : "nav-group"}>
-            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
-              <span className="nav-icon" aria-hidden="true">☷</span><span className="nav-copy"><strong>Community</strong><small>Condividi e scopri</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
-            </summary>
-            <div className="nav-group-menu">
-              <button type="button" className={tab === "bacheca" ? "selected" : ""} aria-current={tab === "bacheca" ? "page" : undefined} onClick={(event) => { setTab("bacheca"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Bacheca</span><small>Scambi e comunicazioni</small>
-              </button>
-              <button type="button" className={tab === "watch" ? "selected" : ""} aria-current={tab === "watch" ? "page" : undefined} onClick={(event) => { setTab("watch"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Cosa guardo stasera?</span><small>Film, serie e recensioni</small>
-              </button>
-              <button type="button" className={tab === "topoloni" ? "selected" : ""} aria-current={tab === "topoloni" ? "page" : undefined} onClick={(event) => { setTab("topoloni"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Topoloni K.O.</span><small>Il fumetto del circolo</small>
-              </button>
-            </div>
-          </details>
-
-          <details className={["store", "lab"].includes(tab) ? "nav-group has-active" : "nav-group"}>
-            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
-              <span className="nav-icon" aria-hidden="true">✦</span><span className="nav-copy"><strong>Strumenti</strong><small>Negozio e abilità</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
-            </summary>
-            <div className="nav-group-menu">
-              <button type="button" className={tab === "store" ? "selected" : ""} aria-current={tab === "store" ? "page" : undefined} onClick={(event) => { setTab("store"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Strumentopoli</span><small>Negozio e prezzi Aura</small>
-              </button>
-              <button type="button" className={tab === "lab" ? "selected" : ""} aria-current={tab === "lab" ? "page" : undefined} onClick={(event) => { setTab("lab"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Laboratorio</span><small>Le tue abilità</small>
-              </button>
-            </div>
-          </details>
-
-          <details className={["ranking", "archive"].includes(tab) ? "nav-group has-active" : "nav-group"}>
-            <summary onClick={(event) => { const current = event.currentTarget.parentElement; const nav = current?.closest(".dashboard-tabs"); nav?.querySelectorAll("details.nav-group[open]").forEach((group) => { if (group !== current) group.removeAttribute("open"); }); }}>
-              <span className="nav-icon" aria-hidden="true">♛</span><span className="nav-copy"><strong>Classifica</strong><small>Aura e archivio</small></span><span className="nav-caret" aria-hidden="true">⌄</span>
-            </summary>
-            <div className="nav-group-menu">
-              <button type="button" className={tab === "ranking" ? "selected" : ""} aria-current={tab === "ranking" ? "page" : undefined} onClick={(event) => { setTab("ranking"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Classifica</span><small>Posizioni del circolo</small>
-              </button>
-              <button type="button" className={tab === "archive" ? "selected" : ""} aria-current={tab === "archive" ? "page" : undefined} onClick={(event) => { setTab("archive"); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-                <span>Archivio</span><small>Previsioni concluse</small>
-              </button>
-            </div>
-          </details>
-
-          {profile?.role === "admin" && (
-            <button type="button" className={tab === "admin" ? "selected admin-nav-button" : "admin-nav-button"} aria-current={tab === "admin" ? "page" : undefined} onClick={() => setTab("admin")}>
-              <span className="nav-icon" aria-hidden="true">⚙</span><span className="nav-copy"><strong>Admin</strong><small>Gestione portale</small></span>
-            </button>
-          )}
-        </nav>
-          </>
-        )}
-
+      <main className="content dashboard-content">
+        <NavigationPageHeader tab={tab} onHome={() => setTab("home")} />
         {notificationToast && (
           <div className="notice banner tokyo-notification-banner" role="status">
             <span className="tokyo-notification-copy">
@@ -2141,244 +1992,51 @@ function App() {
         )}
 
         {!loading && tab === "home" && (
-          <>
-            <section className="commander-home-hero" aria-label="NostraTopus Commander">
-              <div className="commander-home-art" aria-hidden="true">
-                <img
-                  src={import.meta.env.BASE_URL + "nostratopus-commander-banner.webp"}
-                  alt=""
-                  fetchPriority="high"
-                  decoding="async"
-                />
+          <section className="nt-home">
+            <section className="nt-home-hero">
+              <div className="nt-home-copy">
+                <span className="nt-eyebrow">CENTRO DI COMANDO</span>
+                <h1>Bentornato, {profile?.username || "Topolone"}</h1>
+                <p>Il tuo regno ti aspetta. Scegli la prossima mossa.</p>
               </div>
-              <div className="commander-home-copy">
-                <p className="commander-home-kicker"><span /> NOSTRATOPUS · COMMANDER EDITION</p>
-                <h1>{profile?.username ? `Bentornato, ${profile.username}` : "Il Circolo dei Topoloni"}</h1>
-                <p className="commander-home-intro">Le tue carte, le tue sfide, il tuo regno. Scegli la prossima mossa.</p>
-                <div className="commander-home-metrics" aria-label="Riepilogo personale">
-                  <div className="commander-metric">
-                    <small>POSIZIONE IN CLASSIFICA</small>
-                    <strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong>
-                  </div>
-                  <div className="commander-metric">
-                    <small>AURA DISPONIBILE</small>
-                    <strong>{auraBalance}</strong>
-                  </div>
-                  <div className="commander-metric">
-                    <small>PRONOSTICI APERTI</small>
-                    <strong>{unansweredQuestions.length}</strong>
-                  </div>
-                </div>
+              <img className="nt-home-mascot" src={import.meta.env.BASE_URL + "mary-holmes.webp"} alt="Mary Holmes, mascotte di NostraTopus" loading="eager" />
+            </section>
+            <section className="nt-home-stats" aria-label="Riepilogo personale">
+              <div className="nt-home-stat"><small>Posizione</small><strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong></div>
+              <div className="nt-home-stat aura"><small>Aura disponibile</small><strong>{auraBalance}</strong></div>
+              <div className="nt-home-stat"><small>Da pronosticare</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
+            </section>
+            <section>
+              <h2 className="nt-home-section-title">ACCESSO RAPIDO <span>✦</span></h2>
+              <div className="nt-home-shortcuts">
+                <button type="button" className="nt-home-shortcut" onClick={() => setTab("play")}><span className="nt-home-shortcut-icon">⚔</span><span className="nt-home-shortcut-copy"><strong>Gioca</strong><small>Sfide, Ruota, Bingo e JumanJi</small></span></button>
+                <button type="button" className="nt-home-shortcut" onClick={() => setTab("card-hub")}><span className="nt-home-shortcut-icon">▣</span><span className="nt-home-shortcut-copy"><strong>Carte</strong><small>La tua collezione e il TCG</small></span></button>
+                <button type="button" className="nt-home-shortcut" onClick={() => setTab("ranking")}><span className="nt-home-shortcut-icon">♛</span><span className="nt-home-shortcut-copy"><strong>Classifica</strong><small>Le posizioni del Circolo</small></span></button>
+                <button type="button" className="nt-home-shortcut" onClick={() => setTab("store")}><span className="nt-home-shortcut-icon">⚙</span><span className="nt-home-shortcut-copy"><strong>Strumenti</strong><small>Strumentopoli e Laboratorio</small></span></button>
               </div>
             </section>
-
-            <section className="home-hub dashboard-section" aria-label="Collegamenti rapidi alle sezioni">
-              <div className="home-hub-heading">
-                <div>
-                  <p className="section-kicker">IL TUO CIRCOLO</p>
-                  <h2>Scegli la tua prossima mossa</h2>
-                  <p>Ogni portale conduce a una nuova impresa.</p>
-                </div>
-                <div className="home-hub-counter">
-                  <strong>{unansweredQuestions.length}</strong>
-                  <small>pronostici aperti</small>
-                </div>
-              </div>
-
-              <div className="home-hub-group commander-hub-play">
-                <div className="home-hub-group-heading"><h3>Gioca</h3><span>{(profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") ? "6 sezioni" : "5 sezioni"}</span></div>
-                <div className="home-hub-grid">
-                  <button type="button" className="home-hub-card" onClick={() => setTab("bets")}>
-                    <span className="home-hub-icon">♙</span><span className="home-hub-copy"><strong>Scommesse</strong><small>Pronostici e puntate</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("challenges")}>
-                    <span className="home-hub-icon">⚔</span><span className="home-hub-copy"><strong>La Sfida</strong><small>Giochi e duelli</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("wheel")}>
-                    <span className="home-hub-icon">◉</span><span className="home-hub-copy"><strong>La Ruota</strong><small>Gira e conquista premi</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("bingo")}>
-                    <span className="home-hub-icon">🎱</span><span className="home-hub-copy"><strong>Bingo</strong><small>Partecipa alle estrazioni</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("jumanji")}>
-                    <span className="home-hub-icon">🎲</span><span className="home-hub-copy"><strong>JumanJi</strong><small>Il gioco dell'oca dei Topoloni</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  {(profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") && (
-                    <button type="button" className="home-hub-card topoloni-goat-hub-card" onClick={() => setTab("topoloni-goat")}>
-                      <span className="home-hub-icon">🃏</span><span className="home-hub-copy"><strong>Topoloni Goat</strong><small>Il TCG dei Topoloni · Area riservata in sviluppo</small></span><span className="home-hub-arrow">↗</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="home-hub-group home-hub-predictions commander-hub-featured">
-                <div className="home-hub-group-heading"><h3>Topo Previsione</h3><span>{unansweredQuestions.length} aperte</span></div>
-                <div className="home-hub-grid">
-                  <button type="button" className="home-hub-card" onClick={() => setTab("predictions")}>
-                    <span className="home-hub-icon">🔮</span><span className="home-hub-copy"><strong>Topo Previsione</strong><small>Pronostici, sondaggi e Top Oscar</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="home-hub-group commander-hub-collect">
-                <div className="home-hub-group-heading"><h3>Colleziona e condividi</h3><span>3 sezioni</span></div>
-                <div className="home-hub-grid">
-                  <button type="button" className="home-hub-card" onClick={() => setTab("cards")}>
-                    <span className="home-hub-icon">▣</span><span className="home-hub-copy"><strong>Carte collezionabili</strong><small>Esplora le carte NostraTopus</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("collection")}>
-                    <span className="home-hub-icon">▤</span><span className="home-hub-copy"><strong>Catalogo personale</strong><small>La tua raccolta</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("bacheca")}>
-                    <span className="home-hub-icon">⚖</span><span className="home-hub-copy"><strong>Bacheca</strong><small>Scambi e comunicazioni</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="home-hub-group commander-hub-leisure">
-                <div className="home-hub-group-heading"><h3>Tempo libero</h3><span>2 sezioni</span></div>
-                <div className="home-hub-grid">
-                  <button type="button" className="home-hub-card" onClick={() => setTab("watch")}>
-                    <span className="home-hub-icon">🎬</span><span className="home-hub-copy"><strong>Cosa guardo stasera?</strong><small>Consiglia film e serie, vota i film visti</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("topoloni")}>
-                    <span className="home-hub-icon">📖</span><span className="home-hub-copy"><strong>Topoloni K.O.</strong><small>Leggi tutti i capitoli del fumetto</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="home-hub-group commander-hub-tools">
-                <div className="home-hub-group-heading"><h3>Strumenti e risultati</h3><span>4 sezioni</span></div>
-                <div className="home-hub-grid">
-                  <button type="button" className="home-hub-card" onClick={() => setTab("store")}>
-                    <span className="home-hub-icon">✦</span><span className="home-hub-copy"><strong>Strumentopoli</strong><small>Negozio delle abilità</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("lab")}>
-                    <span className="home-hub-icon">⚗</span><span className="home-hub-copy"><strong>Laboratorio</strong><small>Le tue abilità</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("ranking")}>
-                    <span className="home-hub-icon">♛</span><span className="home-hub-copy"><strong>Classifica</strong><small>Posizioni e punteggi</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                  <button type="button" className="home-hub-card" onClick={() => setTab("archive")}>
-                    <span className="home-hub-icon">▧</span><span className="home-hub-copy"><strong>Archivio</strong><small>Previsioni concluse</small></span><span className="home-hub-arrow">↗</span>
-                  </button>
-                </div>
-              </div>
-
-              {profile?.role === "admin" && (
-                <div className="home-hub-group home-hub-admin commander-hub-admin">
-                  <div className="home-hub-group-heading"><h3>Amministrazione</h3><span>Riservato</span></div>
-                  <div className="home-hub-grid">
-                    <button type="button" className="home-hub-card" onClick={() => setTab("admin")}>
-                      <span className="home-hub-icon">⚙</span><span className="home-hub-copy"><strong>Pannello Admin</strong><small>Gestione di NostraTopus</small></span><span className="home-hub-arrow">↗</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            <section className="dashboard-section special-find-dashboard" aria-label="Classifica e ultime Special">
-              <div className="section-title-row">
-                <div>
-                  <p className="section-kicker">CACCIA ALLE SPECIAL</p>
-                  <h2>Le Special del circolo</h2>
-                  <p className="section-hint">Gli ultimi ritrovamenti e la classifica storica delle Special sbustate.</p>
-                </div>
-                <span className="section-symbol ranking-symbol" aria-hidden="true">✦</span>
-              </div>
-
-              <div className="special-find-home-grid">
-                <article className="special-find-latest-card">
-                  <div className="special-find-card-heading">
-                    <span>ULTIMA SPECIAL SBUSTATA</span>
-                  </div>
-                  {latestSpecialFind ? (
-                    <div className="special-find-latest-content">
-                      {latestSpecialFind.storage_path && supabase && (
-                        <img
-                          className="special-find-latest-image"
-                          src={latestSpecialFind.imageUrl || ""}
-                          alt={latestSpecialFind.card_name || "Carta Special"}
-                          loading="lazy"
-                        />
-                      )}
-                      <div className="special-find-latest-copy">
-                        <p className="section-kicker">RITROVAMENTO PIÙ RECENTE</p>
-                        <h3>{latestSpecialFind.card_name}</h3>
-                        <p>Sbustata da <strong>{latestSpecialFind.username}</strong></p>
-                        <time dateTime={latestSpecialFind.found_at}>
-                          {new Date(latestSpecialFind.found_at).toLocaleString("it-IT", {
-                            dateStyle: "medium",
-                            timeStyle: "short"
-                          })}
-                        </time>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="special-find-empty">
-                      <span aria-hidden="true">✦</span>
-                      <strong>Nessuna Special ancora trovata</strong>
-                      <p>Il prossimo ritrovamento apparirà qui.</p>
-                    </div>
-                  )}
-                </article>
-
-                <article className="special-find-ranking-card">
-                  <div className="special-find-card-heading">
-                    <span>CLASSIFICA STORICA</span>
-                    <strong>{specialFindLeaderboard.reduce((sum, player) => sum + Number(player.total_found || 0), 0)} Special trovate</strong>
-                  </div>
-                  {specialFindLeaderboard.length > 0 ? (
-                    <ol className="special-find-ranking-list">
-                      {specialFindLeaderboard.map((player, index) => (
-                        <li className="special-find-ranking-row" key={player.username}>
-                          <span className="special-find-rank-number">{index + 1}</span>
-                          <div className="special-find-ranking-player">
-                            <strong>{player.username}</strong>
-                            <small>
-                              {player.last_found_at
-                                ? "Ultima: " + new Date(player.last_found_at).toLocaleDateString("it-IT")
-                                : "Ancora nessun ritrovamento"}
-                            </small>
-                          </div>
-                          <strong className="special-find-count">{player.total_found} ✦</strong>
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <div className="special-find-empty">
-                      <strong>Classifica in caricamento</strong>
-                      <p>I ritrovamenti registrati compariranno qui.</p>
-                    </div>
-                  )}
-                </article>
-              </div>
-            </section>
-
-            <Suspense fallback={<PageLoadingFallback />}>
-              <LoungeChat session={session} profile={profile} />
-            </Suspense>
-
-            <div className="home-activity-heading">
-              <div><p className="section-kicker">PANORAMICA</p><h2>Risultati del circolo</h2></div>
-              <span>Posizioni del circolo</span>
-            </div>
-
-            <details className="dashboard-section leaderboard-section home-fold">
-              <summary className="section-title-row home-fold-summary">
-                <div>
-                  <p className="section-kicker">IL PODIO DEL CIRCOLO</p>
-                  <h2>Classifica generale</h2>
-                  <p className="section-hint">La graduatoria è ordinata in base al saldo Aura, ma i saldi individuali non vengono mostrati.</p>
-                </div>
-                <span className="section-symbol ranking-symbol" aria-hidden="true">⌄</span>
-              </summary>
-              {renderLeaderboard()}
-          </details>
-          </>
+            <button type="button" className="nt-home-wide-link" onClick={() => setTab("circolo")}>
+              <span className="nt-home-shortcut-icon">☏</span>
+              <span className="nt-home-wide-link-copy"><strong>Il Circolo</strong><small>Apri la chat e parla con gli altri Topoloni</small></span>
+              <span className="nt-live-indicator">● LIVE</span><span aria-hidden="true">›</span>
+            </button>
+            <button type="button" className="nt-home-wide-link" onClick={() => setTab("special")}>
+              <span className="nt-home-shortcut-icon">✦</span>
+              <span className="nt-home-wide-link-copy"><strong>Caccia alle Special</strong><small>Ultimo ritrovamento e classifica delle Special</small></span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </section>
         )}
 
-
+        {!loading && tab === "more" && <MoreHub onNavigate={setTab} isAdmin={profile?.role === "admin"} />}
+        {!loading && tab === "play" && <PlayHub onNavigate={setTab} />}
+        {!loading && tab === "card-hub" && <CardsHub onNavigate={setTab} isAdmin={profile?.username?.trim().toLowerCase() === "vullex"} canUseGoat={profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex"} />}
+        {!loading && tab === "circolo" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <LoungeChat session={session} profile={profile} />
+          </Suspense>
+        )}
+        {!loading && tab === "special" && <SpecialFindHub latestSpecialFind={latestSpecialFind} specialFindLeaderboard={specialFindLeaderboard} />}
         {!loading && tab === "predictions" && (
           <>
             <section className="dashboard-section topo-previsione-page">
@@ -3892,6 +3550,7 @@ function App() {
           </section>
         )}
       </main>
+      <BottomNavigation tab={tab} onNavigate={setTab} />
       {activeAbilityAlert && (
         <div className="ability-attack-overlay" role="presentation">
           <section className="ability-attack-modal" role="dialog" aria-modal="true" aria-labelledby="ability-attack-title">
