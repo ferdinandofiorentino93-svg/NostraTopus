@@ -3,7 +3,7 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 
 const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
-const MAINTENANCE_END_AT = 0; // Maintenance closed: NostraTopus is open to all users.
+const MAINTENANCE_END_AT = 1797872400000; // Maintenance ends at 18:00 Europe/Rome on 2026-12-21.
 const DASHBOARD_REQUEST_TIMEOUT_MS = 12_000;
 
 function withDashboardRequestTimeout(request) {
