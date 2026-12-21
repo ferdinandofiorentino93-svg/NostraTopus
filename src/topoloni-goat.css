@@ -6888,3 +6888,8 @@
   .topoloni-goat-field-hand{height:38px!important}
   .topoloni-goat-field-hand .topoloni-goat-hand-card{height:35px!important}
 }
+
+
+/* Opponent hand is now shown in its dedicated hand lane, not duplicated
+   beside the player's name. */
+.topoloni-goat-live-field>header .topoloni-goat-hidden-hand{display:none!important}
