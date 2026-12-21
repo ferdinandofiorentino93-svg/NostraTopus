@@ -4357,3 +4357,19 @@ body.topoloni-goat-session-active .topoloni-goat-live-field.is-player
   aspect-ratio:.72!important;
   object-fit:contain!important;
 }
+
+
+/* Player Commander artwork: match the opponent card's actual visual footprint.
+   Only the lower/player thumbnail is affected; board and commander slot stay fixed. */
+body.topoloni-goat-session-active
+.topoloni-goat-live-field.is-player
+.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  display:block!important;
+  flex:0 0 auto!important;
+  width:clamp(52px,15vw,62px)!important;
+  height:clamp(72px,21vw,86px)!important;
+  max-width:100%!important;
+  max-height:calc(100% - 18px)!important;
+  aspect-ratio:.72!important;
+  object-fit:contain!important;
+}
