@@ -440,7 +440,7 @@ export default function TopoloniGoatPage(){
   });
  }
  function handlePlaySpell(instanceId,targets={},battleResponse=false){
-  handleGameAction(state=>battleResponse
+  return handleGameAction(state=>battleResponse
    ?enginePlayBattleSpell(state,viewerPlayerId,instanceId,targets)
    :enginePlaySpell(state,state.activePlayerId,instanceId,targets),
    next=>next.battle?.priorityPlayerId||next.activePlayerId);
