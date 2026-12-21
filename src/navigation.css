@@ -555,3 +555,40 @@ body { background:radial-gradient(ellipse at 50% -18%,rgba(106,62,191,.25),trans
   background: rgba(38,37,93,.7);
   color: #e6e2ff;
 }
+
+
+/* Specificity guard for stylesheets loaded with lazy feature chunks. */
+.dashboard-content .lounge-chat { margin: 0; }
+.dashboard-content .lounge-chat-heading .section-kicker { color: var(--nt-cyan); }
+.dashboard-content .lounge-chat-heading h2 { color: #f3efff; }
+.dashboard-content .lounge-chat-heading p,
+.dashboard-content .lounge-chat-online-counter { color: #b1bad8; }
+.dashboard-content .lounge-chat-room-icon,
+.dashboard-content .lounge-online-icon { color: var(--nt-cyan); }
+.dashboard-content .topoloni-goat-page { margin: 0 0 26px; }
+.dashboard-content .topoloni-goat-hero { padding: clamp(17px,3vw,26px); }
+.dashboard-content .topoloni-goat-panel,
+.dashboard-content .topoloni-goat-board-wrap {
+  border-color: rgba(139,130,231,.34);
+  border-radius: 15px;
+  background: linear-gradient(145deg,#17183e,#101a38);
+}
+.dashboard-content .topoloni-goat-tabs {
+  border-color: rgba(139,130,231,.35);
+  border-radius: 13px;
+  background: #101432;
+}
+.dashboard-content .topoloni-goat-tabs button.active { color: #f5f2ff; }
+.dashboard-content .topoloni-goat-owned-card {
+  border-color: rgba(126,148,229,.25);
+  border-radius: 10px;
+  background: rgba(10,17,43,.9);
+}
+.dashboard-content .topoloni-goat-field { color: #c8c8e3; }
+.dashboard-content .collectible-page { gap: 20px; }
+.dashboard-content .collectible-hero {
+  border-radius: 19px;
+  padding: clamp(16px,3vw,27px);
+}
+.dashboard-content .collectible-pack-frame { border-radius: 16px; }
+.dashboard-content .collectible-catalog-message { color: #c4dfff; }
