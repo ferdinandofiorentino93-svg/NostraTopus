@@ -1292,8 +1292,8 @@ export default function TopoloniGoatMatchUI({
             <small>PREPARAZIONE PARTITA · {gameState.mulligan.playerIndex === 0 ? "PRIMO GIOCATORE" : "SECONDO GIOCATORE"}</small>
             <strong>Mulligan {mulliganAttempt} di 2</strong>
             <p>{mulliganAttempt === 1
-              ? "Puoi cambiare quante carte vuoi dalla mano iniziale."
-              : "Seconda e ultima sostituzione: puoi cambiare al massimo 3 carte in totale."}</p>
+              ? "Primo Mulligan: puoi sostituire al massimo 2 carte."
+              : "Secondo e ultimo Mulligan: puoi sostituire al massimo 2 carte."}</p>
             <span>{canChooseMulligan
               ? "Tocca le carte da rimettere nel mazzo, poi conferma."
               : "In attesa che il giocatore attivo completi il proprio Mulligan."}</span>
@@ -1301,7 +1301,9 @@ export default function TopoloniGoatMatchUI({
           {canChooseMulligan ? <div className="topoloni-goat-mulligan-actions">
             <span>{mulliganSelectedIds.length} / {mulliganMaxCards} selezionate</span>
             <button type="button" disabled={!onMulligan} onClick={confirmMulligan}>
-              {mulliganAttempt === 1 ? "Conferma primo Mulligan" : "Conferma secondo Mulligan"}
+              {mulliganSelectedIds.length
+                 ? "Sostituisci " + mulliganSelectedIds.length + " carte"
+                 : "Mantieni la mano e continua"}
             </button>
           </div> : null}
         </section> : <div className="topoloni-goat-turn-progress" aria-label="Fasi del turno">
