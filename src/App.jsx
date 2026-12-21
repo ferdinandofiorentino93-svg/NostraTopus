@@ -373,7 +373,7 @@ function App() {
 
   useEffect(() => {
     const userId = session?.user?.id;
-    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID) || !["home", "special"].includes(tab)) return undefined;
+    if (!userId || !supabase || (!maintenanceEnded && userId !== MAINTENANCE_BYPASS_USER_ID) || tab !== "special") return undefined;
 
     let cancelled = false;
     const loadSpecialFindData = async () => {
@@ -1993,7 +1993,7 @@ function App() {
         )}
 
         {!loading && tab === "more" && <MoreHub onNavigate={setTab} isAdmin={profile?.role === "admin"} />}
-        {!loading && tab === "play" && <PlayHub onNavigate={setTab} canUseGoat={profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex"} />}
+        {!loading && tab === "play" && <PlayHub onNavigate={setTab} />}
         {!loading && tab === "card-hub" && <CardsHub onNavigate={setTab} isAdmin={profile?.username?.trim().toLowerCase() === "vullex"} canUseGoat={profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex"} />}
         {!loading && tab === "circolo" && (
           <Suspense fallback={<PageLoadingFallback />}>
