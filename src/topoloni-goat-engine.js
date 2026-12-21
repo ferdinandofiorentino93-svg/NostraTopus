@@ -104,7 +104,7 @@ function characterCount(player) {
   return characterCards(player).length;
 }
 
-function drawCardsMutable(state, playerId, amount = 1, sourceCard = null) {
+function drawCardsMutable(state, playerId, amount = 1, sourceCard = null, phase = "effect") {
   const player = getPlayer(state, playerId);
   const drawn = [];
   for (let index = 0; index < Math.max(0, Number(amount) || 0); index += 1) {
@@ -114,7 +114,7 @@ function drawCardsMutable(state, playerId, amount = 1, sourceCard = null) {
     drawn.push(card);
   }
   if (drawn.length) addLog(state, `${player.name} pesca ${drawn.length} carta/e.`, "draw", {
-    phase: "effect", playerId, cards: drawn, sourceCard
+    phase, playerId, cards: drawn, sourceCard
   });
   return drawn;
 }
@@ -202,14 +202,6 @@ function effectiveOmegaValue(state, playerId, card) {
   if (card.commander_passive_effect_id === "ivan_kira_graveyard_omega" && owner && opponent) {
     value += (opponent.graveyard || []).filter(item => isCharacterCard(item)).length;
   }
-  if (state.eventZone?.card) {
-    const eventId = effectId(state.eventZone.card);
-    const family = String(card.character_family || "");
-    if (eventId === "goffis_dynasty_family_bonus_recycle_opponent_grave"
-      && ["Ivan", "Criminal", "Giorgia", "Marta"].includes(family)) value += 1;
-    if (eventId === "ti_presto_5_euro_draw_and_dignitosa_cmp_bonus"
-      && ["dignitosa", "cmp"].includes(String(card.rarity_key || ""))) value += 1;
-  }
   return Math.max(0, value);
 }
 
@@ -235,6 +227,24 @@ function isCharacterCard(card) {
 
 function effectId(card) {
   return String(card?.effect_id ?? card?.effectId ?? card?.ability_effect_id ?? "").trim();
+}
+
+const SPELL_ACTIVATION_TIMING = new Map([
+  ["salva_anche_me_chef_recover_character", "main"],
+  ["l_inizio_della_fine_bounce_destroy", "main"],
+  ["you_are_next_goat_roll_extra_attack", "battle_response"],
+  ["furiosa_e_nei_guai_negate_attack_reduce_omega", "battle_response"],
+  ["guardare_ma_non_toccare_reveal_negate_attack", "battle_response"],
+  ["who_is_she_shields_attack_omega", "battle_response"],
+  ["my_secret_reveal_character_reduce_attacker_omega", "battle_response"],
+  ["i_am_the_blade_destroy_defender_draw", "battle_response"],
+  ["l_ascensione_graveyard_shuffle_combat_omega", "battle_response"],
+  ["mary_holmes_vs_swap_combat_omega", "battle_response"],
+  ["possessione_mill_reduce_enemy_omega", "battle_response"]
+]);
+
+export function getSpellActivationTiming(card) {
+  return SPELL_ACTIVATION_TIMING.get(effectId(card)) || "unavailable";
 }
 
 function commanderPassiveEffectId(card) {
@@ -621,9 +631,7 @@ function beginTurnMutable(state, playerId) {
     });
   }
   if (player.deck.length) {
-    const card = player.deck.shift();
-    player.hand.push(card);
-    addLog(state, `${player.name} pesca una carta.`, "draw", { phase: "draw", playerId });
+    drawCardsMutable(state, playerId, 1, null, "draw");
   } else {
     addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning", { phase: "draw", playerId });
   }
@@ -1444,6 +1452,9 @@ registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId
 
 // Eventi: attivazioni di turno, durata e trigger sulle dichiarazioni di attacco.
 registerEventEffect("ti_presto_5_euro_draw_and_dignitosa_cmp_bonus", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    addLog(state, "Ti presto 5 euro è attivo: le Truppe Dignitose e CMP guadagnano subito +1 Omega. Il giocatore attivo pescherà una carta all'inizio di ogni turno.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   onTurnStart: ({ state, playerId, eventCard }) => {
     drawCardsMutable(state, playerId, 1, eventCard);
     addLog(state, "Ti presto 5 euro: il giocatore attivo pesca una carta aggiuntiva; le Truppe Dignitose e CMP hanno +1 Omega.", "effect", { phase: "effect", playerId, card: eventCard });
@@ -1451,6 +1462,10 @@ registerEventEffect("ti_presto_5_euro_draw_and_dignitosa_cmp_bonus", {
 });
 
 registerEventEffect("mai_far_arrabbiare_la_sposa_three_activations", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    state.eventZone.activationCount = 0;
+    addLog(state, "Mai far arrabbiare la sposa è attivo: il giocatore attivo può usare il potere fino a 3 volte mentre l'Evento resta in gioco.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   activateTurn: ({ state, playerId, eventCard, options }) => {
     const event = state.eventZone;
     const player = getPlayer(state, playerId);
@@ -1469,7 +1484,10 @@ registerEventEffect("mai_far_arrabbiare_la_sposa_three_activations", {
 });
 
 registerEventEffect("lesbian_love_lock_shield_attacks_three_turns", {
-  onEnter: ({ state }) => { state.eventZone.turnsRemaining = 3; },
+  onEnter: ({ state, playerId, eventCard }) => {
+    state.eventZone.turnsRemaining = 3;
+    addLog(state, "Lesbian Love Lock è attivo: gli attacchi agli scudi sono bloccati per i prossimi 3 turni.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   onTurnStart: ({ state, playerId, eventCard }) => {
     const event = state.eventZone;
     event.turnsRemaining = Math.max(0, Number(event.turnsRemaining ?? 3) - 1);
@@ -1484,6 +1502,9 @@ registerEventEffect("lesbian_love_lock_shield_attacks_three_turns", {
 });
 
 registerEventEffect("final_battle_search_prophetic_then_bottom", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    addLog(state, "Final Battle è attivo: il giocatore attivo può recuperare una Profetica dal mazzo e poi mettere una carta in fondo.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   activateTurn: ({ state, playerId, eventCard, options }) => {
     const player = getPlayer(state, playerId);
     const index = player.deck.findIndex(item => item.instanceId === String(options?.deckCardInstanceId || "") && String(item.rarity_key || "") === "profetica");
@@ -1496,6 +1517,9 @@ registerEventEffect("final_battle_search_prophetic_then_bottom", {
 });
 
 registerEventEffect("scarta_la_prigione_discard_or_destroy", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    addLog(state, "Scarta la prigione, altrimenti… è attivo: all'inizio di ogni turno il giocatore deve scartare una carta oppure distruggere un proprio personaggio.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   onTurnStart: ({ state, playerId, eventCard }) => {
     state.pendingRuleResolution = {
       type: "scarta_la_prigione_choice",
@@ -1508,6 +1532,9 @@ registerEventEffect("scarta_la_prigione_discard_or_destroy", {
 });
 
 registerEventEffect("ci_rivedremo_put_bottom_recover_character", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    addLog(state, "Ci rivedremo, lo prometto è attivo: durante il proprio turno puoi recuperare un personaggio dal cimitero mettendo una carta dalla mano in fondo al mazzo.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   activateTurn: ({ state, playerId, eventCard, options }) => {
     const player = getPlayer(state, playerId);
     if (!bottomDeckCard(player, options?.bottomHandInstanceId)) fail("CI_RIVEDREMO_BOTTOM_REQUIRED", "Scegli una carta dalla mano da mettere in fondo al mazzo.");
@@ -1520,6 +1547,9 @@ registerEventEffect("ci_rivedremo_put_bottom_recover_character", {
 });
 
 registerEventEffect("momento_game_spend_aura_extra_attack", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    addLog(state, "Momento Game è attivo: durante il proprio turno il giocatore attivo può spendere 1 Aura per ottenere un attacco aggiuntivo.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   activateTurn: ({ state, playerId, eventCard, options, helpers }) => {
     const player = getPlayer(state, playerId);
     const selected = getTroopByInstance(player, options?.troopInstanceId);
@@ -1532,7 +1562,16 @@ registerEventEffect("momento_game_spend_aura_extra_attack", {
   }
 });
 
+registerEventEffect("pit_niente_criminal_cup_no_shield_attacks", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    addLog(state, "Pit Niente Criminal Cup è attivo: nessun giocatore può attaccare gli scudi finché questo Evento resta nella Zona Evento.", "effect", { phase: "effect", playerId, card: eventCard });
+  }
+});
+
 registerEventEffect("goffis_dynasty_family_bonus_recycle_opponent_grave", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    addLog(state, "Goffis' Dynasty è attivo: le famiglie Ivan, Criminal, Giorgia e Marta guadagnano +1 Omega; puoi inoltre rimescolare una carta dal cimitero avversario.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   activateTurn: ({ state, playerId, eventCard, options }) => {
     const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
     const index = opponent.graveyard.findIndex(item => item.instanceId === String(options?.opponentGraveyardInstanceId || ""));
@@ -1545,6 +1584,9 @@ registerEventEffect("goffis_dynasty_family_bonus_recycle_opponent_grave", {
 });
 
 registerEventEffect("my_secret_part_2_reveal_negate_attack", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    addLog(state, "My Secret Parte 2 è attivo: quando l'avversario dichiara un attacco, la mano viene rivelata e l'attacco viene annullato.", "effect", { phase: "effect", playerId, card: eventCard });
+  },
   onAttackDeclared: ({ state, playerId, eventCard, attackContext }) => {
     if (attackContext.attackerId === playerId) return;
     const owner = getPlayer(state, playerId);
@@ -1867,8 +1909,9 @@ function executeCommanderEnterEffect(state, playerId, options = {}) {
             addLog(state, `${target.name} non può pescare: il mazzo è vuoto.`, "warning");
             break;
           }
-          target.hand.push(target.deck.shift());
-          addLog(state, `${target.name} pesca una carta per abilità Commander.`, "draw", { phase: "effect", playerId: targetPlayerId, sourceCard: commander.card });
+          const drawn = target.deck.shift();
+          target.hand.push(drawn);
+          addLog(state, `${target.name} pesca una carta per abilità Commander.`, "draw", { phase: "effect", playerId: targetPlayerId, card: drawn, cards: [drawn], sourceCard: commander.card });
         }
       },
       destroyTroop: (targetPlayerId, slotIndex) => {
@@ -1887,6 +1930,58 @@ function executeCommanderEnterEffect(state, playerId, options = {}) {
     }
   });
   finishWhenBothDecksEmptyMutable(state);
+}
+
+function validateBattleSpellActivation(state, playerId, card, targets = {}) {
+  const battle = state.battle?.attack;
+  if (!battle) fail("SPELL_REQUIRES_ATTACK", "Non c'è un attacco da cui rispondere.");
+  const player = getPlayer(state, playerId);
+  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot] || null;
+  const defender = battle.target?.type === "troop"
+    ? getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex] || null
+    : null;
+  const id = effectId(card);
+
+  switch (id) {
+    case "you_are_next_goat_roll_extra_attack":
+    case "furiosa_e_nei_guai_negate_attack_reduce_omega":
+    case "guardare_ma_non_toccare_reveal_negate_attack":
+    case "who_is_she_shields_attack_omega":
+      if (!attacker) fail("SPELL_ATTACKER_MISSING", "Il personaggio attaccante non è più sul campo: la Spell non può essere attivata.");
+      break;
+    case "my_secret_reveal_character_reduce_attacker_omega": {
+      if (!attacker) fail("SPELL_ATTACKER_MISSING", "Il personaggio attaccante non è più sul campo.");
+      const revealed = player.hand.find(item => item.instanceId === String(targets?.revealCharacterInstanceId || "") && isCharacterCard(item));
+      if (!revealed) fail("MY_SECRET_REVEAL_REQUIRED", "Scegli una carta personaggio dalla tua mano da rivelare.");
+      break;
+    }
+    case "i_am_the_blade_destroy_defender_draw":
+      if (!defender) fail("SPELL_REQUIRES_CHARACTER_COMBAT", "I Am The Blade è attivabile soltanto contro una Truppa durante un combattimento.");
+      break;
+    case "l_ascensione_graveyard_shuffle_combat_omega": {
+      if (!attacker || !defender) fail("SPELL_REQUIRES_CHARACTER_COMBAT", "L'Ascensione è attivabile soltanto durante un combattimento tra Truppe.");
+      const ids = Array.isArray(targets?.graveyardInstanceIds) ? targets.graveyardInstanceIds.map(String) : [];
+      if (new Set(ids).size !== ids.length || ids.some(id => !player.graveyard.some(item => item.instanceId === id))) {
+        fail("ASCENSIONE_GRAVEYARD_TARGET_INVALID", "Una o più carte selezionate non sono più nel tuo cimitero.");
+      }
+      break;
+    }
+    case "mary_holmes_vs_swap_combat_omega":
+      if (!attacker || !defender) fail("SPELL_REQUIRES_CHARACTER_COMBAT", "Mary Holmes vs ??? è attivabile soltanto durante un combattimento tra Truppe.");
+      break;
+    case "possessione_mill_reduce_enemy_omega": {
+      if (!attacker) fail("SPELL_ATTACKER_MISSING", "Il personaggio attaccante non è più sul campo.");
+      const hasEnemyCharacter = battle.attackerId !== playerId || Boolean(defender);
+      if (!hasEnemyCharacter) fail("POSSESSIONE_NO_ENEMY_CHARACTER", "Possessione richiede un personaggio avversario coinvolto nel combattimento.");
+      const millCount = Number(targets?.millCount ?? 3);
+      if (!Number.isInteger(millCount) || millCount < 0 || millCount > 3) {
+        fail("POSSESSIONE_MILL_COUNT_INVALID", "Puoi mandare al cimitero da 0 a 3 carte.");
+      }
+      break;
+    }
+    default:
+      fail("SPELL_WINDOW_NOT_REGISTERED", "Questa Spell non ha una finestra di attivazione valida per il combattimento.");
+  }
 }
 
 function executeSpellEffect(state, card, controllerId, targets, battle) {
@@ -1916,8 +2011,9 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
             addLog(state, `${target.name} non può pescare: il mazzo è vuoto.`, "warning");
             break;
           }
-          target.hand.push(target.deck.shift());
-          addLog(state, `${target.name} pesca una carta per effetto Spell.`, "draw", { phase: "effect", playerId: targetPlayerId, sourceCard: card });
+          const drawn = target.deck.shift();
+          target.hand.push(drawn);
+          addLog(state, `${target.name} pesca una carta per effetto Spell.`, "draw", { phase: "effect", playerId: targetPlayerId, card: drawn, cards: [drawn], sourceCard: card });
         }
       },
       destroyTroop: (targetPlayerId, slotIndex) => {
@@ -2194,6 +2290,9 @@ export function playSpell(state, playerId, instanceId, targets = {}) {
   if (!key || !SPELL_EFFECTS.has(key)) {
     fail("SPELL_EFFECT_NOT_REGISTERED", `L'effetto della Spell "${card.name || card.id}" non è ancora implementato.`);
   }
+  if (getSpellActivationTiming(card) !== "main") {
+    fail("SPELL_WRONG_WINDOW", "Questa Spell può essere attivata soltanto durante una finestra di risposta al combattimento.");
+  }
 
   payAura(player, card);
   removeFromHand(player, index);
@@ -2393,7 +2492,11 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
     priorityPlayerId: defenderId,
     lastPassedBy: null
   };
-  addLog(next, attacker.name + " dichiara un attacco con " + (attackingCard.name || "una Truppa") + ": il difensore riceve la priorità sulle Spell.", "combat", { phase: "battle_response", playerId: attackerId, card: attackingCard, target });
+  const declaredDefender = target.type === "troop" ? defender.troops[target.slotIndex] : null;
+  addLog(next, attacker.name + " dichiara un attacco con " + (attackingCard.name || "una Truppa") + ": il difensore riceve la priorità sulle Spell.", "combat", {
+    phase: "battle_response", playerId: attackerId, card: attackingCard,
+    cards: [attackingCard, declaredDefender].filter(Boolean), target
+  });
   return next;
 }
 
@@ -2414,6 +2517,10 @@ export function playBattleSpell(state, playerId, instanceId, targets = {}) {
   if (!key || !SPELL_EFFECTS.has(key)) {
     fail("SPELL_EFFECT_NOT_REGISTERED", `L'effetto della Spell "${card.name || card.id}" non è ancora implementato.`);
   }
+  if (getSpellActivationTiming(card) !== "battle_response") {
+    fail("SPELL_WRONG_WINDOW", "Questa Spell non può essere attivata durante il combattimento: può essere giocata soltanto nella fase principale.");
+  }
+  validateBattleSpellActivation(next, playerId, card, targets || {});
 
   payAura(player, card);
   removeFromHand(player, index);
@@ -2520,17 +2627,29 @@ function resolveDeclaredAttackMutable(state, attack) {
 }
 
 function resolveBattleMutable(state) {
-  const battle = state.battle;
-  const stack = [...battle.stack].reverse();
+  let battle = state.battle;
+  const stack = [...(battle?.stack || [])].reverse();
 
   stack.forEach((item) => {
     if (state.status !== "active") return;
-    executeSpellEffect(state, item.card, item.controllerId, item.targets, battle.attack);
-    getPlayer(state, item.controllerId).graveyard.push(item.card);
-    addLog(state, `Si risolve la Spell ${item.card.name || item.card.id}.`, "card_resolved", { phase: "resolution", playerId: item.controllerId, card: item.card });
+    const atomicState = cloneState(state);
+    try {
+      executeSpellEffect(atomicState, item.card, item.controllerId, item.targets, atomicState.battle?.attack || null);
+      getPlayer(atomicState, item.controllerId).graveyard.push(item.card);
+      addLog(atomicState, `Si risolve la Spell ${item.card.name || item.card.id}.`, "card_resolved", { phase: "resolution", playerId: item.controllerId, card: item.card });
+      Object.keys(state).forEach(key => { state[key] = atomicState[key]; });
+      battle = state.battle;
+    } catch (error) {
+      getPlayer(state, item.controllerId).graveyard.push(item.card);
+      addLog(state, `La Spell ${item.card.name || item.card.id} non si risolve: ${error?.message || "bersagli non più validi"}. La carta va nel cimitero.`, "warning", {
+        phase: "resolution", playerId: item.controllerId, card: item.card
+      });
+      battle = state.battle;
+    }
   });
 
-  if (state.status === "active" && !battle.attack?.cancelled) resolveDeclaredAttackMutable(state, battle.attack);
+  battle = state.battle || battle;
+  if (state.status === "active" && !battle?.attack?.cancelled) resolveDeclaredAttackMutable(state, battle.attack);
   cleanupTemporaryOmega(state, "battle");
   state.battle = null;
   if (state.status === "active" && !state.pendingRuleResolution) state.phase = "battle";
