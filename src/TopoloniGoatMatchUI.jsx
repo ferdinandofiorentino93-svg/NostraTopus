@@ -877,6 +877,8 @@ export default function TopoloniGoatMatchUI({
             const isViewer = fieldPlayer.id === playerId;
             const commanderAbilityId = String(fieldPlayer.commander?.card?.commander_activated_effect_id || "");
             const commanderAbilityUsed = Boolean(commanderAbilityId && fieldPlayer.commander?.card?.effectUseByTurn?.[commanderAbilityId] === gameState.turnNumber);
+            const commanderFieldAbilityId = String(fieldPlayer.commander?.card?.commander_field_activated_effect_id || "");
+            const commanderFieldAbilityUsed = Boolean(commanderFieldAbilityId && fieldPlayer.commander?.card?.effectUseByTurn?.[commanderFieldAbilityId] === gameState.turnNumber);
             const canChooseTargets = isActivePlayer && isBattlePhase && !isViewer && selectedAttackerSlot !== null;
             return (
               <article className={"topoloni-goat-live-field " + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")} key={fieldPlayer.id}>
@@ -911,9 +913,11 @@ export default function TopoloniGoatMatchUI({
                       </>}
                     </div> : null}
                     {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander.zone === "field" && fieldPlayer.commander.card.commander_field_activated_effect_id ? <div className="topoloni-goat-event-turn-action">
-                      <p>Abilità attivabile mentre il Commander è sul campo.</p>
-                      {fieldPlayer.commander.card.commander_field_activated_effect_id === "lady_furiosa_commander_recover_spell_mill" ? <select value={commanderActionOptions.graveyardSpellInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,graveyardSpellInstanceId:event.target.value}))}><option value="">Scegli una Spell dal cimitero…</option>{(player?.graveyard||[]).filter(card=>cardType(card)==="spell").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
-                      <button type="button" onClick={()=>{onActivateCommanderFieldAbility?.(commanderActionOptions);setCommanderActionOptions({});}}>Attiva abilità sul campo</button>
+                      {commanderFieldAbilityUsed ? <small>Abilità sul campo già utilizzata in questo turno.</small> : <>
+                        <p>Abilità attivabile mentre il Commander è sul campo.</p>
+                        {fieldPlayer.commander.card.commander_field_activated_effect_id === "lady_furiosa_commander_recover_spell_mill" ? <select value={commanderActionOptions.graveyardSpellInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,graveyardSpellInstanceId:event.target.value}))}><option value="">Scegli una Spell dal cimitero…</option>{(player?.graveyard||[]).filter(card=>cardType(card)==="spell").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
+                        <button type="button" onClick={()=>{onActivateCommanderFieldAbility?.(commanderActionOptions);setCommanderActionOptions({});}}>Attiva abilità sul campo</button>
+                      </>}
                     </div> : null}
                   </> : <small>Nessun Commander</small>}
                 </div>
