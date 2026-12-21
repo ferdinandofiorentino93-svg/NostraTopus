@@ -114,40 +114,21 @@ Deno.serve(async (request: Request) => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
 
-    // Only assets that every authenticated user may read can share a bearer URL.
-    // Card images normally remain user-scoped because Storage RLS checks ownership.
-    let latestSpecialPath = "";
-    if (authorizedPaths.some((path) => !isAlwaysSharedAssetPath(path))) {
-      const { data: latestSpecial, error: latestSpecialError } = await serviceClient
-        .from("latest_special_find")
-        .select("storage_path")
-        .eq("singleton", true)
-        .maybeSingle();
-
-      if (latestSpecialError) {
-        console.warn("Could not resolve the globally featured card for shared image caching:", latestSpecialError.message);
-      } else {
-        latestSpecialPath = latestSpecial?.storage_path || "";
-      }
-    }
-
-    const sharedPaths = authorizedPaths.filter((path) => isSharedAssetPath(path, latestSpecialPath));
-    const sharedPathSet = new Set(sharedPaths);
-    const { data: cachedRows, error: cacheReadError } = sharedPaths.length
-      ? await serviceClient
-        .from(CACHE_TABLE)
-        .select("asset_path,signed_url,expires_at")
-        .in("asset_path", sharedPaths)
-      : { data: [], error: null };
+    const sharedCacheScope = "shared";
+    const userCacheScope = userData.user.id;
+    const { data: cachedRows, error: cacheReadError } = await serviceClient
+      .from(CACHE_TABLE)
+      .select("asset_path,cache_scope,signed_url,expires_at")
+      .in("asset_path", authorizedPaths)
+      .in("cache_scope", [sharedCacheScope, userCacheScope]);
 
     if (cacheReadError) {
-      // If the cache table is temporarily unavailable, return the RLS-authorized
-      // URLs directly. The images continue to work; only cross-user CDN reuse is lost.
-      console.warn("Shared image URL cache read failed:", cacheReadError.message);
+      // A cache outage must not block an image that Storage RLS has authorized.
+      console.warn("Signed image URL cache read failed:", cacheReadError.message);
     }
 
-    const cacheByPath = new Map(
-      (cachedRows || []).map((row: any) => [row.asset_path, row])
+    const cacheByKey = new Map(
+      (cachedRows || []).map((row: any) => [`${row.asset_path}:${row.cache_scope}`, row])
     );
     const now = Date.now();
     const refreshBefore = now + REFRESH_BEFORE_MS;
@@ -158,15 +139,11 @@ Deno.serve(async (request: Request) => {
       const freshlySignedUrl = freshlySigned.get(path);
       if (!freshlySignedUrl) continue;
 
-      // Private card art gets a fresh URL authorized for this caller only.
-      // It is never written to the cross-user cache table.
-      if (!sharedPathSet.has(path)) {
-        const expiresAt = new Date(now + (SIGNED_URL_TTL_SECONDS - 60) * 1000).toISOString();
-        output.push({ path, signedUrl: freshlySignedUrl, expiresAt });
-        continue;
-      }
-
-      const cached = cacheByPath.get(path) as any;
+      // Only files in universally readable folders share a CDN token across users.
+      // Ownership-protected card art is cached separately for each authenticated user.
+      const cacheScope = isAlwaysSharedAssetPath(path) ? sharedCacheScope : userCacheScope;
+      const cacheKey = `${path}:${cacheScope}`;
+      const cached = cacheByKey.get(cacheKey) as any;
       const cachedExpiry = cached?.expires_at ? Date.parse(cached.expires_at) : 0;
       const forceRefresh = forceRefreshPaths.has(path);
 
@@ -183,6 +160,7 @@ Deno.serve(async (request: Request) => {
       output.push({ path, signedUrl: freshlySignedUrl, expiresAt });
       rowsToUpsert.push({
         asset_path: path,
+        cache_scope: cacheScope,
         signed_url: freshlySignedUrl,
         expires_at: expiresAt,
         updated_at: new Date(now).toISOString()
@@ -192,9 +170,9 @@ Deno.serve(async (request: Request) => {
     if (rowsToUpsert.length && !cacheReadError) {
       const { error: cacheWriteError } = await serviceClient
         .from(CACHE_TABLE)
-        .upsert(rowsToUpsert, { onConflict: "asset_path" });
+        .upsert(rowsToUpsert, { onConflict: "asset_path,cache_scope" });
       if (cacheWriteError) {
-        console.warn("Shared image URL cache write failed:", cacheWriteError.message);
+        console.warn("Signed image URL cache write failed:", cacheWriteError.message);
       }
     }
 
