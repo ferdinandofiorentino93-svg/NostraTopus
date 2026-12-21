@@ -228,7 +228,8 @@ Deno.serve(async (request: Request) => {
       const cachedExpiry = cached?.expires_at ? Date.parse(cached.expires_at) : 0;
       const forceRefresh = forceRefreshPaths.has(path);
 
-      if (!forceRefresh && cached?.signed_url && cachedExpiry > refreshBefore) {
+      const pathRefreshBefore = now + (marketPaths.has(path) ? 60_000 : REFRESH_BEFORE_MS);
+      if (!forceRefresh && cached?.signed_url && cachedExpiry > pathRefreshBefore) {
         output.push({
           path,
           signedUrl: cached.signed_url,
