@@ -27,6 +27,10 @@ function scopedCacheKey(path, userId) {
   return `${userId || "anonymous"}:${path}`;
 }
 
+function pendingCacheKey(path, userId, accessScope) {
+  return `${scopedCacheKey(path, userId)}:${accessScope}`;
+}
+
 function persistentCacheKey(userId, path) {
   return `${PERSISTENT_CACHE_PREFIX}${userId}:${encodeURIComponent(path)}`;
 }
@@ -229,7 +233,7 @@ function getCachedUrl(path, userId) {
   return persisted.url;
 }
 
-async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = []) {
+async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [], accessScope = "auto") {
   const signedByPath = new Map();
   const expiresAtByPath = new Map();
   if (!supabase || paths.length === 0) return signedByPath;
@@ -247,7 +251,7 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
   try {
     const { data, error } = await supabase.functions.invoke(
       "shared-collectible-image-urls",
-      { body: { paths, forceRefreshPaths } }
+      { body: { paths, forceRefreshPaths, accessScope } }
     );
     if (error) throw error;
     signedItems = Array.isArray(data?.urls) ? data.urls : [];
@@ -349,6 +353,7 @@ export async function getSignedImageUrls(paths, options = {}) {
 
   const userId = await getCurrentUserId();
   if (!userId) return {};
+  const accessScope = ["private", "market"].includes(options?.accessScope) ? options.accessScope : "auto";
 
   // The authentication listener scopes the Service Worker cache in the background.
   // Never wait for its ready/controller/message handshake in the card-opening path.
@@ -367,7 +372,7 @@ export async function getSignedImageUrls(paths, options = {}) {
   );
 
   uniquePaths.forEach((path) => {
-    const key = scopedCacheKey(path, userId);
+    const key = pendingCacheKey(path, userId, accessScope);
     const cachedUrl = getCachedUrl(path, userId);
     if (cachedUrl && !forceRefreshPaths.has(path)) {
       result[path] = cachedUrl;
@@ -382,11 +387,12 @@ export async function getSignedImageUrls(paths, options = {}) {
       pathsToSign,
       requestGeneration,
       userId,
-      pathsToSign.filter((path) => forceRefreshPaths.has(path))
+      pathsToSign.filter((path) => forceRefreshPaths.has(path)),
+      accessScope
     );
 
     pathsToSign.forEach((path) => {
-      const key = scopedCacheKey(path, userId);
+      const key = pendingCacheKey(path, userId, accessScope);
       let pathPromise;
       pathPromise = batchPromise
         .then((signedByPath) => signedByPath.get(path) || "")
@@ -402,7 +408,7 @@ export async function getSignedImageUrls(paths, options = {}) {
   await Promise.all(uniquePaths.map(async (path) => {
     if (result[path]) return;
 
-    const pending = pendingUrlRequests.get(scopedCacheKey(path, userId));
+    const pending = pendingUrlRequests.get(pendingCacheKey(path, userId, accessScope));
     if (pending) {
       const url = await pending;
       if (url) result[path] = url;
@@ -426,9 +432,9 @@ export async function getSignedImageUrls(paths, options = {}) {
   return result;
 }
 
-export async function getSignedImageUrl(path) {
+export async function getSignedImageUrl(path, options = {}) {
   if (!path) return "";
-  const urls = await getSignedImageUrls([path]);
+  const urls = await getSignedImageUrls([path], options);
   return urls[path] || "";
 }
 
@@ -437,10 +443,11 @@ export async function refreshSignedImageUrl(path) {
 
   const userId = await getCurrentUserId();
   const key = scopedCacheKey(path, userId);
+  const pendingKey = pendingCacheKey(path, userId, "auto");
   pathGenerations.set(key, (pathGenerations.get(key) || 0) + 1);
   signedUrlCache.delete(key);
   removePersistentUrl(path, userId);
-  pendingUrlRequests.delete(key);
+  pendingUrlRequests.delete(pendingKey);
 
   const refreshed = await getSignedImageUrls([path], { forceRefreshPaths: [path] });
   return refreshed[path] || "";

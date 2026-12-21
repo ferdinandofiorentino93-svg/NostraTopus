@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrls, getMediumImagePath } from "./lib/storageImages";
+import { getSignedImageUrl, getMediumImagePath } from "./lib/storageImages";
 import "./card-preview-catalog.css";
 
 const LABEL = {
@@ -117,53 +117,34 @@ export default function CardPreviewCatalog({ profile }) {
   }, [cards, query, rarity]);
   const activeCard = viewerIndex === null ? null : visibleCards[viewerIndex] || null;
   useEffect(() => {
-    if (viewerIndex === null || visibleCards.length === 0) {
+    if (!activeCard?.storage_path) {
       setImageLoading(false);
       return undefined;
     }
-    const indexes = [viewerIndex, viewerIndex + 1, viewerIndex - 1, viewerIndex + 2]
-      .map(index => (index + visibleCards.length) % visibleCards.length);
-    const seen = new Set();
-    const warmCards = indexes.map(index => visibleCards[index]).filter(card => {
-      if (!card?.storage_path || seen.has(card.storage_path) || imageUrls[card.storage_path]) return false;
-      seen.add(card.storage_path);
-      return true;
-    });
-    const activePath = activeCard?.storage_path;
-    setImageLoading(Boolean(activePath && !imageUrls[activePath]));
-    if (warmCards.length === 0) {
+    const path = activeCard.storage_path;
+    if (imageUrls[path]) {
       setImageLoading(false);
       return undefined;
     }
     let active = true;
-    const warmViewerImages = async () => {
+    setImageLoading(true);
+    const loadActiveImage = async () => {
       try {
-        const mediumPaths = [...new Set(warmCards.map(card => getMediumImagePath(card.storage_path)).filter(Boolean))];
-        const mediumUrls = await getSignedImageUrls(mediumPaths);
-        const imageUpdates = {};
-        const fallbackPaths = [];
-        warmCards.forEach(card => {
-          const mediumPath = getMediumImagePath(card.storage_path);
-          if (mediumUrls[mediumPath]) imageUpdates[card.storage_path] = mediumUrls[mediumPath];
-          else fallbackPaths.push(card.storage_path);
-        });
-        if (fallbackPaths.length) {
-          const fallbackUrls = await getSignedImageUrls([...new Set(fallbackPaths)]);
-          Object.assign(imageUpdates, fallbackUrls);
+        const mediumPath = getMediumImagePath(path);
+        let signedUrl = await getSignedImageUrl(mediumPath, { accessScope: "private" });
+        if (!signedUrl && mediumPath !== path) {
+          signedUrl = await getSignedImageUrl(path, { accessScope: "private" });
         }
-        if (active) {
-          if (Object.keys(imageUpdates).length) setImageUrls(current => ({ ...current, ...imageUpdates }));
-          setImageLoading(Boolean(activePath && !imageUpdates[activePath] && !imageUrls[activePath]));
-        }
+        if (active && signedUrl) setImageUrls(current => ({ ...current, [path]: signedUrl }));
       } catch (error) {
-        console.warn("Precaricamento URL delle carte non riuscito:", error?.message || error);
+        console.warn("Caricamento immagine della carta non riuscito:", error?.message || error);
+      } finally {
         if (active) setImageLoading(false);
       }
     };
-    warmViewerImages();
+    loadActiveImage();
     return () => { active = false; };
-  }, [viewerIndex, visibleCards, activeCard?.storage_path, imageUrls]);
-
+  }, [viewerIndex, activeCard?.storage_path, imageUrls]);
 
   useEffect(() => {
     if (viewerIndex === null) return undefined;

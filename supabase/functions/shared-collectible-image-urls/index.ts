@@ -174,6 +174,9 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ ok: false, error: "Elenco immagini non valido." }, 400);
     }
 
+    const accessScope = body?.accessScope === "market" || body?.accessScope === "private"
+      ? body.accessScope
+      : "auto";
     const rawPaths = body.paths as unknown[];
     const paths: string[] = [...new Set(rawPaths.filter(isSafeAssetPath))];
     if (paths.length === 0) return jsonResponse({ urls: [] });
@@ -190,13 +193,11 @@ Deno.serve(async (request: Request) => {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
-    const { data: userData, error: userError } = await userClient.auth.getUser();
-    timings.user_auth_ms = Math.round(performance.now() - stageStartedAt);
+    // verify_jwt=true rejects missing or invalid user JWTs at the Supabase gateway
+    // before this handler runs. The caller JWT is still forwarded to PostgREST and
+    // Storage below, where maintenance checks and Storage RLS enforce user access.
+    // Avoiding auth.getUser() removes an unnecessary Auth network round-trip.
     stageStartedAt = performance.now();
-    if (userError || !userData?.user?.id) {
-      console.warn(JSON.stringify({ event: "shared_image_url_timing", result: "auth_rejected", path_count: paths.length, user_auth_ms: timings.user_auth_ms }));
-      return jsonResponse({ ok: false, error: "Sessione non valida. Accedi di nuovo." }, 401);
-    }
 
     // Central maintenance gate: user-facing image signing runs with service privileges,
     // so it must independently enforce the same admin-only maintenance switch as RLS.
@@ -215,15 +216,21 @@ Deno.serve(async (request: Request) => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
 
-    // Marketplace visibility and the caller's Storage RLS authorization are
-    // independent checks. Run them concurrently so the first image request does
-    // not wait for marketplace lookups before beginning its exact-path RLS check.
-    // The result is still the union of the same two authorization mechanisms;
-    // no cache entry or signed URL is returned before authorization succeeds.
-    const [marketPaths, authorizedUserPaths] = await Promise.all([
-      getCurrentlyListedImagePaths(serviceClient, paths),
-      getRlsAuthorizedPaths(userClient, paths)
-    ]);
+    // The access scope is only an optimization hint. Every market path is still
+    // checked against an active listing, and every private path is still checked
+    // through the caller's Storage RLS policies before a URL can be returned.
+    let marketPaths = new Set<string>();
+    let authorizedUserPaths = new Set<string>();
+    if (accessScope === "market") {
+      marketPaths = await getCurrentlyListedImagePaths(serviceClient, paths);
+    } else if (accessScope === "private") {
+      authorizedUserPaths = await getRlsAuthorizedPaths(userClient, paths);
+    } else {
+      [marketPaths, authorizedUserPaths] = await Promise.all([
+        getCurrentlyListedImagePaths(serviceClient, paths),
+        getRlsAuthorizedPaths(userClient, paths)
+      ]);
+    }
 
     timings.authorization_ms = Math.round(performance.now() - stageStartedAt);
     stageStartedAt = performance.now();
@@ -385,6 +392,7 @@ Deno.serve(async (request: Request) => {
     console.info(JSON.stringify({
       event: "shared_image_url_timing",
       result: "ok",
+      access_scope: accessScope,
       path_count: paths.length,
       authorized_count: authorizedPaths.length,
       market_count: marketPaths.size,
