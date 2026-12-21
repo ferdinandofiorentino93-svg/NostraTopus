@@ -173,21 +173,17 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
   const vulloMyersTargets = enemyFieldTroops.filter(item=>["cmp","dignitosa","non-dignitosa"].includes(String(item.rarity_key||"").toLowerCase()));
   const entryEffectReady = cardEffectId === "ivan_elder_lord_enter_reduce_enemy_omega"
     ? !enemyFieldTroops.length || Boolean(entryOptions.targetTroopInstanceId)
-    : cardEffectId === "vullo_myers_discard_destroy_cmp_or_lower"
-      ? !vulloMyersTargets.length || Boolean(entryOptions.targetTroopInstanceId && entryOptions.discardInstanceId)
-      : cardEffectId === "josh_fresco_di_zona_coin_destroy_field_card"
-        ? !allFieldTargets.length || Boolean(entryOptions.targetTroopInstanceId)
-        : cardEffectId === "indiana_iaio_topdeck_both_draw"
-          ? !(player?.hand||[]).length || Boolean(entryOptions.topDeckHandInstanceId)
-          : cardEffectId === "enry_boy_scout_topdeck_event"
-            ? !(player?.hand||[]).some(item=>cardType(item)==="event") || Boolean(entryOptions.eventFromHandInstanceId)
-            : cardEffectId === "ferdi_parigino_fetch_marta_opponent_topdeck"
-              ? !(opponent?.deck||[]).length || Boolean(entryOptions.opponentTopDeckInstanceId)
-              : cardEffectId === "bera_alien_surgeon_recover_character_bottom_hand"
-                ? !graveyardCharacterCandidates.length || Boolean(entryOptions.graveyardCharacterInstanceId && entryOptions.bottomHandInstanceId)
-                : ["gabray_punk_rocker_recover_event_bottom_hand","lara_croft_furiosa_recover_spell_event"].includes(cardEffectId)
-                  ? !graveyardSpellEventCandidates.length || Boolean(entryOptions.graveyardEventInstanceId && entryOptions.bottomHandInstanceId)
-                  : true;
+    : cardEffectId === "josh_fresco_di_zona_coin_destroy_field_card"
+      ? !allFieldTargets.length || Boolean(entryOptions.targetTroopInstanceId)
+      : cardEffectId === "vullo_myers_discard_destroy_cmp_or_lower"
+        ? !(entryOptions.discardInstanceId || entryOptions.targetTroopInstanceId) || Boolean(entryOptions.discardInstanceId && entryOptions.targetTroopInstanceId)
+        : cardEffectId === "bera_alien_surgeon_recover_character_bottom_hand"
+          ? !entryOptions.graveyardCharacterInstanceId || Boolean(entryOptions.bottomHandInstanceId)
+          : cardEffectId === "lara_croft_furiosa_recover_spell_event"
+            ? !entryOptions.graveyardEventInstanceId || Boolean(entryOptions.bottomHandInstanceId)
+            : cardEffectId === "gabray_punk_rocker_recover_event_bottom_hand"
+              ? !graveyardEventCandidates.length || Boolean(entryOptions.graveyardEventInstanceId && entryOptions.bottomHandInstanceId)
+              : true;
   const validGraveyardEventSelected = graveyardEventCandidates.some(candidate => candidate.instanceId === graveyardEventInstanceId);
   const selectedReturnCandidates = candidates.filter(({ card: candidate }) => returnInstanceIds.includes(candidate.instanceId));
   const hasFreeSlot = Boolean(player?.troops?.some(slot => !slot));
