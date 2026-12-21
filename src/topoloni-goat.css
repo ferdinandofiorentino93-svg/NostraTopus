@@ -245,3 +245,5 @@
  .topoloni-goat-category-list{grid-template-columns:1fr}
  .topoloni-goat-builder-section{padding:10px}
 }
+
+.topoloni-goat-commander-note{display:block;color:#a6b3cd;font-size:.62rem;line-height:1.45}
