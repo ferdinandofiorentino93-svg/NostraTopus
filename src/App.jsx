@@ -3,7 +3,7 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 
 const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
-const MAINTENANCE_END_AT = new Date("2026-12-21T08:00:00+01:00").getTime();
+const MAINTENANCE_END_AT = new Date("2026-12-21T12:00:00+01:00").getTime();
 const DASHBOARD_REQUEST_TIMEOUT_MS = 12_000;
 
 function withDashboardRequestTimeout(request) {
@@ -1709,7 +1709,7 @@ function App() {
           <h1>NostraTopus</h1>
           <p className="muted">Stiamo ottimizzando il catalogo delle carte e alleggerendo il caricamento del sito.</p>
           <p className="muted"><strong>Accesso temporaneamente sospeso.</strong></p>
-          <p className="muted">NostraTopus tornerà disponibile per tutti alle 00:00 del 21 dicembre 2026.</p>
+          <p className="muted">NostraTopus resterà in manutenzione fino alle 12:00 del 21 dicembre 2026. Fino ad allora l’accesso è riservato all’amministratore.</p>
         </section>
       </main>
     );
