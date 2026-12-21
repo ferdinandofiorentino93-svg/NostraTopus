@@ -44,8 +44,8 @@ BEGIN
     END IF;
 
     -- Verify the atomic per-card cap before removing the cross-card mutex.
-    IF pg_catalog.strpos(v_definition, 'ON CONFLICT (card_id) DO UPDATE') = 0
-       OR pg_catalog.strpos(v_definition, 'pull_count < 6') = 0 THEN
+    IF pg_catalog.strpos(pg_catalog.lower(v_definition), 'on conflict (card_id) do update') = 0
+       OR pg_catalog.strpos(pg_catalog.lower(v_definition), 'pull_count < 6') = 0 THEN
       RAISE EXCEPTION
         'Atomic six-copy counter is missing from %.%(%); migration aborted.',
         v_fn.schema_name, v_fn.proname, v_fn.identity_args;
