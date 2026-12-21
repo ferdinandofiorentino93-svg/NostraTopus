@@ -34,14 +34,17 @@ async function managementGet(url: string, token: string, endpointLabel: string) 
     payload = null;
   }
   if (!response.ok) {
-    const apiMessage = payload?.message || payload?.error_description || payload?.error || responseText.slice(0, 300);
+    const apiMessage = payload?.message || payload?.error_description || payload?.error || payload || responseText.slice(0, 300);
+    const printableMessage = typeof apiMessage === "string"
+      ? apiMessage
+      : JSON.stringify(apiMessage);
     console.error(JSON.stringify({
       event: "management_api_error",
       endpoint: endpointLabel,
       status: response.status,
-      message: String(apiMessage || "No response details").slice(0, 300)
+      message: String(printableMessage || "No response details").slice(0, 500)
     }));
-    throw new Error(`${endpointLabel} ha risposto HTTP ${response.status}: ${String(apiMessage || "dettaglio non disponibile").slice(0, 220)}`);
+    throw new Error(`${endpointLabel} ha risposto HTTP ${response.status}: ${String(printableMessage || "dettaglio non disponibile").slice(0, 350)}`);
   }
   return payload;
 }
@@ -199,10 +202,13 @@ Deno.serve(async (request: Request) => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Errore sconosciuto";
+    // Return a structured application-level error with HTTP 200 so older
+    // clients using supabase.functions.invoke can display the diagnostic
+    // message from data instead of replacing it with a generic FunctionsHttpError.
     return jsonResponse({
       ok: false,
       code: "USAGE_API_ERROR",
       message: `Lettura della Management API non riuscita: ${message}`
-    }, 502);
+    });
   }
 });
