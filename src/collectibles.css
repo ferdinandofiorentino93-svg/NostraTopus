@@ -1660,3 +1660,93 @@
   .collectible-new-cards-summary{padding:10px}
   .collectible-new-cards-summary>span{line-height:1.45}
 }
+
+
+/* Opening progress: keep the overlay responsive while the RPC and image URLs load. */
+.collectible-fullscreen-preparing {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 13px;
+  min-height: min(66vh, 560px);
+  padding: clamp(20px, 5vw, 48px);
+  text-align: center;
+}
+.collectible-preparing-emblem {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 1px solid rgba(226, 194, 255, .48);
+  border-radius: 50%;
+  color: #f1d49b;
+  font-size: 2rem;
+  background: radial-gradient(circle, rgba(132, 91, 174, .38), rgba(27, 29, 52, .22));
+  box-shadow: 0 0 34px rgba(156, 105, 223, .28), inset 0 0 24px rgba(236, 206, 255, .08);
+  animation: collectiblePreparingPulse 1.8s ease-in-out infinite;
+}
+.collectible-preparing-kicker {
+  margin: 0;
+  color: #c5a5e8;
+  font-size: .58rem;
+  font-weight: 900;
+  letter-spacing: .2em;
+}
+.collectible-fullscreen-preparing h3 {
+  margin: 0;
+  color: #f6e8d1;
+  font: 700 clamp(1.35rem, 4vw, 2rem)/1.2 Georgia, serif;
+}
+.collectible-fullscreen-preparing > p:not(.collectible-preparing-kicker) {
+  max-width: 420px;
+  margin: 0;
+  color: #c8c0d7;
+  font-size: .85rem;
+  line-height: 1.55;
+}
+.collectible-preparing-progress {
+  overflow: hidden;
+  width: min(280px, 72vw);
+  height: 4px;
+  margin: 7px 0;
+  border-radius: 20px;
+  background: rgba(209, 195, 230, .17);
+}
+.collectible-preparing-progress i {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a785d4, #f1d49b);
+  box-shadow: 0 0 13px rgba(220, 183, 255, .45);
+  animation: collectiblePreparingSlide 1.25s ease-in-out infinite;
+}
+.collectible-fullscreen-preparing small {
+  color: #89869f;
+  font-size: .62rem;
+}
+@keyframes collectiblePreparingPulse {
+  50% { transform: scale(1.06); box-shadow: 0 0 46px rgba(156, 105, 223, .4), inset 0 0 26px rgba(236, 206, 255, .12); }
+}
+@keyframes collectiblePreparingSlide {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(290%); }
+}
+.collectible-card-art-unavailable {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  min-height: 270px;
+  padding: 28px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 30%, rgba(147, 103, 189, .28), transparent 60%), linear-gradient(145deg, #1d2038, #101426);
+  color: #eee0cf;
+}
+.collectible-card-art-unavailable > span { color: #e8c995; font-size: 2rem; }
+.collectible-card-art-unavailable strong { font: 700 1.1rem Georgia, serif; }
+.collectible-card-art-unavailable small { max-width: 260px; color: #b7aec6; font-size: .72rem; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) {
+  .collectible-preparing-emblem,
+  .collectible-preparing-progress i { animation: none !important; }
+}
