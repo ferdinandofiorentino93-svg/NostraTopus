@@ -27,6 +27,26 @@ function isSafeAssetPath(value: unknown): value is string {
   return /^[A-Za-z0-9._/-]+$/.test(value) && /\.(?:webp|avif|jpe?g|png)$/i.test(value);
 }
 
+function getSourceAssetPath(path: string): string {
+  if (path.startsWith("medium/") || path.startsWith("thumbs/")) {
+    return path.slice(path.indexOf("/") + 1);
+  }
+  return path;
+}
+
+// These folders are readable by every authenticated user under the current
+// Storage RLS policy. All other card assets remain user-scoped unless they are
+// the single currently featured card explicitly exposed by latest_special_find.
+function isAlwaysSharedAssetPath(path: string): boolean {
+  const sourcePath = getSourceAssetPath(path);
+  return sourcePath.startsWith("pack/") || sourcePath.startsWith("fighter/");
+}
+
+function isSharedAssetPath(path: string, latestSpecialPath: string): boolean {
+  const sourcePath = getSourceAssetPath(path);
+  return isAlwaysSharedAssetPath(path) || Boolean(latestSpecialPath && sourcePath === latestSpecialPath);
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") {
@@ -94,10 +114,31 @@ Deno.serve(async (request: Request) => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
 
-    const { data: cachedRows, error: cacheReadError } = await serviceClient
-      .from(CACHE_TABLE)
-      .select("asset_path,signed_url,expires_at")
-      .in("asset_path", authorizedPaths);
+    // Only assets that every authenticated user may read can share a bearer URL.
+    // Card images normally remain user-scoped because Storage RLS checks ownership.
+    let latestSpecialPath = "";
+    if (authorizedPaths.some((path) => !isAlwaysSharedAssetPath(path))) {
+      const { data: latestSpecial, error: latestSpecialError } = await serviceClient
+        .from("latest_special_find")
+        .select("storage_path")
+        .eq("singleton", true)
+        .maybeSingle();
+
+      if (latestSpecialError) {
+        console.warn("Could not resolve the globally featured card for shared image caching:", latestSpecialError.message);
+      } else {
+        latestSpecialPath = latestSpecial?.storage_path || "";
+      }
+    }
+
+    const sharedPaths = authorizedPaths.filter((path) => isSharedAssetPath(path, latestSpecialPath));
+    const sharedPathSet = new Set(sharedPaths);
+    const { data: cachedRows, error: cacheReadError } = sharedPaths.length
+      ? await serviceClient
+        .from(CACHE_TABLE)
+        .select("asset_path,signed_url,expires_at")
+        .in("asset_path", sharedPaths)
+      : { data: [], error: null };
 
     if (cacheReadError) {
       // If the cache table is temporarily unavailable, return the RLS-authorized
@@ -114,6 +155,17 @@ Deno.serve(async (request: Request) => {
     const rowsToUpsert = [];
 
     for (const path of authorizedPaths) {
+      const freshlySignedUrl = freshlySigned.get(path);
+      if (!freshlySignedUrl) continue;
+
+      // Private card art gets a fresh URL authorized for this caller only.
+      // It is never written to the cross-user cache table.
+      if (!sharedPathSet.has(path)) {
+        const expiresAt = new Date(now + (SIGNED_URL_TTL_SECONDS - 60) * 1000).toISOString();
+        output.push({ path, signedUrl: freshlySignedUrl, expiresAt });
+        continue;
+      }
+
       const cached = cacheByPath.get(path) as any;
       const cachedExpiry = cached?.expires_at ? Date.parse(cached.expires_at) : 0;
       const forceRefresh = forceRefreshPaths.has(path);
@@ -127,14 +179,11 @@ Deno.serve(async (request: Request) => {
         continue;
       }
 
-      const signedUrl = freshlySigned.get(path);
-      if (!signedUrl) continue;
-
       const expiresAt = new Date(now + (SIGNED_URL_TTL_SECONDS - 60) * 1000).toISOString();
-      output.push({ path, signedUrl, expiresAt });
+      output.push({ path, signedUrl: freshlySignedUrl, expiresAt });
       rowsToUpsert.push({
         asset_path: path,
-        signed_url: signedUrl,
+        signed_url: freshlySignedUrl,
         expires_at: expiresAt,
         updated_at: new Date(now).toISOString()
       });
