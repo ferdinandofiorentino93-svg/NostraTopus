@@ -4282,3 +4282,65 @@ body.topoloni-goat-session-active .topoloni-goat-live-field{
     font-size:clamp(.78rem,3.7vw,.98rem)!important;line-height:1.12!important;
   }
 }
+
+
+/* FINAL COMPOSITION OVERRIDE
+   Keep the previously approved two-player board stacked vertically.
+   The header, phase strip, playfield and bottom actions are rows, never columns. */
+body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match{
+  display:flex!important;flex-direction:column!important;
+  align-items:stretch!important;justify-content:flex-start!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-height:100%!important;overflow:hidden!important;padding:2px!important;gap:3px!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match>.topoloni-goat-board-heading{
+  display:none!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-tools{
+  display:flex!important;flex:1 1 0!important;flex-direction:column!important;
+  align-items:stretch!important;justify-content:flex-start!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-height:100%!important;overflow:hidden!important;gap:4px!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-match-tools>.topoloni-goat-live-header{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+  flex:0 0 auto!important;flex-shrink:0!important;width:100%!important;min-width:0!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-match-tools>.topoloni-goat-turn-progress{
+  display:flex!important;flex:0 0 auto!important;flex-shrink:0!important;
+  width:100%!important;min-width:0!important;flex-wrap:nowrap!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-match-tools>.topoloni-goat-board-layout{
+  display:block!important;position:relative!important;
+  flex:1 1 0!important;min-height:0!important;min-width:0!important;
+  width:100%!important;height:100%!important;max-height:none!important;
+  margin:0!important;padding:2px!important;overflow:hidden!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-board-layout>.topoloni-goat-play-area{
+  display:block!important;position:relative!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-height:none!important;overflow:hidden!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-play-area>.topoloni-goat-live-fields{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr) 30px minmax(0,1fr)!important;
+  grid-auto-flow:row!important;align-items:stretch!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-height:none!important;overflow:hidden!important;gap:3px!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-fields>.topoloni-goat-live-field{
+  display:grid!important;grid-column:1!important;grid-row:auto!important;
+  width:100%!important;min-width:0!important;min-height:0!important;height:100%!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-match-tools>.topoloni-goat-live-actions-bottom{
+  display:flex!important;flex:0 0 auto!important;flex-shrink:0!important;
+  flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;
+  width:100%!important;min-width:0!important;margin:0!important;gap:5px!important;
+  padding:3px 3px max(5px,env(safe-area-inset-bottom))!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-match-tools>.topoloni-goat-live-actions-bottom button{
+  flex:1 1 0!important;min-width:0!important;min-height:36px!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-board-layout>.topoloni-goat-match-chronicle{
+  display:none!important;
+}
