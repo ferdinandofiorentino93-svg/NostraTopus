@@ -98,7 +98,7 @@ export default function TopoloniGoatPage(){
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
  async function preloadGoatImages(sourceCards,generation,commanderSourceCards=[]){
-  const sourcePaths=[...new Set((sourceCards||[]).filter(card=>card?.storage_path).map(card=>card.storage_path))];
+  const sourcePaths=[...new Set((sourceCards||[]).map(card=>card?.storage_path||card?.storagePath).filter(Boolean))];
   const commanderPathSet=new Set((commanderSourceCards||[]).map(card=>card?.storage_path||card?.storagePath).filter(Boolean));
   for(let offset=0;offset<sourcePaths.length;offset+=24){
    if(generation!==loadGeneration.current)return;
@@ -109,9 +109,12 @@ export default function TopoloniGoatPage(){
    const nextImages={};
    const commanderPaths=sourceBatch.filter(path=>commanderPathSet.has(path));
    if(commanderPaths.length){
-    const mediumPaths=commanderPaths.map(getMediumImagePath);
-    const mediumUrls=await getSharedImageUrls(mediumPaths,{accessScope:"private"});
+    const [originalUrls,mediumUrls]=await Promise.all([
+     getSharedImageUrls(commanderPaths,{accessScope:"private"}),
+     getSharedImageUrls(commanderPaths.map(getMediumImagePath),{accessScope:"private"})
+    ]);
     if(generation!==loadGeneration.current)return;
+    Object.entries(originalUrls).forEach(([path,url])=>{if(url)nextImages["original/"+path]=url;});
     Object.assign(nextImages,mediumUrls);
    }
    const missingSources=[];
