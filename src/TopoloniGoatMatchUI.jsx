@@ -426,8 +426,15 @@ export default function TopoloniGoatMatchUI({
   playerId = null,
   imageUrls = {},
   onPlayTroop,
+  onPlaySpell,
   onPlayEvent,
   onActivateEventTurnEffect,
+  onActivateEventAbility,
+  onActivateCommanderAbility,
+  onActivateCommanderFieldAbility,
+  onActivateTroopAbility,
+  onResolveScartaLaPrigioneChoice,
+  onCommanderEntersField,
   onEndTurn,
   onAttack,
   onPassPriority
@@ -436,6 +443,11 @@ export default function TopoloniGoatMatchUI({
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
   const [eventRecoveryInstanceId, setEventRecoveryInstanceId] = useState("");
   const [eventDiscardInstanceId, setEventDiscardInstanceId] = useState("");
+  const [eventActionOptions, setEventActionOptions] = useState({});
+  const [prigioneChoiceInstanceId, setPrigioneChoiceInstanceId] = useState("");
+  const [commanderActionOptions, setCommanderActionOptions] = useState({});
+  const [troopActionOptions, setTroopActionOptions] = useState({});
+  const [attackPayment, setAttackPayment] = useState({});
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
   const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
   const hand = player?.hand || [];
@@ -448,10 +460,23 @@ export default function TopoloniGoatMatchUI({
     selectedCard && player && isActivePlayer && isMainPhase
     && cardType(selectedCard) === "troop"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
-    && selectedCard.aura_cost != null && selectedCard.omega != null
+    && selectedCard.aura_cost != null
+    && (selectedCard.omega != null || selectedCard.constitution != null || selectedCard.omega_variable)
     && Number.isFinite(Number(selectedCard.aura_cost))
-    && Number.isFinite(Number(selectedCard.omega))
     && Number(selectedCard.aura_cost) <= Number(player.aura)
+  );
+  const canPlaySpell = Boolean(
+    selectedCard && player && isActivePlayer && isMainPhase
+    && cardType(selectedCard) === "spell"
+    && ["salva_anche_me_chef_recover_character", "l_inizio_della_fine_bounce_destroy"].includes(String(selectedCard.effect_id || ""))
+    && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
+    && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
+  );
+  const canPlayBattleSpell = Boolean(
+    selectedCard && player && canPassPriority
+    && cardType(selectedCard) === "spell"
+    && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
+    && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
   const canPlayEvent = Boolean(
     selectedCard && player && isActivePlayer && isMainPhase
@@ -499,6 +524,11 @@ export default function TopoloniGoatMatchUI({
   useEffect(() => {
     setEventRecoveryInstanceId("");
     setEventDiscardInstanceId("");
+    setEventActionOptions({});
+    setPrigioneChoiceInstanceId("");
+    setCommanderActionOptions({});
+    setTroopActionOptions({});
+    setAttackPayment({});
   }, [gameState?.turnNumber, gameState?.activePlayerId, gameState?.eventZone?.card?.instanceId, playerId]);
 
   function openCard(card) {
