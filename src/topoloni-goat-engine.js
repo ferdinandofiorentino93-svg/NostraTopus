@@ -2629,6 +2629,26 @@ export function resolveOmegaTie(state) {
   return next;
 }
 
+/** Concede la partita: l'altro giocatore vince immediatamente. */
+export function surrenderGame(state, playerId) {
+  const next = cloneState(state);
+  if (next.status !== "active") fail("GAME_OVER", "La partita è già terminata.");
+  const loser = getPlayer(next, playerId);
+  const winnerId = getOtherPlayerId(next, playerId);
+  const winner = getPlayer(next, winnerId);
+  next.status = "finished";
+  next.phase = "finished";
+  next.winnerId = winner.id;
+  next.finishReason = "surrender";
+  next.battle = null;
+  next.pendingRuleResolution = null;
+  addLog(next, loser.name + " si arrende: " + winner.name + " vince per resa.", "result", {
+    phase: "result",
+    playerId: loser.id
+  });
+  return next;
+}
+
 export function endTurn(state, playerId) {
   const next = cloneState(state);
   ensureActiveGame(next);
