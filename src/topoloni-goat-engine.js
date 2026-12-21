@@ -411,9 +411,18 @@ registerEventEffect("giavengers_family_omega_graveyard_cycle", {
   },
   onExit: ({ state, eventCard }) => {
     const affected = [];
-    state.players.forEach((player) => (player.troops || []).forEach((troop) => {
-      if (troop && removeGiAvengersBonus(troop)) affected.push(troop);
-    }));
+    state.players.forEach((player) => {
+      const cards = [
+        ...(player.troops || []).filter(Boolean),
+        ...(player.hand || []),
+        ...(player.deck || []),
+        ...(player.graveyard || [])
+      ];
+      if (player.commander?.card) cards.push(player.commander.card);
+      cards.forEach(card => {
+        if (card && removeGiAvengersBonus(card)) affected.push(card);
+      });
+    });
     addLog(state, `L'effetto di Giavengers termina: viene rimosso il suo bonus +1 Omega dalle Truppe interessate.`, "effect", {
       phase: "effect", card: eventCard, cards: affected
     });
@@ -1944,22 +1953,29 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
 
   switch (id) {
     case "you_are_next_goat_roll_extra_attack":
+    case "who_is_she_shields_attack_omega":
+      if (battle.attackerId !== playerId) fail("SPELL_WRONG_CONTROLLER", "Questa Spell è attivabile soltanto durante un attacco dichiarato da un tuo personaggio.");
+      if (!attacker) fail("SPELL_ATTACKER_MISSING", "Il personaggio attaccante non è più sul campo: la Spell non può essere attivata.");
+      break;
     case "furiosa_e_nei_guai_negate_attack_reduce_omega":
     case "guardare_ma_non_toccare_reveal_negate_attack":
-    case "who_is_she_shields_attack_omega":
+      if (battle.attackerId === playerId) fail("SPELL_WRONG_CONTROLLER", "Questa Spell si attiva quando è l'avversario a dichiarare l'attacco.");
       if (!attacker) fail("SPELL_ATTACKER_MISSING", "Il personaggio attaccante non è più sul campo: la Spell non può essere attivata.");
       break;
     case "my_secret_reveal_character_reduce_attacker_omega": {
+      if (battle.attackerId === playerId) fail("SPELL_WRONG_CONTROLLER", "My Secret si attiva soltanto quando è l'avversario a dichiarare l'attacco.");
       if (!attacker) fail("SPELL_ATTACKER_MISSING", "Il personaggio attaccante non è più sul campo.");
       const revealed = player.hand.find(item => item.instanceId === String(targets?.revealCharacterInstanceId || "") && isCharacterCard(item));
       if (!revealed) fail("MY_SECRET_REVEAL_REQUIRED", "Scegli una carta personaggio dalla tua mano da rivelare.");
       break;
     }
     case "i_am_the_blade_destroy_defender_draw":
+      if (battle.attackerId !== playerId) fail("SPELL_WRONG_CONTROLLER", "I Am The Blade si attiva dal lato del giocatore che sta attaccando.");
       if (!defender) fail("SPELL_REQUIRES_CHARACTER_COMBAT", "I Am The Blade è attivabile soltanto contro una Truppa durante un combattimento.");
       break;
     case "l_ascensione_graveyard_shuffle_combat_omega": {
-      if (!attacker || !defender) fail("SPELL_REQUIRES_CHARACTER_COMBAT", "L'Ascensione è attivabile soltanto durante un combattimento tra Truppe.");
+      const ownTroopIsInCombat = battle.attackerId === playerId || (battle.target?.playerId === playerId && Boolean(defender));
+      if (!attacker || !defender || !ownTroopIsInCombat) fail("SPELL_REQUIRES_CHARACTER_COMBAT", "L'Ascensione è attivabile quando una tua Truppa combatte un'altra Truppa.");
       const ids = Array.isArray(targets?.graveyardInstanceIds) ? targets.graveyardInstanceIds.map(String) : [];
       if (new Set(ids).size !== ids.length || ids.some(id => !player.graveyard.some(item => item.instanceId === id))) {
         fail("ASCENSIONE_GRAVEYARD_TARGET_INVALID", "Una o più carte selezionate non sono più nel tuo cimitero.");
