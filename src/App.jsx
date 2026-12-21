@@ -79,12 +79,12 @@ function getAbilityNameFromNotification(body = "") {
 
 function getWheelSegments(slices = []) {
   if (!slices.length) return [];
-  const sweep = 360 / slices.length;
   const point = (radius, angle) => ({
     x: 200 + radius * Math.cos(angle * Math.PI / 180),
     y: 200 + radius * Math.sin(angle * Math.PI / 180)
   });
-  const totalWeight = slices.reduce((sum, slice) => sum + Number(slice.weight || 0), 0);
+  const totalWeight = slices.reduce((sum, slice) => sum + Math.max(0, Number(slice.weight) || 0), 0);
+  const fallbackSweep = 360 / slices.length;
   const wheelLabels = {
     plus_10: ["+10 PT"],
     plus_20: ["+20 PT"],
@@ -97,24 +97,31 @@ function getWheelSegments(slices = []) {
     gift_tool_to_player: ["REGALA", "STRUMENTO"],
     rare_tool: ["STRUMENTO", "RARO"],
     free_pack: ["BUSTINA", "GRATIS"],
+    soffocotto: ["SOFFOCOTTO"],
     omega_card: ["CARTA", "OMEGA"]
   };
+  let accumulatedSweep = 0;
   return slices.map((slice, index) => {
-    const startAngle = -90 + index * sweep;
+    const weight = Math.max(0, Number(slice.weight) || 0);
+    const sweep = totalWeight > 0 ? (weight / totalWeight) * 360 : fallbackSweep;
+    const startAngle = -90 + accumulatedSweep;
     const endAngle = startAngle + sweep;
     const start = point(185, startAngle);
     const end = point(185, endAngle);
     const middle = point(128, startAngle + sweep / 2);
-    const path = `M 200 200 L ${start.x} ${start.y} A 185 185 0 0 1 ${end.x} ${end.y} Z`;
+    const largeArc = sweep > 180 ? 1 : 0;
+    const path = `M 200 200 L ${start.x} ${start.y} A 185 185 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
+    const startOffset = accumulatedSweep + sweep / 2;
+    accumulatedSweep += sweep;
     return {
       ...slice,
       index,
       path,
       middle,
       sweep,
-      startOffset: index * sweep + sweep / 2,
-      probabilityPercent: totalWeight > 0 ? (Number(slice.weight || 0) / totalWeight) * 100 : 0,
-      displayLines: wheelLabels[slice.key] || [slice.label]
+      startOffset,
+      probabilityPercent: totalWeight > 0 ? (weight / totalWeight) * 100 : 0,
+      displayLines: sweep >= 11 ? (wheelLabels[slice.key] || [slice.label]) : []
     };
   });
 }
@@ -207,6 +214,7 @@ function App() {
   const [wheelSpinning, setWheelSpinning] = useState(false);
   const [wheelLastSpin, setWheelLastSpin] = useState(null);
   const [wheelBusy, setWheelBusy] = useState(false);
+  const wheelSpinBusyRef = useRef(false);
   const [notice, setNotice] = useState("");
   const [notifications, setNotifications] = useState([]);
   const [notificationToast, setNotificationToast] = useState(null);
@@ -604,14 +612,22 @@ function App() {
       }
 
       if (eventRes.data?.id) {
-        const { data: spinRows, error: spinError } = await supabase
-          .from("wheel_spins")
-          .select("*")
-          .eq("event_id", eventRes.data.id)
-          .order("created_at", { ascending: true });
-        if (spinError) throw spinError;
-        setWheelSpins(spinRows || []);
-        setWheelLastSpin((spinRows || [])
+        const spinRows = [];
+        const spinPageSize = 900;
+        for (let offset = 0; ; offset += spinPageSize) {
+          const { data: spinPage, error: spinError } = await supabase
+            .from("wheel_spins")
+            .select("*")
+            .eq("event_id", eventRes.data.id)
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(offset, offset + spinPageSize - 1);
+          if (spinError) throw spinError;
+          spinRows.push(...(spinPage || []));
+          if (!spinPage || spinPage.length < spinPageSize) break;
+        }
+        setWheelSpins(spinRows);
+        setWheelLastSpin(spinRows
           .filter((spin) => spin.user_id === session.user.id)
           .slice(-1)[0] || null);
       } else {
@@ -1414,7 +1430,7 @@ function App() {
   }
 
   async function spinWheel() {
-    if (!wheelEvent || wheelSpinning || wheelBusy) return;
+    if (!wheelEvent || wheelSpinning || wheelBusy || wheelSpinBusyRef.current) return;
     const pending = wheelSpins.find((spin) =>
       spin.user_id === session.user.id &&
       spin.prize_key === "gift_tool_to_player" &&
@@ -1424,21 +1440,57 @@ function App() {
       setNotice("Prima scegli a chi consegnare lo strumentopolo uscito dalla ruota.");
       return;
     }
+    wheelSpinBusyRef.current = true;
     setWheelBusy(true);
     setNotice("");
     try {
       const { data, error } = await supabase.rpc("spin_wheel", { p_event_id: wheelEvent.id });
       if (error) throw error;
-      setWheelLastSpin(data);
+
+      const recordedSpin = {
+        id: data.spin_id,
+        event_id: data.event_id,
+        user_id: session.user.id,
+        spin_number: data.spin_number,
+        slice_index: data.slice_index,
+        prize_key: data.prize_key,
+        prize_label: data.prize_label,
+        prize_type: data.prize_type,
+        prize_value: data.prize_value,
+        points_delta: data.points_delta,
+        gifted_to: null,
+        gifted_ability_code: data.gifted_ability_code || null,
+        gift_completed_at: null,
+        awarded_card_id: data.awarded_card_id || null,
+        created_at: new Date().toISOString()
+      };
+      setWheelLastSpin(recordedSpin);
+      setWheelSpins((current) => [
+        ...current.filter((spin) => spin.id !== recordedSpin.id),
+        recordedSpin
+      ]);
       setWheelGiftRecipient("");
+
       const segments = getWheelSegments(wheelEvent.prize_slices || []);
       setWheelRotation((current) => getWheelRotationTarget(current, segments, data.slice_index));
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       setWheelSpinning(!reducedMotion);
-      await loadWheelData(true);
+
+      // Refresh only the current player's quota and balance. Reloading the entire
+      // history here used to replace the just-returned result with stale rows.
+      const { data: statusData, error: statusError } = await supabase.rpc("get_wheel_daily_status");
+      if (statusError) {
+        setNotice("Il giro è stato registrato, ma non è stato possibile aggiornare il riepilogo. Ricarica la pagina per sincronizzarlo.");
+      } else {
+        setWheelDailyStatus(statusData || null);
+        if (statusData?.points_balance != null) {
+          setAuraBalance(Number(statusData.points_balance));
+        }
+      }
     } catch (error) {
       setNotice(error.message || "Non è stato possibile girare la ruota.");
     } finally {
+      wheelSpinBusyRef.current = false;
       setWheelBusy(false);
     }
   }
@@ -2625,7 +2677,7 @@ function App() {
                       </div>
                     ))}
                   </div>
-                  <p className="wheel-rare-note">Gli spicchi hanno dimensioni uniformi per leggibilità; le probabilità reali sono indicate qui sopra. La bustina gratuita ha lo 0,05% di probabilità, mentre la carta Omega è il premio più raro: 0,005% per giro. La carta Omega viene scelta casualmente tra quelle disponibili nel catalogo.</p>
+                  <p className="wheel-rare-note">Le dimensioni degli spicchi rispecchiano le probabilità effettive: i premi più rari possono essere sottilissimi e non riportare l'etichetta sulla ruota. Le percentuali sono indicate qui sopra. Il Soffocotto ha lo 0,05% di probabilità, mentre la carta Omega è il premio più raro: 0,005% per giro. La carta Omega viene scelta casualmente tra quelle disponibili nel catalogo.</p>
                 </section>
 
                 <section className="wheel-history-section">
