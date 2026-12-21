@@ -1,9 +1,6 @@
 name: Publish NostraTopus Android Release
 
 on:
-  push:
-    paths:
-      - ".github/workflows/publish-android-release.yml"
   workflow_dispatch:
     inputs:
       source_run_id:
