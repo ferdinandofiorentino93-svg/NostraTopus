@@ -801,7 +801,7 @@ export default function TopoloniGoatMatchUI({
 
         {isBattlePhase ? <div className="topoloni-goat-battle-guidance">
           <strong>Fase battaglia</strong>
-          <span>Scegli una Truppa per attaccare. Puoi effettuare più attacchi, poi concludere la battaglia e passare alla seconda fase principale.</span>
+          <span>{Number(gameState.turnNumber) === 1 ? "Nel primo turno della partita gli attacchi sono bloccati, sia contro le Truppe sia contro gli Scudi." : "Scegli una Truppa per attaccare. Puoi effettuare più attacchi, poi concludere la battaglia e passare alla seconda fase principale."}</span>
         </div> : null}
 
         <section className={"topoloni-goat-live-event-zone" + (isPresentationCard(gameState.eventZone?.card) ? " is-resolving" : "")}>
@@ -875,6 +875,8 @@ export default function TopoloniGoatMatchUI({
         <div className="topoloni-goat-live-fields">
           {(gameState.players || []).map(fieldPlayer => {
             const isViewer = fieldPlayer.id === playerId;
+            const commanderAbilityId = String(fieldPlayer.commander?.card?.commander_activated_effect_id || "");
+            const commanderAbilityUsed = Boolean(commanderAbilityId && fieldPlayer.commander?.card?.effectUseByTurn?.[commanderAbilityId] === gameState.turnNumber);
             const canChooseTargets = isActivePlayer && isBattlePhase && !isViewer && selectedAttackerSlot !== null;
             return (
               <article className={"topoloni-goat-live-field " + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")} key={fieldPlayer.id}>
@@ -885,6 +887,7 @@ export default function TopoloniGoatMatchUI({
                     <button type="button" onClick={() => openCard(fieldPlayer.commander.card)}>{fieldPlayer.commander.card.name} · {fieldPlayer.commander.zone === "graveyard" ? "Cimitero" : fieldPlayer.commander.zone === "field" ? "Sul campo" : "Zona Commander"}</button>
                     {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander.zone === "commander" ? <div className="topoloni-goat-event-turn-action">
                       <button type="button" disabled={Number(fieldPlayer.aura??0) < Number(fieldPlayer.commander.card.aura_cost??6)} onClick={()=>onCommanderEntersField?.({})}>Schiera Commander · {fieldPlayer.commander.card.aura_cost??6} Aura</button>
+                      {commanderAbilityUsed ? <small>Abilità già utilizzata in questo turno.</small> : <>
                       <p>Abilità attivabile fuori dal campo</p>
                       {fieldPlayer.commander.card.commander_activated_effect_id === "el_pharaon_recycle_grave_gain_aura" ? <select value={commanderActionOptions.graveyardInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,graveyardInstanceId:event.target.value}))}><option value="">Scegli una carta dal cimitero…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
                       {fieldPlayer.commander.card.commander_activated_effect_id === "criminal_dux_discard_team_buff" ? <select value={commanderActionOptions.discardInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Scegli una carta da scartare…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
@@ -905,6 +908,7 @@ export default function TopoloniGoatMatchUI({
                       </> : null}
                       {fieldPlayer.commander.card.commander_activated_effect_id === "vullo_trumpo_pay_aura_mill_opponent" ? <small>Costo: 1 Aura.</small> : null}
                       <button type="button" onClick={()=>{onActivateCommanderAbility?.(commanderActionOptions);setCommanderActionOptions({});}}>Attiva abilità fuori dal campo</button>
+                      </>}
                     </div> : null}
                     {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander.zone === "field" && fieldPlayer.commander.card.commander_field_activated_effect_id ? <div className="topoloni-goat-event-turn-action">
                       <p>Abilità attivabile mentre il Commander è sul campo.</p>
@@ -917,7 +921,7 @@ export default function TopoloniGoatMatchUI({
                   {(fieldPlayer.troops || []).map((troop, index) => (
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty") + (isPresentationCard(troop) ? " is-resolving" : "")} key={index}>
                       {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)}><span>{troop.name}</span><small>OMEGA {troop.omega ?? "—"} · ATTACCHI {Number(troop.attacksThisTurn)||0}/{getTroopAttackAllowance(gameState, fieldPlayer.id, troop)}</small></button>
-                        {isViewer && isActivePlayer && isBattlePhase ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
+                        {isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
                         {isViewer && gameState.phase === "battle_response" && gameState.battle?.attack?.target?.type === "troop" && gameState.battle.attack.target.playerId === fieldPlayer.id && troop.instanceId === fieldPlayer.troops?.[gameState.battle.attack.target.slotIndex]?.instanceId && troop.effect_id === "giorgia_gothic_doll_discard_negate_attack" && gameState.battle.priorityPlayerId === playerId ? <div className="topoloni-goat-event-turn-action">
                           <p>Giorgia Gothic Doll può scartare una carta per negare questo attacco. Il personaggio attaccante perde anche 1 Omega.</p>
                           <label><span>Carta da scartare</span><select value={defenseDiscardInstanceId} onChange={event=>setDefenseDiscardInstanceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
