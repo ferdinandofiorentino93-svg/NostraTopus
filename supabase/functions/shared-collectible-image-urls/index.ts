@@ -12,6 +12,7 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "3600",
   "Cache-Control": "no-store, private"
 };
 
@@ -165,6 +166,9 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
+    const requestStartedAt = performance.now();
+    const timings: Record<string, number> = {};
+    let stageStartedAt = performance.now();
     const body = await request.json();
     if (!Array.isArray(body?.paths) || body.paths.length === 0 || body.paths.length > MAX_PATHS) {
       return jsonResponse({ ok: false, error: "Elenco immagini non valido." }, 400);
@@ -187,14 +191,20 @@ Deno.serve(async (request: Request) => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
     const { data: userData, error: userError } = await userClient.auth.getUser();
+    timings.user_auth_ms = Math.round(performance.now() - stageStartedAt);
+    stageStartedAt = performance.now();
     if (userError || !userData?.user?.id) {
+      console.warn(JSON.stringify({ event: "shared_image_url_timing", result: "auth_rejected", path_count: paths.length, user_auth_ms: timings.user_auth_ms }));
       return jsonResponse({ ok: false, error: "Sessione non valida. Accedi di nuovo." }, 401);
     }
 
     // Central maintenance gate: user-facing image signing runs with service privileges,
     // so it must independently enforce the same admin-only maintenance switch as RLS.
     const { data: maintenanceAllowed, error: maintenanceError } = await userClient.rpc("nostratopus_access_allowed");
+    timings.maintenance_gate_ms = Math.round(performance.now() - stageStartedAt);
+    stageStartedAt = performance.now();
     if (maintenanceError || maintenanceAllowed !== true) {
+      console.warn(JSON.stringify({ event: "shared_image_url_timing", result: "maintenance_rejected", path_count: paths.length, ...timings }));
       return jsonResponse({
         ok: false,
         error: "NostraTopus è in manutenzione. L'accesso è riservato all'amministratore."
@@ -215,10 +225,15 @@ Deno.serve(async (request: Request) => {
       getRlsAuthorizedPaths(userClient, paths)
     ]);
 
+    timings.authorization_ms = Math.round(performance.now() - stageStartedAt);
+    stageStartedAt = performance.now();
     const authorizedPaths = paths.filter(
       (path) => marketPaths.has(path) || authorizedUserPaths.has(path)
     );
-    if (authorizedPaths.length === 0) return jsonResponse({ urls: [] });
+    if (authorizedPaths.length === 0) {
+      console.info(JSON.stringify({ event: "shared_image_url_timing", result: "no_authorized_paths", path_count: paths.length, market_count: marketPaths.size, rls_count: authorizedUserPaths.size, ...timings, total_ms: Math.round(performance.now() - requestStartedAt) }));
+      return jsonResponse({ urls: [] });
+    }
 
     // Each private card image has one shared URL after the caller passes RLS.
     // URLs are bearer credentials; anyone who obtains one can use it, and
@@ -234,6 +249,9 @@ Deno.serve(async (request: Request) => {
       .in("asset_path", authorizedPaths)
       .in("cache_scope", [sharedCacheScope, marketCacheScope]);
 
+    timings.cache_read_ms = Math.round(performance.now() - stageStartedAt);
+    stageStartedAt = performance.now();
+    let cacheHitCount = 0;
     if (cacheReadError) {
       // A cache outage must not block an image already authorized above.
       console.warn("Signed image URL cache read failed:", cacheReadError.message);
@@ -263,6 +281,7 @@ Deno.serve(async (request: Request) => {
       const refreshBefore = now + (marketPaths.has(path) ? 60_000 : REFRESH_BEFORE_MS);
 
       if (!forceRefresh && cached?.signed_url && cachedExpiry > refreshBefore) {
+        cacheHitCount += 1;
         output.push({
           path,
           signedUrl: cached.signed_url,
@@ -351,6 +370,8 @@ Deno.serve(async (request: Request) => {
       });
     }
 
+    timings.sign_and_fallback_ms = Math.round(performance.now() - stageStartedAt);
+    stageStartedAt = performance.now();
     if (rowsToUpsert.length && !cacheReadError) {
       const { error: cacheWriteError } = await serviceClient
         .from(CACHE_TABLE)
@@ -360,6 +381,20 @@ Deno.serve(async (request: Request) => {
       }
     }
 
+    timings.cache_write_ms = Math.round(performance.now() - stageStartedAt);
+    console.info(JSON.stringify({
+      event: "shared_image_url_timing",
+      result: "ok",
+      path_count: paths.length,
+      authorized_count: authorizedPaths.length,
+      market_count: marketPaths.size,
+      rls_count: authorizedUserPaths.size,
+      cache_hit_count: cacheHitCount,
+      cache_miss_count: sharedPathsToSign.length + marketPathsToSign.length,
+      cache_read_failed: Boolean(cacheReadError),
+      ...timings,
+      total_ms: Math.round(performance.now() - requestStartedAt)
+    }));
     return jsonResponse({ urls: output });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Errore sconosciuto";

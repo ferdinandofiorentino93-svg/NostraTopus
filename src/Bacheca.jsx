@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getMediumImagePath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getMediumImagePath } from "./lib/storageImages";
 import "./marketplace.css";
 
 const RARITY_LABELS = {
@@ -135,6 +135,23 @@ export default function Bacheca({ session, onWalletUpdate }) {
       const { data, error: rpcError } = await supabase.rpc("get_collectible_marketplace");
       if (rpcError) throw rpcError;
       setBoard(data || {});
+      // Warm signed URLs for visible market cards in one small batch. This requests
+      // URL metadata only; image bytes are fetched only after the user taps "Visualizza carta".
+      const nowForMarketImages = Date.now();
+      const marketPaths = [
+        ...(data?.auctions || [])
+          .filter(item => item.status === "active" && new Date(item.ends_at).getTime() > nowForMarketImages)
+          .map(item => item.storage_path),
+        ...(data?.trade_listings || [])
+          .filter(item => item.status === "active")
+          .map(item => item.storage_path)
+      ];
+      const warmPaths = [...new Set(marketPaths.filter(Boolean).map(getMediumImagePath))].slice(0, 40);
+      if (warmPaths.length) {
+        void getSignedImageUrls(warmPaths).catch(imageError => {
+          console.warn("Preparazione URL immagini della Bacheca non riuscita:", imageError?.message || imageError);
+        });
+      }
       const nextBalance = Number(data?.wallet_balance || 0);
       if (Number(data?.settled_auctions || 0) > 0) {
         walletUpdateRef.current?.();

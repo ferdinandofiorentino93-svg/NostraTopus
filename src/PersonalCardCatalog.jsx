@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "./lib/supabase";
-import {getSignedImageUrl, refreshSignedImageUrl, getMediumImagePath} from "./lib/storageImages";
+import {getSignedImageUrls, refreshSignedImageUrl, getMediumImagePath} from "./lib/storageImages";
 import "./personal-card-catalog.css";
 const TOTAL=90;
 const LABEL={"non-dignitosa":"Non Dignitosa",dignitosa:"Dignitosa",cmp:"CMP",profetica:"Profetica",indegna:"Indegna",omega:"Omega",forbidden:"Forbidden",special:"Special"};
@@ -146,22 +146,45 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const viewerCards=useMemo(()=>cards.filter(c=>(owned.get(c.id)||0)>0).slice().sort((a,b)=>{const an=a.public_number==null?Number.MAX_SAFE_INTEGER:Number(a.public_number),bn=b.public_number==null?Number.MAX_SAFE_INTEGER:Number(b.public_number);return an-bn||String(a.name||"").localeCompare(String(b.name||""));}),[cards,owned]);
  const activeViewerCard=viewerIndex===null?null:viewerCards[viewerIndex]||null;
  useEffect(()=>{
-  const path=activeViewerCard?.storage_path;
-  if(!path){setViewerImageLoading(false);return undefined;}
-  if(imageUrls[path]){setViewerImageLoading(false);return undefined;}
+  if(viewerIndex===null||!viewerCards.length){setViewerImageLoading(false);return undefined;}
+  const indexes=[viewerIndex,viewerIndex+1,viewerIndex-1,viewerIndex+2]
+   .map(index=>(index+viewerCards.length)%viewerCards.length);
+  const seen=new Set();
+  const warmCards=indexes.map(index=>viewerCards[index]).filter(card=>{
+   if(!card?.storage_path||seen.has(card.storage_path)||imageUrls[card.storage_path])return false;
+   seen.add(card.storage_path);return true;
+  });
+  const activePath=activeViewerCard?.storage_path;
+  setViewerImageLoading(Boolean(activePath&&!imageUrls[activePath]));
+  if(!warmCards.length){setViewerImageLoading(false);return undefined;}
   let active=true;
-  setViewerImageLoading(true);
-  const loadViewerImage=async()=>{
+  const warmViewerImages=async()=>{
    try{
-    const mediumUrl=await getSignedImageUrl(getMediumImagePath(path));
-    const imageUrl=mediumUrl||await getSignedImageUrl(path);
-    if(active&&imageUrl)setImageUrls(current=>({...current,[path]:imageUrl}));
-   }catch(error){console.warn("Immagine ingrandita non disponibile:",error?.message||error);}
-   finally{if(active)setViewerImageLoading(false);}
+    const mediumPaths=[...new Set(warmCards.map(card=>getMediumImagePath(card.storage_path)).filter(Boolean))];
+    const mediumUrls=await getSignedImageUrls(mediumPaths);
+    const imageUpdates={};
+    const fallbackPaths=[];
+    warmCards.forEach(card=>{
+     const mediumPath=getMediumImagePath(card.storage_path);
+     if(mediumUrls[mediumPath])imageUpdates[card.storage_path]=mediumUrls[mediumPath];
+     else fallbackPaths.push(card.storage_path);
+    });
+    if(fallbackPaths.length){
+     const fallbackUrls=await getSignedImageUrls([...new Set(fallbackPaths)]);
+     Object.assign(imageUpdates,fallbackUrls);
+    }
+    if(active){
+     if(Object.keys(imageUpdates).length)setImageUrls(current=>({...current,...imageUpdates}));
+     setViewerImageLoading(Boolean(activePath&&!imageUpdates[activePath]&&!imageUrls[activePath]));
+    }
+   }catch(error){
+    console.warn("Precaricamento URL delle carte non riuscito:",error?.message||error);
+    if(active)setViewerImageLoading(false);
+   }
   };
-  loadViewerImage();
+  warmViewerImages();
   return()=>{active=false;};
- },[activeViewerCard?.id,activeViewerCard?.storage_path,imageUrls]);
+ },[viewerIndex,viewerCards,activeViewerCard?.storage_path,imageUrls]); },[activeViewerCard?.id,activeViewerCard?.storage_path,imageUrls]);
 
  useEffect(()=>{if(viewerIndex===null)return;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const handleKeyDown=event=>{if(event.key==="Escape")setViewerIndex(null);else if(event.key==="ArrowRight")setViewerIndex(current=>current===null?null:(current+1)%viewerCards.length);else if(event.key==="ArrowLeft")setViewerIndex(current=>current===null?null:(current-1+viewerCards.length)%viewerCards.length);};window.addEventListener("keydown",handleKeyDown);return()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",handleKeyDown);};},[viewerIndex,viewerCards.length]);
  const slots=Array.from({length:TOTAL},(_,i)=>{const n=i+1,c=byNum.get(n)||null,q=c?owned.get(c.id)||0:0;return{n,c,q,status:q>0?"owned":"missing"};});
