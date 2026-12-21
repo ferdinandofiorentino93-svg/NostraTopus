@@ -883,6 +883,7 @@ export default function TopoloniGoatMatchUI({
   gameState = null,
   playerId = null,
   imageUrls = {},
+  onMulligan,
   onPlayTroop,
   onPlaySpell,
   onPlayEvent,
@@ -905,9 +906,11 @@ export default function TopoloniGoatMatchUI({
 }) {
   const [selectedCard, setSelectedCard] = useState(null);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
+  const [mulliganSelectedIds, setMulliganSelectedIds] = useState([]);
   const presentationSeenRef = useRef(new Set());
   const [presentationQueue, setPresentationQueue] = useState([]);
   const [activePresentation, setActivePresentation] = useState(null);
+  const presentationTimerRef = useRef(null);
   const drawAnimationSeenRef = useRef(new Set());
   const battleAnimationSeenRef = useRef(new Set());
   const [activeDrawAnimation, setActiveDrawAnimation] = useState(null);
@@ -930,6 +933,10 @@ export default function TopoloniGoatMatchUI({
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
   const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
   const hand = player?.hand || [];
+  const isMulliganPhase = gameState?.phase === "mulligan" && Boolean(gameState?.mulligan);
+  const canChooseMulligan = Boolean(isMulliganPhase && gameState.mulligan.playerId === playerId);
+  const mulliganAttempt = Number(gameState?.mulligan?.attempt) || 1;
+  const mulliganMaxCards = mulliganAttempt >= 2 ? Math.min(3, hand.length) : hand.length;
   const selectedAttackerCard = selectedAttackerSlot == null ? null : player?.troops?.[selectedAttackerSlot] || null;
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
@@ -1022,10 +1029,12 @@ export default function TopoloniGoatMatchUI({
   const canEndTurn = isActivePlayer && isMainPhase && mainPhaseNumber === 2 && gameState?.status === "active" && !gameState?.pendingRuleResolution && !isResolvingSequence;
   const canSurrender = Boolean(gameState?.status === "active" && player && onSurrender && !isResolvingSequence);
   const phaseProgressIndex = !gameState ? 0
+    : isMulliganPhase ? -1
     : isMainPhase ? mainPhaseNumber
       : isBattlePhase || gameState?.phase === "battle_response" ? 2
         : gameState?.phase === "finished" ? 4 : 1;
   const phaseTitle = gameState?.status === "finished" ? "Partita terminata"
+    : isMulliganPhase ? "Mulligan iniziale"
     : isMainPhase ? (mainPhaseNumber === 2 ? "Seconda fase principale" : "Prima fase principale")
       : isBattlePhase ? "Fase battaglia"
         : PHASE_LABELS[gameState?.phase] || gameState?.phase;
@@ -1128,13 +1137,25 @@ export default function TopoloniGoatMatchUI({
 
 
   useEffect(() => {
+    if (presentationTimerRef.current) {
+      window.clearTimeout(presentationTimerRef.current);
+      presentationTimerRef.current = null;
+    }
     if (!activePresentation) return undefined;
-    // Keep arcade moments readable instead of flashing past the player.
-    const timeout = window.setTimeout(
-      () => setActivePresentation(null),
-      30000
-    );
-    return () => window.clearTimeout(timeout);
+    // One visible comic recap at a time; the same recap key owns its 30-second timer.
+    const presentationKey = activePresentation._presentationKey;
+    presentationTimerRef.current = window.setTimeout(() => {
+      setActivePresentation(current =>
+        current?._presentationKey === presentationKey ? null : current
+      );
+      presentationTimerRef.current = null;
+    }, 30000);
+    return () => {
+      if (presentationTimerRef.current) {
+        window.clearTimeout(presentationTimerRef.current);
+        presentationTimerRef.current = null;
+      }
+    };
   }, [activePresentation]);
 
   function isPresentationCard(card) {
@@ -1150,6 +1171,10 @@ export default function TopoloniGoatMatchUI({
   useEffect(() => {
     if (!gameState || gameState.status !== "active") {
       if (gameState?.status === "finished") setTurnTimeRemaining(0);
+      return undefined;
+    }
+    if (gameState.phase === "mulligan") {
+      setTurnTimeRemaining(220);
       return undefined;
     }
 
@@ -1191,9 +1216,10 @@ export default function TopoloniGoatMatchUI({
       window.clearInterval(interval);
       if (turnClockRef.current.key === turnClockKey) turnClockRef.current.lastTickAt = null;
     };
-  }, [turnClockKey, gameState?.status]);
+  }, [turnClockKey, gameState?.status, gameState?.phase]);
 
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
+  useEffect(() => { setMulliganSelectedIds([]); }, [gameState?.mulligan?.playerId, gameState?.mulligan?.attempt]);
   useEffect(() => {
     setEventRecoveryInstanceId("");
     setEventDiscardInstanceId("");
@@ -1205,6 +1231,21 @@ export default function TopoloniGoatMatchUI({
     setAttackPayment({});
     setDefenseDiscardInstanceId("");
   }, [gameState?.turnNumber, gameState?.activePlayerId, gameState?.eventZone?.card?.instanceId, playerId]);
+
+  function toggleMulliganCard(card) {
+    if (!canChooseMulligan || !card?.instanceId) return;
+    setMulliganSelectedIds(current => {
+      if (current.includes(card.instanceId)) return current.filter(id => id !== card.instanceId);
+      if (current.length >= mulliganMaxCards) return current;
+      return [...current, card.instanceId];
+    });
+  }
+
+  function confirmMulligan() {
+    if (!canChooseMulligan) return;
+    const result = onMulligan?.(mulliganSelectedIds);
+    if (result?.ok) setMulliganSelectedIds([]);
+  }
 
   function openCard(card) {
     if (card) setSelectedCard(card);
@@ -1222,7 +1263,24 @@ export default function TopoloniGoatMatchUI({
 
         </header>
 
-        <div className="topoloni-goat-turn-progress" aria-label="Fasi del turno">
+        {isMulliganPhase ? <section className="topoloni-goat-mulligan-panel" aria-live="polite">
+          <div className="topoloni-goat-mulligan-copy">
+            <small>PREPARAZIONE PARTITA · {gameState.mulligan.playerIndex === 0 ? "PRIMO GIOCATORE" : "SECONDO GIOCATORE"}</small>
+            <strong>Mulligan {mulliganAttempt} di 2</strong>
+            <p>{mulliganAttempt === 1
+              ? "Puoi cambiare quante carte vuoi dalla mano iniziale."
+              : "Seconda e ultima sostituzione: puoi cambiare al massimo 3 carte in totale."}</p>
+            <span>{canChooseMulligan
+              ? "Tocca le carte da rimettere nel mazzo, poi conferma."
+              : "In attesa che il giocatore attivo completi il proprio Mulligan."}</span>
+          </div>
+          {canChooseMulligan ? <div className="topoloni-goat-mulligan-actions">
+            <span>{mulliganSelectedIds.length} / {mulliganMaxCards} selezionate</span>
+            <button type="button" disabled={!onMulligan} onClick={confirmMulligan}>
+              {mulliganAttempt === 1 ? "Conferma primo Mulligan" : "Conferma secondo Mulligan"}
+            </button>
+          </div> : null}
+        </section> : <div className="topoloni-goat-turn-progress" aria-label="Fasi del turno">
           {[
             { index: 0, label: "Pescata + Aura" },
             { index: 1, label: "Principale I" },
@@ -1233,10 +1291,10 @@ export default function TopoloniGoatMatchUI({
               <i>{step.index === 0 ? "✓" : step.index}</i>{step.label}
             </span>
           ))}
-        </div>
-
-
-
+        </div>}
+        
+        
+        
         {gameState.status === "finished" && finishScreenVisible && finalOutcome ? <section
           className={"topoloni-goat-finish-screen outcome-" + finalOutcome}
           role="status"
@@ -1255,7 +1313,11 @@ export default function TopoloniGoatMatchUI({
             <p>{activePresentation.message}</p>
             {(activePresentation.card?.name || activePresentation.sourceCard?.name) ? <strong>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</strong> : null}
           </div>
-          <button type="button" onClick={() => setActivePresentation(null)} aria-label="Chiudi resoconto">×</button>
+          <button type="button" onClick={() => {
+            if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
+            presentationTimerRef.current = null;
+            setActivePresentation(current => current?._presentationKey === activePresentation._presentationKey ? null : current);
+          }} aria-label="Chiudi resoconto">×</button>
           <div className="topoloni-goat-comic-timer"><span /></div>
         </aside> : null}
 
@@ -1416,7 +1478,8 @@ export default function TopoloniGoatMatchUI({
                 {isViewer ? <div className="topoloni-goat-field-hand" aria-label="La tua mano">
                   {(fieldPlayer.hand || []).map((card,index) => {
                     const src=cardImage(card,imageUrls);
-                    return <button type="button" className="topoloni-goat-hand-card" key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-label={"Seleziona " + (card.name || "carta")} title={card.name || "Apri carta"}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
+                    const isMulliganSelected=mulliganSelectedIds.includes(card.instanceId);
+                    return <button type="button" className={"topoloni-goat-hand-card" + (canChooseMulligan && isMulliganSelected ? " is-mulligan-selected" : "")} key={card.instanceId || card.cardId || card.id || index} onClick={() => canChooseMulligan ? toggleMulliganCard(card) : openCard(card)} aria-pressed={canChooseMulligan ? isMulliganSelected : undefined} aria-label={canChooseMulligan ? ((isMulliganSelected ? "Deseleziona " : "Seleziona per Mulligan ") + (card.name || "carta")) : "Seleziona " + (card.name || "carta")} title={canChooseMulligan ? (isMulliganSelected ? "Escludi dal Mulligan" : "Seleziona per Mulligan") : (card.name || "Apri carta")}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
                   })}
                 </div> : <div className="topoloni-goat-field-hand opponent-hand" aria-label={hiddenHandCount + " carte avversarie coperte"}>
                   {Array.from({length:Math.min(5,hiddenHandCount)},(_,index)=><CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
