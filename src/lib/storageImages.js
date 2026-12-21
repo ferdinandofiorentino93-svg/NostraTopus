@@ -22,34 +22,131 @@ export function getGoatThumbnailPath(path) {
 }
 
 /**
- * Topoloni Goat miniatures use only the shared central URL cache.
- * Unlike getSignedImageUrls(), this helper never falls back to caller-specific
- * Storage signed URLs, so every authorized user receives the same cached URL.
+ * Topoloni Goat uses only the central shared URL cache. Signed URLs are
+ * bearer credentials, so this cache is deliberately memory-only and scoped
+ * by access mode. It is shared by all components during the current app run.
  */
+const SHARED_URL_REFRESH_BEFORE_MS = 5 * 60 * 1000;
+const SHARED_URL_CACHE_MAX_ENTRIES = 600;
+const SHARED_URL_BATCH_SIZE = 32;
+const sharedImageUrlCache = new Map();
+const sharedImageUrlPending = new Map();
+
+function sharedImageCacheKey(path, accessScope) {
+  return accessScope + ":" + path;
+}
+
+function readSharedImageUrl(path, accessScope) {
+  const key = sharedImageCacheKey(path, accessScope);
+  const cached = sharedImageUrlCache.get(key);
+  if (!cached) return "";
+  if (cached.expiresAt - Date.now() <= SHARED_URL_REFRESH_BEFORE_MS) {
+    sharedImageUrlCache.delete(key);
+    return "";
+  }
+  sharedImageUrlCache.delete(key);
+  sharedImageUrlCache.set(key, cached);
+  return cached.url;
+}
+
+function storeSharedImageUrl(path, url, expiresAt, accessScope) {
+  const parsedExpiry = Date.parse(expiresAt || "");
+  const safeExpiry = Number.isFinite(parsedExpiry) ? parsedExpiry : Date.now() + 55 * 60 * 1000;
+  if (safeExpiry - Date.now() <= SHARED_URL_REFRESH_BEFORE_MS) return;
+  const key = sharedImageCacheKey(path, accessScope);
+  sharedImageUrlCache.delete(key);
+  sharedImageUrlCache.set(key, { url, expiresAt: safeExpiry });
+  while (sharedImageUrlCache.size > SHARED_URL_CACHE_MAX_ENTRIES) {
+    sharedImageUrlCache.delete(sharedImageUrlCache.keys().next().value);
+  }
+}
+
+/** Explicit invalidation for admin workflows that replace an image in Storage. */
+export function clearSharedImageUrlCache(paths, options = {}) {
+  const scope = options?.accessScope === "market" ? "market" : "private";
+  if (!Array.isArray(paths) || paths.length === 0) {
+    if (options?.accessScope) {
+      for (const key of sharedImageUrlCache.keys()) {
+        if (key.startsWith(scope + ":")) sharedImageUrlCache.delete(key);
+      }
+    } else {
+      sharedImageUrlCache.clear();
+    }
+    return;
+  }
+  paths.forEach((path) => {
+    if (typeof path === "string" && path.trim()) {
+      sharedImageUrlCache.delete(sharedImageCacheKey(path, scope));
+    }
+  });
+}
+
+async function requestSharedImageUrlBatch(paths, accessScope) {
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      "shared-collectible-image-urls",
+      { body: { paths, accessScope, requireShared: true } }
+    );
+    if (error) throw error;
+    if (!Array.isArray(data?.urls)) throw new Error("Risposta della cache condivisa non valida.");
+    const urls = {};
+    data.urls.forEach((item) => {
+      if (paths.includes(item?.path) && typeof item?.signedUrl === "string" && item.signedUrl) {
+        urls[item.path] = item.signedUrl;
+        storeSharedImageUrl(item.path, item.signedUrl, item.expiresAt, accessScope);
+      }
+    });
+    return urls;
+  } catch (error) {
+    console.warn("Miniature TCG non disponibili nella cache URL condivisa:", error?.message || error);
+    return {};
+  }
+}
+
 export async function getSharedImageUrls(paths, options = {}) {
   if (!supabase || !Array.isArray(paths) || paths.length === 0) return {};
   const uniquePaths = [...new Set(paths.filter((path) => typeof path === "string" && path.trim()))];
   if (!uniquePaths.length) return {};
 
-  try {
-    const { data, error } = await supabase.functions.invoke(
-      "shared-collectible-image-urls",
-      { body: { paths: uniquePaths, accessScope: options?.accessScope === "market" ? "market" : "private", requireShared: true } }
-    );
-    if (error) throw error;
-    if (!Array.isArray(data?.urls)) throw new Error("Risposta della cache condivisa non valida.");
+  const accessScope = options?.accessScope === "market" ? "market" : "private";
+  const result = {};
+  const pendingResults = [];
+  const pathsToRequest = [];
 
-    const result = {};
-    data.urls.forEach((item) => {
-      if (uniquePaths.includes(item?.path) && typeof item?.signedUrl === "string" && item.signedUrl) {
-        result[item.path] = item.signedUrl;
-      }
+  uniquePaths.forEach((path) => {
+    const cachedUrl = readSharedImageUrl(path, accessScope);
+    if (cachedUrl) {
+      result[path] = cachedUrl;
+      return;
+    }
+    const pending = sharedImageUrlPending.get(sharedImageCacheKey(path, accessScope));
+    if (pending) {
+      pendingResults.push(pending.then((url) => {
+        if (url) result[path] = url;
+      }));
+    } else {
+      pathsToRequest.push(path);
+    }
+  });
+
+  for (let offset = 0; offset < pathsToRequest.length; offset += SHARED_URL_BATCH_SIZE) {
+    const batch = pathsToRequest.slice(offset, offset + SHARED_URL_BATCH_SIZE);
+    const batchRequest = requestSharedImageUrlBatch(batch, accessScope);
+    batch.forEach((path) => {
+      const key = sharedImageCacheKey(path, accessScope);
+      let pathPromise;
+      pathPromise = batchRequest.then((urls) => urls[path] || "").finally(() => {
+        if (sharedImageUrlPending.get(key) === pathPromise) sharedImageUrlPending.delete(key);
+      });
+      sharedImageUrlPending.set(key, pathPromise);
+      pendingResults.push(pathPromise.then((url) => {
+        if (url) result[path] = url;
+      }));
     });
-    return result;
-  } catch (error) {
-    console.warn("Miniature TCG non disponibili nella cache URL condivisa:", error?.message || error);
-    return {};
   }
+
+  await Promise.all(pendingResults);
+  return result;
 }
 
 const signedUrlCache = new Map();
