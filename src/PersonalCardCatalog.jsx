@@ -161,7 +161,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
   };
   loadViewerImage();
   return()=>{active=false;};
- },[activeViewerCard?.id,activeViewerCard?.storage_path,imageUrls]); },[activeViewerCard?.id,activeViewerCard?.storage_path]);
+ },[activeViewerCard?.id,activeViewerCard?.storage_path,imageUrls]);
 
  useEffect(()=>{if(viewerIndex===null)return;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const handleKeyDown=event=>{if(event.key==="Escape")setViewerIndex(null);else if(event.key==="ArrowRight")setViewerIndex(current=>current===null?null:(current+1)%viewerCards.length);else if(event.key==="ArrowLeft")setViewerIndex(current=>current===null?null:(current-1+viewerCards.length)%viewerCards.length);};window.addEventListener("keydown",handleKeyDown);return()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",handleKeyDown);};},[viewerIndex,viewerCards.length]);
  const slots=Array.from({length:TOTAL},(_,i)=>{const n=i+1,c=byNum.get(n)||null,q=c?owned.get(c.id)||0:0;return{n,c,q,status:q>0?"owned":"missing"};});

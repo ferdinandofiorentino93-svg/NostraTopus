@@ -133,7 +133,7 @@ export default function CardPreviewCatalog({ profile }) {
     };
     loadViewerImage();
     return () => { active = false; };
-  }, [activeCard?.id, activeCard?.storage_path, imageUrls]);  }, [activeCard?.id, activeCard?.storage_path]);
+  }, [activeCard?.id, activeCard?.storage_path, imageUrls]);
 
 
   useEffect(() => {
