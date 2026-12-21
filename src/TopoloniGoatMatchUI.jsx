@@ -1083,10 +1083,13 @@ export default function TopoloniGoatMatchUI({
     });
     if (freshDraws.length) {
       const entry = freshDraws[freshDraws.length - 1];
+      const drawnCards = freshDraws.flatMap(item =>
+        item.cards?.length ? item.cards : item.card ? [item.card] : []
+      );
       setActiveDrawAnimation({
         ...entry,
-        _animationKey: String(entry.id || Date.now()),
-        cards: entry.cards?.length ? entry.cards : entry.card ? [entry.card] : []
+        _animationKey: freshDraws.map(item => String(item.id || item.message || "")).join("-") || String(Date.now()),
+        cards: drawnCards
       });
     }
     const freshBattles = log.filter(entry => {
