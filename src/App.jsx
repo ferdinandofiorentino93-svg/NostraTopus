@@ -1886,7 +1886,8 @@ function App() {
         </div>
       </header>
 
-      <main className="content dashboard-content">\n        <NavigationPageHeader tab={tab} onHome={() => setTab("home")} />
+      <main className="content dashboard-content">
+        <NavigationPageHeader tab={tab} onHome={() => setTab("home")} />
         {notificationToast && (
           <div className="notice banner tokyo-notification-banner" role="status">
             <span className="tokyo-notification-copy">
@@ -3453,7 +3454,8 @@ function App() {
           </section>
         )}
       </main>
-      <BottomNavigation tab={tab} onNavigate={setTab} />\n      {activeAbilityAlert && (
+      <BottomNavigation tab={tab} onNavigate={setTab} />
+      {activeAbilityAlert && (
         <div className="ability-attack-overlay" role="presentation">
           <section className="ability-attack-modal" role="dialog" aria-modal="true" aria-labelledby="ability-attack-title">
             <div className="ability-attack-topline">
