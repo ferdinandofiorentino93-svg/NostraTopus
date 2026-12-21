@@ -143,15 +143,17 @@ function getArcadePresentation(entry, gameState, playerId) {
     return { kind: "event-break", eyebrow: "EVENT BREAK", title: "EVENT DESTROYED", subtitle: message, card, durationMs: 1250 };
   }
 
-  if ((entry.type === "combat" || entry.type === "effect") && /entrambe?.*truppe|trupp[ae].*viene distrutt|personaggio.*viene distrutt|viene distrutt[oa]|vengono distrutt[ei]|distrugge.*personaggio/i.test(message)) {
-    return { kind: "destroy", eyebrow: "KNOCK OUT", title: "K.O.", subtitle: card?.name || message, card, durationMs: 1500 };
+  if (entry.type === "combat" && /entrambe le Truppe vengono distrutte|Omega pari/i.test(message)) {
+    return { kind: "destroy", eyebrow: "DOUBLE KNOCK OUT", title: "DOUBLE K.O.", subtitle: message, card, cards: entry.cards || [], target: entry.target || null, durationMs: 2600 };
   }
-
+  if (entry.type === "combat" && /viene distrutta|viene distrutto/i.test(message)) {
+    return { kind: "destroy", eyebrow: "KNOCK OUT", title: "K.O.", subtitle: message, card, cards: entry.cards || [], target: entry.target || null, durationMs: 2400 };
+  }
   if (entry.type === "combat" && /dichiara un attacco/i.test(message)) {
-    return { kind: "battle", eyebrow: "ARCADE BATTLE", title: "FIGHT!", subtitle: card?.name || "Attacco dichiarato", card, durationMs: 1200 };
+    return { kind: "battle", eyebrow: "ARCADE BATTLE", title: "FIGHT!", subtitle: message, card, target: entry.target || null, durationMs: 2300 };
   }
   if (entry.type === "combat") {
-    return { kind: "clash", eyebrow: "BATTLE IMPACT", title: "CLASH!", subtitle: message, card, durationMs: 1050 };
+    return { kind: "clash", eyebrow: "BATTLE IMPACT", title: "CLASH!", subtitle: message, card, cards: entry.cards || [], target: entry.target || null, durationMs: 2300 };
   }
 
   return null;
@@ -1260,7 +1262,23 @@ export default function TopoloniGoatMatchUI({
               <strong>{activeArcadePresentation.title}</strong>
               {activeArcadePresentation.subtitle ? <span>{activeArcadePresentation.subtitle}</span> : null}
             </> : <>
-              {activeArcadePresentation.card && cardImage(activeArcadePresentation.card, imageUrls)
+              {["battle","clash","destroy"].includes(activeArcadePresentation.kind) ? (() => {
+                const attack = activePresentation?.target ? {
+                  attacker: activePresentation.card,
+                  defender: gameState?.players?.find(owner => owner.id === activePresentation.target.playerId)?.troops?.[activePresentation.target.slotIndex]
+                    || activePresentation.cards?.find(item => item?.instanceId !== activePresentation.card?.instanceId)
+                } : {
+                  attacker: activePresentation?.card,
+                  defender: activePresentation?.cards?.find(item => item?.instanceId !== activePresentation?.card?.instanceId) || null
+                };
+                return <div className="topoloni-goat-combat-duel">
+                  {[attack.attacker, attack.defender].map((fighter,index) => <div className={"topoloni-goat-combat-fighter fighter-" + index} key={fighter?.instanceId || index}>
+                    {fighter && cardImage(fighter,imageUrls) ? <img src={cardImage(fighter,imageUrls)} alt="" /> : <span className="fighter-empty">{index ? "DIFENSORE" : "ATTACCANTE"}</span>}
+                    <small>{fighter?.name || (index ? "Nessun difensore" : "Attaccante")}</small>
+                    {fighter ? <b>Ω {fighter.omega ?? fighter.constitution ?? "—"}</b> : null}
+                  </div>)}
+                </div>;
+              })() : activeArcadePresentation.card && cardImage(activeArcadePresentation.card, imageUrls)
                 ? <img src={cardImage(activeArcadePresentation.card, imageUrls)} alt="" />
                 : null}
               <small>{activeArcadePresentation.eyebrow}</small>
