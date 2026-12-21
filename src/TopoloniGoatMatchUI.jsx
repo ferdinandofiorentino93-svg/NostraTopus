@@ -473,7 +473,8 @@ export default function TopoloniGoatMatchUI({
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
   const canPlayBattleSpell = Boolean(
-    selectedCard && player && canPassPriority
+    selectedCard && player && gameState?.phase === "battle_response"
+    && gameState?.battle?.priorityPlayerId === playerId
     && cardType(selectedCard) === "spell"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
@@ -484,7 +485,22 @@ export default function TopoloniGoatMatchUI({
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
   );
   const activeEvent = gameState?.eventZone;
-  const isGiAvengersActive = activeEvent?.card?.effect_id === "giavengers_family_omega_graveyard_cycle";
+  const activeEventId = String(activeEvent?.card?.effect_id || "");
+  const isGiAvengersActive = activeEventId === "giavengers_family_omega_graveyard_cycle";
+  const allFieldTroops = (gameState?.players || []).flatMap(owner => (owner.troops || []).filter(Boolean).map(card => ({ ...card, ownerId: owner.id })));
+  const canUseEventAbility = Boolean(isActivePlayer && isMainPhase && activeEvent?.turnPlayerId === playerId && activeEvent?.turnNumber === gameState?.turnNumber);
+  const eventTargetTroops = allFieldTroops;
+  const eventActionReady = activeEventId === "mai_far_arrabbiare_la_sposa_three_activations"
+    ? Boolean(eventActionOptions.discardInstanceId && eventActionOptions.targetTroopInstanceId)
+    : activeEventId === "final_battle_search_prophetic_then_bottom"
+      ? Boolean(eventActionOptions.deckCardInstanceId && eventActionOptions.bottomHandInstanceId)
+      : activeEventId === "ci_rivedremo_put_bottom_recover_character"
+        ? Boolean(eventActionOptions.bottomHandInstanceId && eventActionOptions.graveyardCharacterInstanceId)
+        : activeEventId === "momento_game_spend_aura_extra_attack"
+          ? Boolean(eventActionOptions.troopInstanceId && Number(player?.aura) >= 1)
+          : activeEventId === "goffis_dynasty_family_bonus_recycle_opponent_grave"
+            ? Boolean(eventActionOptions.opponentGraveyardInstanceId)
+            : false;
   const eventRecoveryCard = (player?.graveyard || []).find(card => card.instanceId === eventRecoveryInstanceId) || null;
   const eventDiscardCandidates = [
     ...(player?.hand || []),
@@ -576,9 +592,43 @@ export default function TopoloniGoatMatchUI({
                     }}>Recupera e scarta</button>
                   </> : <small>{activeEvent.turnEffectUsed ? "Effetto già usato in questo turno." : isActivePlayer && isMainPhase ? "Non hai carte nel cimitero da recuperare." : "L'azione è disponibile al giocatore attivo durante il proprio turno."}</small>}
                 </div> : null}
+                {!isGiAvengersActive && ["mai_far_arrabbiare_la_sposa_three_activations","final_battle_search_prophetic_then_bottom","ci_rivedremo_put_bottom_recover_character","momento_game_spend_aura_extra_attack","goffis_dynasty_family_bonus_recycle_opponent_grave"].includes(activeEventId) ? <div className="topoloni-goat-event-turn-action">
+                  {activeEventId === "mai_far_arrabbiare_la_sposa_three_activations" ? <>
+                    <p>Scarta una carta per dare +3 Omega a un personaggio in gioco. Attivazioni: {Number(activeEvent.activationCount)||0}/3.</p>
+                    <label><span>Carta da scartare</span><select value={eventActionOptions.discardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                    <label><span>Personaggio da potenziare</span><select value={eventActionOptions.targetTroopInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,targetTroopInstanceId:event.target.value}))}><option value="">Scegli sul terreno…</option>{eventTargetTroops.map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {activeEventId === "final_battle_search_prophetic_then_bottom" ? <>
+                    <p>Recupera una Profetica dal mazzo e poi metti una carta dalla mano in fondo al mazzo.</p>
+                    <label><span>Profetica dal mazzo</span><select value={eventActionOptions.deckCardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,deckCardInstanceId:event.target.value}))}><option value="">Scegli…</option>{(player?.deck||[]).filter(card=>card.rarity_key==="profetica").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                    <label><span>Carta da mettere in fondo</span><select value={eventActionOptions.bottomHandInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {activeEventId === "ci_rivedremo_put_bottom_recover_character" ? <>
+                    <p>Metti una carta dalla mano in fondo al mazzo per recuperare un personaggio dal cimitero.</p>
+                    <label><span>Carta da mettere in fondo</span><select value={eventActionOptions.bottomHandInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                    <label><span>Personaggio dal cimitero</span><select value={eventActionOptions.graveyardCharacterInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Scegli…</option>{(player?.graveyard||[]).filter(card=>cardType(card)==="troop"||cardType(card)==="commander").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {activeEventId === "momento_game_spend_aura_extra_attack" ? <>
+                    <p>Spendi 1 Aura per assegnare un attacco aggiuntivo a una tua Truppa.</p>
+                    <label><span>Truppa</span><select value={eventActionOptions.troopInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,troopInstanceId:event.target.value}))}><option value="">Scegli…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {activeEventId === "goffis_dynasty_family_bonus_recycle_opponent_grave" ? <>
+                    <p>Scegli una carta dal cimitero avversario da rimescolare nel suo mazzo.</p>
+                    <label><span>Carta avversaria</span><select value={eventActionOptions.opponentGraveyardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,opponentGraveyardInstanceId:event.target.value}))}><option value="">Scegli…</option>{(opponent?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {canUseEventAbility ? <button type="button" disabled={!eventActionReady} onClick={()=>{onActivateEventAbility?.(eventActionOptions);setEventActionOptions({});}}>Attiva effetto Evento</button> : <small>Disponibile nel turno del giocatore attivo.</small>}
+                </div> : null}
               </div>
             : <small>Nessun Evento attualmente in gioco</small>}
         </section>
+        {gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action">
+          <strong>Scarta la prigione, altrimenti…</strong>
+          <p>Per continuare il turno, scegli se scartare una carta dalla mano oppure distruggere un personaggio che controlli.</p>
+          <label><span>Scarta una carta</span><select value={prigioneChoiceInstanceId} onChange={event=>setPrigioneChoiceInstanceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+          <button type="button" disabled={!prigioneChoiceInstanceId} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"discard",instanceId:prigioneChoiceInstanceId});setPrigioneChoiceInstanceId("");}}>Scarta carta</button>
+          <label><span>Oppure distruggi un personaggio</span><select value={prigioneChoiceInstanceId} onChange={event=>setPrigioneChoiceInstanceId(event.target.value)}><option value="">Scegli sul terreno…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+          <button type="button" disabled={!prigioneChoiceInstanceId || !(player?.troops||[]).some(card=>card?.instanceId===prigioneChoiceInstanceId)} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"destroy",instanceId:prigioneChoiceInstanceId});setPrigioneChoiceInstanceId("");}}>Distruggi personaggio</button>
+        </section> : null}
 
         <div className="topoloni-goat-live-fields">
           {(gameState.players || []).map(fieldPlayer => {
