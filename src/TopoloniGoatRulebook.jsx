@@ -15,7 +15,7 @@ const sections = [
     number: "02",
     title: "Turno e Aura",
     body: [
-      `All'inizio del proprio turno, prima della pescata, il giocatore stappa tutta l'Aura spesa nel turno precedente, guadagna ${GAME_RULES.auraPerTurn} punto Aura e poi pesca 1 carta.`,
+      `All'inizio del proprio turno, prima della pescata, il giocatore stappa tutta l'Aura spesa nel turno precedente, guadagna ${GAME_RULES.auraPerTurn} punti Aura e poi pesca 1 carta.`,
       "Quando paga il costo di una carta, l'Aura viene tappata: non è più disponibile per altri pagamenti nello stesso turno, ma non viene persa.",
       `All'inizio del proprio turno tutta l'Aura tappata torna disponibile. Il limite di ${GAME_RULES.maxAura} si applica alla somma di Aura disponibile e Aura tappata; gli incrementi tramite effetti rispettano lo stesso limite.`
     ]
