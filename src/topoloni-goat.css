@@ -2651,3 +2651,34 @@
     grid-template-columns:minmax(35px,.52fr) minmax(0,2.3fr) minmax(35px,.52fr);
   }
 }
+
+/* Keep the actual game board as the focus while a match is open. */
+.topoloni-goat-page.is-board-view{
+  gap:7px;
+  min-height:0;
+  margin-top:6px;
+  margin-bottom:8px;
+}
+.topoloni-goat-page.is-board-view>.topoloni-goat-hero,
+.topoloni-goat-page.is-board-view>.topoloni-goat-testing-control{
+  display:none;
+}
+.topoloni-goat-page.is-board-view>.topoloni-goat-tabs{
+  padding:3px;
+  gap:4px;
+}
+.topoloni-goat-page.is-board-view>.topoloni-goat-tabs button{
+  padding:7px 8px;
+  font-size:.72rem;
+}
+.topoloni-goat-page.is-board-view>.topoloni-goat-match-tools{
+  margin-top:0;
+}
+.topoloni-goat-match-tools .topoloni-goat-board-layout{
+  height:clamp(470px,calc(100svh - 165px),790px);
+}
+@media(max-width:760px){
+  .topoloni-goat-match-tools .topoloni-goat-board-layout{
+    height:clamp(470px,calc(100svh - 150px),760px);
+  }
+}
