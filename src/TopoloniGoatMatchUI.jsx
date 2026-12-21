@@ -75,12 +75,18 @@ function familyZoneCandidates(player, card, requirement) {
   });
 }
 
-function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent, readOnly = false, cardVariants = [], onSelectVariant }) {
+function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent, canPlaySpell, canPlayBattleSpell, onPlaySpell, readOnly = false, cardVariants = [], onSelectVariant }) {
   const [revealInstanceId, setRevealInstanceId] = useState("");
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
   const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
   const [graveyardEventInstanceId, setGraveyardEventInstanceId] = useState("");
   const [handRecycleInstanceId, setHandRecycleInstanceId] = useState("");
+  const [graveyardCharacterInstanceId, setGraveyardCharacterInstanceId] = useState("");
+  const [ownTroopInstanceId, setOwnTroopInstanceId] = useState("");
+  const [enemyTroopInstanceId, setEnemyTroopInstanceId] = useState("");
+  const [revealedCharacterInstanceId, setRevealedCharacterInstanceId] = useState("");
+  const [graveyardInstanceIds, setGraveyardInstanceIds] = useState([]);
+  const [millCount, setMillCount] = useState("3");
 
   useEffect(() => {
     setRevealInstanceId("");
@@ -88,6 +94,12 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
     setGraveyardSpellInstanceId("");
     setGraveyardEventInstanceId("");
     setHandRecycleInstanceId("");
+    setGraveyardCharacterInstanceId("");
+    setOwnTroopInstanceId("");
+    setEnemyTroopInstanceId("");
+    setRevealedCharacterInstanceId("");
+    setGraveyardInstanceIds([]);
+    setMillCount("3");
   }, [card?.instanceId, card?.id]);
 
   useEffect(() => {
@@ -109,6 +121,10 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const rarity = card?.rarityLabel || card?.rarity_key || card?.rarity || "";
   const troop = cardType(card) === "troop";
   const event = cardType(card) === "event";
+  const spell = cardType(card) === "spell";
+  const cardEffectId = String(card?.effect_id || "");
+  const constitution = card?.constitution;
+  const omegaVariable = Boolean(card?.omega_variable);
   const requirement = entryRequirement(card);
   const candidates = useMemo(() => familyZoneCandidates(player, card, requirement), [player, card, requirement?.mode, requirement?.title]);
   const hasFutureBeraEffect = troop && String(card?.effect_id ?? "") === "future_bera_recover_spell";
@@ -127,6 +143,22 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
   const graveyardEventCandidates = useMemo(
     () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "event"),
     [player?.graveyard]
+  );
+  const graveyardCharacterCandidates = useMemo(
+    () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "troop" || cardType(candidate) === "commander"),
+    [player?.graveyard]
+  );
+  const revealCharacterCandidates = useMemo(
+    () => (player?.hand || []).filter(candidate => cardType(candidate) === "troop" || cardType(candidate) === "commander"),
+    [player?.hand]
+  );
+  const ownFieldTroops = useMemo(
+    () => (player?.troops || []).filter(Boolean),
+    [player?.troops]
+  );
+  const enemyFieldTroops = useMemo(
+    () => (opponent?.troops || []).filter(Boolean),
+    [opponent?.troops]
   );
   const validGraveyardEventSelected = graveyardEventCandidates.some(candidate => candidate.instanceId === graveyardEventInstanceId);
   const selectedReturnCandidates = candidates.filter(({ card: candidate }) => returnInstanceIds.includes(candidate.instanceId));
@@ -177,7 +209,8 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
             })}</div></div> : null}
             <div className="topoloni-goat-card-stats">
               {aura != null ? <div><small>COSTO AURA</small><strong>{aura}</strong></div> : null}
-              {omega != null ? <div><small>OMEGA</small><strong>{omega}</strong></div> : null}
+              {omegaVariable ? <div><small>OMEGA</small><strong>?</strong></div> : omega != null ? <div><small>OMEGA</small><strong>{omega}</strong></div> : null}
+              {constitution != null ? <div><small>COSTITUZIONE</small><strong>{constitution}</strong></div> : null}
             </div>
             <section className="topoloni-goat-card-effect">
               <h3>Effetto della carta</h3>
@@ -287,6 +320,78 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               {!canPlayTroop ? <small>Per evocarla servono Aura sufficiente e i valori Aura/Omega della carta. Se non hai uno slot libero, la Profetica può liberarlo rimescolando una Truppa del terreno.</small> : null}
               {canPlayTroop && !requirementReady ? <small>Completa la condizione di evocazione per continuare.</small> : null}
             </div> : null}
+
+            {!readOnly && spell && (onPlaySpell || canPlaySpell || canPlayBattleSpell) ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+              <h3>Attivazione Spell</h3>
+              {cardEffectId === "salva_anche_me_chef_recover_character" ? <>
+                <p>Scegli un personaggio dal tuo cimitero da aggiungere alla mano; la Spell tornerà in fondo al mazzo.</p>
+                <select value={graveyardCharacterInstanceId} onChange={event => setGraveyardCharacterInstanceId(event.target.value)}>
+                  <option value="">Scegli un personaggio…</option>
+                  {graveyardCharacterCandidates.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}
+                </select>
+              </> : null}
+              {cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" ? <>
+                <p>Rivela una carta personaggio dalla tua mano per ridurre di 3 Omega il personaggio attaccante.</p>
+                <select value={revealedCharacterInstanceId} onChange={event => setRevealedCharacterInstanceId(event.target.value)}>
+                  <option value="">Scegli un personaggio da rivelare…</option>
+                  {revealCharacterCandidates.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}
+                </select>
+              </> : null}
+              {cardEffectId === "l_inizio_della_fine_bounce_destroy" ? <>
+                <p>Scegli una tua Truppa da riportare in mano e una Truppa avversaria da distruggere.</p>
+                <select value={ownTroopInstanceId} onChange={event => setOwnTroopInstanceId(event.target.value)}>
+                  <option value="">La tua Truppa…</option>
+                  {ownFieldTroops.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}
+                </select>
+                <select value={enemyTroopInstanceId} onChange={event => setEnemyTroopInstanceId(event.target.value)}>
+                  <option value="">Truppa avversaria…</option>
+                  {enemyFieldTroops.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}
+                </select>
+              </> : null}
+              {cardEffectId === "l_ascensione_graveyard_shuffle_combat_omega" ? <>
+                <p>Seleziona quante carte vuoi rimescolare dal cimitero nel mazzo.</p>
+                <div className="topoloni-goat-entry-options">
+                  {graveyardCharacterCandidates.concat((player?.graveyard || []).filter(candidate => cardType(candidate) !== "troop" && cardType(candidate) !== "commander")).map(candidate => {
+                    const checked = graveyardInstanceIds.includes(candidate.instanceId);
+                    return <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
+                      <input type="checkbox" checked={checked} onChange={() => setGraveyardInstanceIds(current => checked ? current.filter(id => id !== candidate.instanceId) : [...current, candidate.instanceId])}/>
+                      <span><strong>{candidate.name}</strong><small>Nel cimitero</small></span>
+                    </label>;
+                  })}
+                </div>
+              </> : null}
+              {cardEffectId === "possessione_mill_reduce_enemy_omega" ? <>
+                <p>Scegli quante carte mandare dalla cima del tuo mazzo al cimitero (massimo 3).</p>
+                <select value={millCount} onChange={event => setMillCount(event.target.value)}>
+                  <option value="0">0 carte</option><option value="1">1 carta</option><option value="2">2 carte</option><option value="3">3 carte</option>
+                </select>
+              </> : null}
+              <div className="topoloni-goat-card-action">
+                {canPlaySpell ? <button type="button" disabled={
+                  (cardEffectId === "salva_anche_me_chef_recover_character" && !graveyardCharacterCandidates.some(item => item.instanceId === graveyardCharacterInstanceId))
+                  || (cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" && !revealCharacterCandidates.some(item => item.instanceId === revealedCharacterInstanceId))
+                  || (cardEffectId === "l_inizio_della_fine_bounce_destroy" && (!ownTroopInstanceId || !enemyTroopInstanceId))
+                } onClick={() => {
+                  const targets = {
+                    ...(cardEffectId === "salva_anche_me_chef_recover_character" ? { graveyardInstanceId: graveyardCharacterInstanceId } : {}),
+                    ...(cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" ? { revealCharacterInstanceId: revealedCharacterInstanceId } : {}),
+                    ...(cardEffectId === "l_inizio_della_fine_bounce_destroy" ? { ownTroopInstanceId, enemyTroopInstanceId } : {})
+                  };
+                  onPlaySpell?.(card.instanceId, targets, false);
+                  onClose();
+                }}>Gioca Spell · {aura ?? "—"} Aura</button> : null}
+                {canPlayBattleSpell ? <button type="button" onClick={() => {
+                  const targets = {
+                    ...(cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" ? { revealCharacterInstanceId } : {}),
+                    ...(cardEffectId === "l_ascensione_graveyard_shuffle_combat_omega" ? { graveyardInstanceIds } : {}),
+                    ...(cardEffectId === "possessione_mill_reduce_enemy_omega" ? { millCount: Number(millCount) } : {})
+                  };
+                  onPlaySpell?.(card.instanceId, targets, true);
+                  onClose();
+                }}>Gioca Spell nella finestra di risposta · {aura ?? "—"} Aura</button> : null}
+                {!canPlaySpell && !canPlayBattleSpell ? <small>La Spell è disponibile quando sei il giocatore attivo in fase principale, oppure quando hai la priorità durante una risposta all'attacco. È necessario avere Aura sufficiente.</small> : null}
+              </div>
+            </section> : null}
 
             {!readOnly && event && onPlayEvent ? <div className="topoloni-goat-card-action">
               <button type="button" disabled={!canPlayEvent} onClick={() => {
@@ -496,7 +601,7 @@ export default function TopoloniGoatMatchUI({
         <div className="topoloni-goat-match-section-heading"><div><p className="topoloni-goat-eyebrow">REGISTRO DELLA PARTITA</p><h3>Cronaca turno per turno</h3></div><span>{gameState ? log.length + " eventi" : "Pronta per la partita"}</span></div>
         {gameState ? (turns.length ? <div className="topoloni-goat-chronicle-turns">{turns.map(turn => <article className="topoloni-goat-chronicle-turn" key={turn.turn}><h4>Turno {turn.turn}</h4>{turn.phases.map(group => <section className="topoloni-goat-chronicle-phase" key={group.phase}><h5>{group.label}</h5>{group.events.map(event => <div className={"topoloni-goat-chronicle-event type-" + (event.type || "info")} key={event._key}><p>{event.message}</p>{event.card ? <><button type="button" onClick={() => openCard(event.card)}>Dettagli carta: {event.card.name || "Apri carta"} ↗</button><small>{cardDescription(event.card) || "Descrizione dell’effetto non ancora presente nel catalogo."}</small></> : null}{event.cards?.length ? <div className="topoloni-goat-chronicle-card-list">{event.cards.map((card, cardIndex) => <button type="button" key={card.instanceId || card.id || cardIndex} onClick={() => openCard(card)}>{card.name || "Carta iniziale"}</button>)}</div> : null}{event.sourceCard ? <small>Effetto originato da: {event.sourceCard.name || "carta"}. {cardDescription(event.sourceCard)}</small> : null}</div>)}</section>)}</article>)}</div> : <p className="topoloni-goat-match-empty">La cronaca inizierà con la preparazione e il primo turno.</p>) : <p className="topoloni-goat-match-empty">La cronaca registrerà ogni fase, le pescate, le carte attivate, gli scontri e gli effetti risolti. Ogni carta citata potrà essere riaperta direttamente dal resoconto.</p>}
       </section>
-      <CardDetailDialog card={selectedCard} player={player} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} />
+      <CardDetailDialog card={selectedCard} player={player} opponent={opponent} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} canPlaySpell={canPlaySpell} canPlayBattleSpell={canPlayBattleSpell} onPlaySpell={onPlaySpell} />
     </section>
   );
 }
