@@ -3583,3 +3583,162 @@
  .topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand{height:42px;min-height:42px}
  .topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand img{width:23px;height:32px;margin-left:-6px}
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   IMMERSIVE LIVE MATCH · use the entire portrait viewport.
+   Keep the in-game turn controls; hide only the surrounding site chrome.
+   ───────────────────────────────────────────────────────────── */
+html:has(.topoloni-goat-page.is-match-immersive),
+body:has(.topoloni-goat-page.is-match-immersive){
+  width:100%;
+  height:100%;
+  min-height:100%;
+  margin:0;
+  overflow:hidden!important;
+  overscroll-behavior:none;
+}
+body:has(.topoloni-goat-page.is-match-immersive) #root,
+body:has(.topoloni-goat-page.is-match-immersive) .app-shell{
+  width:100%;
+  height:100dvh;
+  min-height:100dvh;
+  max-height:100dvh;
+  margin:0;
+  overflow:hidden!important;
+}
+.app-shell:has(.topoloni-goat-page.is-match-immersive)>.dashboard-topbar,
+.app-shell:has(.topoloni-goat-page.is-match-immersive)>.nt-bottom-nav,
+.app-shell:has(.topoloni-goat-page.is-match-immersive)>.dashboard-footer,
+.app-shell:has(.topoloni-goat-page.is-match-immersive)>.dashboard-content>.nt-page-context,
+.app-shell:has(.topoloni-goat-page.is-match-immersive)>.dashboard-content>.notice{
+  display:none!important;
+}
+.app-shell:has(.topoloni-goat-page.is-match-immersive)>.dashboard-content{
+  display:block!important;
+  box-sizing:border-box;
+  width:100%!important;
+  height:100dvh!important;
+  min-height:0!important;
+  max-height:100dvh!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-page.is-match-immersive{
+  display:flex!important;
+  flex-direction:column!important;
+  box-sizing:border-box;
+  width:100%!important;
+  height:100dvh!important;
+  min-height:0!important;
+  max-height:100dvh!important;
+  margin:0!important;
+  padding:0!important;
+  gap:0!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-page.is-match-immersive>.topoloni-goat-hero,
+.topoloni-goat-page.is-match-immersive>.topoloni-goat-tabs,
+.topoloni-goat-page.is-match-immersive>.topoloni-goat-testing-control{
+  display:none!important;
+}
+.topoloni-goat-page.is-match-immersive>.topoloni-goat-board-wrap.has-active-match{
+  display:flex!important;
+  flex:1 1 0!important;
+  flex-direction:column!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  margin:0!important;
+  padding:5px!important;
+  gap:5px!important;
+  border:0!important;
+  border-radius:0!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-page.is-match-immersive>.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start{
+  display:flex!important;
+  flex:0 0 25px!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+  min-height:25px!important;
+  height:25px!important;
+  margin:0!important;
+  padding:0!important;
+}
+.topoloni-goat-page.is-match-immersive>.topoloni-goat-board-wrap.has-active-match>.topoloni-goat-match-start>.topoloni-goat-secondary{
+  min-height:23px!important;
+  padding:2px 9px!important;
+  font-size:.58rem!important;
+}
+.topoloni-goat-page.is-match-immersive .topoloni-goat-match-tools{
+  display:grid!important;
+  flex:1 1 0!important;
+  grid-template-rows:auto minmax(0,1fr)!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  margin:0!important;
+  gap:5px!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-page.is-match-immersive .topoloni-goat-live-header{
+  flex:0 0 auto;
+  min-height:0!important;
+  padding:6px 8px!important;
+  gap:4px 7px!important;
+}
+.topoloni-goat-page.is-match-immersive .topoloni-goat-live-actions button{
+  min-height:26px!important;
+  padding:3px 6px!important;
+  font-size:.46rem!important;
+}
+.topoloni-goat-page.is-match-immersive .topoloni-goat-board-layout{
+  display:grid!important;
+  grid-template-columns:24px minmax(0,1fr)!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:2px!important;
+  gap:3px!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-page.is-match-immersive .topoloni-goat-board-layout>.topoloni-goat-match-chronicle{
+  width:24px!important;
+  min-width:24px!important;
+  max-width:24px!important;
+  height:min(170px,48%)!important;
+}
+.topoloni-goat-page.is-match-immersive .topoloni-goat-board-layout>.topoloni-goat-match-chronicle.is-open{
+  width:min(285px,58vw)!important;
+  max-width:calc(100% - 32px)!important;
+}
+.topoloni-goat-page.is-match-immersive .topoloni-goat-play-area{
+  display:grid!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.topoloni-goat-page.is-match-immersive .topoloni-goat-play-area>.topoloni-goat-live-fields{
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+}
+@media(max-width:760px){
+  .topoloni-goat-page.is-match-immersive>.topoloni-goat-board-wrap.has-active-match{padding:3px!important;gap:3px!important}
+  .topoloni-goat-page.is-match-immersive .topoloni-goat-live-header{padding:5px 6px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .topoloni-goat-page.is-match-immersive *{scroll-behavior:auto!important}
+}
