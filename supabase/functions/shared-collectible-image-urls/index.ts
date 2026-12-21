@@ -45,70 +45,40 @@ function getOriginalCardPath(path: string): string {
 }
 
 /**
- * Storage list uses the caller's SELECT policies on storage.objects. Group paths
- * by folder so we can authorize a batch without minting a fresh signed URL for
- * every user on every cache hit. Listing errors are returned separately so the
- * caller can safely fall back to createSignedUrls for those paths.
+ * Authorize only the exact requested object paths through the caller's
+ * Storage RLS policies. Unlike Storage list(), this does not scan and sort
+ * every object in each requested folder. Signed URLs are only used as proof
+ * of access here; the shared cache is checked after authorization.
  */
 async function getRlsAuthorizedPaths(
   userClient: any,
   requestedPaths: string[]
-): Promise<{ authorizedPaths: Set<string>; fallbackPaths: Set<string> }> {
-  const pathsByFolder = new Map<string, Array<{ path: string; fileName: string }>>();
+): Promise<Set<string>> {
+  if (requestedPaths.length === 0) return new Set<string>();
 
-  for (const path of requestedPaths) {
-    const separator = path.lastIndexOf("/");
-    const folder = separator >= 0 ? path.slice(0, separator) : "";
-    const fileName = separator >= 0 ? path.slice(separator + 1) : path;
-    const entries = pathsByFolder.get(folder) || [];
-    entries.push({ path, fileName });
-    pathsByFolder.set(folder, entries);
+  const { data, error } = await userClient.storage
+    .from(BUCKET)
+    .createSignedUrls(requestedPaths, 60);
+
+  if (error) {
+    console.warn("Storage RLS exact-path authorization failed:", error.message);
+    return new Set<string>();
   }
-
-  const folderResults = await Promise.all(
-    [...pathsByFolder.entries()].map(async ([folder, entries]) => {
-      const visibleNames = new Set<string>();
-      let offset = 0;
-
-      while (true) {
-        const { data, error } = await userClient.storage.from(BUCKET).list(folder, {
-          limit: 1000,
-          offset,
-          sortBy: { column: "name", order: "asc" }
-        });
-
-        if (error) {
-          console.warn("Storage RLS listing failed for folder:", folder, error.message);
-          return { entries, visibleNames, failed: true };
-        }
-
-        const page = Array.isArray(data) ? data : [];
-        page.forEach((item: any) => {
-          // Folder entries have no object id. Only exact file objects authorize a path.
-          if (item?.id && typeof item.name === "string") visibleNames.add(item.name);
-        });
-
-        if (entries.every((entry) => visibleNames.has(entry.fileName)) || page.length < 1000) {
-          break;
-        }
-        offset += page.length;
-      }
-
-      return { entries, visibleNames, failed: false };
-    })
-  );
 
   const authorizedPaths = new Set<string>();
-  const fallbackPaths = new Set<string>();
-
-  for (const result of folderResults) {
-    for (const entry of result.entries) {
-      if (result.failed) fallbackPaths.add(entry.path);
-      else if (result.visibleNames.has(entry.fileName)) authorizedPaths.add(entry.path);
+  (Array.isArray(data) ? data : []).forEach((item: any) => {
+    if (
+      typeof item?.path === "string" &&
+      requestedPaths.includes(item.path) &&
+      typeof item?.signedUrl === "string" &&
+      item.signedUrl.length > 0 &&
+      !item?.error
+    ) {
+      authorizedPaths.add(item.path);
     }
-  }
+  });
 
-  return { authorizedPaths, fallbackPaths };
+  return authorizedPaths;
 }
 
 /**
@@ -221,6 +191,16 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ ok: false, error: "Sessione non valida. Accedi di nuovo." }, 401);
     }
 
+    // Central maintenance gate: user-facing image signing runs with service privileges,
+    // so it must independently enforce the same admin-only maintenance switch as RLS.
+    const { data: maintenanceAllowed, error: maintenanceError } = await userClient.rpc("nostratopus_access_allowed");
+    if (maintenanceError || maintenanceAllowed !== true) {
+      return jsonResponse({
+        ok: false,
+        error: "NostraTopus è in manutenzione. L'accesso è riservato all'amministratore."
+      }, 503);
+    }
+
     const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
@@ -229,29 +209,9 @@ Deno.serve(async (request: Request) => {
     // are checked against the caller's Storage SELECT/RLS policies via list().
     const marketPaths = await getCurrentlyListedImagePaths(serviceClient, paths);
     const userPaths = paths.filter((path) => !marketPaths.has(path));
-    const rlsResult = await getRlsAuthorizedPaths(userClient, userPaths);
-    const authorizedUserPaths = new Set<string>(rlsResult.authorizedPaths);
-
-    // Fallback only if Storage listing itself fails. createSignedUrls still
-    // applies the caller's RLS policies, but a normal cache hit does not mint
-    // an otherwise-unused per-user signed URL.
-    if (rlsResult.fallbackPaths.size > 0) {
-      const fallbackPaths = [...rlsResult.fallbackPaths];
-      const { data: fallbackData, error: fallbackError } = await userClient.storage
-        .from(BUCKET)
-        .createSignedUrls(fallbackPaths, SIGNED_URL_TTL_SECONDS);
-
-      if (fallbackError) {
-        console.warn("Storage RLS signing fallback failed:", fallbackError.message);
-      }
-
-      (Array.isArray(fallbackData) ? fallbackData : []).forEach((item: any, index: number) => {
-        const fallbackPath = item?.path || fallbackPaths[index];
-        if (fallbackPath && item?.signedUrl && !item?.error) {
-          authorizedUserPaths.add(fallbackPath);
-        }
-      });
-    }
+    // The exact-path signing check enforces the same Storage RLS SELECT policies
+    // without listing whole folders. Its temporary URLs are discarded on cache hits.
+    const authorizedUserPaths = await getRlsAuthorizedPaths(userClient, userPaths);
 
     const authorizedPaths = paths.filter(
       (path) => marketPaths.has(path) || authorizedUserPaths.has(path)
