@@ -4,6 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const BUCKET = "collectible-cards";
 const CACHE_TABLE = "collectible_asset_signed_url_cache";
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
+const MARKET_SIGNED_URL_TTL_SECONDS = 10 * 60;
 const REFRESH_BEFORE_MS = 5 * 60 * 1000;
 const MAX_PATHS = 300;
 
@@ -23,17 +24,86 @@ function jsonResponse(body: unknown, status = 200) {
 
 function isSafeAssetPath(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0 || value.length > 512) return false;
-  if (value.startsWith("/") || value.includes("\\") || value.split("/").includes("..")) return false;
-  return /^[A-Za-z0-9._/-]+$/.test(value) && /\.(?:webp|avif|jpe?g|png)$/i.test(value);
+  if (value.startsWith("/") || value.includes("\\\\") || value.split("/").includes("..")) return false;
+  return /^[A-Za-z0-9._/-]+$/.test(value) && /\\.(?:webp|avif|jpe?g|png)$/i.test(value);
 }
 
-// Only these exact object folders have a blanket authenticated-user read policy.
-// Renditions under medium/ and thumbs/ are not globally shared: their own RLS
-// policies continue to enforce card ownership.
+// These folders have a blanket authenticated-user read policy in Storage.
 function isAlwaysSharedAssetPath(path: string): boolean {
   return path.startsWith("pack/") || path.startsWith("fighter/");
 }
 
+function getOriginalCardPath(path: string): string {
+  return path.replace(/^(?:medium|thumbs)\\//, "");
+}
+
+/**
+ * Market images are visible to every signed-in player in the public Bacheca.
+ * We deliberately grant this narrow exception only while the matching card
+ * is part of an active auction or active trade listing. Other card images
+ * must still pass the caller's existing Storage RLS policies.
+ */
+async function getCurrentlyListedImagePaths(serviceClient: ReturnType<typeof createClient>, requestedPaths: string[]) {
+  const originalPaths = [...new Set(
+    requestedPaths
+      .filter((path) => !isAlwaysSharedAssetPath(path))
+      .map(getOriginalCardPath)
+  )];
+  if (originalPaths.length === 0) return new Set<string>();
+
+  const { data: cards, error: cardsError } = await serviceClient
+    .from("collectible_cards")
+    .select("id,storage_path")
+    .in("storage_path", originalPaths);
+
+  if (cardsError || !cards?.length) {
+    if (cardsError) console.warn("Could not verify listed card images:", cardsError.message);
+    return new Set<string>();
+  }
+
+  const cardIdByOriginalPath = new Map(
+    cards.filter((card: any) => card.id && card.storage_path)
+      .map((card: any) => [card.storage_path, card.id])
+  );
+  const cardIds = [...new Set([...cardIdByOriginalPath.values()])];
+  if (cardIds.length === 0) return new Set<string>();
+
+  const nowIso = new Date().toISOString();
+  const [auctionResult, tradeResult] = await Promise.all([
+    serviceClient
+      .from("collectible_auctions")
+      .select("card_id")
+      .in("card_id", cardIds)
+      .eq("status", "active")
+      .gt("ends_at", nowIso),
+    serviceClient
+      .from("collectible_trade_listings")
+      .select("card_id")
+      .in("card_id", cardIds)
+      .eq("status", "active")
+  ]);
+
+  if (auctionResult.error) {
+    console.warn("Could not verify active auctions for card images:", auctionResult.error.message);
+  }
+  if (tradeResult.error) {
+    console.warn("Could not verify active trade listings for card images:", tradeResult.error.message);
+  }
+
+  const listedCardIds = new Set<string>([
+    ...(auctionResult.data || []).map((row: any) => row.card_id),
+    ...(tradeResult.data || []).map((row: any) => row.card_id)
+  ]);
+
+  const listedOriginalPaths = new Set<string>();
+  for (const [path, cardId] of cardIdByOriginalPath.entries()) {
+    if (listedCardIds.has(cardId)) listedOriginalPaths.add(path);
+  }
+
+  return new Set(
+    requestedPaths.filter((path) => listedOriginalPaths.has(getOriginalCardPath(path)))
+  );
+}
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -57,17 +127,13 @@ Deno.serve(async (request: Request) => {
     }
 
     const paths = [...new Set(body.paths.filter(isSafeAssetPath))];
-    if (paths.length === 0) {
-      return jsonResponse({ urls: [] });
-    }
+    if (paths.length === 0) return jsonResponse({ urls: [] });
 
     const requestedForceRefresh = Array.isArray(body?.forceRefreshPaths)
       ? new Set(body.forceRefreshPaths.filter(isSafeAssetPath))
       : new Set<string>();
     const forceRefreshPaths = new Set([...requestedForceRefresh].filter((path) => paths.includes(path)));
 
-    // This client carries the caller's JWT. createSignedUrls therefore applies
-    // the existing Storage RLS policies before any shared token is returned.
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
@@ -77,41 +143,70 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ ok: false, error: "Sessione non valida. Accedi di nuovo." }, 401);
     }
 
-    const { data: signedData, error: signingError } = await userClient.storage
-      .from(BUCKET)
-      .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
-
-    if (signingError) {
-      console.error("Storage authorization/signing failed:", signingError.message);
-      return jsonResponse({ ok: false, error: "Non è stato possibile autorizzare le immagini richieste." }, 403);
-    }
-
-    const signedItems = Array.isArray(signedData) ? signedData : [];
-    const freshlySigned = new Map<string, string>();
-    signedItems.forEach((item: any, index: number) => {
-      const path = item?.path || paths[index];
-      if (path && item?.signedUrl && !item?.error) freshlySigned.set(path, item.signedUrl);
-    });
-
-    const authorizedPaths = paths.filter((path) => freshlySigned.has(path));
-    if (authorizedPaths.length === 0) {
-      return jsonResponse({ urls: [] });
-    }
-
     const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
 
+    // Determine the marketplace exception before signing. Service-role signing
+    // is used only for paths confirmed to belong to a currently visible listing.
+    const marketPaths = await getCurrentlyListedImagePaths(serviceClient, paths);
+    const userPaths = paths.filter((path) => !marketPaths.has(path));
+
+    const freshlySigned = new Map<string, string>();
+
+    if (userPaths.length > 0) {
+      const { data: userSignedData, error: userSigningError } = await userClient.storage
+        .from(BUCKET)
+        .createSignedUrls(userPaths, SIGNED_URL_TTL_SECONDS);
+
+      if (userSigningError) {
+        // A failure in the user's private paths must not block a verified
+        // marketplace image from being returned.
+        console.warn("Storage user authorization/signing failed:", userSigningError.message);
+      }
+
+      (Array.isArray(userSignedData) ? userSignedData : []).forEach((item: any, index: number) => {
+        const path = item?.path || userPaths[index];
+        if (path && item?.signedUrl && !item?.error) freshlySigned.set(path, item.signedUrl);
+      });
+    }
+
+    if (marketPaths.size > 0) {
+      const marketPathList = [...marketPaths];
+      const { data: marketSignedData, error: marketSigningError } = await serviceClient.storage
+        .from(BUCKET)
+        .createSignedUrls(marketPathList, MARKET_SIGNED_URL_TTL_SECONDS);
+
+      if (marketSigningError) {
+        console.warn("Storage marketplace image signing failed:", marketSigningError.message);
+      }
+
+      (Array.isArray(marketSignedData) ? marketSignedData : []).forEach((item: any, index: number) => {
+        const path = item?.path || marketPathList[index];
+        if (path && item?.signedUrl && !item?.error) freshlySigned.set(path, item.signedUrl);
+      });
+    }
+
+    const authorizedPaths = paths.filter((path) => freshlySigned.has(path));
+    if (authorizedPaths.length === 0) return jsonResponse({ urls: [] });
+
     const sharedCacheScope = "shared";
+    const marketCacheScope = "market";
     const userCacheScope = userData.user.id;
+    const scopeForPath = (path: string) => {
+      if (isAlwaysSharedAssetPath(path)) return sharedCacheScope;
+      if (marketPaths.has(path)) return marketCacheScope;
+      return userCacheScope;
+    };
+
     const { data: cachedRows, error: cacheReadError } = await serviceClient
       .from(CACHE_TABLE)
       .select("asset_path,cache_scope,signed_url,expires_at")
       .in("asset_path", authorizedPaths)
-      .in("cache_scope", [sharedCacheScope, userCacheScope]);
+      .in("cache_scope", [sharedCacheScope, marketCacheScope, userCacheScope]);
 
     if (cacheReadError) {
-      // A cache outage must not block an image that Storage RLS has authorized.
+      // A cache outage must not block an image already authorized above.
       console.warn("Signed image URL cache read failed:", cacheReadError.message);
     }
 
@@ -127,9 +222,7 @@ Deno.serve(async (request: Request) => {
       const freshlySignedUrl = freshlySigned.get(path);
       if (!freshlySignedUrl) continue;
 
-      // Only files in universally readable folders share a CDN token across users.
-      // Ownership-protected card art is cached separately for each authenticated user.
-      const cacheScope = isAlwaysSharedAssetPath(path) ? sharedCacheScope : userCacheScope;
+      const cacheScope = scopeForPath(path);
       const cacheKey = `${path}:${cacheScope}`;
       const cached = cacheByKey.get(cacheKey) as any;
       const cachedExpiry = cached?.expires_at ? Date.parse(cached.expires_at) : 0;
@@ -144,7 +237,10 @@ Deno.serve(async (request: Request) => {
         continue;
       }
 
-      const expiresAt = new Date(now + (SIGNED_URL_TTL_SECONDS - 60) * 1000).toISOString();
+      const ttlSeconds = marketPaths.has(path)
+        ? MARKET_SIGNED_URL_TTL_SECONDS
+        : SIGNED_URL_TTL_SECONDS;
+      const expiresAt = new Date(now + (ttlSeconds - 60) * 1000).toISOString();
       output.push({ path, signedUrl: freshlySignedUrl, expiresAt });
       rowsToUpsert.push({
         asset_path: path,
