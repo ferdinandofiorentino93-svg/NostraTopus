@@ -2721,3 +2721,11 @@
 .topoloni-goat-page.is-board-view>.topoloni-goat-notice{
   display:none;
 }
+
+/* Event and pending-resolution nodes live inside a display:contents player wrapper. */
+.topoloni-goat-play-area .topoloni-goat-live-event-zone{
+  grid-area:event!important;
+}
+.topoloni-goat-play-area .topoloni-goat-pending-rule{
+  grid-area:pending!important;
+}
