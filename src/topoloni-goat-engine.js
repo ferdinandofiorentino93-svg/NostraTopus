@@ -1841,7 +1841,8 @@ function executeCommanderEnterEffect(state, playerId, options = {}) {
     fail("COMMANDER_ENTER_EFFECT_NOT_REGISTERED", `L'abilità all'ingresso del Commander "${commander.card.name || commander.card.id}" non è ancora implementata.`);
   }
 
-  handler(state, {
+  handler({
+    state,
     card: commander.card,
     controllerId: playerId,
     options: options || {},
@@ -1888,7 +1889,8 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
   if (!handler) {
     fail("SPELL_EFFECT_NOT_REGISTERED", `L'effetto della Spell "${card.name || card.id}" non è ancora implementato.`);
   }
-  const result = handler(state, {
+  const result = handler({
+    state,
     card,
     controllerId,
     targets: targets || {},
