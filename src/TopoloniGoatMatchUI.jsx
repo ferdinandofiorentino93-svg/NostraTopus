@@ -821,19 +821,26 @@ export default function TopoloniGoatMatchUI({
     // il timer riprende quando il giocatore può di nuovo agire.
     if (isResolvingSequence || turnClockRef.current.expired) return undefined;
 
+    turnClockRef.current.lastTickAt = Date.now();
     const interval = window.setInterval(() => {
       const clock = turnClockRef.current;
       if (clock.key !== turnClockKey || clock.expired) return;
-      clock.remainingMs = Math.max(0, clock.remainingMs - 250);
+      const now = Date.now();
+      const elapsedMs = Math.max(0, now - (clock.lastTickAt ?? now));
+      clock.lastTickAt = now;
+      clock.remainingMs = Math.max(0, clock.remainingMs - elapsedMs);
       const secondsLeft = Math.ceil(clock.remainingMs / 1000);
       setTurnTimeRemaining(secondsLeft);
       if (clock.remainingMs <= 0) {
         clock.expired = true;
         onTurnTimeoutRef.current?.();
       }
-    }, 250);
+    }, 200);
 
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearInterval(interval);
+      if (turnClockRef.current.key === turnClockKey) turnClockRef.current.lastTickAt = null;
+    };
   }, [turnClockKey, gameState?.status, isResolvingSequence]);
 
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
