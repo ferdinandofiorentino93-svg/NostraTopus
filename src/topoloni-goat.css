@@ -3432,3 +3432,30 @@
   min-height:0!important;
   max-height:100%!important;
 }
+
+
+/* Preserve the portrait card ratio in both hands; hand width is the cards,
+   not a stretched empty strip. */
+.topoloni-goat-live-field{grid-template-rows:18px minmax(0,1fr) 34px 64px!important}
+.topoloni-goat-live-field>.topoloni-goat-field-hand{height:64px!important;min-height:64px!important}
+.topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card{
+  flex:0 0 44px!important;width:44px!important;height:61px!important;margin-left:-13px!important
+}
+.topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card{
+  flex:0 0 28px!important;width:28px!important;height:39px!important;margin-left:-9px!important
+}
+@media(max-width:760px){
+  .topoloni-goat-live-field{grid-template-rows:15px minmax(0,1fr) 29px 53px!important}
+  .topoloni-goat-live-field>.topoloni-goat-field-hand{height:53px!important;min-height:53px!important}
+  .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card{
+    flex-basis:38px!important;width:38px!important;height:53px!important;margin-left:-12px!important
+  }
+  .topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card{
+    flex-basis:25px!important;width:25px!important;height:35px!important;margin-left:-8px!important
+  }
+}
+@media(orientation:landscape) and (max-height:620px){
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field{grid-template-rows:15px minmax(0,1fr) 27px 48px!important}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field>.topoloni-goat-field-hand{height:48px!important;min-height:48px!important}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card{height:44px!important;width:32px!important;flex-basis:32px!important}
+}
