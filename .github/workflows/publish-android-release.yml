@@ -1,0 +1,48 @@
+name: Publish NostraTopus Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: GitHub Actions run ID containing the signed APK artifact
+        required: true
+        default: "50706139836"
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: Publish signed Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the verified signed APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: NostraTopus-Android-release-signed
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-files
+
+      - name: Verify APK and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s release-files/NostraTopus-release-signed.apk
+          test -s release-files/SHA256SUMS.txt
+          cd release-files
+          sha256sum --check SHA256SUMS.txt
+
+      - name: Create public GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 \
+            release-files/NostraTopus-release-signed.apk \
+            release-files/SHA256SUMS.txt \
+            --title "NostraTopus Android 1.0.0" \
+            --notes "Prima versione Android ufficialmente firmata di NostraTopus. APK verificata automaticamente durante la build." \
+            --latest
