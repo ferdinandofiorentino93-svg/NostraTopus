@@ -37,9 +37,15 @@ function cardNumber(card) {
 
 function cardImage(card, imageUrls) {
   if (!card) return "";
-  if (card.imageUrl || card.image_url || card.artUrl) return card.imageUrl || card.image_url || card.artUrl;
   const path = card.storagePath || card.storage_path;
-  return path ? imageUrls?.[path] || "" : "";
+  if (path) {
+    return imageUrls?.["medium/" + path]
+      || card.imageUrl || card.image_url || card.artUrl
+      || imageUrls?.["goat-thumbs/" + path]
+      || imageUrls?.[path]
+      || "";
+  }
+  return card.imageUrl || card.image_url || card.artUrl || "";
 }
 
 function entryRequirement(card) {
@@ -69,7 +75,7 @@ function familyZoneCandidates(player, card, requirement) {
   });
 }
 
-function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent }) {
+function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent, readOnly = false, cardVariants = [], onSelectVariant }) {
   const [revealInstanceId, setRevealInstanceId] = useState("");
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
   const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
@@ -160,6 +166,15 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
             <p className="topoloni-goat-card-dialog-kicker">SCHEDA DELLA CARTA</p>
             <h2>{card.name || "Carta senza nome"}</h2>
             <div className="topoloni-goat-card-dialog-meta"><span>{cardTypeLabel(card)}</span><span>{cardNumber(card)}</span>{rarity ? <span>{rarity}</span> : null}{card.character_family ? <span>Famiglia: {card.character_family}</span> : null}</div>
+            {readOnly && cardVariants.length > 1 ? <div className="topoloni-goat-card-variants"><small>ALTRE CARTE DELLA FAMIGLIA</small><div>{cardVariants.map(variant => {
+              const variantSrc = cardImage(variant, imageUrls);
+              const active = variant.id === card.id;
+              const variantLabel = String(variant.rarity_key || cardTypeLabel(variant)).replace(/-/g, " ");
+              return <button type="button" key={variant.id} className={active ? "active" : ""} aria-pressed={active} title={variant.name + " · " + variantLabel} onClick={() => onSelectVariant?.(variant)}>
+                <span>{variantSrc ? <img src={variantSrc} alt="" loading="lazy" decoding="async" /> : "🃏"}</span>
+                <small>{variantLabel}</small>
+              </button>;
+            })}</div></div> : null}
             <div className="topoloni-goat-card-stats">
               {aura != null ? <div><small>COSTO AURA</small><strong>{aura}</strong></div> : null}
               {omega != null ? <div><small>OMEGA</small><strong>{omega}</strong></div> : null}
@@ -169,7 +184,7 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               <p>{description || "La descrizione dell’effetto non è ancora stata inserita nel catalogo Topoloni Goat. La carta resta consultabile, ma il suo effetto non viene inventato né dedotto automaticamente."}</p>
             </section>
 
-            {hasIaioAiMasterEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+            {!readOnly && hasIaioAiMasterEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Effetto all'ingresso · Sostituzione Evento</h3>
               <p>L'Evento attualmente in gioco, se presente, viene distrutto e mandato nel cimitero del suo proprietario. Poi scegli un Evento dal tuo cimitero da mettere in gioco.</p>
               {graveyardEventCandidates.length ? <div className="topoloni-goat-entry-options">
@@ -187,7 +202,7 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               </div> : <small>Non hai Eventi nel cimitero: Iaio AI Master distruggerà comunque l'Evento in gioco, se presente, ma non ne metterà uno nuovo.</small>}
             </section> : null}
 
-            {hasLadyFuriosaEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+            {!readOnly && hasLadyFuriosaEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Effetto all'ingresso · Scambio dalla mano</h3>
               <p>Scegli una carta dalla tua mano da rimescolare nel mazzo. Dopo il rimescolamento pescherai una carta.</p>
               {handRecycleCandidates.length ? <div className="topoloni-goat-entry-options">
@@ -205,7 +220,7 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               </div> : <small>Non hai altre carte in mano: Lady Furiosa entra, ma non può rimescolare una carta né pescare.</small>}
             </section> : null}
 
-            {hasFutureBeraEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+            {!readOnly && hasFutureBeraEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Effetto all'ingresso · Recupero Spell</h3>
               <p>Scegli una Spell dal tuo cimitero per aggiungerla alla mano.</p>
               {graveyardSpellCandidates.length ? <div className="topoloni-goat-entry-options">
@@ -223,7 +238,7 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               </div> : <small>Non hai Spell nel cimitero: Future Bera potrà comunque essere evocata, ma l'effetto non recupererà alcuna carta.</small>}
             </section> : null}
 
-            {troop && requirement ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+            {!readOnly && troop && requirement ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Condizione di evocazione · {requirement.title}</h3>
               <p>{requirement.description}</p>
               {requirement.mode === "reveal" ? (
@@ -251,7 +266,7 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               {requirement.mode === "recycle" && !hasFreeSlot && !returnsFieldCard ? <small>Per evocare questa carta devi anche liberare uno slot Truppa: seleziona almeno una carta attualmente sul terreno.</small> : null}
             </section> : null}
 
-            {troop && onPlayTroop ? <div className="topoloni-goat-card-action">
+            {!readOnly && troop && onPlayTroop ? <div className="topoloni-goat-card-action">
               <button type="button" disabled={!canCompleteEvocation} onClick={() => {
                 const payment = {
                   ...(requirement?.mode === "reveal" ? { revealInstanceId } : {}),
@@ -273,7 +288,7 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
               {canPlayTroop && !requirementReady ? <small>Completa la condizione di evocazione per continuare.</small> : null}
             </div> : null}
 
-            {event && onPlayEvent ? <div className="topoloni-goat-card-action">
+            {!readOnly && event && onPlayEvent ? <div className="topoloni-goat-card-action">
               <button type="button" disabled={!canPlayEvent} onClick={() => {
                 onPlayEvent(card.instanceId);
                 onClose();
@@ -284,6 +299,20 @@ function CardDetailDialog({ card, player, imageUrls, onClose, canPlayTroop, onPl
         </div>
       </div>
     </div>
+  );
+}
+
+export function TopoloniGoatCardDetailDialog({ card, imageUrls = {}, onClose, cardVariants = [], onSelectVariant }) {
+  return (
+    <CardDetailDialog
+      card={card}
+      player={null}
+      imageUrls={imageUrls}
+      onClose={onClose}
+      readOnly
+      cardVariants={cardVariants}
+      onSelectVariant={onSelectVariant}
+    />
   );
 }
 
