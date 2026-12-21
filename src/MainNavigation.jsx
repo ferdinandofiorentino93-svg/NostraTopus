@@ -1,6 +1,7 @@
 import React from "react";
 
 const PAGE_CONTEXT = {
+  play: ["Gioca", "Gioca"], "card-hub": ["Carte", "Carte"], more: ["Altro", "Altro"],
   bets: ["Gioca", "Scommesse"], challenges: ["Gioca", "La Sfida"], wheel: ["Gioca", "La Ruota"],
   bingo: ["Gioca", "Bingo"], jumanji: ["Gioca", "JumanJi"], predictions: ["Altro", "Topo Previsione"],
   bacheca: ["Altro", "Bacheca"], circolo: ["Altro", "Il Circolo"], store: ["Altro", "Strumentopoli"],
@@ -91,7 +92,7 @@ export function MoreHub({ onNavigate, isAdmin }) {
   );
 }
 
-export function PlayHub({ onNavigate, canUseGoat }) {
+export function PlayHub({ onNavigate }) {
   return (
     <section className="nt-hub-page">
       <header className="nt-hub-intro"><span className="nt-eyebrow">LE SFIDE DEL CIRCOLO</span><h2>Gioca</h2><p>Scegli una sfida e mettiti alla prova.</p></header>
