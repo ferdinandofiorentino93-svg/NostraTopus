@@ -193,6 +193,14 @@ function CardThumbnail({ card, imageUrls = {}, className = "" }) {
   );
 }
 
+function CardBack({ className = "" }) {
+  return (
+    <span className={"topoloni-goat-card-back " + className} aria-hidden="true">
+      <img src="/topoloni-goat-card-back.webp" alt="" loading="lazy" decoding="async" />
+    </span>
+  );
+}
+
 const ONCE_PER_TURN_COMMANDER_EFFECTS = new Set([
   "el_pharaon_recycle_grave_gain_aura",
   "giorgia_darco_replace_draw_two",
@@ -884,6 +892,7 @@ export default function TopoloniGoatMatchUI({
   const presentationSeenRef = useRef(new Set());
   const [presentationQueue, setPresentationQueue] = useState([]);
   const [activePresentation, setActivePresentation] = useState(null);
+  const [finishScreenVisible, setFinishScreenVisible] = useState(false);
   const matchRootRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [screenModeMessage, setScreenModeMessage] = useState("");
@@ -916,6 +925,18 @@ export default function TopoloniGoatMatchUI({
   const finalOutcome = gameState?.status === "finished"
     ? (gameState.winnerId == null ? "draw" : gameState.winnerId === playerId ? "win" : "lose")
     : null;
+  const finishPresentationKey = finalOutcome
+    ? [gameState?.turnNumber ?? "", gameState?.winnerId ?? "draw", gameState?.finishReason ?? "", log.length].join(":")
+    : "";
+  useEffect(() => {
+    if (!finishPresentationKey) {
+      setFinishScreenVisible(false);
+      return undefined;
+    }
+    setFinishScreenVisible(true);
+    const timeout = window.setTimeout(() => setFinishScreenVisible(false), 4600);
+    return () => window.clearTimeout(timeout);
+  }, [finishPresentationKey]);
   const isActivePlayer = Boolean(gameState && playerId === gameState.activePlayerId);
   const mainPhaseNumber = Number(gameState?.mainPhaseNumber) === 2 ? 2 : 1;
   const isMainPhase = gameState?.phase === "main" && !gameState?.battle;
@@ -1017,6 +1038,11 @@ export default function TopoloniGoatMatchUI({
   useEffect(() => {
     if (!gameState) {
       presentationSeenRef.current.clear();
+      setPresentationQueue([]);
+      setActivePresentation(null);
+      return;
+    }
+    if (gameState.status === "finished") {
       setPresentationQueue([]);
       setActivePresentation(null);
       return;
@@ -1234,7 +1260,7 @@ export default function TopoloniGoatMatchUI({
           <div className="topoloni-goat-arcade-slash" />
         </div> : null}
 
-        {gameState.status === "finished" && !isResolvingSequence && finalOutcome ? <section
+        {gameState.status === "finished" && finishScreenVisible && finalOutcome ? <section
           className={"topoloni-goat-finish-screen outcome-" + finalOutcome}
           role="status"
           aria-live="polite"
@@ -1288,6 +1314,8 @@ export default function TopoloniGoatMatchUI({
               && !(ONCE_PER_TURN_COMMANDER_EFFECTS.has(commanderFieldAbilityId) && commanderFieldAbilityUsed);
             const fieldSpells = (gameState.battle?.stack || []).filter(item => item.controllerId === fieldPlayer.id && item.card);
             const canChooseTargets = isActivePlayer && isBattlePhase && !isViewer && selectedAttackerSlot !== null;
+            const deckCount = Math.max(0, Number(fieldPlayer.deck?.length) || 0);
+            const hiddenHandCount = Math.max(0, Number(fieldPlayer.hand?.length) || 0);
             return (
               <div className="topoloni-goat-live-player-step" key={fieldPlayer.id}>
                 {fieldIndex === 1 ? <>
@@ -1363,10 +1391,23 @@ export default function TopoloniGoatMatchUI({
                 <header>
                   <div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "Il tuo campo" : "Campo avversario"}</small></div>
                   <div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura ?? 0} lib. · {fieldPlayer.auraTapped ?? 0} tapp.</b></span></div>
+                  {!isViewer && hiddenHandCount > 0 ? <div className="topoloni-goat-hidden-hand" aria-label={hiddenHandCount + " carte coperte nella mano avversaria"}>
+                    {Array.from({ length: Math.min(5, hiddenHandCount) }, (_, index) => <CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
+                    <small>{hiddenHandCount}</small>
+                  </div> : null}
                 </header>
                 <div className={"topoloni-goat-live-outer-zones " + (isViewer ? "is-player" : "is-opponent")}>
                   <div className="topoloni-goat-live-pile deck">
-                    <span>MAZZO</span><strong>{fieldPlayer.deck?.length || 0}</strong><small>carte</small>
+                    <span>MAZZO</span>
+                    <div className="topoloni-goat-deck-stack" aria-label={"Mazzo con " + deckCount + " carte"}>
+                      {deckCount > 0 ? <>
+                        <CardBack className="topoloni-goat-deck-card deck-card-back-left" />
+                        <CardBack className="topoloni-goat-deck-card deck-card-back-middle" />
+                        <CardBack className="topoloni-goat-deck-card deck-card-back-top" />
+                      </> : <span className="topoloni-goat-deck-empty">VUOTO</span>}
+                      <strong>{deckCount}</strong>
+                    </div>
+                    <small>carte</small>
                   </div>
                   <div className="topoloni-goat-live-shields" aria-label={String(fieldPlayer.shields || 0) + " scudi rimanenti"}>
                     {Array.from({length:Math.max(0,Math.min(3,Number(fieldPlayer.shields)||0))},(_,index)=><svg key={index} viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg>)}
