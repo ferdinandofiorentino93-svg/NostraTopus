@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls } from "./lib/storageImages";
 import "./topoloni-goat.css";
@@ -66,6 +66,7 @@ export default function TopoloniGoatPage(){
  const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
  const[matchState,setMatchState]=useState(null),[matchDeckId,setMatchDeckId]=useState(""),[opponentDeckId,setOpponentDeckId]=useState(""),[viewerPlayerId,setViewerPlayerId]=useState(null);
  const[testingMode,setTestingMode]=useState(false),[testingAllowed,setTestingAllowed]=useState(false),[detailCard,setDetailCard]=useState(null),[detailVariants,setDetailVariants]=useState([]);
+ const loadGeneration=useRef(0);
  const count=useMemo(()=>Object.values(draft).reduce((s,n)=>s+Number(n||0),0),[draft]);
  const composition=useMemo(()=>cards.reduce((tot,c)=>{const q=Number(draft[c.id])||0;const type=cardType(c);if(type==="troop")tot.troops+=q;if(type==="spell")tot.spells+=q;if(type==="event")tot.events+=q;return tot;},{troops:0,spells:0,events:0}),[cards,draft]);
  const compositionValid=composition.troops===REQUIRED_TROOPS&&composition.spells===REQUIRED_SPELLS&&composition.events===REQUIRED_EVENTS&&count===MAX_CARDS;
@@ -88,31 +89,79 @@ export default function TopoloniGoatPage(){
  }),[cards,draft,characterGallery]);
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
+ async function preloadGoatImages(sourceCards,generation){
+  const sourcePaths=[...new Set((sourceCards||[]).filter(card=>card?.storage_path).map(card=>card.storage_path))];
+  for(let offset=0;offset<sourcePaths.length;offset+=24){
+   if(generation!==loadGeneration.current)return;
+   const sourceBatch=sourcePaths.slice(offset,offset+24);
+   const compactPaths=sourceBatch.map(getGoatThumbnailPath);
+   const compactUrls=await getSharedImageUrls(compactPaths,{accessScope:"private"});
+   if(generation!==loadGeneration.current)return;
+   const nextImages={};
+   const missingSources=[];
+   sourceBatch.forEach((path,index)=>{
+    const compactPath=compactPaths[index];
+    const compactUrl=compactUrls[compactPath];
+    if(compactUrl){
+     nextImages[compactPath]=compactUrl;
+     nextImages[path]=compactUrl;
+    }else missingSources.push(path);
+   });
+   if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
+   if(missingSources.length){
+    const fallbackPaths=missingSources.map(path=>"thumbs/"+path);
+    const fallbackUrls=await getSharedImageUrls(fallbackPaths,{accessScope:"private"});
+    if(generation!==loadGeneration.current)return;
+    const fallbackImages={};
+    missingSources.forEach((path,index)=>{
+     const fallbackPath=fallbackPaths[index];
+     const fallbackUrl=fallbackUrls[fallbackPath];
+     if(fallbackUrl){
+      fallbackImages[fallbackPath]=fallbackUrl;
+      fallbackImages[path]=fallbackUrl;
+     }
+    });
+    if(Object.keys(fallbackImages).length)setImages(previous=>({...previous,...fallbackImages}));
+   }
+  }
+ }
+
  const load=useCallback(async(testMode=testingMode)=>{
+  const generation=++loadGeneration.current;
   setLoading(true);setError("");
   try{
-   const[a,b,permission,gallery,commanders]=await Promise.all([supabase.rpc(testMode?"get_topoloni_goat_available_cards":"get_topoloni_goat_owned_cards"),supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),supabase.rpc("can_use_topoloni_goat_testing"),supabase.rpc("get_topoloni_goat_character_details"),supabase.rpc("get_topoloni_goat_commander_details")]);
+   const[a,b,permission,gallery,commanders]=await Promise.all([
+    supabase.rpc(testMode?"get_topoloni_goat_available_cards":"get_topoloni_goat_owned_cards"),
+    supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),
+    supabase.rpc("can_use_topoloni_goat_testing"),
+    supabase.rpc("get_topoloni_goat_character_details"),
+    supabase.rpc("get_topoloni_goat_commander_details")
+   ]);
+   if(generation!==loadGeneration.current)return;
    if(a.error)throw a.error;if(b.error)throw b.error;if(permission.error)throw permission.error;if(gallery.error)throw gallery.error;if(commanders.error)throw commanders.error;
    setTestingAllowed(Boolean(permission.data));
-   setCards(a.data||[]);setCharacterGallery(gallery.data||[]);setCommanderGallery(commanders.data||[]);const nextDecks=b.data||[];setDecks(nextDecks);setMatchDeckId(current=>current||nextDecks[0]?.id||"");setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
-   const sourcePaths=[...new Set([...(a.data||[]),...(gallery.data||[]),...(commanders.data||[])].filter(c=>c.storage_path).map(c=>c.storage_path))];
-   const paths=[...new Set(sourcePaths.map(getGoatThumbnailPath))];
-   if(paths.length){
-    const variantUrls=await getSharedImageUrls(paths,{accessScope:"private"});
-    const missingSources=sourcePaths.filter(path=>!variantUrls[getGoatThumbnailPath(path)]);
-    const fallbackPaths=[...new Set(missingSources.map(path=>"thumbs/"+path))];
-    const fallbackUrls=fallbackPaths.length?await getSharedImageUrls(fallbackPaths,{accessScope:"private"}):{};
-    const nextImages={...variantUrls,...fallbackUrls};
-    sourcePaths.forEach(path=>{
-      const compactUrl=variantUrls[getGoatThumbnailPath(path)];
-      const fallbackUrl=fallbackUrls["thumbs/"+path];
-      if(compactUrl||fallbackUrl)nextImages[path]=compactUrl||fallbackUrl;
-     });
-    setImages(nextImages);
-   }else setImages({});
-  }catch(e){setError(e.message||"Errore caricamento carte e mazzi.");}finally{setLoading(false);}
+   const nextCards=a.data||[];
+   const nextCharacters=gallery.data||[];
+   const nextCommanders=commanders.data||[];
+   const nextDecks=b.data||[];
+   setCards(nextCards);
+   setCharacterGallery(nextCharacters);
+   setCommanderGallery(nextCommanders);
+   setDecks(nextDecks);
+   setMatchDeckId(current=>current||nextDecks[0]?.id||"");
+   setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
+   // Page content is ready now; image URLs are signed progressively in the background.
+   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation);
+  }catch(e){
+   if(generation===loadGeneration.current)setError(e.message||"Errore caricamento carte e mazzi.");
+  }finally{
+   if(generation===loadGeneration.current)setLoading(false);
+  }
  },[testingMode]);
- useEffect(()=>{load();},[load]);
+ useEffect(()=>{
+  void load();
+  return ()=>{loadGeneration.current+=1;};
+ },[load]);
  function resolveDetailCard(card){
   if(!card)return null;
   const full=cards.find(item=>item.id===card.id)||commanderGallery.find(item=>item.id===card.id)||characterGallery.find(item=>item.id===card.id);
@@ -144,15 +193,47 @@ export default function TopoloniGoatPage(){
   setDetailCard(resolved);
   void loadDetailImage(resolved);
  }
- function mainDeckDraft(deck){
-   const allowedCards=new Map(cards.filter(c=>["troop","spell","event"].includes(cardType(c))).map(c=>[c.id,c]));
+ function mainDeckDraft(deck,catalog=cards){
+   const allowedCards=new Map(catalog.filter(c=>["troop","spell","event"].includes(cardType(c))).map(c=>[c.id,c]));
    return Object.fromEntries((deck.cards||[]).filter(x=>allowedCards.has(x.card_id??x.cardId??x.id)).map(x=>{
     const id=x.card_id??x.cardId??x.id;
     const quantity=Number(x.quantity)||0;
     return [id,cardType(allowedCards.get(id))==="troop"?quantity:Math.min(quantity,1)];
    }));
   }
-  function edit(deck){setDraft(mainDeckDraft(deck));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setView("decks");}
+  async function edit(deck){
+   setError("");
+   try{
+    const requiredIds=[...(deck.cards||[]).map(entry=>String(entry.card_id??entry.cardId??entry.id??"")),String(deck.commander_card_id||"")].filter(Boolean);
+    let catalog=cards;
+    const currentIds=new Set(catalog.map(card=>String(card.id)));
+    const missingIds=requiredIds.filter(id=>!currentIds.has(id));
+    if(missingIds.length){
+     if(!testingAllowed)throw new Error("Questo mazzo contiene carte non presenti nella collezione attuale. Per modificarlo serve la Modalità Testing autorizzata.");
+     setNotice("Recupero il catalogo completo per modificare il mazzo di test…");
+     const{data:availableCards,error:catalogError}=await supabase.rpc("get_topoloni_goat_available_cards");
+     if(catalogError)throw catalogError;
+     catalog=availableCards||[];
+     const availableIds=new Set(catalog.map(card=>String(card.id)));
+     const stillMissing=missingIds.filter(id=>!availableIds.has(id));
+     if(stillMissing.length)throw new Error("Non posso modificare questo mazzo: una o più carte non sono più presenti nel catalogo giocabile.");
+     setCards(catalog);
+     if(!testingMode)setTestingMode(true);
+    }
+    setDraft(mainDeckDraft(deck,catalog));
+    setCommanderId(deck.commander_card_id||"");
+    setName(deck.name||"Nuovo mazzo");
+    setEditId(deck.id);
+    setView("decks");
+    setNotice("Stai modificando «"+deck.name+"». Le modifiche diventano effettive soltanto dopo averle salvate.");
+   }catch(error){
+    setError(error?.message||"Impossibile aprire il mazzo in modifica.");
+   }
+  }
+  function cancelEdit(){
+   setEditId(null);setDraft({});setCommanderId("");setName("Nuovo mazzo");
+   setNotice("Modifica annullata. Il mazzo salvato non è stato modificato.");
+  }
  function setQty(card,n){setDraft(old=>{const next={...old};const type=cardType(card);if(!["troop","spell","event"].includes(type))return old;const maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(card.quantity))-(commanderId===card.id?1:0));const maxCopies=type==="troop"?maxOwned:Math.min(1,maxOwned);const cap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;const currentCategory=cards.reduce((sum,c)=>sum+(cardType(c)===type?(Number(old[c.id])||0):0),0);const current=Number(old[card.id])||0;const categoryRoom=Math.max(0,cap-(currentCategory-current));const totalRoom=Math.max(0,MAX_CARDS-(count-current));const q=Math.max(0,Math.min(Number(n)||0,maxCopies,categoryRoom,totalRoom));if(q)next[card.id]=q;else delete next[card.id];return next;});}
   function setFamilyCopies(group,requested){
   if(!group.complete)return;
@@ -186,9 +267,46 @@ export default function TopoloniGoatPage(){
   })}</div>;
  }
  function selectCommander(id){setCommanderId(id);if(!id)return;const card=cards.find(c=>c.id===id);if(!card)return;setDraft(old=>{const next={...old};const max=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(card.quantity))-1);if(Number(next[id])>max){if(max>0)next[id]=max;else delete next[id];}return next;});}
- async function save(){if(!compositionValid||!commanderId||!commanderCard)return;setSaving(true);setError("");setNotice("");try{const{error:e}=await supabase.rpc("save_topoloni_goat_deck",{p_name:name,p_cards:selected.map(c=>({card_id:c.id,quantity:Number(draft[c.id])})),p_deck_id:editId,p_commander_card_id:commanderId,p_testing_mode:testingMode});if(e)throw e;setNotice(testingMode?"Mazzo di test salvato: non sono state modificate le copie possedute.":"Mazzo salvato e verificato rispetto alla tua collezione.");setEditId(null);await load();}catch(e){setError(e.message||"Salvataggio non riuscito.");}finally{setSaving(false);}}
- async function remove(id){if(!window.confirm("Eliminare questo mazzo?"))return;const{error:e}=await supabase.rpc("delete_topoloni_goat_deck",{p_deck_id:id});if(e)setError(e.message);else{setNotice("Mazzo eliminato.");await load();}}
- function openBoard(deck){setDraft(mainDeckDraft(deck));setCommanderId(deck.commander_card_id||"");setName(deck.name);setEditId(deck.id);setMatchDeckId(deck.id);setOpponentDeckId(current=>current||decks.find(x=>x.id!==deck.id)?.id||deck.id);setView("board");}
+ async function refreshDecks(){
+  const{data,error:decksError}=await supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false});
+  if(decksError)throw decksError;
+  const nextDecks=data||[];
+  setDecks(nextDecks);
+  setMatchDeckId(current=>current&&nextDecks.some(deck=>deck.id===current)?current:nextDecks[0]?.id||"");
+  setOpponentDeckId(current=>current&&nextDecks.some(deck=>deck.id===current)?current:nextDecks[1]?.id||nextDecks[0]?.id||"");
+  return nextDecks;
+ }
+ async function save(){
+  if(!compositionValid||!commanderId||!commanderCard)return;
+  const wasEditing=Boolean(editId);
+  setSaving(true);setError("");setNotice("");
+  try{
+   const{data:savedDeckId,error:saveError}=await supabase.rpc("save_topoloni_goat_deck",{
+    p_name:name,p_cards:selected.map(c=>({card_id:c.id,quantity:Number(draft[c.id])})),
+    p_deck_id:editId,p_commander_card_id:commanderId,p_testing_mode:testingMode
+   });
+   if(saveError)throw saveError;
+   if(savedDeckId)setEditId(savedDeckId);
+   await refreshDecks();
+   setNotice(wasEditing?"Modifiche salvate: «"+name+"» è stato aggiornato.":"Mazzo creato e salvato: ora puoi modificarlo direttamente da questo editor.");
+  }catch(e){setError(e.message||"Salvataggio non riuscito.");}
+  finally{setSaving(false);}
+ }
+ async function remove(id){
+  if(!window.confirm("Eliminare questo mazzo?"))return;
+  try{
+   const{error:deleteError}=await supabase.rpc("delete_topoloni_goat_deck",{p_deck_id:id});
+   if(deleteError)throw deleteError;
+   if(editId===id)cancelEdit();
+   await refreshDecks();
+   setNotice("Mazzo eliminato.");
+  }catch(error){setError(error?.message||"Eliminazione del mazzo non riuscita.");}
+ }
+ function openBoard(deck){
+  setMatchDeckId(deck.id);
+  setOpponentDeckId(current=>current||decks.find(x=>x.id!==deck.id)?.id||deck.id);
+  setView("board");
+ }
  async function startLocalMatch(){
   const firstDeck=decks.find(d=>d.id===matchDeckId),secondDeck=decks.find(d=>d.id===opponentDeckId);
   if(!firstDeck||!secondDeck){setError("Salva prima due mazzi validi, oppure seleziona lo stesso mazzo per entrambi i posti di test.");return;}
@@ -355,7 +473,7 @@ export default function TopoloniGoatPage(){
   {loading?<div className="topoloni-goat-loading">Caricamento carte e mazzi…</div>:view==="decks"?<div className="topoloni-goat-builder-layout">
    <section className="topoloni-goat-panel"><div className="topoloni-goat-panel-heading"><div><p className="topoloni-goat-eyebrow">DECK BUILDER</p><h2>{editId?"Modifica mazzo":"Crea un mazzo"}</h2></div><span className="topoloni-goat-counter">{count}/20</span></div>
     <div className="topoloni-goat-help">Composizione obbligatoria: <strong>{composition.troops}/12 Truppe</strong> · <strong>{composition.spells}/5 Spell</strong> · <strong>{composition.events}/3 Eventi</strong> · <strong>{count}/20 carte totali</strong>. Il Commander è aggiuntivo.</div>
-    <label className="topoloni-goat-field">Nome del mazzo<input value={name} maxLength={40} onChange={e=>setName(e.target.value)}/></label><div className="topoloni-goat-builder-section">
+    <label className="topoloni-goat-field">Nome del mazzo<input value={name} maxLength={40} onChange={e=>setName(e.target.value)}/></label>{editId&&<div className="topoloni-goat-editing-banner"><div><strong>MODIFICA IN CORSO</strong><span>Stai aggiornando «{name}». Il mazzo originale resta invariato finché non salvi.</span></div><button type="button" onClick={cancelEdit}>Annulla modifica</button></div>}<div className="topoloni-goat-builder-section">
      <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SELEZIONE COMMANDER · ARCADE</p><h3>Choose your Commander</h3><small>Scegli una Profetica Outnumbered tra le dieci disponibili. I Commander posseduti sono illuminati; quelli non ancora in collezione restano oscurati e bloccati.</small></div><span className="topoloni-goat-section-count">{commanderId? "1/1":"0/1"}</span></div>
      <div className="topoloni-goat-character-grid">{commanderRoster.map(option=>{
       const owned=Boolean(option.ownedCard&&Number(option.ownedCard.quantity)>0);
@@ -411,10 +529,10 @@ export default function TopoloniGoatPage(){
      <div className="topoloni-goat-section-heading"><div><p className="topoloni-goat-eyebrow">SEZIONE 3</p><h3>Eventi</h3><small>Seleziona tre Eventi differenti: una sola copia per ciascuna carta.</small></div><span className="topoloni-goat-section-count">{composition.events}/3</span></div>
      {eventCards.length?renderCardRows(eventCards):<p className="topoloni-goat-empty">Non hai Eventi disponibili nella collezione.</p>}
     </div>
-    <div className="topoloni-goat-builder-actions"><button className="topoloni-goat-primary" disabled={saving||!compositionValid||!name.trim()||!commanderId||!commanderCard} onClick={save}>{saving?"Salvataggio…":"Salva mazzo"}</button><button className="topoloni-goat-secondary" onClick={()=>{setDraft({});setCommanderId("");setName("Nuovo mazzo");setEditId(null);}}>Nuovo mazzo</button></div>
+    <div className="topoloni-goat-builder-actions"><button className="topoloni-goat-primary" disabled={saving||!compositionValid||!name.trim()||!commanderId||!commanderCard} onClick={save}>{saving?"Salvataggio…":editId?"Salva modifiche":"Salva mazzo"}</button><button className="topoloni-goat-secondary" onClick={editId?cancelEdit:()=>{setDraft({});setCommanderId("");setName("Nuovo mazzo");setEditId(null);}}>{editId?"Annulla modifica":"Nuovo mazzo"}</button></div>
    </section>
    <aside className="topoloni-goat-panel topoloni-goat-saved-panel"><div className="topoloni-goat-panel-heading"><div><p className="topoloni-goat-eyebrow">COLLEZIONE PERSONALE</p><h2>Mazzi salvati</h2></div><span className="topoloni-goat-counter">{decks.length}</span></div>
-    {decks.map(d=><article className="topoloni-goat-saved-deck" key={d.id}><div><strong>{d.name}</strong><small>{d.card_count} carte · Commander: {cards.find(c=>c.id===d.commander_card_id)?.name || (d.commander_card_id?"Profetica Outnumbered":"da scegliere")}</small></div><div className="topoloni-goat-saved-actions"><button onClick={()=>openBoard(d)}>Apri</button><button onClick={()=>edit(d)}>Modifica</button><button onClick={()=>remove(d.id)}>Elimina</button></div></article>)}{!decks.length&&<p className="topoloni-goat-empty">Nessun mazzo salvato.</p>}
+    {decks.map(d=><article className="topoloni-goat-saved-deck" key={d.id}><div><strong>{d.name}</strong><small>{d.card_count} carte · Commander: {cards.find(c=>c.id===d.commander_card_id)?.name || (d.commander_card_id?"Profetica Outnumbered":"da scegliere")}</small></div><div className="topoloni-goat-saved-actions"><button type="button" onClick={()=>openBoard(d)}>Apri</button><button type="button" aria-label={"Modifica il mazzo "+d.name} onClick={()=>void edit(d)}>Modifica</button><button type="button" onClick={()=>void remove(d.id)}>Elimina</button></div></article>)}{!decks.length&&<p className="topoloni-goat-empty">Nessun mazzo salvato.</p>}
    </aside>
   </div>:view==="board"?<section className={"topoloni-goat-board-wrap" + (matchState ? " has-active-match" : "")}><div className="topoloni-goat-board-heading"><div><p className="topoloni-goat-eyebrow">TAVOLO DI GIOCO</p><h2>Plancia Topoloni Goat</h2></div><span>{matchState?"PARTITA ATTIVA":"ANTEPRIMA STRUTTURALE"}</span></div>
   <div className="topoloni-goat-match-start">
