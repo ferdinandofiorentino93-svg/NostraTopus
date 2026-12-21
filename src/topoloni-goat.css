@@ -6066,3 +6066,29 @@
   min-height:26px;
   height:28px;
 }
+
+
+/* Keep deck backs identifiable without letting resource piles intrude into
+   the larger central battle row. */
+.topoloni-goat-live-pile.deck>span,
+.topoloni-goat-live-pile.deck>small{display:none}
+.topoloni-goat-live-pile.deck .topoloni-goat-deck-stack{
+  flex:0 0 18px;
+  width:18px;
+  height:20px;
+  margin:0;
+}
+.topoloni-goat-live-pile.deck .topoloni-goat-deck-card{
+  width:13px;
+  height:18px;
+  left:2px;
+  top:1px;
+}
+.topoloni-goat-live-pile.deck .topoloni-goat-deck-stack>strong{
+  right:-4px;
+  bottom:-3px;
+  min-width:10px;
+  height:10px;
+  padding:0 2px;
+  font-size:.31rem;
+}
