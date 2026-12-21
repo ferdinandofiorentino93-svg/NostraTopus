@@ -2475,6 +2475,7 @@ export function applyDirectDamage(state, targetPlayerId, amount = 1, source = {}
 function resolveDeclaredAttackMutable(state, attack) {
   const attacker = getPlayer(state, attack.attackerId);
   const attackingCard = attacker.troops[attack.attackerSlot];
+  const attackerSnapshot = attackingCard ? { ...attackingCard } : null;
   if (!attackingCard) {
     addLog(state, "L'attacco non si risolve: la Truppa attaccante non è più sul campo.", "warning");
     return;
@@ -2492,6 +2493,7 @@ function resolveDeclaredAttackMutable(state, attack) {
 
   const defender = getPlayer(state, attack.target.playerId);
   const defendingCard = defender.troops[attack.target.slotIndex];
+  const defenderSnapshot = defendingCard ? { ...defendingCard } : null;
   if (!defendingCard) {
     addLog(state, "Il bersaglio non è più nello slot indicato: l'attacco non produce danno diretto.", "warning");
     return;
