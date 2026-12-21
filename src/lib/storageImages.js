@@ -18,7 +18,7 @@ export function getMediumImagePath(path) {
 
 export function getGoatThumbnailPath(path) {
   if (typeof path !== "string" || !path.trim()) return "";
-  return "goat-thumbs/" + path.replace(/^\\/+/, "");
+  return "goat-thumbs/" + path.trim();
 }
 
 /**
