@@ -574,6 +574,9 @@ export default function TopoloniGoatPage(){
      <div className="topoloni-goat-troop-row">{[1,2,3].map(n=><div className="topoloni-goat-troop-slot" key={n}><strong>{n}</strong><span>TRUPPA</span></div>)}</div>
      <div className="topoloni-goat-spell-slot"><span>MAGIA</span><small>Slot Spell</small></div>
     </div>
+    <div className="topoloni-goat-preview-hand opponent">
+     <span>MANO</span><div>{Array.from({length:4},(_,i)=><img key={i} src={import.meta.env.BASE_URL + "topoloni-goat-card-back.svg"} alt="" loading="eager" decoding="async" />)}</div>
+    </div>
     <div className="topoloni-goat-board-caption">Commander · 3 slot Truppa · Magia</div>
    </section>
    <div className="topoloni-goat-event-zone"><span>ZONA EVENTO</span><small>Zona condivisa tra i due giocatori</small></div>
@@ -589,6 +592,9 @@ export default function TopoloniGoatPage(){
      {[1,2,3].map(n=><svg key={n} viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg>)}
      <small>SCUDI · 3</small>
     </div><div className="topoloni-goat-deck-pile"><span>MAZZO</span><strong>20</strong><small>Pesca</small></div>
+    </div>
+    <div className="topoloni-goat-preview-hand player">
+     <span>MANO</span><div>{Array.from({length:4},(_,i)=><img key={i} src={import.meta.env.BASE_URL + "topoloni-goat-card-back.svg"} alt="" loading="eager" decoding="async" />)}</div>
     </div>
     <div className="topoloni-goat-board-caption">Magia · 3 slot Truppa · Commander</div>
    </section>
