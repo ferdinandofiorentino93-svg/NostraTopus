@@ -105,27 +105,58 @@ export default function BattleshipMode({ session, onWalletUpdate }) {
     setCurrentGame(game);
   }, []);
 
+  const lobbySnapshotRef = useRef(emptyLobby);
+  const lobbyHashRef = useRef(null);
+  const gameHashRef = useRef(null);
+  const snapshotUserIdRef = useRef(myId);
+
   const refreshLobby = useCallback(async () => {
     if (!myId) return null;
-    const { data, error } = await supabase.rpc("get_battleship_lobby");
-    if (error) throw error;
-    const nextLobby = { ...emptyLobby, ...(data || {}) };
-    setLobby(nextLobby);
 
-    const targetGameId = nextLobby.current_game_id || activeGameIdRef.current;
+    // Drop the previous account's snapshots before sending hashes for this user.
+    if (snapshotUserIdRef.current !== myId) {
+      snapshotUserIdRef.current = myId;
+      lobbySnapshotRef.current = emptyLobby;
+      lobbyHashRef.current = null;
+      gameHashRef.current = null;
+      activeGameIdRef.current = null;
+      walletRefreshForGameRef.current = null;
+      setLobby(emptyLobby);
+      setGameSnapshot(null);
+    }
+
+    // One RPC returns both data sets. Hashes let the server omit unchanged JSON,
+    // so four-second polls transfer only a small status response between moves.
+    const fallbackGameId = activeGameIdRef.current;
+    const { data, error } = await supabase.rpc("get_battleship_lobby_bundle", {
+      p_fallback_game_id: fallbackGameId,
+      p_last_lobby_hash: lobbyHashRef.current,
+      p_last_game_hash: gameHashRef.current
+    });
+    if (error) throw error;
+
+    if (data?.lobby_hash !== undefined) lobbyHashRef.current = data.lobby_hash;
+    let nextLobby = lobbySnapshotRef.current;
+    if (data?.lobby_changed) {
+      nextLobby = { ...emptyLobby, ...(data?.lobby || {}) };
+      lobbySnapshotRef.current = nextLobby;
+      setLobby(nextLobby);
+    }
+
+    const targetGameId = nextLobby.current_game_id || fallbackGameId;
+    if (data?.game_hash !== undefined) gameHashRef.current = data.game_hash;
     if (targetGameId) {
-      const { data: game, error: gameError } = await supabase.rpc("get_battleship_game_state", {
-        p_game_id: targetGameId
-      });
-      if (gameError) throw gameError;
-      setGameSnapshot(game);
-      if (["open", "setup", "active"].includes(game.status)) {
-        activeGameIdRef.current = game.id;
-      } else {
-        activeGameIdRef.current = null;
-        if (walletRefreshForGameRef.current === game.id) {
-          walletRefreshForGameRef.current = null;
-          await onWalletUpdate?.();
+      if (data?.game_changed) {
+        const game = data?.game || null;
+        setGameSnapshot(game);
+        if (game && ["open", "setup", "active"].includes(game.status)) {
+          activeGameIdRef.current = game.id;
+        } else {
+          activeGameIdRef.current = null;
+          if (game && walletRefreshForGameRef.current === game.id) {
+            walletRefreshForGameRef.current = null;
+            await onWalletUpdate?.();
+          }
         }
       }
     } else {
