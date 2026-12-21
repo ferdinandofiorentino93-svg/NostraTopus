@@ -10,7 +10,7 @@
 - Anche all'apertura del primo turno si applica la pescata: chi inizia pesca subito una quinta carta.
 - La vittoria si ottiene portando gli scudi dell'avversario a **zero**.
 - Un danno diretto rimuove 1 scudo. A zero scudi, la partita termina.
-- Ogni mazzo deve contenere **esattamente 12 Truppe**, **esattamente 5 Spell** e **da 0 a 3 carte Evento**: il totale è quindi compreso tra **17 e 20 carte**.
+- Ogni mazzo deve contenere **esattamente 20 carte**: **12 Truppe**, **5 Spell** e **3 carte Evento**. Non sono ammesse composizioni con meno di tre Eventi.
 - Ogni giocatore deve inoltre scegliere **1 Commander Profetica Outnumbered**, aggiuntiva rispetto alle carte del mazzo.
 - Tutte le carte, Commander incluso, devono essere presenti nel catalogo personale del giocatore. Non è possibile inserire copie superiori a quelle effettivamente possedute.
 - La rarità Omega identifica le carte Evento, sia numerate sia Outnumbered. Le 12 carte Alternative sono Spell. Le Truppe sono le carte esplicitamente classificate `game_type = troop`; le Forbidden restano escluse.
@@ -126,7 +126,7 @@ Le definizioni delle carte passate al motore devono essere normalizzate almeno c
 
 Gli effetti vengono registrati tramite `registerSpellEffect(effectId, handler)`. Il gestore riceve lo stato e funzioni di supporto per danno diretto, incremento Aura, pesca e distruzione di una Truppa. Al momento non sono registrati effetti specifici, perché le singole carte non sono ancora state definite.
 
-Il motore verifica la composizione 12/5/0–3, la presenza del Commander e la proprietà di tutte le copie selezionate attraverso la collezione personale fornita al giocatore (`ownedCards`, `collection` o `owned_cards`).
+Il motore verifica la composizione fissa 12/5/3 (20 carte), la presenza del Commander e la proprietà di tutte le copie selezionate attraverso la collezione personale fornita al giocatore (`ownedCards`, `collection` o `owned_cards`).
 
 Il modulo rappresenta il motore di regole lato client. La creazione e il salvataggio di partite online tra utenti, la sincronizzazione in tempo reale e l'interfaccia di gioco interattiva saranno fasi successive.
 
