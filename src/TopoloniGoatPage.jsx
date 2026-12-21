@@ -98,7 +98,10 @@ export default function TopoloniGoatPage(){
  }),[cards,draft,characterGallery]);
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
- const getCardStoragePath=card=>String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||"").trim();
+ const getCardStoragePath=card=>{
+   const candidate=String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||card?.thumbnail_path||card?.thumbnailPath||card?.art_storage_path||card?.artStoragePath||card?.art_path||card?.artPath||"").trim();
+   return candidate&&!/^https?:\\/\\//i.test(candidate)&&!candidate.startsWith("data:")?candidate:"";
+  };
   async function preloadGoatImages(sourceCards,generation){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
    for(let offset=0;offset<sourcePaths.length;offset+=24){
@@ -384,6 +387,8 @@ export default function TopoloniGoatPage(){
     return [...counts].filter(([,quantity])=>quantity>0).map(([card_id,quantity])=>({card_id,quantity}));
    };
 
+   // Include cards fetched only for local Testing decks in the image preload.
+   void preloadGoatImages(matchCatalog,loadGeneration.current);
    const cardsById=Object.fromEntries(matchCatalog.map(c=>[c.id,{
     ...c,game_type:cardType(c),public_number:c.public_number,rarity_key:c.rarity_key,
     aura_cost:c.aura_cost,omega:c.omega,effect_id:c.effect_id,
