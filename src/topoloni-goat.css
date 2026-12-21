@@ -4373,3 +4373,22 @@ body.topoloni-goat-session-active
   aspect-ratio:.72!important;
   object-fit:contain!important;
 }
+
+
+/* SAME EXACT COMMANDER THUMBNAIL SIZE FOR BOTH PLAYERS.
+   One shared rule prevents player/opponent size drift. */
+body.topoloni-goat-session-active
+.topoloni-goat-live-field
+.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  display:block!important;
+  flex:0 0 84px!important;
+  width:60px!important;
+  min-width:60px!important;
+  max-width:60px!important;
+  height:84px!important;
+  min-height:84px!important;
+  max-height:84px!important;
+  aspect-ratio:5 / 7!important;
+  object-fit:contain!important;
+  object-position:center!important;
+}
