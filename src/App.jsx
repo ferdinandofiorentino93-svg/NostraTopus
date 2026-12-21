@@ -73,7 +73,7 @@ function isTokyoRoomNotification(notification) {
 }
 
 function getAbilityNameFromNotification(body = "") {
-  return ["Sbugbata finale", "Smarmellata", "Macumba", "Stalking"]
+  return ["Sbugbata Tecnofolle", "Sbugbata finale", "Smarmellata", "Macumba", "Stalking"]
     .find((name) => body.includes(name)) || "EFFETTO MISTERIOSO";
 }
 
@@ -1371,12 +1371,37 @@ function App() {
     }
   }
 
+  async function craftSbugbataTecnofolle() {
+    setBusy(true);
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("craft_sbugbata_tecnofolle");
+      if (error) throw error;
+      setNotice("Fusione riuscita: 3 Sbugbate Finali sono state trasformate in una Sbugbata Tecnofolle.");
+      await loadData();
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile forgiare la Sbugbata Tecnofolle.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function activateAbility(item, targetUserId = null, targetEntryId = null) {
     if (item.ability_code === "sbugbata_finale" &&
         !window.confirm("Attivare Sbugbata finale? Tutti gli altri utenti non protetti perderanno metà dei loro punti.")) {
       return;
     }
-    if (["macumba", "stalking", "pioggia_di_tunori"].includes(item.ability_code) && !targetUserId) {
+    if (item.ability_code === "sbugbata_tecnofolle") {
+      if (!targetUserId) {
+        setNotice("Seleziona prima il Topolone da colpire.");
+        return;
+      }
+      const targetName = leaderboard.find((player) => player.user_id === targetUserId)?.username || "il Topolone selezionato";
+      if (!window.confirm(`Attivare Sbugbata Tecnofolle su ${targetName}? La potenza è pari a tre Sbugbate Finali e può azzerare tutta l'Aura disponibile. Lo scudo Sbugbata la respinge.`)) {
+        return;
+      }
+    }
+    if (["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle"].includes(item.ability_code) && !targetUserId) {
       setNotice("Seleziona prima il Topolone da bersagliare.");
       return;
     }
@@ -2783,8 +2808,10 @@ function App() {
                         )}
                       </div>
                     </div>
-                    <h3>{item?.name || group.ability_code}</h3>
-                    <p>{item?.description || "Strumento speciale."}</p>
+                    <h3>{group.ability_code === "sbugbata_tecnofolle" ? "Sbugbata Tecnofolle" : item?.name || group.ability_code}</h3>
+                    <p>{group.ability_code === "sbugbata_tecnofolle"
+                      ? "Trasformazione di 3 Sbugbate Finali: colpisce un solo Topolone con potenza tripla, fino ad azzerarne l'Aura disponibile. Lo scudo automatico Sbugbata di 72 ore la respinge."
+                      : item?.description || "Strumento speciale."}</p>
                     <small className="ability-owned">
                       Nel tuo inventario: {copies.length} {copies.length === 1 ? "copia" : "copie"}
                     </small>
@@ -2819,7 +2846,7 @@ function App() {
                       return <div className="ability-active-note" key={activeAbility.id}>Unità attiva.</div>;
                     })}
 
-                    {activationAbility && ["macumba", "stalking", "pioggia_di_tunori"].includes(group.ability_code) && (
+                    {activationAbility && ["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle"].includes(group.ability_code) && (
                       <label className="ability-target-select">Scegli il Topolone
                         <select
                           value={targetId}
@@ -2827,7 +2854,10 @@ function App() {
                           onChange={(event) => setAbilityTargets({ ...abilityTargets, [activationAbility.id]: event.target.value })}
                         >
                           <option value="">Seleziona un giocatore</option>
-                          {leaderboard.filter((player) => player.user_id !== session.user.id).map((player) => (
+                          {leaderboard.filter((player) =>
+                            player.user_id !== session.user.id &&
+                            (group.ability_code !== "sbugbata_tecnofolle" || Number(player.total_points) > 0)
+                          ).map((player) => (
                             <option key={player.user_id} value={player.user_id}>{player.username}</option>
                           ))}
                         </select>
@@ -2854,16 +2884,29 @@ function App() {
                       <small className="muted">Non ci sono puntate attive di altri utenti da annullare.</small>
                     )}
 
+                    {group.ability_code === "sbugbata_finale" && purchasedCopies.length >= 3 && (
+                      <div className="ability-active-note">
+                        <small>Puoi forgiare {Math.floor(purchasedCopies.length / 3)} {Math.floor(purchasedCopies.length / 3) === 1 ? "unità" : "unità"} di Sbugbata Tecnofolle usando 3 copie disponibili per ciascuna.</small>
+                        <button
+                          className="primary prediction-submit"
+                          disabled={busy}
+                          onClick={craftSbugbataTecnofolle}
+                        >
+                          Trasforma 3 Sbugbate Finali <span>✦</span>
+                        </button>
+                      </div>
+                    )}
+
                     {activationAbility && (
                       <button
                         className="primary prediction-submit"
                         disabled={busy ||
                           macumbaWaitingForExpiration ||
-                          (["macumba", "stalking", "pioggia_di_tunori"].includes(group.ability_code) && !targetId) ||
+                          (["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle"].includes(group.ability_code) && !targetId) ||
                           (group.ability_code === "smarmellata" && !(abilityTargets[activationAbility.id] || ""))}
                         onClick={() => activateAbility(
                           activationAbility,
-                          ["macumba", "stalking", "pioggia_di_tunori"].includes(group.ability_code) ? targetId || null : null,
+                          ["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle"].includes(group.ability_code) ? targetId || null : null,
                           group.ability_code === "smarmellata" ? abilityTargets[activationAbility.id] || null : null
                         )}
                       >
@@ -2879,6 +2922,7 @@ function App() {
                           : group.ability_code === "scooter" ? "Mostra la classifica Aura"
                           : group.ability_code === "dentro_il_prepuzio" ? "Recupera l'Aura persa"
                           : group.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
+                          : group.ability_code === "sbugbata_tecnofolle" ? "Colpisci un solo Topolone"
                           : group.ability_code === "smarmellata" ? "Annulla la puntata selezionata"
                           : "Attiva una copia"} <span>✦</span>
                       </button>
