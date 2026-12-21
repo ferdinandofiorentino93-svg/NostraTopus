@@ -52,7 +52,8 @@ function cardNumber(card) {
 
 function cardImage(card, imageUrls, preferOriginal = false) {
   if (!card) return "";
-  const path = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath || card.image_path || card.imagePath;
+  const rawPath = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath || card.image_path || card.imagePath || card.thumbnail_path || card.thumbnailPath || card.art_storage_path || card.artStoragePath || card.art_path || card.artPath;
+  const path = typeof rawPath === "string" && !/^https?:\\/\\//i.test(rawPath) && !rawPath.startsWith("data:") ? rawPath : "";
   if (path) {
     return (preferOriginal ? imageUrls?.["original/" + path] : "")
       || imageUrls?.["medium/" + path]
@@ -1136,27 +1137,27 @@ export default function TopoloniGoatMatchUI({
   }, [activeBattleAnimation]);
 
 
-  useEffect(() => {
+  function dismissPresentation(presentationKey) {
     if (presentationTimerRef.current) {
       window.clearTimeout(presentationTimerRef.current);
       presentationTimerRef.current = null;
     }
+    setActivePresentation(current =>
+      current?._presentationKey === presentationKey ? null : current
+    );
+  }
+
+  useEffect(() => {
     if (!activePresentation) return undefined;
-    // One visible comic recap at a time; the same recap key owns its 30-second timer.
+    // Each queued popup gets its own fresh 30-second lifetime after it becomes visible.
     const presentationKey = activePresentation._presentationKey;
-    presentationTimerRef.current = window.setTimeout(() => {
-      setActivePresentation(current =>
-        current?._presentationKey === presentationKey ? null : current
-      );
-      presentationTimerRef.current = null;
-    }, 30000);
+    const timeout = window.setTimeout(() => dismissPresentation(presentationKey), 30000);
+    presentationTimerRef.current = timeout;
     return () => {
-      if (presentationTimerRef.current) {
-        window.clearTimeout(presentationTimerRef.current);
-        presentationTimerRef.current = null;
-      }
+      window.clearTimeout(timeout);
+      if (presentationTimerRef.current === timeout) presentationTimerRef.current = null;
     };
-  }, [activePresentation]);
+  }, [activePresentation?._presentationKey]);
 
   function isPresentationCard(card) {
     if (!card || !activePresentation) return false;
@@ -1255,8 +1256,8 @@ export default function TopoloniGoatMatchUI({
     <section className={"topoloni-goat-match-tools" + (isResolvingSequence ? " is-replaying" : "")}>
       {gameState ? <>
         <header className="topoloni-goat-live-header">
-          <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>Turno {gameState.turnNumber} · {gameState.players?.find(item => item.id === gameState.activePlayerId)?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
-          {gameState.status === "active" ? <div className={"topoloni-goat-turn-clock" + (turnTimeRemaining <= 30 ? " is-warning" : "") + (turnTimeRemaining <= 10 ? " is-critical" : "")} role="timer" aria-label={"Tempo rimanente nel turno: " + turnTimeLabel}>
+          <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>{isMulliganPhase ? "Preparazione · " : "Turno " + gameState.turnNumber + " · "}{gameState.players?.find(item => item.id === (isMulliganPhase ? gameState.mulligan.playerId : gameState.activePlayerId))?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
+          {gameState.status === "active" && !isMulliganPhase ? <div className={"topoloni-goat-turn-clock" + (turnTimeRemaining <= 30 ? " is-warning" : "") + (turnTimeRemaining <= 10 ? " is-critical" : "")} role="timer" aria-label={"Tempo rimanente nel turno: " + turnTimeLabel}>
             <div><small>TEMPO TURNO</small><strong>{turnTimeLabel}</strong></div>
             <div className="topoloni-goat-turn-clock-track"><span style={{ width: turnTimePercent + "%" }} /></div>
           </div> : null}
@@ -1313,11 +1314,7 @@ export default function TopoloniGoatMatchUI({
             <p>{activePresentation.message}</p>
             {(activePresentation.card?.name || activePresentation.sourceCard?.name) ? <strong>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</strong> : null}
           </div>
-          <button type="button" onClick={() => {
-            if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
-            presentationTimerRef.current = null;
-            setActivePresentation(current => current?._presentationKey === activePresentation._presentationKey ? null : current);
-          }} aria-label="Chiudi resoconto">×</button>
+          <button type="button" onClick={() => dismissPresentation(activePresentation._presentationKey)} aria-label="Chiudi resoconto">×</button>
           <div className="topoloni-goat-comic-timer"><span /></div>
         </aside> : null}
 
