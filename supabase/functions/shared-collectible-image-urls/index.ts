@@ -400,10 +400,13 @@ Deno.serve(async (request: Request) => {
         .in("cache_scope", cacheScopes);
       if (canonicalError) return jsonResponse({ ok: false, error: "Impossibile leggere le URL condivise." }, 503);
       const canonicalByKey = new Map((canonicalRows || []).map((row: any) => [`${row.asset_path}:${row.cache_scope}`, row]));
-      const canonicalOutput = authorizedPaths.map((path) => {
+      const canonicalOutput: Array<{ path: string; signedUrl: string; expiresAt: string }> = [];
+      for (const path of authorizedPaths) {
         const row = canonicalByKey.get(`${path}:${scopeForPath(path)}`) as any;
-        return row?.signed_url ? { path, signedUrl: row.signed_url, expiresAt: row.expires_at } : null;
-      }).filter(Boolean);
+        if (row?.signed_url) {
+          canonicalOutput.push({ path, signedUrl: String(row.signed_url), expiresAt: String(row.expires_at || "") });
+        }
+      }
       if (canonicalOutput.length !== authorizedPaths.length) {
         return jsonResponse({ ok: false, error: "Una o più miniature non sono ancora presenti nella cache condivisa." }, 503);
       }
