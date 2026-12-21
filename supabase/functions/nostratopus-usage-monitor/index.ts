@@ -8,27 +8,9 @@ const corsHeaders = {
 };
 
 const PROJECT_REF = "fwnayovvcdqrxtlkpevf";
-const ORGANIZATION_SLUG = "iqkkwfwjjokigtrfymxx";
 const MANAGEMENT_API = "https://api.supabase.com";
-const WINDOW_DAYS = 30;
-
-// Current published Supabase Free-plan allowances. Some are organization-wide;
-// database size is a per-project allowance.
-const FREE_METERS: Record<string, {
-  quota: number;
-  unit: string;
-  displayName: string;
-  divisor: number;
-  projectScoped?: boolean;
-}> = {
-  egress: { quota: 5, unit: "GB", displayName: "Egress", divisor: 1_000_000_000 },
-  database_size: { quota: 500, unit: "MB", displayName: "Database size · NostraTopus", divisor: 1_000_000, projectScoped: true },
-  storage_size: { quota: 1, unit: "GB", displayName: "Storage size", divisor: 1_000_000_000 },
-  function_invocations: { quota: 500_000, unit: "invocazioni", displayName: "Edge Function invocations", divisor: 1 },
-  monthly_active_users: { quota: 50_000, unit: "utenti", displayName: "Monthly active users", divisor: 1 },
-  realtime_messages: { quota: 2_000_000, unit: "messaggi", displayName: "Realtime messages", divisor: 1 },
-  realtime_peak_connections: { quota: 200, unit: "connessioni", displayName: "Realtime peak connections", divisor: 1 }
-};
+const MB = 1_000_000;
+const GB = 1_000_000_000;
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -37,31 +19,45 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-async function managementGet(url: string, token: string, label: string) {
-  const response = await fetch(url, {
-    method: "GET",
-    headers: { "Authorization": `Bearer ${token}`, "Accept": "application/json" }
-  });
-  const responseText = await response.text();
-  let payload: any = null;
-  try { payload = responseText ? JSON.parse(responseText) : null; } catch { payload = responseText; }
-  if (!response.ok) {
-    const detail = payload?.message || payload?.description || payload?.error_description || payload?.error || payload;
-    const printable = typeof detail === "string" ? detail : JSON.stringify(detail);
-    console.error(JSON.stringify({
-      event: "usage_meter_api_error",
-      endpoint: label,
-      status: response.status,
-      detail: String(printable || "No response details").slice(0, 400)
-    }));
-    throw new Error(`${label}: HTTP ${response.status} · ${String(printable || "dettaglio non disponibile").slice(0, 260)}`);
-  }
-  return payload;
-}
-
 function firstObject<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
+}
+
+async function getApiActivity(token: string) {
+  const endpoints = [
+    {
+      key: "apiCounts",
+      label: "Conteggi API",
+      url: `${MANAGEMENT_API}/v1/projects/${PROJECT_REF}/analytics/endpoints/usage.api-counts`
+    },
+    {
+      key: "apiRequestsCount",
+      label: "Richieste API",
+      url: `${MANAGEMENT_API}/v1/projects/${PROJECT_REF}/analytics/endpoints/usage.api-requests-count`
+    }
+  ];
+  const entries = await Promise.all(endpoints.map(async (endpoint) => {
+    try {
+      const response = await fetch(endpoint.url, {
+        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/json" }
+      });
+      const text = await response.text();
+      let payload: any = null;
+      try { payload = text ? JSON.parse(text) : null; } catch { payload = text.slice(0, 500); }
+      if (!response.ok) {
+        const detail = payload?.message || payload?.description || payload?.error || payload;
+        throw new Error(`HTTP ${response.status}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
+      }
+      return [endpoint.key, { available: true, data: payload }];
+    } catch (error) {
+      return [endpoint.key, {
+        available: false,
+        error: error instanceof Error ? error.message : "Errore di lettura"
+      }];
+    }
+  }));
+  return Object.fromEntries(entries);
 }
 
 Deno.serve(async (request: Request) => {
@@ -105,104 +101,83 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ ok: false, code: "FORBIDDEN", message: "Questa funzione è riservata agli amministratori." }, 403);
     }
 
+    // Exact current-project database and Storage measurements from Postgres.
+    // The SQL function is SECURITY DEFINER and executable only by service_role.
+    const snapshotResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/nostratopus_admin_usage_snapshot`, {
+      method: "POST",
+      headers: {
+        "apikey": serviceRoleKey,
+        "Authorization": `Bearer ${serviceRoleKey}`,
+        "Content-Type": "application/json"
+      },
+      body: "{}"
+    });
+    if (!snapshotResponse.ok) {
+      const detail = (await snapshotResponse.text()).slice(0, 300);
+      throw new Error(`Lettura del riepilogo database/Storage non riuscita (HTTP ${snapshotResponse.status}): ${detail}`);
+    }
+    const snapshot = await snapshotResponse.json();
+    const databaseUsedMb = Number(snapshot.database_size_bytes || 0) / MB;
+    const storageUsedMb = Number(snapshot.storage_size_bytes || 0) / MB;
+
+    const metrics = [
+      {
+        key: "database_size",
+        meter: "database_size",
+        displayName: "Database size · NostraTopus",
+        used: databaseUsedMb,
+        quota: 500,
+        percent: databaseUsedMb / 500 * 100,
+        unit: "MB",
+        scope: "project",
+        scopeLabel: "progetto NostraTopus",
+        status: "measured"
+      },
+      {
+        key: "storage_size",
+        meter: "storage_size",
+        displayName: "Storage · NostraTopus (minimo organizzazione)",
+        used: storageUsedMb,
+        quota: 1000,
+        percent: storageUsedMb / 1000 * 100,
+        unit: "MB",
+        scope: "project_lower_bound",
+        scopeLabel: "oggetti del progetto NostraTopus; la quota è organizzativa",
+        status: "measured_lower_bound"
+      }
+    ];
+
+    // The v1 analytics endpoints are documented separately from the v2 usage
+    // meter APIs. If they are not available, show their unavailability without
+    // hiding the two exact Postgres measurements above.
+    let activityStats: Record<string, unknown> | null = null;
     const managementToken = Deno.env.get("NOSTRATOPUS_MANAGEMENT_API_TOKEN");
-    if (!managementToken) {
-      return jsonResponse({
-        ok: false,
-        code: "MANAGEMENT_TOKEN_MISSING",
-        message: "Aggiungi il segreto NOSTRATOPUS_MANAGEMENT_API_TOKEN nelle Edge Function Secrets."
-      });
+    if (managementToken) {
+      activityStats = await getApiActivity(managementToken);
     }
 
     const end = new Date();
-    const start = new Date(end.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
-    const startAt = start.toISOString();
-    const endAt = end.toISOString();
-
-    // The billing-subscription endpoint is Alpha and explicitly responds
-    // "This endpoint is not available yet" for this organization. Do not call it.
-    // Instead, use the separate documented usage-meter endpoints and clearly
-    // label the comparison as a rolling 30-day window, not the invoice cycle.
-    let catalog = new Map<string, any>();
-    try {
-      const catalogPayload = await managementGet(
-        `${MANAGEMENT_API}/v2/public/usage-meter-catalog`,
-        managementToken,
-        "Catalogo meter"
-      );
-      catalog = new Map((catalogPayload?.data || []).map((item: any) => [item.id, item.attributes || {}]));
-    } catch (error) {
-      console.warn("usage-monitor: catalogo meter non disponibile; uso unità di visualizzazione predefinite", error);
-    }
-
-    const metrics = await Promise.all(Object.entries(FREE_METERS).map(async ([meter, fallback]) => {
-      const definition = catalog.get(meter) || {};
-      const params = new URLSearchParams({ start_at: startAt, end_at: endAt });
-      if (fallback.projectScoped) params.set("project_refs", PROJECT_REF);
-
-      try {
-        const payload = await managementGet(
-          `${MANAGEMENT_API}/v2/organizations/${ORGANIZATION_SLUG}/usage/meters/${encodeURIComponent(meter)}?${params.toString()}`,
-          managementToken,
-          `Meter ${meter}`
-        );
-        const summary = payload?.data?.attributes?.summary || {};
-        const rawUsage = Number(summary.quantity);
-        if (!Number.isFinite(rawUsage)) throw new Error("Supabase non ha restituito un valore numerico per questo contatore.");
-
-        const divisor = Number(definition.display_divisor || fallback.divisor);
-        const used = rawUsage / (divisor > 0 ? divisor : fallback.divisor);
-        const percent = fallback.quota > 0 ? (used / fallback.quota) * 100 : null;
-
-        return {
-          key: meter,
-          meter,
-          displayName: definition.display_name || fallback.displayName,
-          used,
-          quota: fallback.quota,
-          percent,
-          unit: definition.display_unit || fallback.unit,
-          scope: fallback.projectScoped ? "project" : "organization",
-          scopeLabel: fallback.projectScoped ? "progetto NostraTopus" : "intera organizzazione",
-          aggregation: definition.display_aggregation || null,
-          status: "available"
-        };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Errore di lettura";
-        console.error(JSON.stringify({ event: "usage_meter_unavailable", meter, message }));
-        return {
-          key: meter,
-          meter,
-          displayName: definition.display_name || fallback.displayName,
-          used: null,
-          quota: fallback.quota,
-          percent: null,
-          unit: definition.display_unit || fallback.unit,
-          scope: fallback.projectScoped ? "project" : "organization",
-          scopeLabel: fallback.projectScoped ? "progetto NostraTopus" : "intera organizzazione",
-          error: message
-        };
-      }
-    }));
-
-    const availableCount = metrics.filter((metric: any) => !metric.error).length;
+    const start = new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000);
     return jsonResponse({
       ok: true,
       planId: "free",
       planName: "Free",
-      window: { start: startAt, end: endAt, days: WINDOW_DAYS, label: "Ultimi 30 giorni" },
-      refreshedAt: new Date().toISOString(),
+      window: { start: start.toISOString(), end: end.toISOString(), days: 30, label: "Ultimi 30 giorni" },
+      cycle: { start: start.toISOString(), end: end.toISOString() },
+      refreshedAt: end.toISOString(),
       metrics,
-      note: "Confronto con le quote pubblicate del piano Free. Il periodo è mobile di 30 giorni e non è il ciclo ufficiale di fatturazione. Egress, Storage, Function invocations, MAU e Realtime sono aggregati a livello di organizzazione; Database size è limitato al progetto NostraTopus.",
-      availableCount
+      activityStats,
+      storageObjectCount: Number(snapshot.storage_object_count || 0),
+      storageByBucket: snapshot.storage_by_bucket || [],
+      note: "Database size e Storage sono misurati direttamente nel progetto NostraTopus. La quota database Free è per progetto; la quota Storage è dell'organizzazione, quindi il valore Storage mostrato è un minimo (non include eventuali oggetti negli altri progetti). Egress, MAU, Edge Functions e Realtime non sono ricavati dai meter v2 perché Supabase restituisce 'This endpoint is not available yet'. Per i valori ufficiali di fatturazione usare la pagina Usage dell'organizzazione."
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Errore sconosciuto";
     console.error(JSON.stringify({ event: "usage_monitor_failure", detail: message }));
     return jsonResponse({
       ok: false,
-      code: "USAGE_API_ERROR",
-      message: `Lettura dei contatori Supabase non riuscita: ${message}`
+      code: "USAGE_SNAPSHOT_ERROR",
+      message: `Lettura dei consumi misurabili non riuscita: ${message}`
     });
   }
 });
