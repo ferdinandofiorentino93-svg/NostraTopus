@@ -644,7 +644,7 @@ export default function TopoloniGoatMatchUI({
                   {fieldPlayer.commander?.card ? <>
                     <button type="button" onClick={() => openCard(fieldPlayer.commander.card)}>{fieldPlayer.commander.card.name} · {fieldPlayer.commander.zone === "graveyard" ? "Cimitero" : fieldPlayer.commander.zone === "field" ? "Sul campo" : "Zona Commander"}</button>
                     {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander.zone === "commander" ? <div className="topoloni-goat-event-turn-action">
-                      <button type="button" disabled={Number(fieldPlayer.aura)||0 < Number(fieldPlayer.commander.card.aura_cost??6)} onClick={()=>onCommanderEntersField?.({})}>Schiera Commander · {fieldPlayer.commander.card.aura_cost??6} Aura</button>
+                      <button type="button" disabled={Number(fieldPlayer.aura??0) < Number(fieldPlayer.commander.card.aura_cost??6)} onClick={()=>onCommanderEntersField?.({})}>Schiera Commander · {fieldPlayer.commander.card.aura_cost??6} Aura</button>
                       <p>Abilità attivabile fuori dal campo</p>
                       {fieldPlayer.commander.card.commander_activated_effect_id === "el_pharaon_recycle_grave_gain_aura" ? <select value={commanderActionOptions.graveyardInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,graveyardInstanceId:event.target.value}))}><option value="">Scegli una carta dal cimitero…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
                       {fieldPlayer.commander.card.commander_activated_effect_id === "criminal_dux_discard_team_buff" ? <select value={commanderActionOptions.discardInstanceId||""} onChange={event=>setCommanderActionOptions(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Scegli una carta da scartare…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select> : null}
@@ -678,17 +678,39 @@ export default function TopoloniGoatMatchUI({
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty")} key={index}>
                       {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)}><span>{troop.name}</span><small>OMEGA {troop.omega ?? "—"} · ATTACCHI {Number(troop.attacksThisTurn)||0}/{getTroopAttackAllowance(gameState, fieldPlayer.id, troop)}</small></button>
                         {isViewer && isActivePlayer && isMainPhase ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
+                        {isViewer && isActivePlayer && isMainPhase && troop.effect_id === "enry_goat_graveyard_bottom_omega_three" ? <div className="topoloni-goat-event-turn-action">
+                          <label><span>Carta da mettere in fondo al mazzo</span><select value={troopActionOptions.graveyardInstanceId||""} onChange={event=>setTroopActionOptions(old=>({...old,graveyardInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                          <button type="button" disabled={!troopActionOptions.graveyardInstanceId} onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{graveyardInstanceId:troopActionOptions.graveyardInstanceId});setTroopActionOptions({});}}>Attiva Enry Goat · +3 Omega</button>
+                        </div> : null}
+                        {isViewer && isActivePlayer && isMainPhase && troop.effect_id === "the_iacker_opponent_top_three_once_turn" ? <div className="topoloni-goat-event-turn-action">
+                          <p>Riordina le prime tre carte del mazzo avversario (dalla cima verso il basso).</p>
+                          {[0,1,2].map(position=><label key={position}><span>Posizione {position+1}</span><select value={(troopActionOptions.orderedInstanceIds||[])[position]||""} onChange={event=>setTroopActionOptions(old=>{const values=[...(old.orderedInstanceIds||[])];values[position]=event.target.value;return {...old,orderedInstanceIds:values};})}><option value="">Scegli carta…</option>{(opponent?.deck||[]).slice(0,3).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>)}
+                          <button type="button" onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{orderedInstanceIds:troopActionOptions.orderedInstanceIds||[]});setTroopActionOptions({});}}>Attiva The Iacker</button>
+                        </div> : null}
                       </> : <><b>Slot {index + 1}</b><small>Truppa libero</small></>}
                     </div>
                   ))}
                 </div>
+                {isViewer && isActivePlayer && isMainPhase && selectedAttackerCard && ["josh_osi_graveyard_omega_and_attack_cost","bera_demon_slayer_attack_fetch_spell_bottom_hand","kuma_prince_charming_recover_spell_attack"].includes(String(selectedAttackerCard.effect_id||"")) ? <div className="topoloni-goat-event-turn-action">
+                  {selectedAttackerCard.effect_id === "josh_osi_graveyard_omega_and_attack_cost" ? <>
+                    <p>Per attaccare con Josh Osi devi scartare una carta oppure mandare la prima carta del tuo mazzo al cimitero.</p>
+                    <label><span>Costo dell'attacco</span><select value={attackPayment.costType||""} onChange={event=>setAttackPayment(old=>({...old,costType:event.target.value}))}><option value="">Scegli…</option><option value="discard">Scarta una carta</option><option value="mill">Manda la prima carta del mazzo al cimitero</option></select></label>
+                    {attackPayment.costType === "discard" ? <label><span>Carta da scartare</span><select value={attackPayment.discardInstanceId||""} onChange={event=>setAttackPayment(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label> : null}
+                  </> : null}
+                  {selectedAttackerCard.effect_id === "bera_demon_slayer_attack_fetch_spell_bottom_hand" ? <>
+                    <p>Durante l'attacco aggiungi una Spell dal mazzo alla mano, poi metti una carta dalla mano in fondo al mazzo.</p>
+                    <label><span>Spell da aggiungere</span><select value={attackPayment.deckSpellInstanceId||""} onChange={event=>setAttackPayment(old=>({...old,deckSpellInstanceId:event.target.value}))}><option value="">Scegli Spell…</option>{(player?.deck||[]).filter(card=>cardType(card)==="spell").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                    <label><span>Carta da mettere in fondo</span><select value={attackPayment.bottomHandInstanceId||""} onChange={event=>setAttackPayment(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {selectedAttackerCard.effect_id === "kuma_prince_charming_recover_spell_attack" ? <label><span>Spell da recuperare dal cimitero</span><select value={attackPayment.graveyardSpellInstanceId||""} onChange={event=>setAttackPayment(old=>({...old,graveyardSpellInstanceId:event.target.value}))}><option value="">Scegli Spell…</option>{(player?.graveyard||[]).filter(card=>cardType(card)==="spell").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label> : null}
+                </div> : null}
                 {canChooseTargets ? <div className="topoloni-goat-target-actions">
                   {(fieldPlayer.troops || []).some(Boolean)
                     ? <>
-                        {(fieldPlayer.troops || []).map((troop, targetIndex) => troop ? <button type="button" key={targetIndex} onClick={() => { onAttack?.(selectedAttackerSlot, { type: "troop", playerId: fieldPlayer.id, slotIndex: targetIndex }); setSelectedAttackerSlot(null); }}>Attacca {troop.name || "Truppa"} · slot {targetIndex + 1}</button> : null)}
-                        {canAttackShieldsThroughTroops ? <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }); setSelectedAttackerSlot(null); }}>Attacca direttamente gli scudi</button> : null}
+                        {(fieldPlayer.troops || []).map((troop, targetIndex) => troop ? <button type="button" key={targetIndex} onClick={() => { onAttack?.(selectedAttackerSlot, { type: "troop", playerId: fieldPlayer.id, slotIndex: targetIndex }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca {troop.name || "Truppa"} · slot {targetIndex + 1}</button> : null)}
+                        {canAttackShieldsThroughTroops ? <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca direttamente gli scudi</button> : null}
                       </>
-                    : <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }); setSelectedAttackerSlot(null); }}>Attacca gli scudi</button>}
+                    : <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca gli scudi</button>}
                 </div> : null}
               </article>
             );
