@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 
 const BUCKET = "collectible-cards";
-const SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
+const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
 const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
 const PRIVATE_IMAGE_VIRTUAL_PATH = "__nostratopus_private_images__/asset/";
