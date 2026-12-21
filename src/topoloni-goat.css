@@ -402,3 +402,81 @@
     line-height:1.5;
   }
 }
+
+
+/* Commander: separazione immediata tra capacità fuori dal campo e in campo. */
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-info{
+  justify-content:flex-start;
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect{
+  margin-top:10px;
+}
+.topoloni-goat-commander-effect-sections{
+  display:grid;
+  gap:17px;
+}
+.topoloni-goat-commander-effect-intro{
+  margin:0 0 2px;
+  color:#c5cee1;
+  font-size:.78rem;
+  line-height:1.55;
+}
+.topoloni-goat-commander-effect-section{
+  display:grid;
+  gap:6px;
+}
+.topoloni-goat-commander-effect-section + .topoloni-goat-commander-effect-section{
+  padding-top:13px;
+  border-top:1px solid rgba(220,220,225,.2);
+}
+.topoloni-goat-commander-effect-section>strong{
+  color:#f0d99e;
+  font-size:.72rem;
+  font-weight:950;
+  letter-spacing:.1em;
+}
+.topoloni-goat-commander-effect-section>p{
+  margin:0;
+  color:#e0e1e6;
+  font-size:.82rem;
+  line-height:1.58;
+}
+
+/* Trasparenza neutra: il pannello non deve avere una velatura blu. */
+.topoloni-goat-card-dialog-readonly{
+  background:rgba(0,0,0,.48);
+  backdrop-filter:blur(5px);
+  -webkit-backdrop-filter:blur(5px);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-shell{
+  background:rgba(9,9,12,.42);
+  border-color:rgba(220,214,228,.48);
+  box-shadow:0 20px 70px rgba(0,0,0,.32);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-art{
+  background:rgba(0,0,0,.12);
+  border-color:rgba(220,220,225,.2);
+}
+.topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect{
+  background:rgba(0,0,0,.2);
+  border-color:rgba(220,220,225,.22);
+}
+@media(max-width:680px){
+  .topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect{
+    margin-top:7px;
+    padding:9px;
+  }
+  .topoloni-goat-commander-effect-sections{
+    gap:13px;
+  }
+  .topoloni-goat-commander-effect-section + .topoloni-goat-commander-effect-section{
+    padding-top:10px;
+  }
+  .topoloni-goat-commander-effect-section>strong{
+    font-size:.62rem;
+  }
+  .topoloni-goat-commander-effect-section>p{
+    font-size:.68rem;
+    line-height:1.48;
+  }
+}
