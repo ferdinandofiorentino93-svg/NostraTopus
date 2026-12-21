@@ -201,20 +201,19 @@ Deno.serve(async (request: Request) => {
     const authorizedPaths = paths.filter((path) => freshlySigned.has(path));
     if (authorizedPaths.length === 0) return jsonResponse({ urls: [] });
 
+    // Card images share one signed URL across users, but each caller must first
+    // pass their own Storage RLS check above. The returned URL remains a bearer
+    // token until expiry; access control is enforced when this function issues it.
     const sharedCacheScope = "shared";
     const marketCacheScope = "market";
-    const userCacheScope = userData.user.id;
-    const scopeForPath = (path: string) => {
-      if (isAlwaysSharedAssetPath(path)) return sharedCacheScope;
-      if (marketPaths.has(path)) return marketCacheScope;
-      return userCacheScope;
-    };
+    const scopeForPath = (path: string) =>
+      marketPaths.has(path) ? marketCacheScope : sharedCacheScope;
 
     const { data: cachedRows, error: cacheReadError } = await serviceClient
       .from(CACHE_TABLE)
       .select("asset_path,cache_scope,signed_url,expires_at")
       .in("asset_path", authorizedPaths)
-      .in("cache_scope", [sharedCacheScope, marketCacheScope, userCacheScope]);
+      .in("cache_scope", [sharedCacheScope, marketCacheScope]);
 
     if (cacheReadError) {
       // A cache outage must not block an image already authorized above.
