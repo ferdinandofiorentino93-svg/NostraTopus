@@ -2503,7 +2503,7 @@ function resolveDeclaredAttackMutable(state, attack) {
   const defenderOmega = effectiveOmegaValue(state, attack.target.playerId, defendingCard);
   if (attackerOmega > defenderOmega) {
     moveTroopToGraveyard(defender, attack.target.slotIndex, state);
-    addLog(state, `${attackingCard.name || "La Truppa attaccante"} prevale in Omega: la Truppa difensiva viene distrutta.`, "combat");
+    addLog(state, `${attackingCard.name || "La Truppa attaccante"} prevale in Omega: la Truppa difensiva viene distrutta.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
     const commander = attacker.commander;
     if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
       drawCardsMutable(state, attacker.id, 1, commander.card);
@@ -2511,11 +2511,11 @@ function resolveDeclaredAttackMutable(state, attack) {
     }
   } else if (attackerOmega < defenderOmega) {
     moveTroopToGraveyard(attacker, attack.attackerSlot, state);
-    addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat");
+    addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
   } else {
     moveTroopToGraveyard(attacker, attack.attackerSlot, state);
     moveTroopToGraveyard(defender, attack.target.slotIndex, state);
-    addLog(state, `Omega pari a ${attackerOmega}: entrambe le Truppe vengono distrutte.`, "combat");
+    addLog(state, `Omega pari a ${attackerOmega}: entrambe le Truppe vengono distrutte.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
   }
 }
 
