@@ -28,6 +28,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Validate shared image URL Edge Function
+        run: deno check supabase/functions/shared-collectible-image-urls/index.ts
       - name: Install dependencies
         run: npm install
       - name: Validate service worker syntax
