@@ -431,19 +431,20 @@ export default function CardCatalogAdmin() {
       );
       const loadedCards = cardsResult.data || [];
       const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
-      const imagePaths = [...new Set(sourcePaths.map((path) => getThumbnailPath(path)))];
+      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [getMediumImagePath(path), getThumbnailPath(path)]))];
       const imageUrls = await getSignedImageUrls(imagePaths);
-      const cardsWithUrls = loadedCards.map((card) => {
-        const thumbnailUrl = imageUrls[getThumbnailPath(card.storage_path)] || "";
-        return {
-          ...card,
-          internal_id: identifierByCardId.get(card.id) || "",
-          imageUrl: thumbnailUrl,
-          thumbnailUrl,
-          hasMediumImage: false,
-          hasThumbnailImage: Boolean(thumbnailUrl)
-        };
-      });
+      const missingMediumPaths = sourcePaths.filter((path) => !imageUrls[getMediumImagePath(path)]);
+      const fallbackUrls = missingMediumPaths.length
+        ? await getSignedImageUrls(missingMediumPaths)
+        : {};
+      const cardsWithUrls = loadedCards.map((card) => ({
+        ...card,
+        internal_id: identifierByCardId.get(card.id) || "",
+        imageUrl: imageUrls[getMediumImagePath(card.storage_path)] || fallbackUrls[card.storage_path] || "",
+        thumbnailUrl: imageUrls[getThumbnailPath(card.storage_path)] || "",
+        hasMediumImage: Boolean(imageUrls[getMediumImagePath(card.storage_path)]),
+        hasThumbnailImage: Boolean(imageUrls[getThumbnailPath(card.storage_path)])
+      }));
       setCards(cardsWithUrls);
     }
     setLoading(false);
@@ -458,19 +459,7 @@ export default function CardCatalogAdmin() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
-  async function editCard(card) {
-    let imageUrl = card.imageUrl || card.thumbnailUrl || "";
-    if (card.storage_path) {
-      try {
-        const mediumUrl = await getSignedImageUrl(getMediumImagePath(card.storage_path));
-        if (mediumUrl) imageUrl = mediumUrl;
-      } catch (error) {
-        console.warn("Versione media non disponibile; uso la miniatura:", error?.message || error);
-      }
-    }
-    setCards((current) => current.map((item) => item.id === card.id
-      ? { ...item, imageUrl, hasMediumImage: Boolean(imageUrl && imageUrl !== item.thumbnailUrl) }
-      : item));
+  function editCard(card) {
     setDraft({
       id: card.id,
       name: card.name,
@@ -479,10 +468,10 @@ export default function CardCatalogAdmin() {
       rarity_key: card.rarity_key,
       numbering_mode: card.public_number == null && !["indegna", "special", "forbidden"].includes(card.rarity_key) ? "outnumbered" : "numbered",
       storage_path: card.storage_path || "",
-      imageUrl
+      imageUrl: card.imageUrl || ""
     });
     setSelectedFile(null);
-    setPreviewUrl(imageUrl);
+    setPreviewUrl(card.imageUrl || "");
     setError("");
     setSuccess("");
     if (fileInputRef.current) fileInputRef.current.value = "";
