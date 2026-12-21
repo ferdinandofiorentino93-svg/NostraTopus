@@ -651,6 +651,8 @@ function App() {
       if (targetsRes.error) throw targetsRes.error;
       setAbilityCatalog(storeRes.data?.items || []);
       setAbilityEconomy(storeRes.data || null);
+      const walletBalance = Number(storeRes.data?.wallet_balance);
+      if (Number.isFinite(walletBalance)) setAuraBalance(walletBalance);
       setSmarmellataTargets(targetsRes.data || []);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile caricare il Laboratorio.");
@@ -713,6 +715,8 @@ function App() {
       if (!cancelled && !error && data) {
         setAbilityCatalog(data.items || []);
         setAbilityEconomy(data);
+        const walletBalance = Number(data.wallet_balance);
+        if (Number.isFinite(walletBalance)) setAuraBalance(walletBalance);
       }
     };
 
@@ -1324,6 +1328,8 @@ function App() {
       if (error) throw error;
       setAbilityCatalog(data?.items || []);
       setAbilityEconomy(data || null);
+      const walletBalance = Number(data?.wallet_balance);
+      if (Number.isFinite(walletBalance)) setAuraBalance(walletBalance);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile aggiornare i prezzi di Strumentopoli.");
     }
