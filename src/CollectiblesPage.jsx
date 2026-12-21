@@ -195,6 +195,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [maryIntroIndex, setMaryIntroIndex] = useState(0);
   const [adminMaryIntroPreview, setAdminMaryIntroPreview] = useState(false);
   const audioContextRef = useRef(null);
+  const packBusyRef = useRef(false);
 
   async function signedCardImageUrl(path) {
     if (!path || !supabase) return "";
@@ -343,7 +344,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         || fallbackUrlByPath[card.storage_path]
         || "";
       if (!imageUrl) {
-        throw new Error("Non è stato possibile autorizzare la visualizzazione di una carta estratta.");
+        console.warn("Illustrazione non disponibile durante lo sbusto:", card.storage_path);
       }
       return { ...card, rarity, isNew, imageUrl };
     });
@@ -404,31 +405,37 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   async function startPackOpening() {
-    if (packBusy || showOpening) return;
+    // Ref guard blocks a second RPC even before React has rendered the disabled button.
+    if (packBusyRef.current || packBusy || showOpening) return;
+    packBusyRef.current = true;
     setOpeningError("");
     setPackReceipt(null);
     setAdminForcedPreview(false);
     setAdminMaryIntroPreview(false);
     setAdminPreviewNotice("");
     setPackBusy(true);
+    setPackCollectionUnlocked(true);
+    setOpeningStage("preparing");
+    setShowOpening(true);
+    requestPackFullscreen();
     try {
-      setPackCollectionUnlocked(true);
       const result = await prepareOfficialPack();
       if (result.showIntro) {
         setMaryIntroIndex(0);
         setOpeningStage("mary-intro");
-        setShowOpening(true);
-        requestPackFullscreen();
       }
     } catch (error) {
+      setShowOpening(false);
+      setOpeningStage("sealed");
       setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
     } finally {
+      packBusyRef.current = false;
       setPackBusy(false);
     }
   }
 
   async function continueMaryIntro() {
-    if (packBusy) return;
+    if (packBusyRef.current || packBusy) return;
     if (maryIntroIndex < MARY_HOLMES_DIALOGUE.length - 1) {
       setMaryIntroIndex((index) => index + 1);
       return;
@@ -440,13 +447,21 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       return;
     }
 
+    packBusyRef.current = true;
     setOpeningError("");
     setPackBusy(true);
+    setOpeningStage("preparing");
     try {
-      await prepareOfficialPack();
+      const result = await prepareOfficialPack();
+      if (result.showIntro) {
+        setMaryIntroIndex(0);
+        setOpeningStage("mary-intro");
+      }
     } catch (error) {
+      setOpeningStage("mary-intro");
       setOpeningError(error.message || "Non è stato possibile preparare la bustina. Riprova.");
     } finally {
+      packBusyRef.current = false;
       setPackBusy(false);
     }
   }
@@ -585,6 +600,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   function closeOpening() {
+    if (packBusyRef.current) return;
     setShowCardFullscreen(false);
     setShowOpening(false);
     setAdminMaryIntroPreview(false);
@@ -806,6 +822,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
               )}
             </div>
 
+            {openingStage === "preparing" && (
+              <div className="collectible-fullscreen-preparing" role="status" aria-live="polite">
+                <div className="collectible-preparing-emblem" aria-hidden="true">✦</div>
+                <p className="collectible-preparing-kicker">NOSTRATOPUS · BEFORE THE K.O.</p>
+                <h3>Preparo la tua bustina…</h3>
+                <p>Sto assegnando le cinque carte e preparando le loro illustrazioni.</p>
+                <div className="collectible-preparing-progress" aria-hidden="true"><i /></div>
+                <small>L’apertura è in corso. Non toccare nuovamente il pulsante.</small>
+              </div>
+            )}
+
             {openingStage === "mary-intro" && (
               <div className="collectible-mary-scene">
                 <div className="collectible-mary-art-wrap">
@@ -981,11 +1008,19 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     <span>{RARITY_REVEAL_LABELS[currentCard.rarity.id] || currentCard.rarity.name}</span>
                   </div>
                   <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
-                    <img
-                      className="collectible-single-card-image"
-                      src={currentCard.imageUrl}
-                      alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
-                    />
+                    {currentCard.imageUrl ? (
+                      <img
+                        className="collectible-single-card-image"
+                        src={currentCard.imageUrl}
+                        alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
+                      />
+                    ) : (
+                      <div className="collectible-card-art-unavailable" role="status">
+                        <span>✦</span>
+                        <strong>{currentCard.name}</strong>
+                        <small>Illustrazione temporaneamente non disponibile. La carta è stata comunque assegnata al tuo album.</small>
+                      </div>
+                    )}
                   </article>
                 </div>
 
@@ -1018,11 +1053,19 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   </div>
                 </div>
                 <article className={"collectible-single-card collectible-single-card-expanded has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
-                  <img
-                    className="collectible-single-card-image"
-                    src={fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl}
-                    alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
-                  />
+                  {(fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl) ? (
+                    <img
+                      className="collectible-single-card-image"
+                      src={fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl}
+                      alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
+                    />
+                  ) : (
+                    <div className="collectible-card-art-unavailable" role="status">
+                      <span>✦</span>
+                      <strong>{currentCard.name}</strong>
+                      <small>L’illustrazione non è raggiungibile in questo momento. La carta resta nella tua collezione.</small>
+                    </div>
+                  )}
                 </article>
                 <button type="button" className="collectible-card-detail-return" onClick={() => setShowCardFullscreen(false)}>
                   Torna allo sbusto
