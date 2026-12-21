@@ -13,7 +13,7 @@
 export const GAME_RULES = Object.freeze({
   startingHand: 4,
   mulliganAttempts: 2,
-  secondMulliganMaxCards: 3,
+  mulliganMaxCards: 2,
   startingShields: 3,
   auraPerTurn: 2,
   maxAura: 10,
@@ -2096,11 +2096,9 @@ export function performMulligan(state, playerId, selectedInstanceIds = []) {
   if (new Set(ids).size !== ids.length) {
     fail("DUPLICATE_MULLIGAN_SELECTION", "La stessa carta non può essere selezionata più volte.");
   }
-  const maxCards = Number(mulligan.attempt) >= 2
-    ? Math.min(GAME_RULES.secondMulliganMaxCards, player.hand.length)
-    : player.hand.length;
+  const maxCards = Math.min(GAME_RULES.mulliganMaxCards, player.hand.length);
   if (ids.length > maxCards) {
-    fail("MULLIGAN_LIMIT_EXCEEDED", `In questa seconda sostituzione puoi cambiare al massimo ${GAME_RULES.secondMulliganMaxCards} carte.`);
+    fail("MULLIGAN_LIMIT_EXCEEDED", `Puoi sostituire al massimo ${GAME_RULES.mulliganMaxCards} carte per ciascun Mulligan.`);
   }
 
   const selected = ids.map(id => player.hand.find(card => card.instanceId === id));
