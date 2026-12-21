@@ -1258,6 +1258,282 @@ registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId
   addLog(state, "L'inizio della fine riporta " + bounced.name + " in mano e distrugge " + enemy.card.name + ".", "effect", { phase: "effect", playerId: controllerId, card, cards: [bounced, enemy.card] });
 });
 
+// Eventi: attivazioni di turno, durata e trigger sulle dichiarazioni di attacco.
+registerEventEffect("ti_presto_5_euro_draw_and_dignitosa_cmp_bonus", {
+  onTurnStart: ({ state, playerId, eventCard }) => drawCardsMutable(state, playerId, 1, eventCard)
+});
+
+registerEventEffect("mai_far_arrabbiare_la_sposa_three_activations", {
+  activateTurn: ({ state, playerId, eventCard, options }) => {
+    const event = state.eventZone;
+    const player = getPlayer(state, playerId);
+    if ((Number(event.activationCount) || 0) >= 3) fail("EVENT_ACTIVATIONS_EXHAUSTED", "L'Evento è già stato attivato tre volte.");
+    const discardIndex = player.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
+    const target = state.players.flatMap(owner => (owner.troops || []).map((item, slot) => item ? ({ owner, item, slot }) : null).filter(Boolean))
+      .find(entry => entry.item.instanceId === String(options?.targetTroopInstanceId || ""));
+    if (discardIndex < 0 || !target) fail("EVENT_ACTIVATION_TARGETS_REQUIRED", "Scarta una carta e scegli un personaggio in gioco.");
+    const discarded = player.hand.splice(discardIndex, 1)[0];
+    player.graveyard.push(discarded);
+    addOmegaMutable(target.item, 3);
+    event.activationCount = (Number(event.activationCount) || 0) + 1;
+    addLog(state, target.item.name + " guadagna +3 Omega. Attivazioni: " + event.activationCount + "/3.", "effect", { phase: "effect", playerId, card: target.item, sourceCard: eventCard });
+    if (event.activationCount >= 3) destroyEventMutable(state, { playerId, sourceCard: eventCard, reason: "destroyed" });
+  }
+});
+
+registerEventEffect("lesbian_love_lock_shield_attacks_three_turns", {
+  onEnter: ({ state }) => { state.eventZone.turnsRemaining = 3; },
+  onTurnStart: ({ state, playerId, eventCard }) => {
+    const event = state.eventZone;
+    event.turnsRemaining = Math.max(0, Number(event.turnsRemaining ?? 3) - 1);
+    addLog(state, "Lesbian Love: restano " + event.turnsRemaining + " turni di protezione degli scudi.", "effect", { phase: "effect", playerId, card: eventCard });
+    if (event.turnsRemaining === 0) {
+      state.players.forEach(player => {
+        if (player.graveyard.length) player.deck.push(player.graveyard.shift());
+      });
+      state.players.forEach(player => shufflePlayerDeck(player));
+      destroyEventMutable(state, { playerId, sourceCard: eventCard, reason: "destroyed" });
+    }
+  }
+});
+
+registerEventEffect("final_battle_search_prophetic_then_bottom", {
+  activateTurn: ({ state, playerId, eventCard, options }) => {
+    const player = getPlayer(state, playerId);
+    const index = player.deck.findIndex(item => item.instanceId === String(options?.deckCardInstanceId || "") && String(item.rarity_key || "") === "profetica");
+    if (index < 0) fail("FINAL_BATTLE_PROPHECY_REQUIRED", "Scegli una carta Profetica dal tuo mazzo.");
+    const found = player.deck.splice(index, 1)[0];
+    player.hand.push(found);
+    if (!bottomDeckCard(player, options?.bottomHandInstanceId)) fail("FINAL_BATTLE_BOTTOM_CARD_REQUIRED", "Scegli una carta dalla mano da mettere in fondo al mazzo.");
+    addLog(state, "Final Battle recupera " + found.name + " e mette una carta in fondo al mazzo.", "effect", { phase: "effect", playerId, card: found, sourceCard: eventCard });
+  }
+});
+
+registerEventEffect("scarta_la_prigione_discard_or_destroy", {
+  onTurnStart: ({ state, playerId, eventCard }) => {
+    const player = getPlayer(state, playerId);
+    if (player.hand.length) {
+      const discarded = player.hand.shift();
+      player.graveyard.push(discarded);
+      addLog(state, player.name + " scarta " + discarded.name + " per Scarta la prigione, altrimenti...", "effect", { phase: "effect", playerId, card: discarded, sourceCard: eventCard });
+    } else {
+      const slot = player.troops.findIndex(Boolean);
+      if (slot >= 0) {
+        const destroyed = moveTroopToGraveyard(player, slot);
+        addLog(state, player.name + " non ha carte in mano: " + destroyed.name + " viene distrutto.", "effect", { phase: "effect", playerId, card: destroyed, sourceCard: eventCard });
+      }
+    }
+  }
+});
+
+registerEventEffect("ci_rivedremo_put_bottom_recover_character", {
+  activateTurn: ({ state, playerId, eventCard, options }) => {
+    const player = getPlayer(state, playerId);
+    if (!bottomDeckCard(player, options?.bottomHandInstanceId)) fail("CI_RIVEDREMO_BOTTOM_REQUIRED", "Scegli una carta dalla mano da mettere in fondo al mazzo.");
+    const index = player.graveyard.findIndex(item => item.instanceId === String(options?.graveyardCharacterInstanceId || "") && isCharacterCard(item));
+    if (index < 0) fail("CI_RIVEDREMO_CHARACTER_REQUIRED", "Scegli un personaggio dal cimitero.");
+    const recovered = player.graveyard.splice(index, 1)[0];
+    player.hand.push(recovered);
+    addLog(state, "Ci rivedremo, lo prometto recupera " + recovered.name + " dal cimitero.", "effect", { phase: "effect", playerId, card: recovered, sourceCard: eventCard });
+  }
+});
+
+registerEventEffect("momento_game_spend_aura_extra_attack", {
+  activateTurn: ({ state, playerId, eventCard, options, helpers }) => {
+    const player = getPlayer(state, playerId);
+    const selected = getTroopByInstance(player, options?.troopInstanceId);
+    if (!selected) fail("MOMENTO_GAME_TROOP_REQUIRED", "Scegli una tua Truppa sul terreno.");
+    if (player.aura < 1) fail("MOMENTO_GAME_AURA_REQUIRED", "Serve 1 Aura disponibile.");
+    player.aura -= 1;
+    player.auraTapped = (Number(player.auraTapped) || 0) + 1;
+    helpers.grantAdditionalAttack(playerId, selected.card.instanceId, 1);
+    addLog(state, "Momento Game assegna un attacco addizionale a " + selected.card.name + ".", "effect", { phase: "effect", playerId, card: selected.card, sourceCard: eventCard });
+  }
+});
+
+registerEventEffect("goffis_dynasty_family_bonus_recycle_opponent_grave", {
+  activateTurn: ({ state, playerId, eventCard, options }) => {
+    const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+    const index = opponent.graveyard.findIndex(item => item.instanceId === String(options?.opponentGraveyardInstanceId || ""));
+    if (index < 0) fail("GOFFIS_DYNASTY_TARGET_REQUIRED", "Scegli una carta dal cimitero avversario.");
+    const chosen = opponent.graveyard.splice(index, 1)[0];
+    opponent.deck.push(chosen);
+    shufflePlayerDeck(opponent);
+    addLog(state, chosen.name + " viene rimescolata nel mazzo avversario grazie a Goffi's Dynasty.", "effect", { phase: "effect", playerId, card: chosen, sourceCard: eventCard });
+  }
+});
+
+registerEventEffect("my_secret_part_2_reveal_negate_attack", {
+  onAttackDeclared: ({ state, playerId, eventCard, attackContext }) => {
+    if (attackContext.attackerId === playerId) return;
+    const owner = getPlayer(state, playerId);
+    attackContext.cancelled = true;
+    addLog(state, owner.name + " rivela la mano e nega l'attacco con My Secret Parte 2.", "effect", { phase: "effect", playerId, card: eventCard, cards: owner.hand });
+  }
+});
+
+// Abilità dei Commander attivabili dalla zona Commander.
+registerCommanderActivatedEffect("el_pharaon_recycle_grave_gain_aura", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.graveyard.findIndex(item => item.instanceId === String(options?.graveyardInstanceId || ""));
+  if (index < 0) fail("COMMANDER_GRAVE_CARD_REQUIRED", "Scegli una carta dal tuo cimitero.");
+  const returned = player.graveyard.splice(index, 1)[0];
+  player.deck.push(returned);
+  shufflePlayerDeck(player);
+  gainAuraMutable(state, playerId, 1);
+  addLog(state, player.name + " recupera 1 Aura grazie a El Pharaon Ramon.", "effect", { phase: "effect", playerId, card: returned, sourceCard: card });
+}, { oncePerTurn: true });
+
+registerCommanderActivatedEffect("bera_e_kuma_bottom_up_to_two_draw_same", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  const ids = new Set(Array.isArray(options?.handInstanceIds) ? options.handInstanceIds.map(String).slice(0, 2) : []);
+  const chosen = player.hand.filter(item => ids.has(item.instanceId));
+  player.hand = player.hand.filter(item => !ids.has(item.instanceId));
+  player.deck.push(...chosen);
+  if (chosen.length) shufflePlayerDeck(player);
+  drawCardsMutable(state, playerId, chosen.length, card);
+});
+
+registerCommanderActivatedEffect("criminal_dux_discard_team_buff", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  const index = player.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
+  if (index < 0) fail("COMMANDER_DISCARD_REQUIRED", "Scegli una carta dalla mano da scartare.");
+  player.graveyard.push(player.hand.splice(index, 1)[0]);
+  const affected = characterCards(player).filter(item => ["dignitosa", "non-dignitosa"].includes(String(item.rarity_key || "")));
+  affected.forEach(item => addOmegaMutable(item, 1, "turn"));
+  addLog(state, "Criminal Dux assegna +1 Omega ai personaggi Dignitosi e Non Dignitosi.", "effect", { phase: "effect", playerId, card, cards: affected });
+});
+
+registerCommanderActivatedEffect("stefano_montezuma_pay_aura_draw_bottom", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  if (player.aura < 1) fail("COMMANDER_AURA_REQUIRED", "Serve 1 Aura disponibile.");
+  player.aura -= 1;
+  player.auraTapped = (Number(player.auraTapped) || 0) + 1;
+  drawCardsMutable(state, playerId, 1, card);
+  if (!bottomDeckCard(player, options?.bottomHandInstanceId)) fail("COMMANDER_BOTTOM_CARD_REQUIRED", "Scegli una carta dalla mano da mettere in fondo al mazzo.");
+});
+
+registerCommanderActivatedEffect("vullo_trumpo_pay_aura_mill_opponent", ({ state, playerId, card }) => {
+  const player = getPlayer(state, playerId);
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  if (player.aura < 1) fail("COMMANDER_AURA_REQUIRED", "Serve 1 Aura disponibile.");
+  player.aura -= 1;
+  player.auraTapped = (Number(player.auraTapped) || 0) + 1;
+  if (opponent.deck.length) opponent.graveyard.push(opponent.deck.shift());
+  addLog(state, "Vullo Trumpo manda la prima carta del mazzo avversario al cimitero.", "effect", { phase: "effect", playerId, card });
+});
+
+registerCommanderActivatedEffect("lady_furiosa_commander_discard_pressure", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+  const index = player.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
+  if (index < 0) fail("COMMANDER_DISCARD_REQUIRED", "Scegli una carta da scartare.");
+  player.graveyard.push(player.hand.splice(index, 1)[0]);
+  const opponentIndex = opponent.hand.findIndex(item => item.instanceId === String(options?.opponentDiscardInstanceId || ""));
+  if (opponentIndex >= 0) opponent.graveyard.push(opponent.hand.splice(opponentIndex, 1)[0]);
+  else opponent.graveyard.push(...opponent.deck.splice(0, 2));
+});
+
+registerCommanderActivatedEffect("iaio_e_bisio_hand_bottom_team_omega", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  const ids = new Set(Array.isArray(options?.handInstanceIds) ? options.handInstanceIds.map(String).slice(0, 2) : []);
+  const chosen = player.hand.filter(item => ids.has(item.instanceId));
+  player.hand = player.hand.filter(item => !ids.has(item.instanceId));
+  player.deck.push(...chosen);
+  if (chosen.length) shufflePlayerDeck(player);
+  const affected = characterCards(player);
+  affected.forEach(item => addOmegaMutable(item, chosen.length));
+  addLog(state, "Iaio e Bisio assegna +" + chosen.length + " Omega a tutti i tuoi personaggi.", "effect", { phase: "effect", playerId, card, cards: affected });
+});
+
+registerCommanderActivatedEffect("giorgia_darco_replace_draw_two", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  const firstIndex = player.deck.findIndex(item => item.instanceId === String(options?.firstTopInstanceId || ""));
+  const secondIndex = player.deck.findIndex(item => item.instanceId === String(options?.secondTopInstanceId || ""));
+  if (firstIndex < 0 || secondIndex < 0 || firstIndex === secondIndex) fail("GIOGIA_DARCO_CHOOSE_TWO", "Scegli due carte diverse dalle prime carte del mazzo.");
+  const first = player.deck[firstIndex];
+  const second = player.deck[secondIndex];
+  const sorted = [first, second];
+  player.deck = player.deck.filter(item => item !== first && item !== second);
+  player.hand.push(first);
+  player.deck.push(second);
+  addLog(state, "Giorgia D'Arco rivela due carte: una va in mano, l'altra in fondo al mazzo.", "effect", { phase: "effect", playerId, card, cards: sorted });
+}, { oncePerTurn: true });
+
+registerCommanderActivatedEffect("ivan_kira_pay_two_delayed_destroy", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  if (player.aura < 2) fail("COMMANDER_AURA_REQUIRED", "Servono 2 Aura disponibili.");
+  const targetId = String(options?.targetTroopInstanceId || "");
+  const targetEntry = state.players.flatMap(owner => (owner.troops || []).filter(Boolean).map(item => ({ owner, item }))).find(entry => entry.item.instanceId === targetId);
+  if (!targetEntry) fail("COMMANDER_TARGET_REQUIRED", "Scegli un personaggio sul terreno.");
+  player.aura -= 2;
+  player.auraTapped = (Number(player.auraTapped) || 0) + 2;
+  state.delayedDestruction = state.delayedDestruction || [];
+  state.delayedDestruction.push({ instanceId: targetId, ownerId: targetEntry.owner.id, dueTurnNumber: state.turnNumber + 2, sourceCard: card });
+  addLog(state, targetEntry.item.name + " sarà distrutto alla fine del prossimo turno.", "effect", { phase: "effect", playerId, card: targetEntry.item, sourceCard: card });
+}, { oncePerTurn: true });
+
+registerCommanderActivatedEffect("re_stregone_reveal_event_extra_draw", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
+  const id = String(options?.revealedInstanceId || "");
+  const revealed = player.deck.find(item => item.instanceId === id);
+  if (!revealed || cardType(revealed) !== "event") return;
+  drawCardsMutable(state, playerId, 1, card);
+  if (!bottomDeckCard(player, options?.bottomHandInstanceId) && player.hand.length) player.deck.push(player.hand.shift());
+}, { oncePerTurn: true });
+
+registerCommanderEnterEffect("giorgia_darco_destroy_event_gain_omega", ({ state, controllerId, card }) => {
+  if (state.eventZone?.card) {
+    destroyEventMutable(state, { playerId: controllerId, sourceCard: card, reason: "destroyed" });
+    addOmegaMutable(card, 1);
+  }
+});
+
+registerCommanderEnterEffect("el_pharaon_team_omega_on_enter", ({ state, controllerId, card }) => {
+  const player = getPlayer(state, controllerId);
+  const affected = characterCards(player).filter(item => item.instanceId !== card.instanceId);
+  affected.forEach(item => addOmegaMutable(item, 1));
+  addLog(state, "El Pharaon Ramon assegna +1 Omega ai tuoi altri personaggi.", "effect", { phase: "effect", playerId: controllerId, card, cards: affected });
+});
+
+registerCommanderEnterEffect("bera_e_kuma_each_player_bottom_grave", ({ state, controllerId, card }) => {
+  state.players.forEach(player => {
+    if (player.graveyard.length) player.deck.push(player.graveyard.shift());
+    shufflePlayerDeck(player);
+  });
+  addLog(state, "Bera e Kuma: ogni giocatore rimette una carta dal cimitero in fondo al mazzo.", "effect", { phase: "effect", playerId: controllerId, card });
+});
+
+registerCommanderEnterEffect("vullo_trumpo_coin_discard_or_destroy", ({ state, controllerId, card }) => {
+  const opponent = getPlayer(state, getOtherPlayerId(state, controllerId));
+  const result = flipCoin();
+  addLog(state, "Vullo Trumpo lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId: controllerId, card });
+  if (result !== "testa") return;
+  if (opponent.hand.length) opponent.graveyard.push(opponent.hand.shift());
+  else {
+    const slot = opponent.troops.findIndex(Boolean);
+    if (slot >= 0) moveTroopToGraveyard(opponent, slot);
+  }
+});
+
+registerCommanderEnterEffect("lady_furiosa_commander_recover_spell_mill", ({ state, controllerId, card, options }) => {
+  const player = getPlayer(state, controllerId);
+  const index = player.graveyard.findIndex(item => item.instanceId === String(options?.graveyardSpellInstanceId || "") && cardType(item) === "spell");
+  if (index < 0) return;
+  const spell = player.graveyard.splice(index, 1)[0];
+  player.hand.push(spell);
+  if (player.deck.length) player.graveyard.push(player.deck.shift());
+  addLog(state, "Lady Furiosa recupera una Spell e manda la prima carta del mazzo al cimitero.", "effect", { phase: "effect", playerId: controllerId, card: spell, sourceCard: card });
+});
+
+registerCommanderEnterEffect("re_stregone_discard_destroy_event", ({ state, controllerId, card, options }) => {
+  const player = getPlayer(state, controllerId);
+  const index = player.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
+  if (index < 0 || !state.eventZone?.card) return;
+  player.graveyard.push(player.hand.splice(index, 1)[0]);
+  destroyEventMutable(state, { playerId: controllerId, sourceCard: card, reason: "destroyed" });
+});
+
 export function registerCommanderPassiveEffect(id, handler) {
   const key = String(id || "").trim();
   if (!key || typeof handler !== "function") {
