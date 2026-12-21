@@ -4028,3 +4028,100 @@ body.topoloni-goat-session-active .topoloni-goat-play-area>.topoloni-goat-live-f
     grid-template-rows:14px minmax(0,1fr) 27px 40px!important;
   }
 }
+
+
+/* Topoloni Goat: enlarge card content without changing the approved board ratios. */
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;
+  aspect-ratio:.72!important;object-fit:contain!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{
+  width:auto!important;height:auto!important;max-width:100%!important;max-height:calc(100% - 15px)!important;
+  aspect-ratio:.72!important;object-fit:contain!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field{
+  grid-template-rows:16px minmax(0,1fr) 32px clamp(58px,8.5dvh,78px)!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field>.topoloni-goat-field-hand{
+  height:clamp(58px,8.5dvh,78px)!important;min-height:clamp(58px,8.5dvh,78px)!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card{
+  flex:0 0 clamp(43px,6.6dvh,58px)!important;
+  width:clamp(43px,6.6dvh,58px)!important;
+  height:clamp(55px,8dvh,72px)!important;
+  margin-left:clamp(-15px,-2.1vw,-10px)!important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card:first-child{margin-left:0!important}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card{
+  flex:0 0 clamp(29px,4.2dvh,39px)!important;
+  width:clamp(29px,4.2dvh,39px)!important;
+  height:clamp(40px,5.8dvh,52px)!important;
+}
+.topoloni-goat-arcade-fx{pointer-events:none!important}
+.topoloni-goat-action-replay.is-response-live{
+  border-color:rgba(104,226,205,.8)!important;
+  box-shadow:0 0 24px rgba(67,205,186,.18),0 12px 40px #000b!important;
+  pointer-events:none!important;
+}
+.topoloni-goat-response-hint{
+  display:block!important;color:#9af0dc!important;font-size:clamp(.48rem,1.2vw,.66rem)!important;
+  font-weight:950!important;letter-spacing:.09em!important;text-align:center!important;
+}
+.topoloni-goat-combat-duel{
+  display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,36px);
+  width:min(92vw,620px);margin:0 auto 8px;
+}
+.topoloni-goat-combat-fighter{
+  display:grid;justify-items:center;align-content:center;gap:7px;min-width:0;width:42%;padding:10px;
+  border:2px solid rgba(220,190,122,.75);border-radius:12px;
+  background:linear-gradient(145deg,rgba(33,39,58,.97),rgba(9,15,29,.98));
+  box-shadow:0 12px 28px #0009,inset 0 0 18px rgba(210,181,125,.09);
+}
+.topoloni-goat-combat-fighter img{
+  display:block;width:auto;height:clamp(105px,22dvh,220px);max-width:100%;
+  aspect-ratio:.72;object-fit:contain;border-radius:6px;
+}
+.topoloni-goat-combat-fighter small{
+  color:#f1dfb8;font-size:clamp(.56rem,1.4vw,.78rem);font-weight:900;text-align:center;
+}
+.topoloni-goat-combat-fighter b{color:#9ef0df;font-size:clamp(.72rem,1.8vw,1rem)}
+.topoloni-goat-combat-fighter .fighter-empty{
+  display:grid;place-items:center;width:100%;height:clamp(105px,22dvh,220px);color:#aebbd2;font-weight:900;
+}
+.topoloni-goat-arcade-fx.fx-battle .fighter-0,
+.topoloni-goat-arcade-fx.fx-clash .fighter-0{animation:goatDuelCharge 1.05s cubic-bezier(.16,.84,.35,1) both}
+.topoloni-goat-arcade-fx.fx-battle .fighter-1,
+.topoloni-goat-arcade-fx.fx-clash .fighter-1{animation:goatDuelReceive 1.05s cubic-bezier(.16,.84,.35,1) both}
+.topoloni-goat-arcade-fx.fx-destroy .topoloni-goat-combat-fighter{animation:goatDuelDestroyed 1.15s ease-in both}
+@keyframes goatDuelCharge{
+  0%{opacity:.55;transform:translateX(-65px) scale(.86)}
+  60%{opacity:1;transform:translateX(15px) scale(1.05)}
+  100%{transform:translateX(0) scale(1)}
+}
+@keyframes goatDuelReceive{
+  0%{opacity:.55;transform:translateX(65px) scale(.86)}
+  60%{opacity:1;transform:translateX(-15px) scale(1.05)}
+  100%{transform:translateX(0) scale(1)}
+}
+@keyframes goatDuelDestroyed{
+  0%{opacity:1;transform:scale(1) rotate(0);filter:brightness(1)}
+  35%{transform:scale(1.12) rotate(-3deg);filter:brightness(2)}
+  100%{opacity:0;transform:scale(.72) rotate(8deg);filter:grayscale(1) brightness(.4)}
+}
+@media(max-width:760px){
+  body.topoloni-goat-session-active .topoloni-goat-live-field{
+    grid-template-rows:15px minmax(0,1fr) 29px clamp(57px,8dvh,70px)!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card{
+    flex-basis:clamp(39px,10.5vw,47px)!important;
+    width:clamp(39px,10.5vw,47px)!important;height:clamp(53px,14vw,62px)!important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+    max-height:100%!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .topoloni-goat-arcade-fx.fx-battle .topoloni-goat-combat-fighter,
+  .topoloni-goat-arcade-fx.fx-clash .topoloni-goat-combat-fighter,
+  .topoloni-goat-arcade-fx.fx-destroy .topoloni-goat-combat-fighter{animation:none!important}
+}
