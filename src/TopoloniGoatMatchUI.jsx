@@ -819,7 +819,7 @@ export default function TopoloniGoatMatchUI({
 
     const clock = turnClockRef.current;
     if (clock.expired) {
-      if (!isResolvingSequence && !clock.timeoutInvoked) {
+      if (!clock.timeoutInvoked) {
         clock.timeoutInvoked = true;
         onTurnTimeoutRef.current?.();
       }
@@ -839,7 +839,7 @@ export default function TopoloniGoatMatchUI({
       if (currentClock.remainingMs <= 0) {
         currentClock.expired = true;
         setTurnTimeRemaining(0);
-        if (!isResolvingSequence && !currentClock.timeoutInvoked) {
+        if (!currentClock.timeoutInvoked) {
           currentClock.timeoutInvoked = true;
           onTurnTimeoutRef.current?.();
         }
@@ -850,7 +850,7 @@ export default function TopoloniGoatMatchUI({
       window.clearInterval(interval);
       if (turnClockRef.current.key === turnClockKey) turnClockRef.current.lastTickAt = null;
     };
-  }, [turnClockKey, gameState?.status, isResolvingSequence]);
+  }, [turnClockKey, gameState?.status]);
 
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
   useEffect(() => {
