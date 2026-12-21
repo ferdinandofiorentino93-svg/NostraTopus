@@ -913,3 +913,19 @@
     transform:none!important;
   }
 }
+
+
+/* Keep the next turn decision from interrupting the visible resolution sequence. */
+.topoloni-goat-match-tools.is-replaying .topoloni-goat-live-actions button:not(.topoloni-goat-fullscreen-toggle),
+.topoloni-goat-match-tools.is-replaying .topoloni-goat-event-turn-action button,
+.topoloni-goat-match-tools.is-replaying .topoloni-goat-select-attacker,
+.topoloni-goat-match-tools.is-replaying .topoloni-goat-target-actions button,
+.topoloni-goat-match-tools.is-replaying .topoloni-goat-card-action button{
+  pointer-events:none;
+  opacity:.45;
+}
+.topoloni-goat-match-tools.is-replaying .topoloni-goat-event-turn-action select,
+.topoloni-goat-match-tools.is-replaying .topoloni-goat-event-turn-action input{
+  pointer-events:none;
+  opacity:.62;
+}
