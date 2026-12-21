@@ -1025,3 +1025,74 @@
   }
 }
 
+
+
+/* Fullscreen landscape: preserve the same reading order as the standard match view.
+   A previous compact two-column layout could activate on wide phones because
+   CSS viewport dimensions differ from the screenshot's physical pixel size. */
+@media (orientation:landscape) and (max-height:560px){
+  .topoloni-goat-match-tools:fullscreen{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:none;
+    grid-template-areas:none;
+    grid-auto-flow:row;
+    grid-auto-rows:auto;
+    align-content:start;
+    gap:7px;
+    width:100vw;
+    height:auto;
+    min-height:100dvh;
+    max-height:none;
+    padding:8px;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-header,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-turn-progress,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-action-replay,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-battle-guidance,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-event-zone,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-pending-rule,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-chronicle{
+    grid-area:auto;
+    min-width:0;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-event-zone,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-pending-rule{
+    max-height:none;
+    overflow:visible;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    min-height:0;
+    overflow:visible;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field{
+    min-height:0;
+    max-height:none;
+    overflow:visible;
+    align-content:start;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand,
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-chronicle{
+    min-height:0;
+    max-height:none;
+    margin:0;
+    overflow:visible;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-chronicle-turns{
+    height:auto;
+    max-height:min(55vh,440px);
+    overflow:auto;
+  }
+}
+@media (orientation:landscape) and (max-height:560px) and (max-width:680px){
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields{
+    grid-template-columns:minmax(0,1fr);
+  }
+}
