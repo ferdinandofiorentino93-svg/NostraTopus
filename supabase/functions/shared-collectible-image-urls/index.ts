@@ -202,8 +202,10 @@ Deno.serve(async (request: Request) => {
     if (authorizedPaths.length === 0) return jsonResponse({ urls: [] });
 
     // Card images share one signed URL across users, but each caller must first
-    // pass their own Storage RLS check above. The returned URL remains a bearer
-    // token until expiry; access control is enforced when this function issues it.
+    // pass their own Storage RLS check above. A signed URL is a bearer credential:
+    // anyone who obtains it can use it, and CDN-cached bytes may remain available
+    // beyond token expiry. This is an explicit cache-reuse tradeoff, not permanent
+    // per-request ownership enforcement.
     const sharedCacheScope = "shared";
     const marketCacheScope = "market";
     const scopeForPath = (path: string) =>
