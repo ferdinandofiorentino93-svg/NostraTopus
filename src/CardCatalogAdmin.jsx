@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath, getGoatThumbnailPath } from "./lib/storageImages";
 import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
@@ -207,6 +207,11 @@ export default function CardCatalogAdmin() {
   const [thumbnailGenerationMessage, setThumbnailGenerationMessage] = useState("");
   const [thumbnailGenerationError, setThumbnailGenerationError] = useState("");
   const thumbnailGenerationStopRef = useRef(false);
+  const [goatThumbnailGenerationBusy, setGoatThumbnailGenerationBusy] = useState(false);
+  const [goatThumbnailGenerationProgress, setGoatThumbnailGenerationProgress] = useState("");
+  const [goatThumbnailGenerationMessage, setGoatThumbnailGenerationMessage] = useState("");
+  const [goatThumbnailGenerationError, setGoatThumbnailGenerationError] = useState("");
+  const goatThumbnailGenerationStopRef = useRef(false);
   const [mediumGenerationBusy, setMediumGenerationBusy] = useState(false);
   const [mediumGenerationProgress, setMediumGenerationProgress] = useState("");
   const [mediumGenerationMessage, setMediumGenerationMessage] = useState("");
@@ -416,7 +421,7 @@ export default function CardCatalogAdmin() {
     const [cardsResult, identifiersResult] = await Promise.all([
       supabase
         .from("collectible_cards")
-        .select("id,name,public_number,rarity_key,storage_path,created_at,updated_at")
+        .select("id,name,public_number,rarity_key,game_type,storage_path,created_at,updated_at")
         .order("public_number", { ascending: true }),
       supabase
         .from("collectible_card_private_ids")
@@ -431,17 +436,19 @@ export default function CardCatalogAdmin() {
       );
       const loadedCards = cardsResult.data || [];
       const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
-      const imagePaths = [...new Set(sourcePaths.map((path) => getThumbnailPath(path)))];
+      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [getThumbnailPath(path), getGoatThumbnailPath(path)]))];
       const imageUrls = await getSignedImageUrls(imagePaths);
       const cardsWithUrls = loadedCards.map((card) => {
         const thumbnailUrl = imageUrls[getThumbnailPath(card.storage_path)] || "";
+        const goatThumbnailUrl = imageUrls[getGoatThumbnailPath(card.storage_path)] || "";
         return {
           ...card,
           internal_id: identifierByCardId.get(card.id) || "",
           imageUrl: thumbnailUrl,
           thumbnailUrl,
           hasMediumImage: false,
-          hasThumbnailImage: Boolean(thumbnailUrl)
+          hasThumbnailImage: Boolean(thumbnailUrl),
+          hasGoatThumbnailImage: Boolean(goatThumbnailUrl)
         };
       });
       setCards(cardsWithUrls);
@@ -893,6 +900,105 @@ export default function CardCatalogAdmin() {
     }
   }
 
+  async function generateGoatCompactThumbnails() {
+    if (!supabase || goatThumbnailGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || mediumGenerationBusy || loading) return;
+
+    const cardsWithImages = cards.filter((card) =>
+      card.storage_path
+      && ["troop", "spell", "event", "commander"].includes(String(card.game_type || "").toLowerCase())
+    );
+    const pendingCards = cardsWithImages.filter((card) => !card.hasGoatThumbnailImage);
+    if (!pendingCards.length) {
+      setGoatThumbnailGenerationMessage("Tutte le miniature compatte del TCG sono già presenti: non è stato scaricato nulla.");
+      setGoatThumbnailGenerationError("");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Vuoi creare ${pendingCards.length} miniature dedicate a Topoloni Goat?\\n\\nVerranno scaricate soltanto le miniature WebP già esistenti (non gli originali), ridotte a 224 px sul lato lungo e ricodificate WebP qualità 64%.\\n\\nI nuovi file saranno salvati in goat-thumbs/ e usati esclusivamente nel TCG. Le miniature del catalogo generale e gli originali non verranno modificati. Consiglio il Wi-Fi per la prima creazione.`
+    );
+    if (!confirmed) return;
+
+    goatThumbnailGenerationStopRef.current = false;
+    setGoatThumbnailGenerationBusy(true);
+    setGoatThumbnailGenerationError("");
+    setGoatThumbnailGenerationMessage("");
+    let generatedCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+    let sourceBytes = 0;
+    let outputBytes = 0;
+    const failures = [];
+
+    try {
+      for (let index = 0; index < pendingCards.length; index += 1) {
+        if (goatThumbnailGenerationStopRef.current) break;
+
+        const card = pendingCards[index];
+        const sourcePath = getThumbnailPath(card.storage_path);
+        const compactPath = getGoatThumbnailPath(card.storage_path);
+
+        setGoatThumbnailGenerationProgress(
+          `Miniatura TCG ${index + 1} di ${pendingCards.length}: ${card.name}`
+        );
+
+        try {
+          const { data: sourceBlob, error: downloadError } = await supabase.storage
+            .from(BUCKET)
+            .download(sourcePath);
+          if (downloadError || !sourceBlob) {
+            throw downloadError || new Error("Miniatura WebP sorgente non disponibile.");
+          }
+
+          const compact = await createWebpRendition(sourceBlob, 224, 0.64, "la miniatura compatta TCG");
+          if (compact.skipped || !compact.blob) {
+            skippedCount += 1;
+            continue;
+          }
+
+          const { error: uploadError } = await supabase.storage
+            .from(BUCKET)
+            .upload(compactPath, compact.blob, {
+              cacheControl: "31536000",
+              contentType: "image/webp",
+              upsert: false
+            });
+          if (uploadError) throw uploadError;
+
+          generatedCount += 1;
+          sourceBytes += sourceBlob.size;
+          outputBytes += compact.blob.size;
+          setCards((current) => current.map((item) => item.id === card.id
+            ? { ...item, hasGoatThumbnailImage: true }
+            : item));
+        } catch (thumbnailError) {
+          failedCount += 1;
+          failures.push(`${card.name}: ${thumbnailError?.message || "errore non specificato"}`);
+        }
+
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+      }
+
+      const savedBytes = Math.max(0, sourceBytes - outputBytes);
+      const savedMb = (savedBytes / 1024 / 1024).toFixed(2);
+      const averageKb = generatedCount ? (outputBytes / generatedCount / 1024).toFixed(1) : "0";
+      const reduction = sourceBytes ? Math.round(savedBytes / sourceBytes * 100) : 0;
+      const wasStopped = goatThumbnailGenerationStopRef.current;
+      setGoatThumbnailGenerationMessage(
+        `Operazione ${wasStopped ? "interrotta" : "completata"}: ${generatedCount} miniature WebP TCG create, ${skippedCount} già più leggere, ${failedCount} errori. Peso medio: ${averageKb} KB; risparmio sulle miniature elaborate: ${savedMb} MB (${reduction}%).`
+      );
+      if (failures.length) {
+        setGoatThumbnailGenerationError(`Alcune miniature non sono state create: ${failures.slice(0, 3).join(" · ")}`);
+      }
+    } catch (thumbnailError) {
+      setGoatThumbnailGenerationError(thumbnailError?.message || "Generazione miniature compatte TCG non riuscita.");
+    } finally {
+      setGoatThumbnailGenerationProgress("");
+      setGoatThumbnailGenerationBusy(false);
+      goatThumbnailGenerationStopRef.current = false;
+    }
+  }
+
   async function generateCardMediumImages() {
     if (!supabase || mediumGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || loading) return;
 
@@ -1097,7 +1203,22 @@ export default function CardCatalogAdmin() {
                 Interrompi dopo la miniatura corrente
               </button>
             )}
-            <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px: lo sbusto e i dettagli delle carte useranno queste immagini; gli originali verranno richiesti soltanto per la visualizzazione a schermo intero.</p>
+            <hr />
+            <p className="card-pack-selected-file">
+              Miniature dedicate a Topoloni Goat: WebP fino a 224 px, qualità 64%. Partono dalle miniature già ottimizzate, non dagli originali; questo evita di riscaricare le immagini pesanti. Gli URL vengono poi serviti dalla cache condivisa del TCG.
+            </p>
+            {goatThumbnailGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{goatThumbnailGenerationProgress}</div>}
+            {goatThumbnailGenerationMessage && <div className="card-catalog-message success" role="status">{goatThumbnailGenerationMessage}</div>}
+            {goatThumbnailGenerationError && <div className="card-catalog-message error" role="alert">{goatThumbnailGenerationError}</div>}
+            <button type="button" className="primary" disabled={goatThumbnailGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path && ["troop","spell","event","commander"].includes(String(card.game_type || "").toLowerCase()) && !card.hasGoatThumbnailImage)} onClick={generateGoatCompactThumbnails}>
+              {goatThumbnailGenerationBusy ? "Generazione miniature TCG…" : "Genera miniature TCG compatte · 224 px"}
+            </button>
+            {goatThumbnailGenerationBusy && (
+              <button type="button" className="ghost small-btn" onClick={() => { goatThumbnailGenerationStopRef.current = true; }}>
+                Interrompi dopo la miniatura corrente
+              </button>
+            )}
+                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px: lo sbusto e i dettagli delle carte useranno queste immagini; gli originali verranno richiesti soltanto per la visualizzazione a schermo intero.</p>
             {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
             {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
             {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}
