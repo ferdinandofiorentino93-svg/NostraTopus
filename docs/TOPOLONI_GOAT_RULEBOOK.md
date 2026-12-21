@@ -10,7 +10,7 @@
 - Anche all'apertura del primo turno si applica la pescata: chi inizia pesca subito una quinta carta.
 - La vittoria si ottiene portando gli scudi dell'avversario a **zero**.
 - Un danno diretto rimuove 1 scudo. A zero scudi, la partita termina.
-- Ogni mazzo deve contenere **esattamente 20 carte**: **12 Truppe**, **5 Spell** e **3 carte Evento**. Non sono ammesse composizioni con meno di tre Eventi.
+- Ogni mazzo deve contenere **esattamente 20 carte**: **12 Truppe**, **5 Spell** e **3 carte Evento**. Non sono ammesse composizioni con meno di tre Eventi. Le cinque Spell devono essere tutte diverse e i tre Eventi devono essere tutti diversi: è ammessa **una sola copia della stessa Spell** e **una sola copia dello stesso Evento** per mazzo.
 - Ogni giocatore deve inoltre scegliere **1 Commander Profetica Outnumbered**, aggiuntiva rispetto alle carte del mazzo.
 - Tutte le carte, Commander incluso, devono essere presenti nel catalogo personale del giocatore. Non è possibile inserire copie superiori a quelle effettivamente possedute.
 - La rarità Omega identifica le carte Evento, sia numerate sia Outnumbered. Le 12 carte Alternative sono Spell. Le Truppe sono le carte esplicitamente classificate `game_type = troop`; le Forbidden restano escluse.
