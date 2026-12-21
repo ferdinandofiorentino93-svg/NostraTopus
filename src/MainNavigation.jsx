@@ -12,15 +12,51 @@ const PAGE_CONTEXT = {
   ranking: ["Classifica", "Classifica generale"]
 };
 
-export function NavigationPageHeader({ tab, onHome }) {
+const PAGE_SWITCHERS = {
+  cards: {
+    ariaLabel: "Navigazione delle carte",
+    items: [{ id: "cards", label: "Carte collezionabili" }, { id: "collection", label: "Catalogo personale" }]
+  },
+  collection: {
+    ariaLabel: "Navigazione delle carte",
+    items: [{ id: "cards", label: "Carte collezionabili" }, { id: "collection", label: "Catalogo personale" }]
+  },
+  store: {
+    ariaLabel: "Navigazione degli strumenti",
+    items: [{ id: "store", label: "Strumentopoli" }, { id: "lab", label: "Laboratorio" }]
+  },
+  lab: {
+    ariaLabel: "Navigazione degli strumenti",
+    items: [{ id: "store", label: "Strumentopoli" }, { id: "lab", label: "Laboratorio" }]
+  }
+};
+
+export function NavigationPageHeader({ tab, onHome, onNavigate }) {
   if (tab === "home" || ["play", "card-hub", "more"].includes(tab)) return null;
   const [group, title] = PAGE_CONTEXT[tab] || ["NostraTopus", "Sezione"];
+  const switcher = PAGE_SWITCHERS[tab];
   return (
-    <div className="nt-page-context">
-      <button type="button" className="nt-back-home" onClick={onHome} aria-label="Torna alla Home">⌂</button>
-      <div className="nt-page-context-copy">
-        <div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>{group}</span><span aria-hidden="true">›</span><strong>{title}</strong></div>
+    <div className={switcher ? "nt-page-context has-switcher" : "nt-page-context"}>
+      <div className="nt-page-context-main">
+        <button type="button" className="nt-back-home" onClick={onHome} aria-label="Torna alla Home">⌂</button>
+        <div className="nt-page-context-copy">
+          <div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>{group}</span><span aria-hidden="true">›</span><strong>{title}</strong></div>
+        </div>
       </div>
+      {switcher && (
+        <nav className="nt-context-switcher" aria-label={switcher.ariaLabel}>
+          {switcher.items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={tab === item.id ? "page" : undefined}
+              onClick={() => onNavigate(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

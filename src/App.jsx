@@ -249,6 +249,10 @@ function App() {
   }, []);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [tab]);
+
+  useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261221-persistent-offline-cache-v2", {
         scope: import.meta.env.BASE_URL,
@@ -1923,7 +1927,7 @@ function App() {
       </header>
 
       <main className="content dashboard-content">
-        <NavigationPageHeader tab={tab} onHome={() => setTab("home")} />
+        <NavigationPageHeader tab={tab} onHome={() => setTab("home")} onNavigate={setTab} />
         {notificationToast && (
           <div className="notice banner tokyo-notification-banner" role="status">
             <span className="tokyo-notification-copy">

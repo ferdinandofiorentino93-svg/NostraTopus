@@ -48,9 +48,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.3 \
+          gh release create v1.0.4 \
             release-files/NostraTopus-release-signed.apk \
             release-files/SHA256SUMS.txt \
-            --title "NostraTopus Android 1.0.3" \
-            --notes "Aggiornamento Android 1.0.2 di NostraTopus: migliora la velocità e l’affidabilità dello sbusto delle bustine. È firmato con lo stesso certificato delle release precedenti e verificato automaticamente durante la build." \
+            --title "NostraTopus Android 1.0.4" \
+            --notes "Aggiornamento Android 1.0.4 di NostraTopus: barra inferiore compatta e stabile, navigazione diretta tra Carte e Catalogo personale e tra Strumentopoli e Laboratorio, ritorno in cima alla pagina a ogni cambio sezione. Firmato con lo stesso certificato delle release precedenti e verificato automaticamente durante la build." \
             --latest
