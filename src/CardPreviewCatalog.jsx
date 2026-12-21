@@ -162,7 +162,7 @@ export default function CardPreviewCatalog({ profile }) {
     };
     warmViewerImages();
     return () => { active = false; };
-  }, [viewerIndex, visibleCards, activeCard?.storage_path, imageUrls]);  }, [activeCard?.id, activeCard?.storage_path, imageUrls]);
+  }, [viewerIndex, visibleCards, activeCard?.storage_path, imageUrls]);
 
 
   useEffect(() => {
