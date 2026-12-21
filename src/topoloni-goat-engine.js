@@ -151,6 +151,12 @@ function cleanupTemporaryOmega(state, duration) {
     delete card[baseKey];
     delete card[bonusKey];
   }));
+  state.players.forEach(player => (player.graveyard || []).forEach(card => {
+    if (card[baseKey] == null) return;
+    card.omega = card[baseKey];
+    delete card[baseKey];
+    delete card[bonusKey];
+  }));
 }
 
 function effectiveOmegaValue(state, playerId, card) {
@@ -1398,8 +1404,8 @@ registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId
   const own = getTroopByInstance(player, targets?.ownTroopInstanceId);
   const enemy = getTroopByInstance(opponent, targets?.enemyTroopInstanceId);
   if (!own || !enemy) fail("INIZIO_FINE_TARGETS_REQUIRED", "Scegli una tua Truppa e una Truppa avversaria.");
-  const bounced = moveTroopToGraveyard(player, own.slotIndex, state);
-  player.graveyard.pop();
+  const bounced = player.troops[own.slotIndex];
+  player.troops[own.slotIndex] = null;
   player.hand.push(bounced);
   destroyTroopByInstance(state, opponent.id, enemy.card.instanceId, card);
   addLog(state, "L'inizio della fine riporta " + bounced.name + " in mano e distrugge " + enemy.card.name + ".", "effect", { phase: "effect", playerId: controllerId, card, cards: [bounced, enemy.card] });
@@ -1613,7 +1619,7 @@ registerCommanderActivatedEffect("ivan_kira_pay_two_delayed_destroy", ({ state, 
   player.aura -= 2;
   player.auraTapped = (Number(player.auraTapped) || 0) + 2;
   state.delayedDestruction = state.delayedDestruction || [];
-  state.delayedDestruction.push({ instanceId: targetId, ownerId: targetEntry.owner.id, dueTurnNumber: state.turnNumber + 2, sourceCard: card });
+  state.delayedDestruction.push({ instanceId: targetId, ownerId: targetEntry.owner.id, activatorId: playerId, dueTurnNumber: state.turnNumber + 2, sourceCard: card });
   addLog(state, targetEntry.item.name + " sarà distrutto alla fine del prossimo turno.", "effect", { phase: "effect", playerId, card: targetEntry.item, sourceCard: card });
 }, { oncePerTurn: true });
 
@@ -1626,11 +1632,11 @@ registerCommanderActivatedEffect("re_stregone_reveal_event_extra_draw", ({ state
   if (!bottomDeckCard(player, options?.bottomHandInstanceId) && player.hand.length) player.deck.push(player.hand.shift());
 }, { oncePerTurn: true });
 
-registerCommanderEnterEffect("giorgia_darco_destroy_event_gain_omega", ({ state, controllerId, card }) => {
-  if (state.eventZone?.card) {
-    destroyEventMutable(state, { playerId: controllerId, sourceCard: card, reason: "destroyed" });
-    addOmegaMutable(card, 1);
-  }
+registerCommanderFieldActivatedEffect("giorgia_darco_destroy_event_gain_omega", ({ state, playerId, card }) => {
+  if (!state.eventZone?.card) fail("GIOGIA_DARCO_EVENT_REQUIRED", "Non c'è una carta Evento sul terreno da distruggere.");
+  destroyEventMutable(state, { playerId, sourceCard: card, reason: "destroyed" });
+  addOmegaMutable(card, 1);
+  addLog(state, "Giorgia D'Arco distrugge l'Evento in gioco e guadagna +1 Omega.", "effect", { phase: "effect", playerId, card });
 });
 
 registerCommanderEnterEffect("el_pharaon_team_omega_on_enter", ({ state, controllerId, card }) => {
@@ -1640,10 +1646,12 @@ registerCommanderEnterEffect("el_pharaon_team_omega_on_enter", ({ state, control
   addLog(state, "El Pharaon Ramon assegna +1 Omega ai tuoi altri personaggi.", "effect", { phase: "effect", playerId: controllerId, card, cards: affected });
 });
 
-registerCommanderEnterEffect("bera_e_kuma_each_player_bottom_grave", ({ state, controllerId, card }) => {
+registerCommanderEnterEffect("bera_e_kuma_each_player_bottom_grave", ({ state, controllerId, card, options }) => {
   state.players.forEach(player => {
-    if (player.graveyard.length) player.deck.push(player.graveyard.shift());
-    shufflePlayerDeck(player);
+    const chosenId = String(options?.graveyardInstanceIds?.[player.id] || "");
+    let index = player.graveyard.findIndex(item => item.instanceId === chosenId);
+    if (index < 0) index = player.graveyard.length ? 0 : -1;
+    if (index >= 0) player.deck.push(player.graveyard.splice(index, 1)[0]);
   });
   addLog(state, "Bera e Kuma: ogni giocatore rimette una carta dal cimitero in fondo al mazzo.", "effect", { phase: "effect", playerId: controllerId, card });
 });
@@ -1660,15 +1668,15 @@ registerCommanderEnterEffect("vullo_trumpo_coin_discard_or_destroy", ({ state, c
   }
 });
 
-registerCommanderEnterEffect("lady_furiosa_commander_recover_spell_mill", ({ state, controllerId, card, options }) => {
-  const player = getPlayer(state, controllerId);
+registerCommanderFieldActivatedEffect("lady_furiosa_commander_recover_spell_mill", ({ state, playerId, card, options }) => {
+  const player = getPlayer(state, playerId);
   const index = player.graveyard.findIndex(item => item.instanceId === String(options?.graveyardSpellInstanceId || "") && cardType(item) === "spell");
-  if (index < 0) return;
+  if (index < 0) fail("LADY_FURIOSA_SPELL_REQUIRED", "Scegli una Spell dal tuo cimitero.");
   const spell = player.graveyard.splice(index, 1)[0];
   player.hand.push(spell);
   if (player.deck.length) player.graveyard.push(player.deck.shift());
-  addLog(state, "Lady Furiosa recupera una Spell e manda la prima carta del mazzo al cimitero.", "effect", { phase: "effect", playerId: controllerId, card: spell, sourceCard: card });
-});
+  addLog(state, "Lady Furiosa recupera una Spell e manda la prima carta del mazzo al cimitero.", "effect", { phase: "effect", playerId, card: spell, sourceCard: card });
+}, { oncePerTurn: true });
 
 registerCommanderEnterEffect("re_stregone_discard_destroy_event", ({ state, controllerId, card, options }) => {
   const player = getPlayer(state, controllerId);
@@ -2522,8 +2530,8 @@ export function endTurn(state, playerId) {
   cleanupTemporaryOmega(next, "turn");
   const pendingDestructions = next.delayedDestruction || [];
   next.delayedDestruction = pendingDestructions.filter(entry => {
-    if (entry.ownerId !== playerId || Number(entry.dueTurnNumber) > next.turnNumber) return true;
-    const targetPlayer = getPlayer(next, entry.ownerId === playerId ? entry.ownerId : entry.ownerId);
+    if (entry.activatorId !== playerId || Number(entry.dueTurnNumber) > next.turnNumber) return true;
+    const targetPlayer = getPlayer(next, entry.ownerId);
     const target = getTroopByInstance(targetPlayer, entry.instanceId);
     if (target) {
       destroyTroopByInstance(next, targetPlayer.id, target.card.instanceId, entry.sourceCard);
