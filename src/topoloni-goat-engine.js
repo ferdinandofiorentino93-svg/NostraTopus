@@ -12,6 +12,8 @@
 // Troops start with one attack per turn; registered effects may explicitly grant additional attacks.
 export const GAME_RULES = Object.freeze({
   startingHand: 4,
+  mulliganAttempts: 2,
+  secondMulliganMaxCards: 3,
   startingShields: 3,
   auraPerTurn: 2,
   maxAura: 10,
@@ -326,7 +328,7 @@ function payAura(player, card) {
 
 const LOG_PHASE_LABELS = {
   setup: "Preparazione", turn_start: "Inizio turno", resource: "Fase Aura",
-  draw: "Fase di pescata", main: "Fase principale", main_1: "Prima fase principale",
+  draw: "Fase di pescata", mulligan: "Mulligan iniziale", main: "Fase principale", main_1: "Prima fase principale",
   battle_phase: "Fase battaglia", main_2: "Seconda fase principale",
   battle_response: "Risposta al combattimento", combat: "Combattimento",
   resolution: "Risoluzione", turn_end: "Fine turno",
@@ -2075,6 +2077,76 @@ export function canTroopAttack(state, playerId, troop) {
   return (Number(troop.attacksThisTurn) || 0) < getTroopAttackAllowance(state, playerId, troop);
 }
 
+export function performMulligan(state, playerId, selectedInstanceIds = []) {
+  const next = cloneState(state);
+  ensureActiveGame(next);
+  const mulligan = next.mulligan;
+  if (next.phase !== "mulligan" || !mulligan) {
+    fail("MULLIGAN_NOT_AVAILABLE", "La fase di Mulligan iniziale è già terminata.");
+  }
+  if (mulligan.playerId !== playerId) {
+    fail("NOT_MULLIGAN_PLAYER", "In questo momento può scegliere il Mulligan soltanto il giocatore indicato.");
+  }
+  if (!Array.isArray(selectedInstanceIds)) {
+    fail("INVALID_MULLIGAN_SELECTION", "La selezione del Mulligan non è valida.");
+  }
+
+  const player = getPlayer(next, playerId);
+  const ids = selectedInstanceIds.map(String);
+  if (new Set(ids).size !== ids.length) {
+    fail("DUPLICATE_MULLIGAN_SELECTION", "La stessa carta non può essere selezionata più volte.");
+  }
+  const maxCards = Number(mulligan.attempt) >= 2
+    ? Math.min(GAME_RULES.secondMulliganMaxCards, player.hand.length)
+    : player.hand.length;
+  if (ids.length > maxCards) {
+    fail("MULLIGAN_LIMIT_EXCEEDED", `In questa seconda sostituzione puoi cambiare al massimo ${GAME_RULES.secondMulliganMaxCards} carte.`);
+  }
+
+  const selected = ids.map(id => player.hand.find(card => card.instanceId === id));
+  if (selected.some(card => !card)) {
+    fail("MULLIGAN_CARD_NOT_IN_HAND", "Una delle carte selezionate non è più nella tua mano.");
+  }
+
+  const selectedIds = new Set(ids);
+  player.hand = player.hand.filter(card => !selectedIds.has(card.instanceId));
+  player.deck.push(...selected);
+  if (selected.length) {
+    shufflePlayerDeck(player);
+    drawCardsMutable(next, playerId, selected.length, null, "mulligan");
+  }
+  addLog(next,
+    selected.length
+      ? player.name + " completa il Mulligan " + mulligan.attempt + ": sostituisce " + selected.length + " carta/e."
+      : player.name + " mantiene la propria mano nel Mulligan " + mulligan.attempt + ".",
+    "mulligan",
+    { phase: "mulligan", playerId, cards: selected }
+  );
+
+  const order = Array.isArray(mulligan.playerOrder) ? mulligan.playerOrder : next.players.map(item => item.id);
+  if (Number(mulligan.attempt) < GAME_RULES.mulliganAttempts) {
+    next.mulligan = { ...mulligan, attempt: Number(mulligan.attempt) + 1 };
+  } else if (Number(mulligan.playerIndex) < order.length - 1) {
+    const nextIndex = Number(mulligan.playerIndex) + 1;
+    next.mulligan = {
+      ...mulligan,
+      playerIndex: nextIndex,
+      playerId: order[nextIndex],
+      attempt: 1
+    };
+    addLog(next, "Ora tocca a " + getPlayer(next, order[nextIndex]).name + " effettuare i propri Mulligan iniziali.", "phase", {
+      phase: "mulligan", playerId: order[nextIndex]
+    });
+  } else {
+    next.mulligan = null;
+    addLog(next, "I Mulligan iniziali sono terminati: comincia la fase di pescata del primo giocatore.", "phase", {
+      phase: "turn_start", playerId: next.startingPlayerId
+    });
+    beginTurnMutable(next, next.startingPlayerId);
+  }
+  return next;
+}
+
 export function createGameState({ players, cardsById = {}, random = Math.random }) {
   if (!Array.isArray(players) || players.length !== 2) {
     fail("TWO_PLAYERS_REQUIRED", "Topoloni Goat si gioca in due: servono esattamente due giocatori.");
@@ -2104,13 +2176,20 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
   });
 
   const coinTossWinner = random() < 0.5 ? prepared[0] : prepared[1];
+  const otherPlayer = prepared.find(player => player.id !== coinTossWinner.id);
   const state = {
     status: "active",
-    phase: "main",
+    phase: "mulligan",
     mainPhaseNumber: 1,
     turnNumber: 1,
     activePlayerId: coinTossWinner.id,
     startingPlayerId: coinTossWinner.id,
+    mulligan: {
+      playerOrder: [coinTossWinner.id, otherPlayer.id],
+      playerIndex: 0,
+      playerId: coinTossWinner.id,
+      attempt: 1
+    },
     players: prepared,
     eventZone: null,
     battle: null,
@@ -2127,8 +2206,10 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     addLog(state, `${player.name} inizia con 4 carte e 3 scudi.`, "phase", { phase: "setup", playerId: player.id });
   });
 
-  addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}.`, "phase", { phase: "setup", playerId: coinTossWinner.id });
-  beginTurnMutable(state, coinTossWinner.id);
+  addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}. Entrambi i giocatori possono effettuare due Mulligan prima della prima pescata.`, "phase", { phase: "setup", playerId: coinTossWinner.id });
+  addLog(state, "Mulligan 1/2 · può cambiare tutte le carte che desidera.", "phase", {
+    phase: "mulligan", playerId: coinTossWinner.id
+  });
   return state;
 }
 
