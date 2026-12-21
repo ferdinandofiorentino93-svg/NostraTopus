@@ -142,3 +142,8 @@ Il token è letto esclusivamente dalla Edge Function `nostratopus-usage-monitor`
 
 
 Nota permessi Management API: l'endpoint di sottoscrizione richiede `organizations:read` e `billing_read`. Gli endpoint dei meter richiedono `billing_read` oppure `organization_admin_read` insieme a `analytics_usage_read`. Il PAT deve includere l'organizzazione come risorsa, non soltanto il singolo progetto.
+
+
+### Monitor consumi: periodo alternativo
+
+L'endpoint Supabase per la sottoscrizione organizzativa è in Alpha e, per l'organizzazione NostraTopus, ha restituito `This endpoint is not available yet`. Il monitor usa quindi gli endpoint separati dei meter e confronta i valori degli ultimi 30 giorni con le quote del piano Free pubblicate da Supabase. Il periodo mobile non coincide necessariamente con il ciclo ufficiale di fatturazione. Le quote egress, storage, invocazioni, MAU e Realtime sono organizzative; database size è filtrato sul progetto NostraTopus.
