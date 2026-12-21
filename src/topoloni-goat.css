@@ -6751,3 +6751,140 @@
   .topoloni-goat-live-pile{height:18px!important;min-height:18px!important}
   .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{height:clamp(42px,12vh,82px)!important}
 }
+
+
+/* Hand shelf now belongs to each mirrored player field, directly in front
+   of the three troop slots. The opponent gets backs, never card faces. */
+.topoloni-goat-play-area{grid-template-rows:minmax(0,1fr)!important}
+.topoloni-goat-play-area>.topoloni-goat-live-fields{
+  grid-template-rows:minmax(0,1fr) 22px minmax(0,1fr) auto!important;
+}
+.topoloni-goat-live-field{
+  grid-template-rows:16px 40px 48px minmax(0,1fr)!important;
+}
+.topoloni-goat-live-outer-zones,
+.topoloni-goat-live-outer-zones.is-opponent,
+.topoloni-goat-live-outer-zones.is-player{
+  grid-row:2!important;
+  grid-template-columns:minmax(58px,.72fr) minmax(0,1fr) minmax(58px,.72fr)!important;
+  grid-template-rows:20px 18px!important;
+  grid-template-areas:"shields shields shields" "graveyard . deck"!important;
+  height:40px!important;
+  min-height:40px!important;
+  gap:2px!important;
+}
+.topoloni-goat-live-shields{
+  grid-row:1!important;grid-column:1/-1!important;
+  height:20px!important;min-height:20px!important
+}
+.topoloni-goat-live-pile.graveyard{grid-row:2!important;grid-column:1!important}
+.topoloni-goat-live-pile.deck{grid-row:2!important;grid-column:3!important}
+.topoloni-goat-live-pile{
+  height:18px!important;min-height:18px!important;
+  padding:0 3px!important
+}
+.topoloni-goat-field-hand{
+  grid-row:3!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  height:48px!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:1px 5px!important;
+  gap:0!important;
+  overflow:visible!important;
+  border:1px solid rgba(207,177,116,.38)!important;
+  border-radius:7px!important;
+  background:linear-gradient(90deg,rgba(8,15,34,.5),rgba(30,26,47,.35),rgba(8,15,34,.5))!important;
+}
+.topoloni-goat-field-hand .topoloni-goat-hand-card{
+  position:relative!important;
+  flex:0 0 42px!important;
+  width:42px!important;
+  height:43px!important;
+  margin-left:-13px!important;
+  padding:1px!important;
+  border-radius:5px!important;
+  transform:translateY(0) scale(.92)!important;
+  transform-origin:center bottom!important;
+  transition:transform .16s ease,filter .16s ease!important;
+  z-index:1!important;
+  cursor:pointer!important;
+}
+.topoloni-goat-field-hand .topoloni-goat-hand-card:first-child{margin-left:0!important}
+.topoloni-goat-field-hand .topoloni-goat-hand-card:hover,
+.topoloni-goat-field-hand .topoloni-goat-hand-card:focus-visible{
+  z-index:30!important;
+  transform:translateY(-9px) scale(1.13)!important;
+  filter:drop-shadow(0 5px 7px rgba(0,0,0,.7))!important
+}
+.topoloni-goat-field-hand .topoloni-goat-hand-card img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;border-radius:4px!important
+}
+.topoloni-goat-field-hand.opponent-hand{
+  pointer-events:none!important;
+  gap:0!important
+}
+.topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card{
+  flex:0 0 24px!important;
+  width:24px!important;height:35px!important;
+  margin-left:-8px!important;
+}
+.topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card:first-child{margin-left:0!important}
+.topoloni-goat-field-hand.opponent-hand>small{
+  margin-left:5px;color:#e8d5a5;font-size:.42rem
+}
+.topoloni-goat-live-inner-zones,
+.topoloni-goat-live-inner-zones.is-opponent,
+.topoloni-goat-live-inner-zones.is-player{
+  grid-row:4!important;
+}
+.topoloni-goat-live-field.is-opponent .topoloni-goat-field-hand{transform:none}
+.topoloni-goat-live-field.is-opponent .topoloni-goat-field-hand.opponent-hand{transform:none}
+.topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{
+  height:clamp(54px,10vh,92px)!important;
+}
+.topoloni-goat-live-spell-card-button .topoloni-goat-card-thumbnail{
+  height:clamp(48px,9vh,84px)!important;
+}
+.topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{
+  height:clamp(58px,12vh,108px)!important;
+}
+@media(max-width:760px){
+  .topoloni-goat-live-field{grid-template-rows:14px 36px 43px minmax(0,1fr)!important}
+  .topoloni-goat-live-outer-zones,
+  .topoloni-goat-live-outer-zones.is-opponent,
+  .topoloni-goat-live-outer-zones.is-player{
+    grid-template-columns:minmax(48px,.72fr) minmax(0,1fr) minmax(48px,.72fr)!important;
+    grid-template-rows:18px 16px!important;
+    height:36px!important;min-height:36px!important
+  }
+  .topoloni-goat-live-shields{height:18px!important;min-height:18px!important}
+  .topoloni-goat-live-pile{height:16px!important;min-height:16px!important}
+  .topoloni-goat-field-hand{height:43px!important}
+  .topoloni-goat-field-hand .topoloni-goat-hand-card{
+    flex-basis:37px!important;width:37px!important;height:40px!important;margin-left:-15px!important
+  }
+  .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card{
+    flex-basis:21px!important;width:21px!important;height:31px!important;margin-left:-8px!important
+  }
+  .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail{height:clamp(40px,7vh,62px)!important}
+  .topoloni-goat-live-spell-card-button .topoloni-goat-card-thumbnail{height:clamp(38px,6.5vh,58px)!important}
+  .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail{height:clamp(44px,8vh,72px)!important}
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-play-area{grid-template-rows:minmax(0,1fr)!important}
+@media(orientation:landscape) and (max-height:620px){
+  .topoloni-goat-live-field{grid-template-rows:13px 32px 38px minmax(0,1fr)!important}
+  .topoloni-goat-live-outer-zones,
+  .topoloni-goat-live-outer-zones.is-opponent,
+  .topoloni-goat-live-outer-zones.is-player{
+    grid-template-rows:16px 14px!important;height:32px!important;min-height:32px!important
+  }
+  .topoloni-goat-live-shields{height:16px!important;min-height:16px!important}
+  .topoloni-goat-live-pile{height:14px!important;min-height:14px!important}
+  .topoloni-goat-field-hand{height:38px!important}
+  .topoloni-goat-field-hand .topoloni-goat-hand-card{height:35px!important}
+}
