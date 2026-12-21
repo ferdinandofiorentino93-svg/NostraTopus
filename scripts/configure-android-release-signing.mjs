@@ -42,14 +42,14 @@ if (defaultConfigCloseBrace < 0) {
 }
 let defaultConfig = gradle.slice(defaultConfigOpenBrace + 1, defaultConfigCloseBrace);
 if (/\bversionCode\s+\d+/.test(defaultConfig)) {
-  defaultConfig = defaultConfig.replace(/\bversionCode\s+\d+/, "versionCode 3");
+  defaultConfig = defaultConfig.replace(/\bversionCode\s+\d+/, "versionCode 4");
 } else {
-  defaultConfig = "\n        versionCode 3" + defaultConfig;
+  defaultConfig = "\n        versionCode 4" + defaultConfig;
 }
 if (/\bversionName\s+["'][^"']*["']/.test(defaultConfig)) {
-  defaultConfig = defaultConfig.replace(/\bversionName\s+["'][^"']*["']/, 'versionName "1.0.2"');
+  defaultConfig = defaultConfig.replace(/\bversionName\s+["'][^"']*["']/, 'versionName "1.0.3"');
 } else {
-  defaultConfig += '\n        versionName "1.0.2"\n    ';
+  defaultConfig += '\n        versionName "1.0.3"\n    ';
 }
 gradle = gradle.slice(0, defaultConfigOpenBrace + 1)
   + defaultConfig
