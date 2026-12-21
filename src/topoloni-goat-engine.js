@@ -607,6 +607,9 @@ function beginTurnMutable(state, playerId) {
     });
   }
 
+  // Regolamento: prima si stappa e si guadagna Aura, poi si pesca.
+  gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
+
   (player.troops || []).forEach((troop) => {
     if (!troop) return;
     troop.attacksThisTurn = 0;
@@ -655,7 +658,6 @@ function beginTurnMutable(state, playerId) {
   } else {
     addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning", { phase: "draw", playerId });
   }
-  gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
   state.phase = "main";
   state.mainPhaseNumber = 1;
   state.battle = null;
@@ -2205,7 +2207,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
   });
 
   addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}. Entrambi i giocatori possono effettuare due Mulligan prima della prima pescata.`, "phase", { phase: "setup", playerId: coinTossWinner.id });
-  addLog(state, "Mulligan 1/2 · può cambiare tutte le carte che desidera.", "phase", {
+  addLog(state, "Mulligan 1/2 · può sostituire al massimo 2 carte.", "phase", {
     phase: "mulligan", playerId: coinTossWinner.id
   });
   return state;

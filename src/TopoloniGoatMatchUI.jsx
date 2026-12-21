@@ -1209,7 +1209,15 @@ export default function TopoloniGoatMatchUI({
       return undefined;
     }
     if (gameState.phase === "mulligan") {
+      // Il timer resta fermo durante la preparazione della mano.
+      turnClockRef.current = { key: null, remainingMs: 220000, expired: false, timeoutInvoked: false, lastTickAt: null };
       setTurnTimeRemaining(220);
+      return undefined;
+    }
+
+    // La finestra di risposta non consuma il timer: il difensore deve poter giocare le Spell.
+    if (gameState.phase === "battle_response") {
+      turnClockRef.current.lastTickAt = null;
       return undefined;
     }
 
@@ -1291,7 +1299,7 @@ export default function TopoloniGoatMatchUI({
       {gameState ? <>
         <header className="topoloni-goat-live-header">
           <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>{isMulliganPhase ? "Preparazione · " : "Turno " + gameState.turnNumber + " · "}{gameState.players?.find(item => item.id === (isMulliganPhase ? gameState.mulligan.playerId : gameState.activePlayerId))?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
-          {gameState.status === "active" && !isMulliganPhase ? <div className={"topoloni-goat-turn-clock" + (turnTimeRemaining <= 30 ? " is-warning" : "") + (turnTimeRemaining <= 10 ? " is-critical" : "")} role="timer" aria-label={"Tempo rimanente nel turno: " + turnTimeLabel}>
+          {gameState.status === "active" && !isMulliganPhase && gameState.phase !== "battle_response" ? <div className={"topoloni-goat-turn-clock" + (turnTimeRemaining <= 30 ? " is-warning" : "") + (turnTimeRemaining <= 10 ? " is-critical" : "")} role="timer" aria-label={"Tempo rimanente nel turno: " + turnTimeLabel}>
             <div><small>TEMPO TURNO</small><strong>{turnTimeLabel}</strong></div>
             <div className="topoloni-goat-turn-clock-track"><span style={{ width: turnTimePercent + "%" }} /></div>
           </div> : null}
