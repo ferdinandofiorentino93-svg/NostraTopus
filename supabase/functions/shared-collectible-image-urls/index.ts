@@ -419,8 +419,10 @@ Deno.serve(async (request: Request) => {
       const canonicalOutput: Array<{ path: string; signedUrl: string; expiresAt: string }> = [];
       for (const path of authorizedPaths) {
         const row = canonicalByKey.get(`${path}:${scopeForPath(path)}`) as any;
-        if (row?.signed_url) {
-          canonicalOutput.push({ path, signedUrl: String(row.signed_url), expiresAt: String(row.expires_at || "") });
+        const expiry = row?.expires_at ? Date.parse(row.expires_at) : 0;
+        const refreshBefore = Date.now() + (marketPaths.has(path) ? 60_000 : REFRESH_BEFORE_MS);
+        if (row?.signed_url && Number.isFinite(expiry) && expiry > refreshBefore) {
+          canonicalOutput.push({ path, signedUrl: String(row.signed_url), expiresAt: String(row.expires_at) });
         }
       }
       const missingPathCount = authorizedPaths.length - canonicalOutput.length;
