@@ -177,6 +177,7 @@ Deno.serve(async (request: Request) => {
     const accessScope = body?.accessScope === "market" || body?.accessScope === "private"
       ? body.accessScope
       : "auto";
+    const requireShared = body?.requireShared === true;
     const rawPaths = body.paths as unknown[];
     const paths: string[] = [...new Set(rawPaths.filter(isSafeAssetPath))];
     if (paths.length === 0) return jsonResponse({ urls: [] });
@@ -260,8 +261,8 @@ Deno.serve(async (request: Request) => {
     stageStartedAt = performance.now();
     let cacheHitCount = 0;
     if (cacheReadError) {
-      // A cache outage must not block an image already authorized above.
       console.warn("Signed image URL cache read failed:", cacheReadError.message);
+      if (requireShared) return jsonResponse({ ok: false, error: "Cache condivisa immagini non disponibile." }, 503);
     }
 
     const cacheByKey = new Map(
@@ -315,6 +316,7 @@ Deno.serve(async (request: Request) => {
 
       if (error) {
         console.warn("Service-role image signing failed:", error.message);
+        if (requireShared) throw new Error("Firma centralizzata immagini non disponibile.");
         return signedPaths;
       }
 
@@ -349,7 +351,7 @@ Deno.serve(async (request: Request) => {
     // caller-authorized token for private assets. It will still be cached in
     // the shared scope only after the caller passed RLS, when DB cache is healthy.
     const unsignedSharedPaths = sharedPathsToSign.filter((path) => !signedSharedPaths.has(path));
-    if (unsignedSharedPaths.length > 0) {
+    if (!requireShared && unsignedSharedPaths.length > 0) {
       const { data: fallbackData, error: fallbackError } = await userClient.storage
         .from(BUCKET)
         .createSignedUrls(unsignedSharedPaths, SIGNED_URL_TTL_SECONDS);
@@ -385,7 +387,27 @@ Deno.serve(async (request: Request) => {
         .upsert(rowsToUpsert, { onConflict: "asset_path,cache_scope" });
       if (cacheWriteError) {
         console.warn("Signed image URL cache write failed:", cacheWriteError.message);
+        if (requireShared) return jsonResponse({ ok: false, error: "Impossibile salvare la URL condivisa." }, 503);
       }
+    }
+
+    if (requireShared) {
+      const cacheScopes = [...new Set(authorizedPaths.map((path) => scopeForPath(path)))];
+      const { data: canonicalRows, error: canonicalError } = await serviceClient
+        .from(CACHE_TABLE)
+        .select("asset_path,cache_scope,signed_url,expires_at")
+        .in("asset_path", authorizedPaths)
+        .in("cache_scope", cacheScopes);
+      if (canonicalError) return jsonResponse({ ok: false, error: "Impossibile leggere le URL condivise." }, 503);
+      const canonicalByKey = new Map((canonicalRows || []).map((row: any) => [`${row.asset_path}:${row.cache_scope}`, row]));
+      const canonicalOutput = authorizedPaths.map((path) => {
+        const row = canonicalByKey.get(`${path}:${scopeForPath(path)}`) as any;
+        return row?.signed_url ? { path, signedUrl: row.signed_url, expiresAt: row.expires_at } : null;
+      }).filter(Boolean);
+      if (canonicalOutput.length !== authorizedPaths.length) {
+        return jsonResponse({ ok: false, error: "Una o più miniature non sono ancora presenti nella cache condivisa." }, 503);
+      }
+      output.splice(0, output.length, ...canonicalOutput);
     }
 
     timings.cache_write_ms = Math.round(performance.now() - stageStartedAt);
