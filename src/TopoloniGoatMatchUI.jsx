@@ -1331,7 +1331,7 @@ export default function TopoloniGoatMatchUI({
             return (
               <div className="topoloni-goat-live-player-step" key={fieldPlayer.id}>
                 {fieldIndex === 1 ? <>
-        <section className={"topoloni-goat-live-event-zone" + (isPresentationCard(gameState.eventZone?.card) ? " is-resolving" : "")}>
+        <section className={"topoloni-goat-live-event-zone " + (gameState.eventZone?.card ? "has-event" : "is-empty") + (isPresentationCard(gameState.eventZone?.card) ? " is-resolving" : "")}>
           <span>ZONA EVENTO</span>
           {gameState.eventZone?.card
             ? <div>
