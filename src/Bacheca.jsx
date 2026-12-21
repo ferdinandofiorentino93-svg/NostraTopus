@@ -55,9 +55,11 @@ function Rarity({ value }) {
 
 function CardThumb({ path, name }) {
   const [src, setSrc] = useState("");
+  const containerRef = useRef(null);
 
   useEffect(() => {
     let active = true;
+    let observer = null;
     setSrc("");
 
     if (!path || !supabase) {
@@ -65,20 +67,36 @@ function CardThumb({ path, name }) {
     }
 
     const loadImage = async () => {
-      const thumbnailPath = getThumbnailPath(path);
-      const thumbnailUrl = await getSignedImageUrl(thumbnailPath);
-      const imageUrl = thumbnailUrl || await getSignedImageUrl(path);
-      if (active) setSrc(imageUrl || "");
+      try {
+        const thumbnailPath = getThumbnailPath(path);
+        const thumbnailUrl = await getSignedImageUrl(thumbnailPath);
+        const imageUrl = thumbnailUrl || await getSignedImageUrl(path);
+        if (active) setSrc(imageUrl || "");
+      } catch (error) {
+        console.warn("Miniatura della Bacheca non disponibile:", error?.message || error);
+      }
     };
 
-    loadImage().catch(error => {
-      console.warn("Miniatura della Bacheca non disponibile:", error?.message || error);
-    });
+    const element = containerRef.current;
+    if (element && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          observer?.disconnect();
+          void loadImage();
+        }
+      }, { rootMargin: "200px" });
+      observer.observe(element);
+    } else {
+      void loadImage();
+    }
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+      observer?.disconnect();
+    };
   }, [path]);
 
-  return <div className="market-card-thumb">
+  return <div className="market-card-thumb" ref={containerRef}>
     {src ? <img src={src} alt={name || "Carta"} loading="lazy" decoding="async" /> : <span>✧</span>}
   </div>;
 }
