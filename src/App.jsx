@@ -26,7 +26,35 @@ const ChallengePage = lazy(() => import("./ChallengePage.jsx"));
 const BingoPage = lazy(() => import("./BingoPage.jsx"));
 const MovieCorner = lazy(() => import("./MovieCorner.jsx"));
 const TopoloniLibrary = lazy(() => import("./TopoloniLibrary.jsx"));
-const TopoloniGoatPage = lazy(() => import("./TopoloniGoatPage.jsx"));
+function lazyWithChunkRecovery(importer, pageKey) {
+  const retryKey = "nostratopus:chunk-retry:" + pageKey;
+  return lazy(() => importer()
+    .then(module => {
+      try { window.sessionStorage.removeItem(retryKey); } catch {}
+      return module;
+    })
+    .catch(error => {
+      const message = String(error?.message || error || "");
+      const isChunkLoadFailure = /failed to fetch dynamically imported module|importing a module script failed|loading chunk [\\w-]+ failed|unable to preload css/i.test(message);
+      if (!isChunkLoadFailure || typeof window === "undefined") throw error;
+
+      let alreadyRetried = false;
+      try { alreadyRetried = window.sessionStorage.getItem(retryKey) === "1"; } catch {}
+      if (alreadyRetried) {
+        try { window.sessionStorage.removeItem(retryKey); } catch {}
+        throw error;
+      }
+
+      try { window.sessionStorage.setItem(retryKey, "1"); } catch {}
+      const refreshUrl = new URL(window.location.href);
+      refreshUrl.searchParams.set("tab", pageKey);
+      refreshUrl.searchParams.set("nt_refresh", String(Date.now()));
+      window.location.replace(refreshUrl.toString());
+      return new Promise(() => {});
+    }));
+}
+
+const TopoloniGoatPage = lazyWithChunkRecovery(() => import("./TopoloniGoatPage.jsx"), "topoloni-goat");
 const LoungeChat = lazy(() => import("./LoungeChat.jsx"));
 const JumanJiPage = lazy(() => import("./JumanJiPage.jsx"));
 const SupabaseUsageMonitor = lazy(() => import("./SupabaseUsageMonitor.jsx"));
