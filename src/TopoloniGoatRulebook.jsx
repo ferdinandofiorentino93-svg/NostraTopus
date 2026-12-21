@@ -79,7 +79,7 @@ const sections = [
       "Keyword Dignitosa: per entrare in campo deve rivelare una carta della stessa famiglia-personaggio che si trovi nella propria mano, sul proprio terreno o nel proprio cimitero. La carta rivelata non viene consumata.",
       "Keyword CMP: per entrare in campo deve rivelare una versione Dignitosa o Non Dignitosa della stessa famiglia, dalla propria mano, dal proprio terreno o dal proprio cimitero. La carta rivelata non viene consumata.",
       "Keyword Profetica: per entrare in campo deve scegliere due carte della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero; entrambe vengono rimescolate nel proprio mazzo.",
-      "Le carte Special non fanno parte delle 18 famiglie e non soddisfano queste condizioni. Le Profetiche Outnumbered sono Commander, non Truppe del mazzo. Reiner che caga è esclusa dal gioco.",
+      "Le carte Special sono esclusivamente collezionabili: non hanno alcun ruolo nel gioco e non possono essere inserite nei mazzi. Le Profetiche Outnumbered sono Commander, non Truppe del mazzo. Reiner che caga è esclusa dal gioco.",
       "La carta Ivan e Giorgia Conti di giardini sul cielo (#36) appartiene alla famiglia Ivan."
     ]
   }
