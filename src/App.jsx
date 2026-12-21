@@ -1253,7 +1253,10 @@ function App() {
       setBetDrafts({ ...betDrafts, [bet.id]: { stake: "", choice: "", text: "" } });
       await loadData();
     } catch (error) {
-      setNotice(error.message || "Non è stato possibile registrare la puntata.");
+      const errorMessage = error.message || "Non è stato possibile registrare la puntata.";
+      setNotice(errorMessage.startsWith("Punti insufficienti:")
+        ? errorMessage.replace("Punti insufficienti:", "Aura insufficienti:")
+        : errorMessage);
     } finally {
       setBusy(false);
     }
@@ -2712,7 +2715,7 @@ function App() {
                           <span className={existing.voided ? "status-chip closed-chip" : "status-chip waiting-chip"}>
                             {existing.voided ? "ANNULLATA DA SMARMELLATA" : "PUNTATA BLOCCATA"}
                           </span>
-                          <p>Hai puntato <strong>{existing.stake} pt</strong> su:</p>
+                          <p>Hai puntato <strong>{existing.stake} Aura</strong> su:</p>
                           <strong>{existing.answer_choice || existing.answer_text}</strong>
                           <small>{existing.voided ? "La puntata è stata restituita al tuo portafoglio." : "Attendi la chiusura e la decisione dell'Admin."}</small>
                           {!existing.voided && (
