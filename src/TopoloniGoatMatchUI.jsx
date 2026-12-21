@@ -913,6 +913,7 @@ export default function TopoloniGoatMatchUI({
   const [presentationQueue, setPresentationQueue] = useState([]);
   const [activePresentation, setActivePresentation] = useState(null);
   const presentationTimerRef = useRef(null);
+  const presentationNextTimerRef = useRef(null);
   const drawAnimationSeenRef = useRef(new Set());
   const battleAnimationSeenRef = useRef(new Set());
   const [activeDrawAnimation, setActiveDrawAnimation] = useState(null);
@@ -1046,11 +1047,19 @@ export default function TopoloniGoatMatchUI({
   useEffect(() => {
     if (!gameState) {
       presentationSeenRef.current.clear();
+      window.clearTimeout(presentationTimerRef.current);
+      window.clearTimeout(presentationNextTimerRef.current);
+      presentationTimerRef.current = null;
+      presentationNextTimerRef.current = null;
       setPresentationQueue([]);
       setActivePresentation(null);
       return;
     }
     if (gameState.status === "finished") {
+      window.clearTimeout(presentationTimerRef.current);
+      window.clearTimeout(presentationNextTimerRef.current);
+      presentationTimerRef.current = null;
+      presentationNextTimerRef.current = null;
       setPresentationQueue([]);
       setActivePresentation(null);
       return;
@@ -1074,10 +1083,23 @@ export default function TopoloniGoatMatchUI({
   }, [gameState, log]);
 
   useEffect(() => {
-    if (activePresentation || !presentationQueue.length) return;
-    setActivePresentation(presentationQueue[0]);
-    setPresentationQueue(current => current.slice(1));
-  }, [activePresentation, presentationQueue]);
+    if (activePresentation || !presentationQueue.length) return undefined;
+    const nextPresentation = presentationQueue[0];
+    const timeout = window.setTimeout(() => {
+      setActivePresentation(current => current || nextPresentation);
+      setPresentationQueue(current =>
+        current[0]?._presentationKey === nextPresentation._presentationKey
+          ? current.slice(1)
+          : current.filter(item => item._presentationKey !== nextPresentation._presentationKey)
+      );
+      presentationNextTimerRef.current = null;
+    }, 850);
+    presentationNextTimerRef.current = timeout;
+    return () => {
+      window.clearTimeout(timeout);
+      if (presentationNextTimerRef.current === timeout) presentationNextTimerRef.current = null;
+    };
+  }, [activePresentation?._presentationKey, presentationQueue[0]?._presentationKey]);
   useEffect(() => {
     if (!gameState) {
       drawAnimationSeenRef.current.clear();
