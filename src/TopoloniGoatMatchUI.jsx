@@ -619,7 +619,8 @@ export default function TopoloniGoatMatchUI({
   onBeginBattlePhase,
   onSkipBattlePhase,
   onFinishBattlePhase,
-  onSurrender
+  onSurrender,
+  onTurnTimeout
 }) {
   const [selectedCard, setSelectedCard] = useState(null);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
@@ -638,6 +639,10 @@ export default function TopoloniGoatMatchUI({
   const [troopActionOptions, setTroopActionOptions] = useState({});
   const [attackPayment, setAttackPayment] = useState({});
   const [defenseDiscardInstanceId, setDefenseDiscardInstanceId] = useState("");
+  const [turnTimeRemaining, setTurnTimeRemaining] = useState(160);
+  const turnClockRef = useRef({ key: null, remainingMs: 160000, expired: false });
+  const onTurnTimeoutRef = useRef(onTurnTimeout);
+  onTurnTimeoutRef.current = onTurnTimeout;
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
   const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
   const hand = player?.hand || [];
@@ -645,6 +650,9 @@ export default function TopoloniGoatMatchUI({
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
   const isResolvingSequence = Boolean(activePresentation || presentationQueue.length);
+  const turnClockKey = String(gameState?.turnNumber ?? 0) + ":" + String(gameState?.activePlayerId ?? "");
+  const turnTimePercent = Math.max(0, Math.min(100, (turnTimeRemaining / 160) * 100));
+  const turnTimeLabel = Math.floor(turnTimeRemaining / 60) + ":" + String(turnTimeRemaining % 60).padStart(2, "0");
   const activeArcadePresentation = activePresentation ? getArcadePresentation(activePresentation, gameState, playerId) : null;
   const finalWinnerName = gameState?.players?.find(item => item.id === gameState?.winnerId)?.name || "";
   const finalOutcome = gameState?.status === "finished"
@@ -794,6 +802,36 @@ export default function TopoloniGoatMatchUI({
     return ids.includes(card.instanceId);
   }
 
+  useEffect(() => {
+    if (!gameState || gameState.status !== "active") {
+      if (gameState?.status === "finished") setTurnTimeRemaining(0);
+      return undefined;
+    }
+
+    if (turnClockRef.current.key !== turnClockKey) {
+      turnClockRef.current = { key: turnClockKey, remainingMs: 160000, expired: false };
+      setTurnTimeRemaining(160);
+    }
+
+    // Le animazioni di risoluzione bloccano temporaneamente i comandi:
+    // il timer riprende quando il giocatore può di nuovo agire.
+    if (isResolvingSequence || turnClockRef.current.expired) return undefined;
+
+    const interval = window.setInterval(() => {
+      const clock = turnClockRef.current;
+      if (clock.key !== turnClockKey || clock.expired) return;
+      clock.remainingMs = Math.max(0, clock.remainingMs - 250);
+      const secondsLeft = Math.ceil(clock.remainingMs / 1000);
+      setTurnTimeRemaining(secondsLeft);
+      if (clock.remainingMs <= 0) {
+        clock.expired = true;
+        onTurnTimeoutRef.current?.();
+      }
+    }, 250);
+
+    return () => window.clearInterval(interval);
+  }, [turnClockKey, gameState?.status, isResolvingSequence]);
+
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -863,6 +901,10 @@ export default function TopoloniGoatMatchUI({
       {gameState ? <>
         <header className="topoloni-goat-live-header">
           <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>Turno {gameState.turnNumber} · {gameState.players?.find(item => item.id === gameState.activePlayerId)?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
+          {gameState.status === "active" ? <div className={"topoloni-goat-turn-clock" + (turnTimeRemaining <= 30 ? " is-warning" : "") + (turnTimeRemaining <= 10 ? " is-critical" : "")} role="timer" aria-label={"Tempo rimanente nel turno: " + turnTimeLabel}>
+            <div><small>TEMPO TURNO</small><strong>{turnTimeLabel}</strong></div>
+            <div className="topoloni-goat-turn-clock-track"><span style={{ width: turnTimePercent + "%" }} /></div>
+          </div> : null}
           <div className="topoloni-goat-live-actions">
             {canPassPriority ? <button type="button" onClick={onPassPriority}>Passa priorità</button> : null}
             {canBeginBattlePhase ? <button type="button" className="topoloni-goat-phase-action" onClick={onBeginBattlePhase}>Vai alla battaglia</button> : null}
