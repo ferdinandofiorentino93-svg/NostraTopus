@@ -3459,3 +3459,127 @@
   .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field>.topoloni-goat-field-hand{height:48px!important;min-height:48px!important}
   .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card{height:44px!important;width:32px!important;flex-basis:32px!important}
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   PRE-MATCH PREVIEW · SAME PROPORTIONS AS THE LIVE TABLE
+   ───────────────────────────────────────────────────────────── */
+.topoloni-goat-page.is-board-view{
+ display:flex!important;flex-direction:column!important;
+ height:calc(100dvh - 205px)!important;max-height:calc(100dvh - 205px)!important;
+ min-height:420px;gap:6px;overflow:hidden
+}
+.topoloni-goat-page.is-board-view>.topoloni-goat-tabs{flex:0 0 auto}
+.topoloni-goat-page.is-board-view>.topoloni-goat-board-wrap:not(.has-active-match){
+ display:grid!important;flex:1 1 0;grid-template-rows:auto auto minmax(0,1fr)!important;
+ width:100%;height:auto;min-height:0;max-height:none;margin:0;padding:6px;gap:5px;overflow:hidden
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board-heading{
+ display:flex;align-items:center;justify-content:space-between;min-height:22px;margin:0
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board-heading h2{font-size:.92rem;line-height:1}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board-heading .topoloni-goat-eyebrow{font-size:.48rem;margin:0}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-match-start{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;min-height:0;margin:0;padding:5px;gap:4px
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-match-start label{
+ display:grid;min-width:0;gap:3px;font-size:.46rem
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-match-start select{
+ width:100%;min-width:0;min-height:32px;padding:5px 7px;font-size:.58rem
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-match-start>.topoloni-goat-primary{
+ grid-column:1/-1;min-height:32px;padding:5px 10px;font-size:.62rem
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-match-start p{display:none}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-help{display:none}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:minmax(0,1fr) 34px minmax(0,1fr)!important;
+ grid-template-areas:"opponent" "event" "player"!important;
+ width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:4px;gap:3px;overflow:hidden
+}
+.topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board>.topoloni-goat-field{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:15px minmax(0,1fr) 24px 48px!important;
+ grid-template-areas:"head" "battle" "resources" "hand"!important;
+ width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:4px 6px;gap:2px;box-sizing:border-box;overflow:hidden
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-field.opponent{
+ grid-area:opponent!important;transform:rotate(180deg)!important
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-field.player{grid-area:player!important}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-field-title{grid-area:head!important;font-size:.45rem;line-height:1}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-aura-bar{display:none!important}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer{
+ grid-area:resources!important;display:grid!important;
+ grid-template-columns:minmax(0,18fr) minmax(0,64fr) minmax(0,18fr)!important;
+ grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"graveyard shields deck"!important;
+ align-items:stretch;width:100%;height:24px;min-height:24px;margin:0;padding:0;gap:3px
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-deck-pile,
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-graveyard{
+ display:flex!important;grid-area:auto;flex-direction:row;align-items:center;justify-content:center;height:24px;min-height:24px;padding:1px 3px;gap:3px;overflow:hidden
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer>.topoloni-goat-deck-pile{grid-area:deck!important}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer>.topoloni-goat-graveyard{grid-area:graveyard!important}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer>.topoloni-goat-shields{
+ grid-area:shields!important;display:flex;align-items:center;justify-content:center;height:24px;min-height:24px;padding:1px;gap:4px
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer .topoloni-goat-shields svg{width:11px;height:12px}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer span,
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer small{font-size:.34rem}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer strong{font-size:.55rem}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-inner{
+ grid-area:battle!important;display:grid!important;
+ grid-template-columns:minmax(0,18fr) minmax(0,64fr) minmax(0,18fr)!important;
+ grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"spell troops commander"!important;
+ align-items:stretch;width:100%;height:100%;min-width:0;min-height:0;gap:3px
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-commander-slot,
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-spell-slot{
+ display:flex!important;grid-area:auto;flex-direction:column;align-items:center;justify-content:center;
+ min-width:0;min-height:0;width:100%;height:100%;padding:2px;gap:2px;overflow:hidden;text-align:center
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-inner>.topoloni-goat-commander-slot{grid-area:commander!important}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-inner>.topoloni-goat-spell-slot{grid-area:spell!important}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-troop-row{
+ grid-area:troops!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ grid-template-rows:minmax(0,1fr)!important;width:100%;height:100%;min-width:0;min-height:0;gap:4px
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-troop-slot{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0;height:100%;padding:2px;gap:2px;font-size:.43rem
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-troop-slot strong{font-size:.52rem}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-troop-slot span{font-size:.38rem}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-caption{display:none!important}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand{
+ grid-area:hand!important;display:flex!important;align-items:center;justify-content:center;justify-self:center;
+ width:max-content;max-width:90%;height:48px;min-height:48px;margin:0 auto;padding:1px 7px;gap:6px;overflow:hidden;
+ border:1px solid rgba(207,177,116,.45);border-radius:8px;background:rgba(8,15,34,.82)
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand>span{
+ color:#e7d8b8;font-size:.39rem;font-weight:950;letter-spacing:.1em
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand>div{display:flex;align-items:center;gap:0}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand img{
+ display:block;width:27px;height:38px;object-fit:contain;margin-left:-7px;border-radius:4px
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand img:first-child{margin-left:0}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-event-zone{
+ grid-area:event!important;display:flex!important;align-items:center;justify-content:center;justify-self:center;
+ width:min(48%,390px);height:30px;min-height:30px;margin:0 auto;padding:2px 6px;gap:5px;overflow:hidden
+}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-event-zone span{font-size:.43rem}
+.topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-event-zone small{font-size:.36rem}
+@media(max-width:760px){
+ .topoloni-goat-page.is-board-view{height:calc(100dvh - 195px)!important;max-height:calc(100dvh - 195px)!important}
+ .topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board{grid-template-rows:minmax(0,1fr) 28px minmax(0,1fr)!important}
+ .topoloni-goat-board-wrap:not(.has-active-match)>.topoloni-goat-board>.topoloni-goat-field{grid-template-rows:13px minmax(0,1fr) 21px 42px!important}
+ .topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer,
+ .topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-deck-pile,
+ .topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-graveyard,
+ .topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-board-outer>.topoloni-goat-shields{height:21px;min-height:21px}
+ .topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand{height:42px;min-height:42px}
+ .topoloni-goat-board-wrap:not(.has-active-match) .topoloni-goat-preview-hand img{width:23px;height:32px;margin-left:-6px}
+}
