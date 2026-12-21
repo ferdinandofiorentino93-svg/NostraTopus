@@ -813,27 +813,36 @@ export default function TopoloniGoatMatchUI({
     }
 
     if (turnClockRef.current.key !== turnClockKey) {
-      turnClockRef.current = { key: turnClockKey, remainingMs: 160000, expired: false };
+      turnClockRef.current = { key: turnClockKey, remainingMs: 160000, expired: false, timeoutInvoked: false };
       setTurnTimeRemaining(160);
     }
 
-    // Le animazioni di risoluzione bloccano temporaneamente i comandi:
-    // il timer riprende quando il giocatore può di nuovo agire.
-    if (isResolvingSequence || turnClockRef.current.expired) return undefined;
-
-    turnClockRef.current.lastTickAt = Date.now();
-    const interval = window.setInterval(() => {
-      const clock = turnClockRef.current;
-      if (clock.key !== turnClockKey || clock.expired) return;
-      const now = Date.now();
-      const elapsedMs = Math.max(0, now - (clock.lastTickAt ?? now));
-      clock.lastTickAt = now;
-      clock.remainingMs = Math.max(0, clock.remainingMs - elapsedMs);
-      const secondsLeft = Math.ceil(clock.remainingMs / 1000);
-      setTurnTimeRemaining(secondsLeft);
-      if (clock.remainingMs <= 0) {
-        clock.expired = true;
+    const clock = turnClockRef.current;
+    if (clock.expired) {
+      if (!isResolvingSequence && !clock.timeoutInvoked) {
+        clock.timeoutInvoked = true;
         onTurnTimeoutRef.current?.();
+      }
+      return undefined;
+    }
+
+    clock.lastTickAt = Date.now();
+    const interval = window.setInterval(() => {
+      const currentClock = turnClockRef.current;
+      if (currentClock.key !== turnClockKey || currentClock.expired) return;
+      const now = Date.now();
+      const elapsedMs = Math.max(0, now - (currentClock.lastTickAt ?? now));
+      currentClock.lastTickAt = now;
+      currentClock.remainingMs = Math.max(0, currentClock.remainingMs - elapsedMs);
+      const secondsLeft = Math.ceil(currentClock.remainingMs / 1000);
+      setTurnTimeRemaining(secondsLeft);
+      if (currentClock.remainingMs <= 0) {
+        currentClock.expired = true;
+        setTurnTimeRemaining(0);
+        if (!isResolvingSequence && !currentClock.timeoutInvoked) {
+          currentClock.timeoutInvoked = true;
+          onTurnTimeoutRef.current?.();
+        }
       }
     }, 200);
 
