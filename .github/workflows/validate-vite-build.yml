@@ -32,6 +32,8 @@ jobs:
         run: npm install
       - name: Validate service worker syntax
         run: node --check public/sw.js
+      - name: Validate Android Release signing script syntax
+        run: node --check scripts/configure-android-release-signing.mjs
       - name: Build
         run: npm run build
         env:
