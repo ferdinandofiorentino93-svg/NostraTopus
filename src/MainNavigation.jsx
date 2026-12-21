@@ -13,7 +13,7 @@ const PAGE_CONTEXT = {
 };
 
 export function NavigationPageHeader({ tab, onHome }) {
-  if (tab === "home") return null;
+  if (tab === "home" || ["play", "card-hub", "more"].includes(tab)) return null;
   const [group, title] = PAGE_CONTEXT[tab] || ["NostraTopus", "Sezione"];
   return (
     <div className="nt-page-context">
@@ -68,7 +68,7 @@ function HubGroup({ icon, title, children, tone = "violet" }) {
 export function MoreHub({ onNavigate, isAdmin }) {
   return (
     <section className="nt-hub-page">
-      <header className="nt-hub-intro"><span className="nt-eyebrow">IL PORTALE DEI TOPOLONI</span><h2>Altro</h2><p>Tutti gli ambienti di NostraTopus, ordinati per destinazione.</p></header>
+      <header className="nt-hub-intro"><div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>Altro</span></div><span className="nt-eyebrow">IL PORTALE DEI TOPOLONI</span><h2>Altro</h2><p>Tutti gli ambienti di NostraTopus, ordinati per destinazione.</p></header>
       <HubGroup icon="🔮" title="Previsioni e risultati" tone="violet">
         <HubCard icon="◉" title="Topo Previsione" description="Pronostici, sondaggi e Top Oscar" onClick={() => onNavigate("predictions")} />
         <HubCard icon="▤" title="Archivio" description="Rivedi le previsioni concluse" onClick={() => onNavigate("archive")} />
@@ -95,7 +95,7 @@ export function MoreHub({ onNavigate, isAdmin }) {
 export function PlayHub({ onNavigate }) {
   return (
     <section className="nt-hub-page">
-      <header className="nt-hub-intro"><span className="nt-eyebrow">LE SFIDE DEL CIRCOLO</span><h2>Gioca</h2><p>Scegli una sfida e mettiti alla prova.</p></header>
+      <header className="nt-hub-intro"><div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>Gioca</span></div><span className="nt-eyebrow">LE SFIDE DEL CIRCOLO</span><h2>Gioca</h2><p>Scegli una sfida e mettiti alla prova.</p></header>
       <HubGroup icon="⚔" title="Giochi e sfide" tone="blue">
         <HubCard icon="♙" title="Scommesse" description="Pronostici e puntate in Aura" onClick={() => onNavigate("bets")} />
         <HubCard icon="⚔" title="La Sfida" description="Giochi e duelli tra Topoloni" onClick={() => onNavigate("challenges")} />
@@ -110,7 +110,7 @@ export function PlayHub({ onNavigate }) {
 export function CardsHub({ onNavigate, isAdmin, canUseGoat }) {
   return (
     <section className="nt-hub-page">
-      <header className="nt-hub-intro"><span className="nt-eyebrow">IL TUO ALBUM</span><h2>Carte</h2><p>Esplora, raccogli e gioca con le carte del Circolo.</p></header>
+      <header className="nt-hub-intro"><div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>Carte</span></div><span className="nt-eyebrow">IL TUO ALBUM</span><h2>Carte</h2><p>Esplora, raccogli e gioca con le carte del Circolo.</p></header>
       <HubGroup icon="▣" title="La collezione" tone="violet">
         <HubCard icon="▤" title="Carte collezionabili" description="Esplora l'espansione Before The K.O." onClick={() => onNavigate("cards")} />
         <HubCard icon="▣" title="Catalogo personale" description="Le carte che hai raccolto" onClick={() => onNavigate("collection")} />
