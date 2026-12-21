@@ -247,3 +247,38 @@
 }
 
 .topoloni-goat-commander-note{display:block;color:#a6b3cd;font-size:.62rem;line-height:1.45}
+
+
+/* Deck builder: le miniature aprono la scheda completa; la selezione resta un'azione separata. */
+.topoloni-goat-card-thumb{padding:0;border:1px solid #465473;color:#d9d2ff;font:inherit;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+.topoloni-goat-card-thumb:hover{transform:translateY(-2px);border-color:#e0c47b;box-shadow:0 0 0 1px #e0c47b55}
+.topoloni-goat-character-pick{width:100%;min-width:0;padding:5px 3px;border:1px solid #625a96;border-radius:6px;color:#e5ddff;background:#262442;font-size:.57rem;font-weight:850;line-height:1.25;cursor:pointer}
+.topoloni-goat-character-pick:disabled{opacity:.35;cursor:not-allowed}
+.topoloni-goat-card-variants{display:grid;gap:6px;margin-top:12px;padding:8px;border:1px solid #384360;border-radius:8px;background:#0d1728}
+.topoloni-goat-card-variants>small{color:#9eabc8;font-size:.53rem;font-weight:950;letter-spacing:.1em}
+.topoloni-goat-card-variants>div{display:flex;flex-wrap:wrap;gap:6px}
+.topoloni-goat-card-variants button{display:grid;justify-items:center;gap:3px;width:54px;padding:4px;border:1px solid #46516d;border-radius:6px;color:#b9c3d9;background:#172238;cursor:pointer}
+.topoloni-goat-card-variants button.active{border-color:#e3c16e;box-shadow:0 0 0 1px #e3c16e;background:#342d25}
+.topoloni-goat-card-variants button>span{display:grid;place-items:center;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:3px;background:#202944}
+.topoloni-goat-card-variants button img{width:100%;height:100%;object-fit:cover}
+.topoloni-goat-card-variants button>small{max-width:100%;overflow:hidden;color:inherit;font-size:.46rem;text-overflow:ellipsis;white-space:nowrap;text-transform:capitalize}
+@media(max-width:680px){
+ .topoloni-goat-card-dialog-content{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);grid-template-rows:minmax(0,1fr);gap:8px;padding:8px;overflow:hidden}
+ .topoloni-goat-card-dialog-art{min-height:0;padding:4px}
+ .topoloni-goat-card-dialog-art img{max-width:100%;max-height:100%;width:auto;height:auto}
+ .topoloni-goat-card-dialog-info{min-height:0;padding:3px 2px}
+ .topoloni-goat-card-dialog-info h2{font-size:.95rem}
+ .topoloni-goat-card-dialog-meta{gap:4px;margin-top:7px}
+ .topoloni-goat-card-dialog-meta span{padding:4px 5px;font-size:.5rem}
+ .topoloni-goat-card-stats{gap:5px;margin-top:8px}
+ .topoloni-goat-card-stats>div{min-width:0;padding:5px 6px}
+ .topoloni-goat-card-stats small{font-size:.44rem}
+ .topoloni-goat-card-stats strong{font-size:.9rem}
+ .topoloni-goat-card-effect{margin-top:8px;padding:8px}
+ .topoloni-goat-card-effect h3{font-size:.68rem}
+ .topoloni-goat-card-effect p{font-size:.6rem;line-height:1.45}
+ .topoloni-goat-card-variants{gap:4px;margin-top:8px;padding:5px}
+ .topoloni-goat-card-variants button{width:42px;padding:3px}
+ .topoloni-goat-card-variants button>small{font-size:.4rem}
+ .topoloni-goat-character-pick{font-size:.49rem}
+}
