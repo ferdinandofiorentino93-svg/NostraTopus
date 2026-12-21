@@ -458,3 +458,100 @@ body { background:radial-gradient(ellipse at 50% -18%,rgba(106,62,191,.25),trans
   color: #f2edff;
 }
 .dashboard-content :is(.section-hint,.review-meta span,.admin-row small) { color: #b3bad8; }
+
+
+/* Marketplace, comics and card-library surfaces. */
+.dashboard-content :is(
+  .market-wallet,.market-form,.market-auction-card,.market-trade-card,
+  .market-offer-row,.market-empty,.market-history-row,
+  .topoloni-library-hero,.topoloni-chapter-card,.topoloni-reader-header,
+  .personal-catalog-progress,.personal-catalog-specials,
+  .personal-catalog-burn,.personal-catalog-burn-group,
+  .card-preview-summary,.card-preview-tile
+) {
+  border-color: rgba(139,130,231,.28);
+  border-radius: 13px;
+  background: linear-gradient(145deg,rgba(27,24,67,.94),rgba(12,21,49,.97));
+}
+.dashboard-content .market-wallet strong,
+.dashboard-content .market-auction-price,
+.dashboard-content .market-offer-description>strong,
+.dashboard-content .market-trade-card strong { color: #e8e4ff; }
+.dashboard-content .market-toolbar .market-view-switch {
+  border-color: rgba(139,130,231,.3);
+  border-radius: 12px;
+  background: #101432;
+}
+.dashboard-content .market-view-switch button.selected {
+  color: #f3efff;
+  background: linear-gradient(120deg,rgba(103,79,177,.8),rgba(39,77,125,.8));
+}
+.dashboard-content .market-refresh {
+  border-color: rgba(139,130,231,.35);
+  border-radius: 10px;
+  background: rgba(40,42,96,.65);
+  color: #e6e2ff;
+}
+.dashboard-content .market-form :is(input,select,textarea),
+.dashboard-content .market-bid-form input,
+.dashboard-content .market-proposal-details :is(input,select) {
+  border-color: rgba(130,151,226,.36);
+  border-radius: 10px;
+  background: #0e1534;
+  color: #f0edff;
+}
+.dashboard-content .topoloni-library { margin-top: 0; }
+.dashboard-content .topoloni-library-hero {
+  border-radius: 18px;
+  border-color: rgba(151,121,255,.42);
+  background:
+    radial-gradient(ellipse at 86% 12%,rgba(111,75,208,.25),transparent 42%),
+    linear-gradient(125deg,#211749,#17183d 60%,#102346);
+}
+.dashboard-content .topoloni-library-mark {
+  border-color: rgba(139,216,255,.52);
+  color: var(--nt-cyan);
+  box-shadow: inset 0 0 0 4px rgba(139,216,255,.055),0 0 22px rgba(109,117,239,.12);
+}
+.dashboard-content .topoloni-library-title .section-kicker { color: var(--nt-cyan); }
+.dashboard-content .topoloni-library-title h1 { color: #f3efff; }
+.dashboard-content .topoloni-library-title>p:last-child { color: #c1c6e1; }
+.dashboard-content .topoloni-chapter-card {
+  border-radius: 13px;
+  border-color: rgba(139,130,231,.3);
+  background: linear-gradient(145deg,rgba(28,26,72,.96),rgba(12,21,49,.97));
+}
+.dashboard-content .topoloni-chapter-card:hover { border-color: rgba(139,216,255,.68); }
+.dashboard-content .topoloni-chapter-number { color: var(--nt-cyan); }
+.dashboard-content .topoloni-chapter-art {
+  border-color: rgba(139,216,255,.25);
+  background: radial-gradient(circle at 50% 35%,#3b3e76,#202447 68%,#101833);
+}
+.dashboard-content .topoloni-reader-header {
+  border-color: rgba(139,130,231,.25);
+  background: #11102f;
+}
+.dashboard-content :is(.topoloni-back,.topoloni-view-toggle,.topoloni-page-controls button,.topoloni-reader-chapter-nav button) {
+  border-color: rgba(139,216,255,.27);
+  border-radius: 10px;
+  background: #242052;
+  color: #e5e2ff;
+}
+.dashboard-content .topoloni-reader-heading small { color: var(--nt-cyan); }
+.dashboard-content :is(.personal-catalog-progress,.personal-catalog-specials,.personal-catalog-burn) {
+  border-radius: 14px;
+  border-color: rgba(139,130,231,.32);
+  background: linear-gradient(145deg,rgba(27,24,67,.94),rgba(12,21,49,.97));
+}
+.dashboard-content .personal-catalog-gallery-heading .section-kicker { color: var(--nt-cyan); }
+.dashboard-content .personal-catalog-quick-stats strong { color: #e4dfff; }
+.dashboard-content .personal-catalog-burn-group-heading { border-color: rgba(139,130,231,.2); }
+.dashboard-content .personal-catalog-burn-group-heading h4 { color: #f1ecff; }
+.dashboard-content .card-preview-kicker { color: var(--nt-cyan); }
+.dashboard-content .card-preview-heading h2 { color: #f3efff; }
+.dashboard-content .card-preview-intro { color: #bcc3e0; }
+.dashboard-content .card-preview-refresh {
+  border-color: rgba(139,216,255,.32);
+  background: rgba(38,37,93,.7);
+  color: #e6e2ff;
+}
