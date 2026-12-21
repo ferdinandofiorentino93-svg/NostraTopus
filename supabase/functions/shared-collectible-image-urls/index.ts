@@ -205,13 +205,15 @@ Deno.serve(async (request: Request) => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
 
-    // Marketplace paths are authorized by an active listing; all other paths
-    // are checked against the caller's Storage SELECT/RLS policies via list().
-    const marketPaths = await getCurrentlyListedImagePaths(serviceClient, paths);
-    const userPaths = paths.filter((path) => !marketPaths.has(path));
-    // The exact-path signing check enforces the same Storage RLS SELECT policies
-    // without listing whole folders. Its temporary URLs are discarded on cache hits.
-    const authorizedUserPaths = await getRlsAuthorizedPaths(userClient, userPaths);
+    // Marketplace visibility and the caller's Storage RLS authorization are
+    // independent checks. Run them concurrently so the first image request does
+    // not wait for marketplace lookups before beginning its exact-path RLS check.
+    // The result is still the union of the same two authorization mechanisms;
+    // no cache entry or signed URL is returned before authorization succeeds.
+    const [marketPaths, authorizedUserPaths] = await Promise.all([
+      getCurrentlyListedImagePaths(serviceClient, paths),
+      getRlsAuthorizedPaths(userClient, paths)
+    ]);
 
     const authorizedPaths = paths.filter(
       (path) => marketPaths.has(path) || authorizedUserPaths.has(path)
