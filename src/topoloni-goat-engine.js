@@ -2649,6 +2649,75 @@ export function surrenderGame(state, playerId) {
   return next;
 }
 
+/**
+ * Scadenza del timer: chiude il turno attivo anche se il giocatore non ha
+ * raggiunto la seconda fase principale.
+ *
+ * Le risposte aperte al combattimento vengono passate automaticamente fino
+ * alla risoluzione della catena. Le scelte obbligatorie di Scarta la prigione
+ * vengono risolte con un costo predefinito (prima carta in mano, altrimenti
+ * prima Truppa); poi si applicano normalmente gli effetti di fine turno.
+ */
+export function expireTurn(state, playerId) {
+  let next = cloneState(state);
+  ensureActiveGame(next);
+  if (next.activePlayerId !== playerId) {
+    fail("NOT_ACTIVE_PLAYER", "Il timer può concludere soltanto il turno del giocatore attivo.");
+  }
+
+  if (next.pendingRuleResolution?.type === "scarta_la_prigione_choice") {
+    const player = getPlayer(next, playerId);
+    if (player.hand.length > 0) {
+      next = resolveScartaLaPrigioneChoice(next, playerId, {
+        type: "discard",
+        instanceId: player.hand[0].instanceId
+      });
+      addLog(next, "Tempo scaduto: Scarta la prigione viene risolta scartando la prima carta della mano.", "warning", {
+        phase: "effect", playerId
+      });
+    } else {
+      const firstTroop = (player.troops || []).find(Boolean);
+      if (firstTroop) {
+        next = resolveScartaLaPrigioneChoice(next, playerId, {
+          type: "destroy",
+          instanceId: firstTroop.instanceId
+        });
+        addLog(next, "Tempo scaduto: Scarta la prigione viene risolta distruggendo la prima Truppa disponibile.", "warning", {
+          phase: "effect", playerId, card: firstTroop
+        });
+      } else {
+        next.pendingRuleResolution = null;
+        addLog(next, "Tempo scaduto: non ci sono carte o Truppe disponibili per risolvere Scarta la prigione.", "warning", {
+          phase: "effect", playerId
+        });
+      }
+    }
+  } else if (next.pendingRuleResolution?.type === "omega_tie") {
+    next = resolveOmegaTie(next);
+  } else if (next.pendingRuleResolution) {
+    fail("UNRESOLVED_RULE_RESOLUTION", "Non è possibile terminare automaticamente il turno con questa scelta ancora aperta.");
+  }
+
+  let safetyPasses = 0;
+  while (next.status === "active" && next.phase === "battle_response" && next.battle && safetyPasses < 4) {
+    next = passBattlePriority(next, next.battle.priorityPlayerId);
+    safetyPasses += 1;
+  }
+  if (next.status !== "active") return next;
+  if (next.phase === "battle_response" || next.battle) {
+    fail("BATTLE_RESPONSE_NOT_RESOLVED", "La risposta al combattimento non si è risolta: il turno non può essere chiuso.");
+  }
+
+  const playerName = getPlayer(next, playerId).name;
+  next.phase = "main";
+  next.mainPhaseNumber = 2;
+  next.battle = null;
+  addLog(next, "Tempo scaduto per " + playerName + ": il turno viene terminato automaticamente.", "warning", {
+    phase: "turn_end", playerId
+  });
+  return endTurn(next, playerId);
+}
+
 export function endTurn(state, playerId) {
   const next = cloneState(state);
   ensureActiveGame(next);
