@@ -19,7 +19,7 @@
 
 All'inizio del proprio turno il giocatore:
 1. stappa tutta l'Aura spesa nel turno precedente, rendendola nuovamente disponibile;
-2. guadagna 1 punto Aura;
+2. guadagna 2 punti Aura;
 3. pesca 1 carta.
 
 L'Aura è la risorsa necessaria per giocare le carte. Ogni carta indica il proprio costo e il giocatore deve avere Aura disponibile sufficiente per pagarlo. Quando una carta viene giocata, il costo viene **tappato**: non è più spendibile durante quel turno, ma non viene perso.
