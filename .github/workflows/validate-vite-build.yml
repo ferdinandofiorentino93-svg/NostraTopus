@@ -33,7 +33,11 @@ jobs:
       - name: Validate service worker syntax
         run: node --check public/sw.js
       - name: Validate Android Release signing script syntax
-        run: node --check scripts/configure-android-release-signing.mjs
+        run: |
+          node --check scripts/configure-android-release-signing.mjs
+          node --check scripts/test-android-release-signing.mjs
+      - name: Test Android Release signing configuration
+        run: node scripts/test-android-release-signing.mjs
       - name: Build
         run: npm run build
         env:
