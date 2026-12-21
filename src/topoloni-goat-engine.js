@@ -276,10 +276,20 @@ function ensureActiveGame(state) {
 function ensureMainPhase(state, playerId) {
   ensureActiveGame(state);
   if (state.phase !== "main" || state.battle) {
-    fail("WRONG_PHASE", "Questa azione è disponibile soltanto fuori dalla finestra di combattimento.");
+    fail("WRONG_PHASE", "Questa azione è disponibile soltanto durante una delle due fasi principali.");
   }
   if (state.activePlayerId !== playerId) {
     fail("NOT_ACTIVE_PLAYER", "Può agire soltanto il giocatore di turno.");
+  }
+}
+
+function ensureBattlePhase(state, playerId) {
+  ensureActiveGame(state);
+  if (state.phase !== "battle" || state.battle) {
+    fail("WRONG_PHASE", "Gli attacchi sono disponibili soltanto nella fase battaglia.");
+  }
+  if (state.activePlayerId !== playerId) {
+    fail("NOT_ACTIVE_PLAYER", "Può attaccare soltanto il giocatore di turno.");
   }
 }
 
@@ -300,8 +310,10 @@ function payAura(player, card) {
 
 const LOG_PHASE_LABELS = {
   setup: "Preparazione", turn_start: "Inizio turno", resource: "Fase Aura",
-  draw: "Fase di pescata", main: "Fase principale", battle_response: "Finestra di risposta",
-  combat: "Combattimento", resolution: "Risoluzione", turn_end: "Fine turno",
+  draw: "Fase di pescata", main: "Fase principale", main_1: "Prima fase principale",
+  battle_phase: "Fase battaglia", main_2: "Seconda fase principale",
+  battle_response: "Risposta al combattimento", combat: "Combattimento",
+  resolution: "Risoluzione", turn_end: "Fine turno",
   result: "Esito della partita", effect: "Risoluzione effetto"
 };
 
@@ -617,8 +629,9 @@ function beginTurnMutable(state, playerId) {
     addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning", { phase: "draw", playerId });
   }
   state.phase = "main";
+  state.mainPhaseNumber = 1;
   state.battle = null;
-  addLog(state, `${player.name}: inizia la fase principale.`, "phase", { phase: "main", playerId });
+  addLog(state, `${player.name}: inizia la prima fase principale.`, "phase", { phase: "main_1", playerId });
   finishWhenBothDecksEmptyMutable(state);
 }
 
@@ -1973,6 +1986,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
   const state = {
     status: "active",
     phase: "main",
+    mainPhaseNumber: 1,
     turnNumber: 1,
     activePlayerId: coinTossWinner.id,
     startingPlayerId: coinTossWinner.id,
@@ -2272,7 +2286,7 @@ export function resolveScartaLaPrigioneChoice(state, playerId, choice = {}) {
 
 export function declareAttack(state, attackerId, troopSlotIndex, target, attackPayment = {}) {
   const next = cloneState(state);
-  ensureMainPhase(next, attackerId);
+  ensureBattlePhase(next, attackerId);
   if (!Number.isInteger(troopSlotIndex) || troopSlotIndex < 0 || troopSlotIndex >= GAME_RULES.maxTroops) {
     fail("INVALID_ATTACKER_SLOT", "Lo slot dell'attaccante non è valido.");
   }
@@ -2356,9 +2370,9 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
   }
 
   if (attackContext.cancelled) {
-    next.phase = "main";
+    next.phase = "battle";
     next.battle = null;
-    addLog(next, "L'attacco viene annullato da un effetto.", "effect", { phase: "effect", playerId: attackerId, card: attackingCard });
+    addLog(next, "L'attacco viene annullato da un effetto: la fase battaglia continua.", "effect", { phase: "effect", playerId: attackerId, card: attackingCard });
     return next;
   }
 
@@ -2514,7 +2528,7 @@ function resolveBattleMutable(state) {
   if (state.status === "active" && !battle.attack?.cancelled) resolveDeclaredAttackMutable(state, battle.attack);
   cleanupTemporaryOmega(state, "battle");
   state.battle = null;
-  if (state.status === "active" && !state.pendingRuleResolution) state.phase = "main";
+  if (state.status === "active" && !state.pendingRuleResolution) state.phase = "battle";
   if (state.status === "finished") state.phase = "finished";
 }
 
@@ -2540,6 +2554,64 @@ export function passBattlePriority(state, playerId) {
   return next;
 }
 
+/**
+ * Conclude la prima fase principale e apre la finestra degli attacchi.
+ * La battaglia rimane aperta fino alla scelta esplicita di passare alla seconda fase principale.
+ */
+export function beginBattlePhase(state, playerId) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  if (Number(next.mainPhaseNumber || 1) !== 1) {
+    fail("BATTLE_PHASE_ALREADY_COMPLETED", "La fase battaglia è già stata superata in questo turno.");
+  }
+
+  next.phase = "battle";
+  next.battle = null;
+  addLog(next, getPlayer(next, playerId).name + " entra nella fase battaglia.", "phase", {
+    phase: "battle_phase", playerId
+  });
+  return next;
+}
+
+/**
+ * Permette di saltare la battaglia e passare direttamente alla seconda fase principale.
+ */
+export function skipBattlePhase(state, playerId) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  if (Number(next.mainPhaseNumber || 1) !== 1) {
+    fail("BATTLE_PHASE_ALREADY_COMPLETED", "La fase battaglia è già stata superata in questo turno.");
+  }
+
+  next.mainPhaseNumber = 2;
+  next.phase = "main";
+  addLog(next, getPlayer(next, playerId).name + " salta la battaglia e passa alla seconda fase principale.", "phase", {
+    phase: "main_2", playerId
+  });
+  return next;
+}
+
+/**
+ * Chiude la fase battaglia dopo uno o più attacchi (o senza attaccare).
+ */
+export function finishBattlePhase(state, playerId) {
+  const next = cloneState(state);
+  ensureActiveGame(next);
+  if (next.phase !== "battle" || next.battle) {
+    fail("CANNOT_FINISH_BATTLE", "Prima devi completare la risposta e la risoluzione di ogni combattimento.");
+  }
+  if (next.activePlayerId !== playerId) {
+    fail("NOT_ACTIVE_PLAYER", "Può concludere la battaglia soltanto il giocatore attivo.");
+  }
+
+  next.mainPhaseNumber = 2;
+  next.phase = "main";
+  addLog(next, getPlayer(next, playerId).name + " conclude la battaglia e passa alla seconda fase principale.", "phase", {
+    phase: "main_2", playerId
+  });
+  return next;
+}
+
 export function resolveOmegaTie(state) {
   const next = cloneState(state);
   if (!next.pendingRuleResolution || next.pendingRuleResolution.type !== "omega_tie") {
@@ -2549,7 +2621,7 @@ export function resolveOmegaTie(state) {
   moveTroopToGraveyard(getPlayer(next, pending.attackerId), pending.attackerSlot, next);
   moveTroopToGraveyard(getPlayer(next, pending.defenderId), pending.defenderSlot, next);
   next.pendingRuleResolution = null;
-  next.phase = "main";
+  next.phase = "battle";
   addLog(next, "Omega pari: entrambe le Truppe vengono distrutte.", "combat");
   return next;
 }
@@ -2557,8 +2629,8 @@ export function resolveOmegaTie(state) {
 export function endTurn(state, playerId) {
   const next = cloneState(state);
   ensureActiveGame(next);
-  if (next.phase !== "main" || next.battle) {
-    fail("CANNOT_END_TURN", "Il turno non può terminare mentre è aperta una finestra di combattimento.");
+  if (next.phase !== "main" || next.battle || Number(next.mainPhaseNumber || 1) !== 2) {
+    fail("CANNOT_END_TURN", "Puoi terminare il turno soltanto dopo la seconda fase principale.");
   }
   if (next.activePlayerId !== playerId) {
     fail("NOT_ACTIVE_PLAYER", "Può terminare il turno soltanto il giocatore attivo.");
