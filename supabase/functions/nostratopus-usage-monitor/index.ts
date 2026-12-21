@@ -18,7 +18,7 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-async function managementGet(url: string, token: string) {
+async function managementGet(url: string, token: string, endpointLabel: string) {
   const response = await fetch(url, {
     method: "GET",
     headers: {
@@ -26,10 +26,24 @@ async function managementGet(url: string, token: string) {
       "Accept": "application/json"
     }
   });
-  if (!response.ok) {
-    throw new Error(`Management API returned ${response.status}`);
+  const responseText = await response.text();
+  let payload: any = null;
+  try {
+    payload = responseText ? JSON.parse(responseText) : null;
+  } catch {
+    payload = null;
   }
-  return await response.json();
+  if (!response.ok) {
+    const apiMessage = payload?.message || payload?.error_description || payload?.error || responseText.slice(0, 300);
+    console.error(JSON.stringify({
+      event: "management_api_error",
+      endpoint: endpointLabel,
+      status: response.status,
+      message: String(apiMessage || "No response details").slice(0, 300)
+    }));
+    throw new Error(`${endpointLabel} ha risposto HTTP ${response.status}: ${String(apiMessage || "dettaglio non disponibile").slice(0, 220)}`);
+  }
+  return payload;
 }
 
 function firstObject<T>(value: T | T[] | null | undefined): T | null {
@@ -94,7 +108,8 @@ Deno.serve(async (request: Request) => {
 
     const now = new Date();
     const subscriptionUrl = `${MANAGEMENT_API}/v2/organizations/${ORGANIZATION_SLUG}/billing/subscription`;
-    const subscriptionPayload = await managementGet(subscriptionUrl, managementToken);
+    console.log("usage-monitor: richiesta sottoscrizione organizzazione");
+    const subscriptionPayload = await managementGet(subscriptionUrl, managementToken, "Sottoscrizione/billing");
     const subscription = subscriptionPayload?.data?.attributes;
     const cycleStart = subscription?.billing_cycle?.start;
     const cycleEnd = subscription?.billing_cycle?.end;
@@ -102,7 +117,8 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ ok: false, code: "SUBSCRIPTION_FORMAT_ERROR", message: "Supabase non ha restituito il ciclo di fatturazione previsto." }, 502);
     }
 
-    const catalogPayload = await managementGet(`${MANAGEMENT_API}/v2/public/usage-meter-catalog`, managementToken);
+    console.log("usage-monitor: richiesta catalogo meter");
+    const catalogPayload = await managementGet(`${MANAGEMENT_API}/v2/public/usage-meter-catalog`, managementToken, "Catalogo meter");
     const catalog = new Map((catalogPayload?.data || []).map((item: any) => [item.id, item.attributes || {}]));
 
     const includedRates = subscription.rates.filter((rate: any) => (
@@ -124,7 +140,8 @@ Deno.serve(async (request: Request) => {
       try {
         const usagePayload = await managementGet(
           `${MANAGEMENT_API}/v2/organizations/${ORGANIZATION_SLUG}/usage/meters/${encodeURIComponent(rate.meter)}?${params.toString()}`,
-          managementToken
+          managementToken,
+          `Meter ${rate.meter}`
         );
         const summary = usagePayload?.data?.attributes?.summary || {};
         const variants = Array.isArray(summary.variants) ? summary.variants : [];
