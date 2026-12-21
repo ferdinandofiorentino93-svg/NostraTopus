@@ -101,7 +101,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
           <div className="supabase-usage-meta">
             <span>Piano: <strong>{data.planName || data.planId || "—"}</strong></span>
             <span>Contatori disponibili: <strong>{data.availableCount ?? metrics.filter((metric) => !metric.error).length}/{metrics.length}</strong></span>
-            <span>Periodo: {formatDate(data.window?.start)} – {formatDate(data.window?.end)}</span>
+            <span>Periodo di riferimento: aggiornamento in tempo reale</span>
             <span>Aggiornato: {formatDate(data.refreshedAt)}</span>
           </div>
 
@@ -139,9 +139,21 @@ export default function SupabaseUsageMonitor({ supabase }) {
             <p className="supabase-usage-note">Supabase non ha restituito quote incluse leggibili per questo piano.</p>
           )}
 
+          <div className="supabase-usage-meta">
+            <span>Oggetti Storage rilevati nel progetto: <strong>{formatQuantity(data.storageObjectCount ?? 0)}</strong></span>
+          </div>
           <p className="supabase-usage-note">
-            Fonte: Management API Supabase e quote pubblicate del piano Free. Il periodo è mobile di 30 giorni, non coincide necessariamente con il ciclo ufficiale di fatturazione. Le quote di egress, storage, funzioni, utenti attivi e realtime sono a livello di organizzazione; il database è misurato sul progetto NostraTopus.
+            {data.note || "Database e Storage sono misurati direttamente nel progetto NostraTopus. Le altre metriche non sono disponibili tramite i meter v2 del tuo account."}
           </p>
+          <p className="supabase-usage-note">
+            Per Egress, MAU, invocazioni Edge e Realtime usa la pagina ufficiale <a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noreferrer">Supabase → Usage</a>, che riporta i consumi di fatturazione dell'intera organizzazione.
+          </p>
+          {data.activityStats && (
+            <details className="supabase-usage-activity">
+              <summary>Attività API (Management API v1)</summary>
+              <pre>{JSON.stringify(data.activityStats, null, 2)}</pre>
+            </details>
+          )}
         </>
       )}
     </section>
