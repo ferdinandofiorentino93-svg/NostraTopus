@@ -435,6 +435,7 @@ export default function TopoloniGoatMatchUI({
   onActivateTroopAbility,
   onResolveScartaLaPrigioneChoice,
   onCommanderEntersField,
+  onResolveTroopDefenseAbility,
   onEndTurn,
   onAttack,
   onPassPriority
@@ -449,6 +450,7 @@ export default function TopoloniGoatMatchUI({
   const [commanderActionOptions, setCommanderActionOptions] = useState({});
   const [troopActionOptions, setTroopActionOptions] = useState({});
   const [attackPayment, setAttackPayment] = useState({});
+  const [defenseDiscardInstanceId, setDefenseDiscardInstanceId] = useState("");
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
   const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
   const hand = player?.hand || [];
@@ -547,6 +549,7 @@ export default function TopoloniGoatMatchUI({
     setCommanderActionOptions({});
     setTroopActionOptions({});
     setAttackPayment({});
+    setDefenseDiscardInstanceId("");
   }, [gameState?.turnNumber, gameState?.activePlayerId, gameState?.eventZone?.card?.instanceId, playerId]);
 
   function openCard(card) {
@@ -678,6 +681,11 @@ export default function TopoloniGoatMatchUI({
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty")} key={index}>
                       {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)}><span>{troop.name}</span><small>OMEGA {troop.omega ?? "—"} · ATTACCHI {Number(troop.attacksThisTurn)||0}/{getTroopAttackAllowance(gameState, fieldPlayer.id, troop)}</small></button>
                         {isViewer && isActivePlayer && isMainPhase ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
+                        {isViewer && gameState.phase === "battle_response" && gameState.battle?.attack?.target?.type === "troop" && gameState.battle.attack.target.playerId === fieldPlayer.id && troop.instanceId === fieldPlayer.troops?.[gameState.battle.attack.target.slotIndex]?.instanceId && troop.effect_id === "giorgia_gothic_doll_discard_negate_attack" && gameState.battle.priorityPlayerId === playerId ? <div className="topoloni-goat-event-turn-action">
+                          <p>Giorgia Gothic Doll può scartare una carta per negare questo attacco. Il personaggio attaccante perde anche 1 Omega.</p>
+                          <label><span>Carta da scartare</span><select value={defenseDiscardInstanceId} onChange={event=>setDefenseDiscardInstanceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                          <button type="button" disabled={!defenseDiscardInstanceId} onClick={()=>{onResolveTroopDefenseAbility?.(troop.instanceId,{discardInstanceId:defenseDiscardInstanceId});setDefenseDiscardInstanceId("");}}>Nega l'attacco</button>
+                        </div> : null}
                         {isViewer && isActivePlayer && isMainPhase && troop.effect_id === "enry_goat_graveyard_bottom_omega_three" ? <div className="topoloni-goat-event-turn-action">
                           <label><span>Carta da mettere in fondo al mazzo</span><select value={troopActionOptions.graveyardInstanceId||""} onChange={event=>setTroopActionOptions(old=>({...old,graveyardInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
                           <button type="button" disabled={!troopActionOptions.graveyardInstanceId} onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{graveyardInstanceId:troopActionOptions.graveyardInstanceId});setTroopActionOptions({});}}>Attiva Enry Goat · +3 Omega</button>
