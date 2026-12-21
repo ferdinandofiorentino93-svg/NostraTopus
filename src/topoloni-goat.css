@@ -607,17 +607,18 @@
   .topoloni-goat-match-tools:fullscreen{
     display:grid;
     grid-template-columns:minmax(0,1.45fr) minmax(180px,.62fr);
-    grid-template-rows:auto auto minmax(0,1fr) minmax(70px,.62fr);
+    grid-template-rows:auto auto auto minmax(0,1fr) minmax(70px,.62fr);
     grid-template-areas:
       "livehead livehead"
       "liveevent liveevent"
+      "pending pending"
       "livefields livehand"
       "livefields livechronicle";
     gap:6px;
   }
   .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-header{grid-area:livehead}
-  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-event-zone{grid-area:liveevent}
-  .topoloni-goat-match-tools:fullscreen .topoloni-goat-pending-rule{grid-column:1/-1;max-height:72px;overflow:auto}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-event-zone{grid-area:liveevent;max-height:64px;overflow:auto}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-pending-rule{grid-area:pending;max-height:64px;padding:5px 8px;overflow:auto}
   .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields{grid-area:livefields}
   .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand{grid-area:livehand}
   .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-chronicle{grid-area:livechronicle}
@@ -642,18 +643,20 @@
   .topoloni-goat-match-tools:not(:fullscreen){
     display:grid;
     grid-template-columns:minmax(0,1.25fr) minmax(155px,.58fr);
-    grid-template-rows:auto auto minmax(130px,1fr) minmax(70px,.6fr);
+    grid-template-rows:auto auto auto minmax(130px,1fr) minmax(70px,.6fr);
     grid-template-areas:
       "livehead livehead"
       "liveevent liveevent"
+      "pending pending"
       "livefields livehand"
       "livefields livechronicle";
     gap:6px;
     min-height:260px;
   }
   .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-header{grid-area:livehead}
-  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-event-zone{grid-area:liveevent}
-  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-fields{grid-area:livefields;grid-template-columns:1fr;overflow:auto}
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-event-zone{grid-area:liveevent;max-height:56px;overflow:auto}
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-pending-rule{grid-area:pending;max-height:56px;padding:5px 8px;overflow:auto}
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-fields{grid-area:livefields;grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto}
   .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-match-hand{grid-area:livehand;min-height:0;overflow:hidden}
   .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-match-chronicle{grid-area:livechronicle;min-height:0;overflow:hidden}
 }
