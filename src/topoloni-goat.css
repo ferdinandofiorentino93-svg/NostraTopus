@@ -1323,3 +1323,429 @@
   .topoloni-goat-live-field{padding:7px}
   .topoloni-goat-live-troop{min-height:82px}
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   TOPOLONI GOAT · ARCADE FIGHTER PRESENTATION
+   ───────────────────────────────────────────────────────────── */
+.topoloni-goat-live-actions .topoloni-goat-surrender{
+  border-color:rgba(238,111,126,.72);
+  color:#fff2f3;
+  background:linear-gradient(125deg,#8d263e,#511d36);
+  box-shadow:inset 0 1px rgba(255,255,255,.13),0 0 14px rgba(211,57,89,.18);
+}
+.topoloni-goat-live-actions .topoloni-goat-surrender:hover{
+  background:linear-gradient(125deg,#b73550,#70233d);
+}
+.topoloni-goat-arcade-fx{
+  position:fixed;
+  z-index:120;
+  inset:0;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  pointer-events:none;
+  isolation:isolate;
+}
+.topoloni-goat-arcade-flash{
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  opacity:0;
+  background:radial-gradient(ellipse at center,rgba(142,213,225,.2),transparent 65%);
+  animation:topoloniGoatArcadeFlash .72s ease-out both;
+}
+.topoloni-goat-arcade-stage{
+  position:relative;
+  display:grid;
+  justify-items:center;
+  gap:9px;
+  max-width:min(94vw,900px);
+  padding:clamp(12px,3vw,26px);
+  color:#fff;
+  text-align:center;
+  filter:drop-shadow(0 15px 25px rgba(0,0,0,.7));
+}
+.topoloni-goat-arcade-stage>small{
+  color:#a9f3f1;
+  font-size:clamp(.58rem,1.8vw,.9rem);
+  font-weight:1000;
+  letter-spacing:.28em;
+  text-transform:uppercase;
+  text-shadow:0 2px 0 #12313f,0 0 14px rgba(111,241,233,.55);
+}
+.topoloni-goat-arcade-stage>strong{
+  display:block;
+  color:#fff;
+  font-family:Impact,"Arial Black",system-ui,sans-serif;
+  font-size:clamp(2.2rem,9vw,6.6rem);
+  font-weight:1000;
+  line-height:.92;
+  letter-spacing:.055em;
+  text-transform:uppercase;
+  -webkit-text-stroke:1px rgba(255,255,255,.72);
+  text-shadow:
+    0 2px 0 #6c7188,
+    0 4px 0 #40445d,
+    0 7px 0 #21243a,
+    0 12px 18px rgba(0,0,0,.72),
+    0 0 26px rgba(151,241,245,.35);
+}
+.topoloni-goat-arcade-stage>span{
+  max-width:min(88vw,640px);
+  color:#e4e6f4;
+  font-size:clamp(.65rem,2vw,1rem);
+  font-weight:850;
+  line-height:1.35;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  text-shadow:0 2px 5px #000;
+}
+.topoloni-goat-arcade-stage>img{
+  width:clamp(76px,15vw,150px);
+  max-height:clamp(108px,25vh,205px);
+  border:3px solid rgba(255,255,255,.8);
+  border-radius:9px;
+  object-fit:cover;
+  box-shadow:0 0 0 4px rgba(0,0,0,.45),0 0 34px rgba(255,255,255,.35),0 18px 34px rgba(0,0,0,.7);
+  animation:topoloniGoatArcadeCardReveal .8s cubic-bezier(.16,.88,.25,1.22) both;
+}
+.topoloni-goat-arcade-slash{
+  position:absolute;
+  top:50%;
+  left:-25%;
+  width:150%;
+  height:3px;
+  opacity:0;
+  background:linear-gradient(90deg,transparent,#fff,rgba(180,245,255,.92),transparent);
+  box-shadow:0 0 18px 5px rgba(137,232,255,.65);
+  transform:rotate(-13deg) scaleX(0);
+  transform-origin:center;
+}
+
+/* Phase announcements: a chunky 3D marquee crossing the whole screen. */
+.topoloni-goat-arcade-fx.fx-phase .topoloni-goat-arcade-stage{
+  width:max-content;
+  max-width:none;
+  min-width:115vw;
+  padding:clamp(13px,3vw,26px) 7vw;
+  border-top:2px solid rgba(161,242,242,.85);
+  border-bottom:2px solid rgba(161,242,242,.75);
+  background:
+    linear-gradient(90deg,transparent 0%,rgba(9,17,37,.9) 12%,rgba(25,41,76,.97) 50%,rgba(9,17,37,.9) 88%,transparent 100%);
+  box-shadow:0 0 36px rgba(42,179,204,.18);
+  clip-path:polygon(5% 0,95% 0,100% 50%,95% 100%,5% 100%,0 50%);
+  transform:translateX(-130%) perspective(900px) rotateY(12deg) skewX(-8deg);
+  animation:topoloniGoatRoundBanner 1.32s cubic-bezier(.17,.78,.28,1) both;
+}
+.topoloni-goat-arcade-fx.fx-phase .topoloni-goat-arcade-stage>strong{
+  white-space:nowrap;
+  font-size:clamp(2.4rem,9.5vw,7.2rem);
+  letter-spacing:.09em;
+  color:#fff6d5;
+  -webkit-text-stroke:1.5px #fff;
+  text-shadow:
+    0 2px 0 #d9b866,
+    0 4px 0 #997637,
+    0 7px 0 #57401f,
+    0 11px 0 #221d29,
+    0 16px 25px rgba(0,0,0,.9),
+    0 0 28px rgba(255,220,133,.48);
+}
+.topoloni-goat-arcade-fx.fx-phase .topoloni-goat-arcade-stage>small{
+  color:#9cf4eb;
+}
+.topoloni-goat-arcade-fx.fx-phase .topoloni-goat-arcade-stage>span{
+  white-space:nowrap;
+}
+
+/* Truppa summon tiers: each rarity adds another layer of impact and light. */
+.topoloni-goat-arcade-fx.fx-summon{
+  background:radial-gradient(ellipse at center,rgba(7,12,25,.45),transparent 72%);
+}
+.topoloni-goat-arcade-fx.fx-summon .topoloni-goat-arcade-stage{
+  opacity:0;
+  transform:translateY(38px) scale(.48) rotateX(18deg);
+  animation:topoloniGoatSummonRise 1.15s cubic-bezier(.12,.85,.25,1.15) both;
+}
+.topoloni-goat-arcade-fx.fx-summon .topoloni-goat-arcade-stage>strong{
+  color:#f2e8d2;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-non-dignitosa .topoloni-goat-arcade-flash{
+  background:radial-gradient(ellipse at center,rgba(178,165,146,.24),transparent 58%);
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-non-dignitosa .topoloni-goat-arcade-stage>strong{
+  text-shadow:0 2px 0 #8e7660,0 5px 0 #493d38,0 10px 24px #000;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-dignitosa .topoloni-goat-arcade-flash{
+  background:radial-gradient(ellipse at center,rgba(88,190,255,.34),transparent 62%);
+  animation-duration:.9s;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-dignitosa .topoloni-goat-arcade-stage>strong{
+  color:#d7f3ff;
+  text-shadow:0 2px 0 #6ba5dc,0 5px 0 #31507d,0 0 25px rgba(89,190,255,.75),0 12px 22px #000;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-cmp .topoloni-goat-arcade-flash{
+  background:radial-gradient(ellipse at center,rgba(157,111,255,.4),transparent 64%);
+  animation-duration:1.05s;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-cmp .topoloni-goat-arcade-stage{
+  animation-duration:1.48s;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-cmp .topoloni-goat-arcade-stage>strong{
+  color:#f0dcff;
+  text-shadow:0 2px 0 #b18af0,0 5px 0 #573c91,0 0 16px #a579ff,0 0 38px #8053ed,0 12px 22px #000;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-profetica .topoloni-goat-arcade-flash{
+  background:radial-gradient(ellipse at center,rgba(255,220,125,.52),rgba(174,100,255,.12) 38%,transparent 70%);
+  animation-duration:1.25s;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-profetica .topoloni-goat-arcade-stage{
+  animation-duration:1.82s;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-profetica .topoloni-goat-arcade-stage>strong{
+  color:#fff2bf;
+  -webkit-text-stroke:1.7px #fff3c9;
+  text-shadow:0 2px 0 #ffe39a,0 5px 0 #b77c28,0 8px 0 #674123,0 0 18px #ffdf86,0 0 48px #b58aff,0 15px 28px #000;
+}
+.topoloni-goat-arcade-fx.fx-summon.rarity-profetica .topoloni-goat-arcade-stage::before,
+.topoloni-goat-arcade-fx.fx-summon.rarity-cmp .topoloni-goat-arcade-stage::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-25%;
+  border:2px solid rgba(255,232,166,.55);
+  border-radius:50%;
+  box-shadow:0 0 25px rgba(255,224,145,.4),inset 0 0 25px rgba(255,224,145,.22);
+  animation:topoloniGoatArcadeRune 1.5s ease-out both;
+}
+
+/* Events and Spells get different visual language. */
+.topoloni-goat-arcade-fx.fx-event .topoloni-goat-arcade-stage{
+  border:1px solid rgba(255,212,133,.6);
+  border-radius:15px;
+  background:linear-gradient(145deg,rgba(69,44,21,.9),rgba(19,17,32,.92));
+  box-shadow:0 0 34px rgba(255,183,75,.22),inset 0 0 28px rgba(255,216,135,.12);
+  animation:topoloniGoatEventBurst 1.55s cubic-bezier(.15,.83,.3,1) both;
+}
+.topoloni-goat-arcade-fx.fx-event .topoloni-goat-arcade-stage>strong{
+  color:#ffe8b5;
+  text-shadow:0 2px 0 #a96d29,0 5px 0 #573719,0 0 30px rgba(255,193,90,.8),0 13px 25px #000;
+}
+.topoloni-goat-arcade-fx.fx-spell .topoloni-goat-arcade-flash,
+.topoloni-goat-arcade-fx.fx-spell-impact .topoloni-goat-arcade-flash{
+  background:radial-gradient(ellipse at center,rgba(143,123,255,.45),rgba(74,191,255,.13) 32%,transparent 70%);
+}
+.topoloni-goat-arcade-fx.fx-spell .topoloni-goat-arcade-stage,
+.topoloni-goat-arcade-fx.fx-spell-impact .topoloni-goat-arcade-stage{
+  animation:topoloniGoatSpellCast 1.2s cubic-bezier(.18,.8,.24,1) both;
+}
+.topoloni-goat-arcade-fx.fx-spell .topoloni-goat-arcade-stage>strong,
+.topoloni-goat-arcade-fx.fx-spell-impact .topoloni-goat-arcade-stage>strong{
+  color:#e7ddff;
+  text-shadow:0 2px 0 #9c87dc,0 5px 0 #4e3d83,0 0 20px #9d8aff,0 0 42px rgba(71,186,255,.6),0 13px 22px #000;
+}
+.topoloni-goat-arcade-fx.fx-event-break .topoloni-goat-arcade-stage{
+  animation:topoloniGoatSlashIn .95s ease-out both;
+}
+
+/* Combat and destruction. */
+.topoloni-goat-arcade-fx.fx-battle .topoloni-goat-arcade-stage{
+  animation:topoloniGoatFightIn 1.05s cubic-bezier(.12,.9,.22,1.12) both;
+}
+.topoloni-goat-arcade-fx.fx-battle .topoloni-goat-arcade-stage>strong{
+  color:#fff2d6;
+  font-size:clamp(4rem,18vw,11rem);
+  font-style:italic;
+  -webkit-text-stroke:2px #fff;
+  text-shadow:4px 4px 0 #df533d,8px 8px 0 #79273a,0 0 32px rgba(255,116,75,.75),0 20px 30px #000;
+}
+.topoloni-goat-arcade-fx.fx-clash .topoloni-goat-arcade-stage{
+  animation:topoloniGoatClash .95s cubic-bezier(.15,.9,.25,1.1) both;
+}
+.topoloni-goat-arcade-fx.fx-destroy{
+  background:radial-gradient(ellipse at center,rgba(99,4,22,.55),transparent 72%);
+}
+.topoloni-goat-arcade-fx.fx-destroy .topoloni-goat-arcade-stage{
+  animation:topoloniGoatKnockout 1.35s cubic-bezier(.13,.9,.24,1.05) both;
+}
+.topoloni-goat-arcade-fx.fx-destroy .topoloni-goat-arcade-stage>strong{
+  color:#fff;
+  font-size:clamp(5rem,22vw,13rem);
+  font-style:italic;
+  -webkit-text-stroke:2px #ffbec5;
+  text-shadow:4px 4px 0 #d52044,9px 9px 0 #64142c,0 0 34px rgba(255,49,86,.88),0 18px 32px #000;
+}
+.topoloni-goat-arcade-fx.fx-destroy .topoloni-goat-arcade-slash{
+  animation:topoloniGoatSlash .65s .13s ease-out both;
+}
+
+/* Winner / loser screen. */
+.topoloni-goat-arcade-fx.fx-result .topoloni-goat-arcade-stage{
+  min-width:min(90vw,720px);
+  border:2px solid rgba(245,224,163,.58);
+  border-radius:18px;
+  background:linear-gradient(145deg,rgba(17,23,42,.96),rgba(4,8,18,.96));
+  box-shadow:0 0 0 5px rgba(0,0,0,.42),0 0 55px rgba(255,223,145,.2);
+  animation:topoloniGoatResultIn 2.45s cubic-bezier(.12,.86,.24,1) both;
+}
+.topoloni-goat-arcade-fx.fx-result .topoloni-goat-arcade-stage>strong{
+  font-size:clamp(5rem,22vw,13rem);
+  letter-spacing:.1em;
+}
+.topoloni-goat-arcade-fx.fx-result.outcome-win .topoloni-goat-arcade-stage>strong,
+.topoloni-goat-finish-screen.outcome-win>strong{
+  color:#fff0a9;
+  -webkit-text-stroke:2px #fff4c9;
+  text-shadow:0 3px 0 #d79b3b,0 7px 0 #81501c,0 0 28px #ffdf83,0 0 65px rgba(255,201,87,.7),0 16px 26px #000;
+}
+.topoloni-goat-arcade-fx.fx-result.outcome-lose .topoloni-goat-arcade-stage>strong,
+.topoloni-goat-finish-screen.outcome-lose>strong{
+  color:#e5e7ee;
+  -webkit-text-stroke:2px #fff;
+  text-shadow:0 3px 0 #7a8092,0 7px 0 #363b4b,0 0 28px rgba(177,190,211,.45),0 16px 26px #000;
+}
+.topoloni-goat-arcade-fx.fx-result.outcome-draw .topoloni-goat-arcade-stage>strong,
+.topoloni-goat-finish-screen.outcome-draw>strong{
+  color:#b9f4f0;
+  text-shadow:0 3px 0 #378c93,0 7px 0 #214d61,0 0 30px #68d7d1,0 16px 26px #000;
+}
+.topoloni-goat-finish-screen{
+  position:fixed;
+  z-index:115;
+  inset:0;
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:12px;
+  padding:20px;
+  background:radial-gradient(ellipse at center,rgba(25,34,58,.93),rgba(4,7,16,.97));
+  pointer-events:none;
+  text-align:center;
+  animation:topoloniGoatResultIn .55s ease-out both;
+}
+.topoloni-goat-finish-screen>p{
+  margin:0;
+  color:#a9f3f1;
+  font-size:clamp(.75rem,2vw,1.05rem);
+  font-weight:1000;
+  letter-spacing:.35em;
+}
+.topoloni-goat-finish-screen>strong{
+  color:#fff;
+  font-family:Impact,"Arial Black",system-ui,sans-serif;
+  font-size:clamp(5rem,22vw,13rem);
+  font-weight:1000;
+  line-height:.85;
+  letter-spacing:.12em;
+  -webkit-text-stroke:2px #fff;
+  text-shadow:0 4px 0 #3f455c,0 8px 0 #22263b,0 0 35px rgba(255,255,255,.25),0 18px 35px #000;
+}
+.topoloni-goat-finish-screen>span{
+  color:#f4e9cd;
+  font-size:clamp(.8rem,2.4vw,1.1rem);
+  font-weight:900;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.topoloni-goat-finish-screen>small{
+  color:#b3bfd7;
+  font-size:.75rem;
+  font-weight:800;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+
+/* Animation choreography */
+@keyframes topoloniGoatArcadeFlash{
+  0%{opacity:0}
+  18%{opacity:1}
+  100%{opacity:0}
+}
+@keyframes topoloniGoatRoundBanner{
+  0%{opacity:0;transform:translateX(-130%) perspective(900px) rotateY(12deg) skewX(-8deg)}
+  15%{opacity:1}
+  70%{opacity:1;transform:translateX(0) perspective(900px) rotateY(0) skewX(-3deg)}
+  100%{opacity:0;transform:translateX(130%) perspective(900px) rotateY(-12deg) skewX(8deg)}
+}
+@keyframes topoloniGoatSummonRise{
+  0%{opacity:0;transform:translateY(45px) scale(.42) rotateX(22deg);filter:brightness(2.2) blur(4px)}
+  28%{opacity:1;transform:translateY(-7px) scale(1.09) rotateX(0);filter:brightness(1.55) blur(0)}
+  50%{transform:translateY(0) scale(1);filter:brightness(1.1)}
+  100%{opacity:0;transform:translateY(-22px) scale(1.04);filter:brightness(1)}
+}
+@keyframes topoloniGoatArcadeCardReveal{
+  0%{opacity:0;transform:translateY(36px) rotateY(65deg) scale(.5)}
+  55%{opacity:1;transform:translateY(-5px) rotateY(-8deg) scale(1.08)}
+  100%{opacity:1;transform:translateY(0) rotateY(0) scale(1)}
+}
+@keyframes topoloniGoatArcadeRune{
+  0%{opacity:0;transform:rotate(-25deg) scale(.45)}
+  45%{opacity:.9}
+  100%{opacity:0;transform:rotate(85deg) scale(1.45)}
+}
+@keyframes topoloniGoatEventBurst{
+  0%{opacity:0;transform:translateY(28px) scale(.45) rotate(-5deg);filter:brightness(2.5)}
+  35%{opacity:1;transform:translateY(-5px) scale(1.08) rotate(1deg);filter:brightness(1.5)}
+  65%{transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:scale(1.02)}
+}
+@keyframes topoloniGoatSpellCast{
+  0%{opacity:0;transform:translateY(22px) scale(.55) rotate(-7deg);filter:blur(6px)}
+  40%{opacity:1;transform:translateY(-7px) scale(1.12) rotate(2deg);filter:blur(0)}
+  70%{transform:translateY(0) scale(1)}
+  100%{opacity:0;transform:translateY(-20px) scale(1.05)}
+}
+@keyframes topoloniGoatFightIn{
+  0%{opacity:0;transform:scale(2.3) skewX(-18deg);filter:blur(9px)}
+  35%{opacity:1;transform:scale(.88) skewX(5deg);filter:blur(0)}
+  55%{transform:scale(1.08) skewX(-2deg)}
+  100%{opacity:0;transform:scale(1) skewX(0)}
+}
+@keyframes topoloniGoatClash{
+  0%{opacity:0;transform:translateX(-70px) scale(.55)}
+  35%{opacity:1;transform:translateX(10px) scale(1.2)}
+  55%{transform:translateX(-4px) scale(.96)}
+  100%{opacity:0;transform:translateX(30px) scale(1.05)}
+}
+@keyframes topoloniGoatKnockout{
+  0%{opacity:0;transform:scale(2.6) rotate(-12deg);filter:blur(8px)}
+  25%{opacity:1;transform:scale(.88) rotate(4deg);filter:blur(0)}
+  42%{transform:scale(1.12) rotate(-2deg)}
+  100%{opacity:0;transform:scale(1.05) translateY(-12px)}
+}
+@keyframes topoloniGoatSlash{
+  0%{opacity:0;transform:rotate(-13deg) scaleX(0)}
+  25%{opacity:1;transform:rotate(-13deg) scaleX(1)}
+  100%{opacity:0;transform:rotate(-13deg) scaleX(0)}
+}
+@keyframes topoloniGoatSlashIn{
+  0%{opacity:0;transform:scale(1.7) rotate(8deg)}
+  35%{opacity:1;transform:scale(.92) rotate(-2deg)}
+  100%{opacity:0;transform:scale(1.08)}
+}
+@keyframes topoloniGoatResultIn{
+  0%{opacity:0;transform:scale(1.6);filter:blur(8px)}
+  28%{opacity:1;transform:scale(.92);filter:blur(0)}
+  48%{transform:scale(1.06)}
+  65%{transform:scale(1)}
+  100%{opacity:1;transform:scale(1)}
+}
+@media(max-width:600px){
+  .topoloni-goat-arcade-stage{gap:7px;padding:12px}
+  .topoloni-goat-arcade-stage>img{width:clamp(68px,19vw,108px);max-height:20vh}
+  .topoloni-goat-arcade-fx.fx-phase .topoloni-goat-arcade-stage{min-width:132vw}
+  .topoloni-goat-arcade-fx.fx-phase .topoloni-goat-arcade-stage>strong{font-size:clamp(2.2rem,10vw,4.7rem)}
+}
+@media(prefers-reduced-motion:reduce){
+  .topoloni-goat-arcade-fx *,
+  .topoloni-goat-finish-screen{
+    animation:none!important;
+    transition:none!important;
+    transform:none!important;
+  }
+  .topoloni-goat-arcade-fx .topoloni-goat-arcade-stage,
+  .topoloni-goat-arcade-fx .topoloni-goat-arcade-flash{
+    opacity:1;
+  }
+}
