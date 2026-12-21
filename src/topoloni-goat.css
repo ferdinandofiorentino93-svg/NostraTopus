@@ -480,3 +480,189 @@
     line-height:1.48;
   }
 }
+
+
+/* Plancia mobile: partita leggibile in orizzontale e modalità schermo intero. */
+.topoloni-goat-fullscreen-toggle{
+  white-space:nowrap;
+  border-color:rgba(224,196,123,.62)!important;
+  background:linear-gradient(120deg,#62502f,#3c3a2a)!important;
+}
+.topoloni-goat-screen-mode-message{
+  grid-column:1/-1;
+  color:#e7d4a9;
+  font-size:.62rem;
+  line-height:1.35;
+}
+.topoloni-goat-match-tools:fullscreen{
+  box-sizing:border-box;
+  width:100vw;
+  height:100dvh;
+  min-height:0;
+  max-height:100dvh;
+  margin:0;
+  padding:8px;
+  overflow:hidden;
+  color:#ecebff;
+  background:#080b16;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-header{
+  min-height:0;
+  padding:7px 10px;
+  gap:8px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-header h3{
+  font-size:.85rem;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-actions{
+  flex-wrap:nowrap;
+  justify-content:flex-end;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-actions button{
+  padding:6px 9px;
+  font-size:.58rem;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-event-zone{
+  min-height:0;
+  padding:5px 8px;
+  gap:3px;
+  font-size:.7rem;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields{
+  min-height:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;
+  overflow:hidden;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field{
+  min-height:0;
+  padding:7px;
+  gap:6px;
+  overflow-y:auto;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field>header{
+  gap:5px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-metrics{
+  gap:4px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-metrics span{
+  padding:3px 5px;
+  font-size:.47rem;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-commander{
+  padding:5px 6px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-troops{
+  gap:4px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-live-troop{
+  min-height:62px;
+  padding:4px;
+  gap:4px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand,
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-match-chronicle{
+  min-height:0;
+  padding:7px;
+  margin:0;
+  overflow:hidden;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-match-section-heading{
+  margin-bottom:5px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-match-section-heading h3{
+  font-size:.76rem;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-hand-icons{
+  min-height:0;
+  flex-wrap:nowrap;
+  gap:5px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding-bottom:3px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-hand-card{
+  flex:0 0 42px;
+  width:42px;
+  height:58px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-chronicle-turns{
+  height:calc(100% - 25px);
+  max-height:none;
+  gap:5px;
+  overflow:auto;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-chronicle-turn{
+  padding:6px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-chronicle-event{
+  padding:5px 6px;
+}
+.topoloni-goat-match-tools:fullscreen .topoloni-goat-chronicle-event p{
+  font-size:.58rem;
+}
+
+@media (orientation:landscape) and (max-height:560px){
+  .topoloni-goat-match-tools:fullscreen{
+    display:grid;
+    grid-template-columns:minmax(0,1.45fr) minmax(180px,.62fr);
+    grid-template-rows:auto auto minmax(0,1fr) minmax(70px,.62fr);
+    grid-template-areas:
+      "livehead livehead"
+      "liveevent liveevent"
+      "livefields livehand"
+      "livefields livechronicle";
+    gap:6px;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-header{grid-area:livehead}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-event-zone{grid-area:liveevent}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-pending-rule{grid-column:1/-1;max-height:72px;overflow:auto}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields{grid-area:livefields}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-hand{grid-area:livehand}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-chronicle{grid-area:livechronicle}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field>header>div:first-child{
+    align-items:flex-start;
+    flex-direction:column;
+    gap:2px;
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-field h4{font-size:.68rem}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-commander{align-items:flex-start;flex-direction:column}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-commander button{max-width:100%;text-align:left}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-troop{min-height:53px}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-troop-card{font-size:.52rem}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-troop-card small{font-size:.45rem}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-chronicle .topoloni-goat-chronicle-turns{
+    height:calc(100% - 23px);
+  }
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-match-section-heading>span{font-size:.48rem}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-hand-card{flex-basis:35px;width:35px;height:49px}
+}
+@media (orientation:landscape) and (max-height:560px) and (max-width:900px){
+  .topoloni-goat-match-tools:not(:fullscreen){
+    display:grid;
+    grid-template-columns:minmax(0,1.25fr) minmax(155px,.58fr);
+    grid-template-rows:auto auto minmax(130px,1fr) minmax(70px,.6fr);
+    grid-template-areas:
+      "livehead livehead"
+      "liveevent liveevent"
+      "livefields livehand"
+      "livefields livechronicle";
+    gap:6px;
+    min-height:260px;
+  }
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-header{grid-area:livehead}
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-event-zone{grid-area:liveevent}
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-live-fields{grid-area:livefields;grid-template-columns:1fr;overflow:auto}
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-match-hand{grid-area:livehand;min-height:0;overflow:hidden}
+  .topoloni-goat-match-tools:not(:fullscreen) .topoloni-goat-match-chronicle{grid-area:livechronicle;min-height:0;overflow:hidden}
+}
+@media (orientation:landscape) and (max-height:560px){
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+@media(max-width:760px){
+  .topoloni-goat-match-tools:fullscreen{padding:5px}
+  .topoloni-goat-match-tools:fullscreen .topoloni-goat-live-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
