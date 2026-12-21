@@ -4465,3 +4465,35 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
 @media(prefers-reduced-motion:reduce){
   .topoloni-goat-battle-animation,.topoloni-goat-battle-fighter,.topoloni-goat-battle-impact,.topoloni-goat-draw-flight-card{animation:none!important}
 }
+
+
+/* Opening mulligan controls: keep the current approved board proportions. */
+.topoloni-goat-mulligan-panel{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;
+  margin:8px 0!important;padding:10px 12px!important;border:1px solid rgba(224,190,115,.8)!important;
+  border-radius:12px!important;background:linear-gradient(135deg,rgba(19,31,55,.98),rgba(40,34,59,.96))!important;
+  box-shadow:0 6px 0 rgba(7,12,28,.65)!important;
+}
+.topoloni-goat-mulligan-copy{display:flex!important;min-width:0!important;flex-direction:column!important;gap:3px!important}
+.topoloni-goat-mulligan-copy small{color:#8de1ef!important;font-size:.55rem!important;font-weight:900!important;letter-spacing:.13em!important}
+.topoloni-goat-mulligan-copy strong{color:#f5dcaa!important;font-family:Georgia,serif!important;font-size:1.04rem!important}
+.topoloni-goat-mulligan-copy p,.topoloni-goat-mulligan-copy span{margin:0!important;color:#d6d8e6!important;font-size:.7rem!important;line-height:1.25!important}
+.topoloni-goat-mulligan-actions{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important}
+.topoloni-goat-mulligan-actions span{color:#9fe8f3!important;font-size:.62rem!important;font-weight:800!important;text-align:center!important}
+.topoloni-goat-mulligan-actions button{
+  border:1px solid #e6c980!important;border-radius:8px!important;padding:9px 11px!important;
+  color:#211b2b!important;background:linear-gradient(135deg,#f6dfaa,#d1a35e)!important;
+  font-size:.67rem!important;font-weight:1000!important;white-space:nowrap!important;
+}
+.topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card.is-mulligan-selected{
+  transform:translateY(-13px) scale(1.06)!important;outline:3px solid #8ce9fb!important;
+  outline-offset:2px!important;filter:drop-shadow(0 0 7px rgba(109,224,255,.9))!important;z-index:8!important;
+}
+.topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card.is-mulligan-selected::after{
+  content:"×";position:absolute;top:-8px;right:-5px;width:18px;height:18px;border-radius:50%;
+  display:grid;place-items:center;background:#8ce9fb;color:#142039;font-weight:1000;font-size:13px;
+}
+@media(max-width:520px){
+ .topoloni-goat-mulligan-panel{align-items:flex-start!important;flex-direction:column!important}
+ .topoloni-goat-mulligan-actions{width:100%!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important}
+}
