@@ -167,13 +167,12 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     [ownFieldTroops,enemyFieldTroops,player?.id,opponent?.id]
   );
   const vulloMyersTargets = enemyFieldTroops.filter(item=>["cmp","dignitosa","non-dignitosa"].includes(String(item.rarity_key||"").toLowerCase()));
-  const cardEventTargetAvailable = Boolean(opponent?.eventZone?.card || gameState?.eventZone?.card);
   const entryEffectReady = cardEffectId === "ivan_elder_lord_enter_reduce_enemy_omega"
     ? !enemyFieldTroops.length || Boolean(entryOptions.targetTroopInstanceId)
     : cardEffectId === "vullo_myers_discard_destroy_cmp_or_lower"
       ? !vulloMyersTargets.length || Boolean(entryOptions.targetTroopInstanceId && entryOptions.discardInstanceId)
       : cardEffectId === "josh_fresco_di_zona_coin_destroy_field_card"
-        ? !allFieldTargets.length && !cardEventTargetAvailable || Boolean(entryOptions.targetTroopInstanceId || entryOptions.targetEvent)
+        ? !allFieldTargets.length || Boolean(entryOptions.targetTroopInstanceId)
         : cardEffectId === "indiana_iaio_topdeck_both_draw"
           ? !(player?.hand||[]).length || Boolean(entryOptions.topDeckHandInstanceId)
           : cardEffectId === "enry_boy_scout_topdeck_event"
@@ -303,7 +302,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               {cardEffectId === "vullo_myers_discard_destroy_cmp_or_lower" ? <>
                 <p>Scarta una carta e scegli un personaggio avversario di rarità CMP o inferiore da distruggere.</p>
                 <select value={entryOptions.discardInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Carta da scartare…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select>
-                <select value={entryOptions.targetTroopInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,targetTroopInstanceId:event.target.value}))}><option value="">Personaggio avversario…</option>{v ul loMyersTargets.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {candidate.rarity_key}</option>)}</select>
+                <select value={entryOptions.targetTroopInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,targetTroopInstanceId:event.target.value}))}><option value="">Personaggio avversario…</option>{vulloMyersTargets.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {candidate.rarity_key}</option>)}</select>
               </> : null}
               {cardEffectId === "josh_fresco_di_zona_coin_destroy_field_card" ? <>
                 <p>Se esce testa, il personaggio selezionato viene distrutto.</p>
