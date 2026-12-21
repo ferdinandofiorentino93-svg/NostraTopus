@@ -428,6 +428,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       setShowOpening(false);
       setOpeningStage("sealed");
       setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
+      if (document.fullscreenElement && document.exitFullscreen) {
+        const exit = document.exitFullscreen();
+        if (exit && typeof exit.catch === "function") exit.catch(() => {});
+      }
     } finally {
       packBusyRef.current = false;
       setPackBusy(false);
