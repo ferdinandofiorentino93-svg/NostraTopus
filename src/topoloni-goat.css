@@ -3050,3 +3050,22 @@
   .topoloni-goat-finish-screen{animation:none;opacity:1}
   .topoloni-goat-finish-screen{transition:opacity .15s ease}
 }
+
+
+/* Clear, reversible edit state for saved Topoloni Goat decks. */
+.topoloni-goat-editing-banner{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ margin:12px 0;padding:12px 14px;border:1px solid rgba(168,233,227,.38);
+ border-radius:10px;background:linear-gradient(110deg,rgba(81,69,140,.28),rgba(28,101,112,.2));
+}
+.topoloni-goat-editing-banner>div{display:grid;gap:4px;min-width:0}
+.topoloni-goat-editing-banner strong{color:#a8e9e3;font-size:.68rem;letter-spacing:.13em}
+.topoloni-goat-editing-banner span{color:#d5dcf2;font-size:.75rem;line-height:1.4}
+.topoloni-goat-editing-banner button{
+ flex:0 0 auto;padding:8px 10px;border:1px solid #68749a;border-radius:8px;
+ color:#f1eeff;background:#222b49;font-size:.72rem;font-weight:800;
+}
+@media(max-width:620px){
+ .topoloni-goat-editing-banner{align-items:flex-start;flex-direction:column}
+ .topoloni-goat-editing-banner button{width:100%}
+}
