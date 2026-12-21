@@ -4,7 +4,23 @@ import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls } from "./
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI, { TopoloniGoatCardDetailDialog } from "./TopoloniGoatMatchUI.jsx";
-import { createGameState, playTroop as enginePlayTroop, playEvent as enginePlayEvent, activateEventTurnEffect as engineActivateEventTurnEffect, declareAttack as engineDeclareAttack, passBattlePriority as enginePassBattlePriority, endTurn as engineEndTurn } from "./topoloni-goat-engine.js";
+import {
+ createGameState,
+ playTroop as enginePlayTroop,
+ playSpell as enginePlaySpell,
+ playBattleSpell as enginePlayBattleSpell,
+ playEvent as enginePlayEvent,
+ activateEventTurnEffect as engineActivateEventTurnEffect,
+ activateEventAbility as engineActivateEventAbility,
+ activateCommanderAbility as engineActivateCommanderAbility,
+ activateCommanderFieldAbility as engineActivateCommanderFieldAbility,
+ activateTroopAbility as engineActivateTroopAbility,
+ resolveScartaLaPrigioneChoice as engineResolveScartaLaPrigioneChoice,
+ commanderEntersField as engineCommanderEntersField,
+ declareAttack as engineDeclareAttack,
+ passBattlePriority as enginePassBattlePriority,
+ endTurn as engineEndTurn
+} from "./topoloni-goat-engine.js";
 
 const TEST_CARD_LIMIT = 4;
 
@@ -178,7 +194,11 @@ export default function TopoloniGoatPage(){
     goat_effect_description:c.goat_effect_description,
     character_family:c.character_family,
     commander_passive_effect_id:c.commander_passive_effect_id,
-    commander_enter_effect_id:c.commander_enter_effect_id
+    commander_enter_effect_id:c.commander_enter_effect_id,
+    commander_activated_effect_id:c.commander_activated_effect_id,
+    commander_field_activated_effect_id:c.commander_field_activated_effect_id,
+    constitution:c.constitution,
+    omega_variable:c.omega_variable
    }]));
    const ownedCards=cards.map(c=>({card_id:c.id,quantity:Number(c.quantity)||0}));
    const makePlayer=(deck,id,name)=>({
@@ -204,14 +224,38 @@ export default function TopoloniGoatPage(){
  function handlePlayTroop(instanceId,entryPayment){
   handleGameAction(state=>enginePlayTroop(state,state.activePlayerId,instanceId,null,entryPayment||{}));
  }
+ function handlePlaySpell(instanceId,targets={},battleResponse=false){
+  handleGameAction(state=>battleResponse
+   ?enginePlayBattleSpell(state,viewerPlayerId,instanceId,targets)
+   :enginePlaySpell(state,state.activePlayerId,instanceId,targets),
+   next=>next.battle?.priorityPlayerId||next.activePlayerId);
+ }
  function handlePlayEvent(instanceId){
   handleGameAction(state=>enginePlayEvent(state,state.activePlayerId,instanceId));
  }
  function handleActivateEventTurnEffect(graveyardInstanceId,discardInstanceId){
   handleGameAction(state=>engineActivateEventTurnEffect(state,state.activePlayerId,graveyardInstanceId,discardInstanceId));
  }
- function handleAttack(slotIndex,target){
-  handleGameAction(state=>engineDeclareAttack(state,state.activePlayerId,slotIndex,target),next=>next.battle?.priorityPlayerId||next.activePlayerId);
+ function handleActivateEventAbility(options={}){
+  handleGameAction(state=>engineActivateEventAbility(state,state.activePlayerId,options));
+ }
+ function handleActivateCommanderAbility(options={}){
+  handleGameAction(state=>engineActivateCommanderAbility(state,state.activePlayerId,options));
+ }
+ function handleActivateCommanderFieldAbility(options={}){
+  handleGameAction(state=>engineActivateCommanderFieldAbility(state,state.activePlayerId,options));
+ }
+ function handleActivateTroopAbility(instanceId,options={}){
+  handleGameAction(state=>engineActivateTroopAbility(state,state.activePlayerId,instanceId,options));
+ }
+ function handleResolveScartaLaPrigioneChoice(choice={}){
+  handleGameAction(state=>engineResolveScartaLaPrigioneChoice(state,state.activePlayerId,choice));
+ }
+ function handleCommanderEntersField(options={}){
+  handleGameAction(state=>engineCommanderEntersField(state,state.activePlayerId,options));
+ }
+ function handleAttack(slotIndex,target,attackPayment={}){
+  handleGameAction(state=>engineDeclareAttack(state,state.activePlayerId,slotIndex,target,attackPayment),next=>next.battle?.priorityPlayerId||next.activePlayerId);
  }
  function handlePassPriority(){
   handleGameAction(state=>enginePassBattlePriority(state,viewerPlayerId),next=>next.battle?.priorityPlayerId||next.activePlayerId);
@@ -300,7 +344,7 @@ export default function TopoloniGoatPage(){
    <section className="topoloni-goat-field opponent"><div className="topoloni-goat-field-title">AVVERSARIO</div><div className="topoloni-goat-aura-bar"><span>AURA</span><strong>0</strong><div className="topoloni-goat-aura-track"><i /></div><small>punti disponibili · anteprima</small></div><div className="topoloni-goat-upper-row"><div className="topoloni-goat-deck-column"><div className="topoloni-goat-graveyard"><span>CIMITERO</span><strong>0</strong></div><div className="topoloni-goat-deck-pile"><span>MAZZO</span><strong>20</strong><small>Pesca</small></div></div><div className="topoloni-goat-special-zones"><div className="topoloni-goat-commander-slot"><span>COMMANDER</span><small>Zona avversario · passiva + ingresso</small></div><div className="topoloni-goat-shields" role="img" aria-label="Tre scudi del giocatore" title="Tre scudi"><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg></div></div></div><div className="topoloni-goat-troop-row">{[1,2,3].map(n=><div className="topoloni-goat-troop-slot" key={n}><strong>{n}</strong><span>TRUPPA</span></div>)}</div><div className="topoloni-goat-spell-slot"><span>SPELL</span><small>Slot spell</small></div><div className="topoloni-goat-board-caption">3 slot truppe · 1 slot spell · 1 Commander · 3 scudi</div></section>
    <div className="topoloni-goat-event-zone"><span>ZONA EVENTO</span><small>Zona condivisa tra i due giocatori</small></div>
    <section className="topoloni-goat-field player"><div className="topoloni-goat-field-title">IL TUO CAMPO</div><div className="topoloni-goat-aura-bar"><span>AURA</span><strong>0</strong><div className="topoloni-goat-aura-track"><i /></div><small>punti disponibili · anteprima</small></div><div className="topoloni-goat-upper-row"><div className="topoloni-goat-deck-column"><div className="topoloni-goat-graveyard"><span>CIMITERO</span><strong>0</strong></div><div className="topoloni-goat-deck-pile"><span>MAZZO</span><strong>20</strong><small>Pesca</small></div></div><div className="topoloni-goat-special-zones"><div className="topoloni-goat-commander-slot"><span>COMMANDER</span><strong>{commanderCard?.name||"Da selezionare"}</strong><small>Passiva + abilità all'ingresso</small></div><div className="topoloni-goat-shields" role="img" aria-label="Tre scudi del giocatore" title="Tre scudi"><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg></div></div></div><div className="topoloni-goat-troop-row">{[1,2,3].map(n=><div className="topoloni-goat-troop-slot" key={n}><strong>{n}</strong><span>TRUPPA</span></div>)}</div><div className="topoloni-goat-spell-slot"><span>SPELL</span><small>Slot spell</small></div><div className="topoloni-goat-board-caption">3 slot truppe · 1 slot spell · 1 Commander · 3 scudi</div></section>
-  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}<TopoloniGoatMatchUI gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onPlayTroop={handlePlayTroop} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onEndTurn={handleEndTurn} onAttack={handleAttack} onPassPriority={handlePassPriority} /></section>:<TopoloniGoatRulebook />}
+  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}<TopoloniGoatMatchUI gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onCommanderEntersField={handleCommanderEntersField} onEndTurn={handleEndTurn} onAttack={handleAttack} onPassPriority={handlePassPriority} /></section>:<TopoloniGoatRulebook />}
   {detailCard&&<TopoloniGoatCardDetailDialog card={detailCard} imageUrls={images} onClose={()=>{setDetailCard(null);setDetailVariants([]);}} cardVariants={detailVariants} onSelectVariant={selectDetailVariant}/>}
  </section>;
 }
