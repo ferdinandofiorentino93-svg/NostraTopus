@@ -24,7 +24,7 @@ function jsonResponse(body: unknown, status = 200) {
 
 function isSafeAssetPath(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0 || value.length > 512) return false;
-  if (value.startsWith("/") || value.includes("\\\\") || value.split("/").includes("..")) return false;
+  if (value.startsWith("/") || value.includes("\\") || value.split("/").includes("..")) return false;
   return /^[A-Za-z0-9._/-]+$/.test(value) && /\\.(?:webp|avif|jpe?g|png)$/i.test(value);
 }
 
