@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
-import "./style.css";
+import "./style.css";\nimport "./navigation.css";
 import "./layout-refresh.css";
 import "./nostratopus-foil.css";
 import "./nostratopus-commander.css";
