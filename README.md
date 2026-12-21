@@ -139,3 +139,6 @@ Il pannello **Admin → Consumi Supabase** legge il ciclo di fatturazione e le q
 3. Apri il pannello Admin e premi **Aggiorna**.
 
 Il token è letto esclusivamente dalla Edge Function `nostratopus-usage-monitor`, che verifica la sessione e il ruolo amministratore prima di interrogare la Management API. Non viene inserito nel client o nel bundle Android. I contatori di utilizzo della Management API sono attualmente sperimentali e possono essere soggetti a modifiche.
+
+
+Nota permessi Management API: l'endpoint di sottoscrizione richiede `organizations:read` e `billing_read`. Gli endpoint dei meter richiedono `billing_read` oppure `organization_admin_read` insieme a `analytics_usage_read`. Il PAT deve includere l'organizzazione come risorsa, non soltanto il singolo progetto.
