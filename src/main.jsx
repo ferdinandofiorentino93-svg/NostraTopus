@@ -11,15 +11,19 @@ import "./navigation.css";
 class AppErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { failed: false };
+    this.state = { failed: false, errorMessage: "", componentStack: "" };
   }
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error) {
+    return {
+      failed: true,
+      errorMessage: String(error?.message || error || "Errore React senza messaggio.")
+    };
   }
 
-  componentDidCatch(error) {
-    console.error("Errore di avvio NostraTopus:", error);
+  componentDidCatch(error, info) {
+    console.error("Errore di avvio NostraTopus:", error, info?.componentStack || "");
+    this.setState({ componentStack: String(info?.componentStack || "") });
     window.__NOSTRATOPUS_BOOTED__ = true;
   }
 
@@ -36,7 +40,15 @@ class AppErrorBoundary extends React.Component {
             <p className="eyebrow">QUALCOSA NON HA FUNZIONATO</p>
             <h1>NostraTopus</h1>
             <p className="muted">L'interfaccia ha incontrato un errore durante l'avvio. I tuoi dati non sono stati modificati.</p>
-            <button className="primary full" type="button" onClick={() => window.location.reload()}>
+            <details className="boot-error-details">
+              <summary>Dettagli tecnici dell'errore</summary>
+              <pre>{this.state.errorMessage}{this.state.componentStack ? "\\n\\n" + this.state.componentStack : ""}</pre>
+            </details>
+            <button className="primary full" type="button" onClick={() => {
+              const url = new URL(window.location.href);
+              url.searchParams.set("nt_refresh", String(Date.now()));
+              window.location.replace(url.toString());
+            }}>
               Ricarica NostraTopus
             </button>
           </section>
