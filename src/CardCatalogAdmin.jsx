@@ -1180,7 +1180,7 @@ export default function CardCatalogAdmin() {
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
             {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
-            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
+            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
               {imageOptimizationBusy ? "Ottimizzazione in corso…" : "Ottimizza immagini del catalogo"}
             </button>
             {imageOptimizationBusy && (
@@ -1195,7 +1195,7 @@ export default function CardCatalogAdmin() {
             {thumbnailGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{thumbnailGenerationProgress}</div>}
             {thumbnailGenerationMessage && <div className="card-catalog-message success" role="status">{thumbnailGenerationMessage}</div>}
             {thumbnailGenerationError && <div className="card-catalog-message error" role="alert">{thumbnailGenerationError}</div>}
-            <button type="button" className="primary" disabled={thumbnailGenerationBusy || imageOptimizationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardThumbnails}>
+            <button type="button" className="primary" disabled={thumbnailGenerationBusy || imageOptimizationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardThumbnails}>
               {thumbnailGenerationBusy ? "Generazione miniature…" : "Genera miniature WebP leggere"}
             </button>
             {thumbnailGenerationBusy && (
@@ -1222,7 +1222,7 @@ export default function CardCatalogAdmin() {
             {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
             {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
             {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}
-            <button type="button" className="primary" disabled={mediumGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardMediumImages}>
+            <button type="button" className="primary" disabled={mediumGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardMediumImages}>
               {mediumGenerationBusy ? "Generazione versioni medie…" : "Genera versioni WebP medie · 1024 px"}
             </button>
             {mediumGenerationBusy && (
