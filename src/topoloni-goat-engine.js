@@ -551,6 +551,30 @@ function beginTurnMutable(state, playerId) {
     troop.additionalAttacksThisTurn = 0;
   });
 
+  state.players.forEach(owner => {
+    const vulloRe = (owner.troops || []).find(unit => unit && effectId(unit) === "vullo_re_dei_giochi_summon_vullo_blatta");
+    const hasVulloBlatta = (owner.troops || []).some(unit => unit && (Number(unit.public_number) === 90 || String(unit.name || "").toLowerCase() === "vullo blatta"));
+    if (!vulloRe || hasVulloBlatta) return;
+    const freeSlot = owner.troops.findIndex(unit => !unit);
+    if (freeSlot < 0) return;
+    let zone = "hand";
+    let index = owner.hand.findIndex(unit => Number(unit.public_number) === 90 || String(unit.name || "").toLowerCase() === "vullo blatta");
+    if (index < 0) {
+      zone = "graveyard";
+      index = owner.graveyard.findIndex(unit => Number(unit.public_number) === 90 || String(unit.name || "").toLowerCase() === "vullo blatta");
+    }
+    if (index < 0) {
+      zone = "deck";
+      index = owner.deck.findIndex(unit => Number(unit.public_number) === 90 || String(unit.name || "").toLowerCase() === "vullo blatta");
+    }
+    if (index < 0) return;
+    const summoned = owner[zone].splice(index, 1)[0];
+    summoned.attacksThisTurn = 0;
+    summoned.additionalAttacksThisTurn = 0;
+    owner.troops[freeSlot] = summoned;
+    addLog(state, "Vullo Re dei Giochi mette Vullo Blatta in campo dalla " + zone + " all'inizio del turno.", "effect", { phase: "effect", playerId: owner.id, card: summoned, sourceCard: vulloRe });
+  });
+
   if (state.eventZone?.card) {
     state.eventZone.turnEffectUsed = false;
     state.eventZone.turnPlayerId = playerId;
@@ -1305,7 +1329,9 @@ registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId
 
 // Eventi: attivazioni di turno, durata e trigger sulle dichiarazioni di attacco.
 registerEventEffect("ti_presto_5_euro_draw_and_dignitosa_cmp_bonus", {
-  onTurnStart: ({ state, playerId, eventCard }) => drawCardsMutable(state, playerId, 1, eventCard)
+  onTurnStart: ({ state, playerId, eventCard }) => {
+    addLog(state, "Ti presto 5 euro: il giocatore attivo effettua la pescata di turno; le Truppe Dignitose e CMP hanno +1 Omega.", "effect", { phase: "effect", playerId, card: eventCard });
+  }
 });
 
 registerEventEffect("mai_far_arrabbiare_la_sposa_three_activations", {
@@ -1356,18 +1382,13 @@ registerEventEffect("final_battle_search_prophetic_then_bottom", {
 
 registerEventEffect("scarta_la_prigione_discard_or_destroy", {
   onTurnStart: ({ state, playerId, eventCard }) => {
-    const player = getPlayer(state, playerId);
-    if (player.hand.length) {
-      const discarded = player.hand.shift();
-      player.graveyard.push(discarded);
-      addLog(state, player.name + " scarta " + discarded.name + " per Scarta la prigione, altrimenti...", "effect", { phase: "effect", playerId, card: discarded, sourceCard: eventCard });
-    } else {
-      const slot = player.troops.findIndex(Boolean);
-      if (slot >= 0) {
-        const destroyed = moveTroopToGraveyard(player, slot);
-        addLog(state, player.name + " non ha carte in mano: " + destroyed.name + " viene distrutto.", "effect", { phase: "effect", playerId, card: destroyed, sourceCard: eventCard });
-      }
-    }
+    state.pendingRuleResolution = {
+      type: "scarta_la_prigione_choice",
+      playerId,
+      eventInstanceId: eventCard.instanceId,
+      message: "Scarta una carta dalla mano oppure scegli un personaggio che controlli da distruggere."
+    };
+    addLog(state, "Scarta la prigione, altrimenti... richiede una scelta: scartare una carta oppure distruggere un personaggio controllato.", "effect", { phase: "effect", playerId, card: eventCard });
   }
 });
 
@@ -1996,43 +2017,71 @@ export function playEvent(state, playerId, instanceId) {
   return next;
 }
 
+export function activateEventAbility(state, playerId, options = {}) {
+  const next = cloneState(state);
+  ensureMainPhase(next, playerId);
+  const event = next.eventZone;
+  if (!event?.card) fail("NO_ACTIVE_EVENT", "Non c'è un Evento attivo nella Zona Evento.");
+  const handlers = EVENT_EFFECTS.get(effectId(event.card));
+  if (!handlers?.activateTurn) fail("EVENT_HAS_NO_TURN_ACTION", "L'Evento attivo non prevede un'azione manuale durante il turno.");
+  if (event.turnPlayerId !== playerId || event.turnNumber !== next.turnNumber) fail("EVENT_TURN_ACTION_NOT_AVAILABLE", "L'azione dell'Evento è disponibile soltanto al giocatore attivo.");
+  if (handlers.oncePerTurn && event.turnEffectUsed) fail("EVENT_TURN_ACTION_ALREADY_USED", "Hai già utilizzato l'effetto di questo Evento nel turno.");
+  handlers.activateTurn({
+    state: next, playerId, eventCard: event.card, options: options || {},
+    helpers: {
+      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+        grantAdditionalAttackMutable(next, targetPlayerId, troopInstanceId, amount)
+    }
+  });
+  event.turnEffectUsed = true;
+  return next;
+}
+
 export function activateEventTurnEffect(state, playerId, graveyardInstanceId, discardInstanceId) {
   const next = cloneState(state);
   ensureMainPhase(next, playerId);
+  const event = next.eventZone;
+  if (!event?.card || effectId(event.card) !== "giavengers_family_omega_graveyard_cycle") {
+    fail("EVENT_HAS_NO_TURN_ACTION", "L'Evento attivo non prevede questa azione.");
+  }
+  if (event.turnPlayerId !== playerId || event.turnNumber !== next.turnNumber || event.turnEffectUsed) {
+    fail("EVENT_TURN_ACTION_NOT_AVAILABLE", "L'azione di Giavengers non è disponibile in questo turno.");
+  }
   const player = getPlayer(next, playerId);
-  const activeEvent = next.eventZone;
-  if (!activeEvent?.card) fail("NO_ACTIVE_EVENT", "Non c'è un Evento attivo nella Zona Evento.");
-  const handlers = EVENT_EFFECTS.get(effectId(activeEvent.card));
-  if (handlers?.turnAction !== "graveyard_recover_then_discard") {
-    fail("EVENT_HAS_NO_TURN_ACTION", "L'Evento attivo non prevede questa azione durante il turno.");
-  }
-  if (activeEvent.turnPlayerId !== playerId || activeEvent.turnNumber !== next.turnNumber) {
-    fail("EVENT_TURN_ACTION_NOT_AVAILABLE", "L'azione dell'Evento non è disponibile per questo turno.");
-  }
-  if (activeEvent.turnEffectUsed) {
-    fail("EVENT_TURN_ACTION_ALREADY_USED", "Hai già utilizzato l'effetto di turno di questo Evento.");
-  }
+  const recoveredIndex = player.graveyard.findIndex(item => item.instanceId === String(graveyardInstanceId));
+  if (recoveredIndex < 0) fail("EVENT_RECOVERY_CARD_INVALID", "Scegli una carta presente nel tuo cimitero.");
+  const recovered = player.graveyard.splice(recoveredIndex, 1)[0];
+  player.hand.push(recovered);
+  const discardIndex = player.hand.findIndex(item => item.instanceId === String(discardInstanceId));
+  if (discardIndex < 0) fail("EVENT_DISCARD_CARD_INVALID", "Scegli una carta dalla tua mano da scartare.");
+  const discarded = player.hand.splice(discardIndex, 1)[0];
+  player.graveyard.push(discarded);
+  event.turnEffectUsed = true;
+  addLog(next, player.name + " recupera " + recovered.name + " e scarta " + discarded.name + " grazie a Giavengers.", "effect", { phase: "effect", playerId, card: recovered, sourceCard: event.card });
+  return next;
+}
 
-  const recoveredIndex = player.graveyard.findIndex((candidate) => candidate.instanceId === String(graveyardInstanceId));
-  if (recoveredIndex < 0) {
-    fail("EVENT_RECOVERY_CARD_INVALID", "Scegli una carta presente nel tuo cimitero.");
+export function resolveScartaLaPrigioneChoice(state, playerId, choice = {}) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (!pending || pending.type !== "scarta_la_prigione_choice" || pending.playerId !== playerId) {
+    fail("NO_SCARTA_PRIGIONE_CHOICE", "Non c'è una scelta di Scarta la prigione da risolvere per questo giocatore.");
   }
-  const [recoveredCard] = player.graveyard.splice(recoveredIndex, 1);
-  player.hand.push(recoveredCard);
-  addLog(next, `${player.name} aggiunge ${recoveredCard.name || "una carta"} dal cimitero alla mano grazie a ${activeEvent.card.name || "Giavengers"}.`, "effect", {
-    phase: "effect", playerId, card: recoveredCard, sourceCard: activeEvent.card
-  });
-
-  const discardIndex = player.hand.findIndex((candidate) => candidate.instanceId === String(discardInstanceId));
-  if (discardIndex < 0) {
-    fail("EVENT_DISCARD_CARD_INVALID", "Dopo aver recuperato una carta, scegli una carta dalla tua mano da scartare.");
+  const player = getPlayer(next, playerId);
+  if (choice.type === "discard") {
+    const index = player.hand.findIndex(item => item.instanceId === String(choice.instanceId || ""));
+    if (index < 0) fail("SCARTA_PRIGIONE_DISCARD_REQUIRED", "Scegli una carta dalla mano da scartare.");
+    const discarded = player.hand.splice(index, 1)[0];
+    player.graveyard.push(discarded);
+    addLog(next, player.name + " scarta " + discarded.name + " per Scarta la prigione, altrimenti...", "effect", { phase: "effect", playerId, card: discarded });
+  } else if (choice.type === "destroy") {
+    const target = getTroopByInstance(player, choice.instanceId);
+    if (!target) fail("SCARTA_PRIGIONE_DESTROY_REQUIRED", "Scegli un personaggio che controlli da distruggere.");
+    destroyTroopByInstance(next, playerId, target.card.instanceId, null);
+  } else {
+    fail("SCARTA_PRIGIONE_CHOICE_REQUIRED", "Scegli se scartare una carta o distruggere un personaggio.");
   }
-  const [discardedCard] = player.hand.splice(discardIndex, 1);
-  player.graveyard.push(discardedCard);
-  activeEvent.turnEffectUsed = true;
-  addLog(next, `${player.name} scarta ${discardedCard.name || "una carta"} grazie a ${activeEvent.card.name || "Giavengers"}.`, "effect", {
-    phase: "effect", playerId, card: discardedCard, sourceCard: activeEvent.card
-  });
+  next.pendingRuleResolution = null;
   return next;
 }
 
