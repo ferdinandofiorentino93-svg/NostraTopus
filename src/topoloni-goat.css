@@ -1945,3 +1945,87 @@
   .topoloni-goat-turn-clock strong{font-size:1.2rem}
   .topoloni-goat-turn-clock-track{height:5px}
 }
+
+
+/* 160-second arcade turn clock */
+.topoloni-goat-turn-clock{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:6px;
+  min-width:118px;
+  padding:8px 12px;
+  border:1px solid rgba(126,220,224,.34);
+  border-radius:12px;
+  background:linear-gradient(145deg,rgba(18,34,58,.92),rgba(8,15,30,.94));
+  box-shadow:inset 0 1px rgba(255,255,255,.07),0 5px 16px rgba(0,0,0,.2);
+  font-variant-numeric:tabular-nums;
+}
+.topoloni-goat-turn-clock>div:first-child{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.topoloni-goat-turn-clock small{
+  color:#9bbbc9;
+  font-size:.62rem;
+  font-weight:900;
+  letter-spacing:.14em;
+}
+.topoloni-goat-turn-clock strong{
+  color:#e8ffff;
+  font-family:Impact,"Arial Black",system-ui,sans-serif;
+  font-size:1.55rem;
+  line-height:1;
+  letter-spacing:.06em;
+  text-shadow:0 0 13px rgba(111,227,229,.35);
+}
+.topoloni-goat-turn-clock-track{
+  height:5px;
+  overflow:hidden;
+  border-radius:99px;
+  background:rgba(255,255,255,.12);
+}
+.topoloni-goat-turn-clock-track>span{
+  display:block;
+  height:100%;
+  border-radius:inherit;
+  background:linear-gradient(90deg,#63d8d2,#a8eee2);
+  box-shadow:0 0 10px rgba(99,216,210,.5);
+  transition:width .22s linear,background .2s ease;
+}
+.topoloni-goat-turn-clock.is-warning{
+  border-color:rgba(255,190,92,.62);
+  background:linear-gradient(145deg,rgba(67,46,24,.94),rgba(30,21,17,.96));
+}
+.topoloni-goat-turn-clock.is-warning strong{
+  color:#ffd18a;
+  text-shadow:0 0 14px rgba(255,173,73,.45);
+}
+.topoloni-goat-turn-clock.is-warning .topoloni-goat-turn-clock-track>span{
+  background:linear-gradient(90deg,#d98d42,#ffd18a);
+}
+.topoloni-goat-turn-clock.is-critical{
+  border-color:rgba(255,83,103,.82);
+  animation:topoloniGoatClockPulse .72s ease-in-out infinite alternate;
+}
+.topoloni-goat-turn-clock.is-critical strong{
+  color:#ff8996;
+  text-shadow:0 0 15px rgba(255,73,98,.65);
+}
+.topoloni-goat-turn-clock.is-critical .topoloni-goat-turn-clock-track>span{
+  background:linear-gradient(90deg,#b92848,#ff647b);
+}
+@keyframes topoloniGoatClockPulse{
+  from{box-shadow:0 0 0 rgba(255,73,98,0),inset 0 1px rgba(255,255,255,.07)}
+  to{box-shadow:0 0 18px rgba(255,73,98,.25),inset 0 1px rgba(255,255,255,.07)}
+}
+@media(max-width:720px){
+  .topoloni-goat-turn-clock{min-width:100px;padding:7px 9px}
+  .topoloni-goat-turn-clock strong{font-size:1.3rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .topoloni-goat-turn-clock.is-critical{animation:none}
+  .topoloni-goat-turn-clock-track>span{transition:none}
+}
