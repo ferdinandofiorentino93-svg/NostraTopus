@@ -1462,7 +1462,7 @@ export default function TopoloniGoatMatchUI({
                 </div>
                   </div>
                 <div className="topoloni-goat-live-troops">
-                  {(fieldPlayer.troops || []).map((troop, index) => (
+                  {Array.from({ length: 3 }, (_, index) => fieldPlayer.troops?.[index] || null).map((troop, index) => (
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty") + (isPresentationCard(troop) ? " is-resolving" : "")} key={index}>
                       {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)} aria-label={"Apri dettagli " + troop.name}><CardThumbnail card={troop} imageUrls={imageUrls} /><span>{troop.name}</span><small>Ω {troop.omega ?? "—"} · {Number(troop.attacksThisTurn)||0}/{getTroopAttackAllowance(gameState, fieldPlayer.id, troop)} ATT.</small></button>
                         {isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
