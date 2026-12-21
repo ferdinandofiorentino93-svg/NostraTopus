@@ -1863,3 +1863,85 @@
 @media(prefers-reduced-motion:reduce){
   .topoloni-goat-turn-clock.is-critical{animation:none}
 }
+
+
+/* 160-second turn clock */
+.topoloni-goat-turn-clock{
+  display:grid;
+  grid-template-columns:auto minmax(64px,1fr);
+  align-items:center;
+  gap:10px;
+  min-width:132px;
+  padding:7px 10px;
+  border:1px solid rgba(133,211,224,.35);
+  border-radius:12px;
+  background:linear-gradient(145deg,rgba(13,25,48,.94),rgba(21,48,64,.9));
+  box-shadow:inset 0 1px rgba(255,255,255,.07),0 5px 16px rgba(0,0,0,.18);
+  font-variant-numeric:tabular-nums;
+}
+.topoloni-goat-turn-clock>div:first-child{
+  display:grid;
+  gap:1px;
+}
+.topoloni-goat-turn-clock small{
+  color:#9ecbd3;
+  font-size:.55rem;
+  font-weight:950;
+  letter-spacing:.13em;
+  white-space:nowrap;
+}
+.topoloni-goat-turn-clock strong{
+  color:#f4f3e9;
+  font-family:Impact,"Arial Black",system-ui,sans-serif;
+  font-size:clamp(1.25rem,3vw,1.8rem);
+  line-height:1;
+  letter-spacing:.06em;
+}
+.topoloni-goat-turn-clock-track{
+  height:7px;
+  overflow:hidden;
+  border-radius:99px;
+  background:rgba(255,255,255,.13);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.45);
+}
+.topoloni-goat-turn-clock-track>span{
+  display:block;
+  height:100%;
+  border-radius:inherit;
+  background:linear-gradient(90deg,#61d7bd,#9be4e5);
+  box-shadow:0 0 10px rgba(103,228,207,.35);
+  transition:width .22s linear,background .2s ease;
+}
+.topoloni-goat-turn-clock.is-warning{
+  border-color:rgba(244,190,92,.7);
+  background:linear-gradient(145deg,rgba(57,42,24,.96),rgba(48,39,34,.92));
+}
+.topoloni-goat-turn-clock.is-warning strong{color:#ffd58a}
+.topoloni-goat-turn-clock.is-warning .topoloni-goat-turn-clock-track>span{
+  background:linear-gradient(90deg,#dba64e,#ffd98b);
+  box-shadow:0 0 12px rgba(255,192,87,.45);
+}
+.topoloni-goat-turn-clock.is-critical{
+  border-color:rgba(245,99,111,.8);
+  animation:topoloniGoatClockPulse .85s ease-in-out infinite alternate;
+}
+.topoloni-goat-turn-clock.is-critical strong{color:#ff929d}
+.topoloni-goat-turn-clock.is-critical .topoloni-goat-turn-clock-track>span{
+  background:linear-gradient(90deg,#c83251,#ff8290);
+  box-shadow:0 0 14px rgba(255,76,103,.6);
+}
+@keyframes topoloniGoatClockPulse{
+  from{box-shadow:0 0 0 rgba(255,70,94,0),inset 0 1px rgba(255,255,255,.06)}
+  to{box-shadow:0 0 17px rgba(255,70,94,.28),inset 0 1px rgba(255,255,255,.06)}
+}
+@media(max-width:700px){
+  .topoloni-goat-turn-clock{
+    min-width:108px;
+    grid-template-columns:auto;
+    gap:5px;
+    padding:6px 8px;
+  }
+  .topoloni-goat-turn-clock small{font-size:.48rem}
+  .topoloni-goat-turn-clock strong{font-size:1.2rem}
+  .topoloni-goat-turn-clock-track{height:5px}
+}
