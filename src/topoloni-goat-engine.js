@@ -959,6 +959,17 @@ registerTroopEnterEffect("ferdi_parigino_fetch_marta_opponent_topdeck", ({ state
   if (topIndex >= 0) opponent.deck.unshift(opponent.deck.splice(topIndex, 1)[0]);
 });
 
+registerTroopEnterEffect("gabray_punk_rocker_recover_event_bottom_hand", ({ state, playerId, card, entryPayment }) => {
+  const player = getPlayer(state, playerId);
+  const eventIndex = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardEventInstanceId || "") && cardType(item) === "event");
+  if (eventIndex < 0) fail("GABRAY_EVENT_REQUIRED", "Scegli una carta Evento dal tuo cimitero.");
+  const recovered = player.graveyard.splice(eventIndex, 1)[0];
+  player.hand.push(recovered);
+  const bottomId = String(entryPayment?.bottomHandInstanceId || "");
+  if (!bottomDeckCard(player, bottomId)) fail("GABRAY_BOTTOM_CARD_REQUIRED", "Scegli una carta dalla mano da mettere in fondo al mazzo.");
+  addLog(state, "Gabray Punk Rocker recupera " + recovered.name + " e mette una carta in fondo al mazzo.", "effect", { phase: "effect", playerId, card: recovered, sourceCard: card });
+});
+
 registerTroopEnterEffect("lara_croft_furiosa_recover_spell_event", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
   const wanted = String(entryPayment?.graveyardCardInstanceId || "");
@@ -1543,7 +1554,6 @@ registerCommanderActivatedEffect("el_pharaon_recycle_grave_gain_aura", ({ state,
   if (index < 0) fail("COMMANDER_GRAVE_CARD_REQUIRED", "Scegli una carta dal tuo cimitero.");
   const returned = player.graveyard.splice(index, 1)[0];
   player.deck.push(returned);
-  shufflePlayerDeck(player);
   gainAuraMutable(state, playerId, 1);
   addLog(state, player.name + " recupera 1 Aura grazie a El Pharaon Ramon.", "effect", { phase: "effect", playerId, card: returned, sourceCard: card });
 }, { oncePerTurn: true });
@@ -1554,7 +1564,6 @@ registerCommanderActivatedEffect("bera_e_kuma_bottom_up_to_two_draw_same", ({ st
   const chosen = player.hand.filter(item => ids.has(item.instanceId));
   player.hand = player.hand.filter(item => !ids.has(item.instanceId));
   player.deck.push(...chosen);
-  if (chosen.length) shufflePlayerDeck(player);
   drawCardsMutable(state, playerId, chosen.length, card);
 });
 
@@ -1604,7 +1613,6 @@ registerCommanderActivatedEffect("iaio_e_bisio_hand_bottom_team_omega", ({ state
   const chosen = player.hand.filter(item => ids.has(item.instanceId));
   player.hand = player.hand.filter(item => !ids.has(item.instanceId));
   player.deck.push(...chosen);
-  if (chosen.length) shufflePlayerDeck(player);
   const affected = characterCards(player);
   affected.forEach(item => addOmegaMutable(item, chosen.length));
   addLog(state, "Iaio e Bisio assegna +" + chosen.length + " Omega a tutti i tuoi personaggi.", "effect", { phase: "effect", playerId, card, cards: affected });
