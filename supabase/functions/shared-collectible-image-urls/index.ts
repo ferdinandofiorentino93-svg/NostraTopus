@@ -50,7 +50,7 @@ function getOriginalCardPath(path: string): string {
  * is part of an active auction or active trade listing. Other card images
  * must still pass the caller's existing Storage RLS policies.
  */
-async function getCurrentlyListedImagePaths(serviceClient: ReturnType<typeof createClient>, requestedPaths: string[]) {
+async function getCurrentlyListedImagePaths(serviceClient: any, requestedPaths: string[]): Promise<Set<string>> {
   const originalPaths = [...new Set(
     requestedPaths
       .filter((path) => !isAlwaysSharedAssetPath(path))
@@ -133,7 +133,8 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ ok: false, error: "Elenco immagini non valido." }, 400);
     }
 
-    const paths = [...new Set(body.paths.filter(isSafeAssetPath))];
+    const rawPaths = body.paths as unknown[];
+    const paths: string[] = [...new Set(rawPaths.filter(isSafeAssetPath))];
     if (paths.length === 0) return jsonResponse({ urls: [] });
 
     const requestedForceRefresh = Array.isArray(body?.forceRefreshPaths)
