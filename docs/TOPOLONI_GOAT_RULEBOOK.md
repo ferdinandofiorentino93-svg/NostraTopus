@@ -18,14 +18,15 @@
 ## 2. Inizio del turno e Aura
 
 All'inizio del proprio turno il giocatore:
-1. pesca 1 carta;
-2. guadagna 1 punto Aura.
+1. stappa tutta l'Aura spesa nel turno precedente, rendendola nuovamente disponibile;
+2. guadagna 1 punto Aura;
+3. pesca 1 carta.
 
-L'Aura è la risorsa necessaria per giocare le carte. Ogni carta avrà un costo Aura e il giocatore deve avere punti sufficienti per pagarlo. Il costo viene sottratto quando la carta viene giocata.
+L'Aura è la risorsa necessaria per giocare le carte. Ogni carta indica il proprio costo e il giocatore deve avere Aura disponibile sufficiente per pagarlo. Quando una carta viene giocata, il costo viene **tappato**: non è più spendibile durante quel turno, ma non viene perso.
 
-- I punti Aura non spesi si conservano tra i turni.
-- All'inizio di ogni turno si guadagna 1 Aura.
-- L'Aura ha un limite massimo di **10 punti**. Anche gli incrementi generati da abilità o effetti non possono superare il limite.
+- L'Aura tappata torna disponibile all'inizio del turno successivo del suo proprietario.
+- Il limite massimo di **10 punti** si applica alla somma di Aura disponibile e Aura tappata.
+- Gli incrementi generati da abilità o effetti rispettano lo stesso limite.
 
 ## 3. Valori delle carte
 
@@ -35,6 +36,9 @@ Ogni carta giocabile avrà:
 
 ## 4. Truppe
 
+- Ogni Truppa può dichiarare **un solo attacco per turno**.
+- Il limite può essere superato soltanto quando un effetto di Truppa, Spell, Evento o Commander concede esplicitamente attacchi aggiuntivi.
+- Il contatore degli attacchi si azzera all'inizio del turno del proprietario.
 - Ogni campo dispone di 3 slot Truppa.
 - Le Truppe servono ad attaccare le Truppe avversarie e a difendere gli scudi.
 - In uno scontro tra due Truppe si confrontano i rispettivi valori Omega.
@@ -67,7 +71,7 @@ Le condizioni sono controllate dal motore al momento dell'evocazione. Le carte r
 
 - Le Spell sono le dodici carte Alternative: non sono Truppe.
 - Per giocarle bisogna pagare il loro costo Aura.
-- Producono effetti specifici, che saranno definiti carta per carta.
+- Producono effetti specifici, che potranno essere corretti e rifiniti durante la fase di testing.
 - Fuori dalla finestra di combattimento, il giocatore attivo può giocare Spell durante il proprio turno quando vuole, se ha Aura sufficiente.
 
 ## 7. Risposte durante il combattimento
@@ -91,7 +95,7 @@ La chiusura con due passaggi consecutivi è la convenzione tecnica adottata nell
   2. **Abilità all'ingresso:** si attiva quando il Commander entra sul campo di gioco. È un effetto di ingresso, non un effetto passivo continuo.
 - Quando il Commander viene distrutto e passa al cimitero, la sua abilità passiva si disattiva.
 - Gli effetti specifici delle due abilità saranno definiti carta per carta.
-- La Zona Evento è condivisa. Le sue regole e i suoi effetti verranno definiti successivamente.
+- La Zona Evento è condivisa. Gli effetti specifici degli Eventi e le loro interazioni saranno verificati e, se necessario, corretti durante la fase di testing.
 
 ## 9. Abilità ed eccezioni
 
@@ -104,17 +108,16 @@ Le abilità specifiche delle carte possono modificare o sovrascrivere le regole 
 - A quel punto si confrontano gli scudi rimasti: vince chi ne ha di più; se il numero è uguale, la partita termina in pareggio.
 - La sconfitta immediata per perdita di tutti gli scudi resta valida.
 
-## 11. Regole ancora da definire
+## 11. Regole definite e aspetti da rifinire in testing
 
-- Numero di attacchi consentiti per Truppa e tempistiche di schieramento.
-- Costi Aura, valori Omega di combattimento ed effetti delle singole Truppe, Spell ed Eventi ancora da definire.
-- Effetti specifici delle abilità dei Commander e delle singole Spell.
-- Procedimento concreto di attivazione delle carte Evento e funzionamento operativo della Zona Evento.
+- **Definito:** ogni Truppa dichiara un solo attacco per turno, salvo attacchi aggiuntivi concessi esplicitamente da effetti di Truppe, Spell, Eventi o Commander.
+- **Definito:** l'Aura pagata viene tappata e torna disponibile all'inizio del turno successivo del proprietario; il limite di 10 si applica al totale disponibile più tappato.
+- **Da rifinire in testing:** valori Aura/Omega e singoli effetti delle carte, abilità dei Commander, interazioni delle Spell e degli Eventi e comportamento operativo della Zona Evento. Le correzioni verranno introdotte dopo aver verificato le partite di prova.
 
 
 ## 12. Struttura tecnica del motore
 
-Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale con Commander separato, scegliere casualmente il primo giocatore tramite lancio della moneta, giocare una Truppa e una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno, risolvere automaticamente gli scontri con Omega uguale distruggendo entrambe le Truppe e spostare il Commander dalla sua zona al campo o al cimitero. Gestisce inoltre il tetto Aura e la conclusione per esaurimento di entrambi i mazzi.
+Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni per creare lo stato iniziale con Commander separato, scegliere casualmente il primo giocatore tramite lancio della moneta, giocare una Truppa e una Spell, dichiarare un attacco, rispondere durante la catena, passare la priorità, applicare danno diretto, terminare il turno, risolvere automaticamente gli scontri con Omega uguale distruggendo entrambe le Truppe e spostare il Commander dalla sua zona al campo o al cimitero. Gestisce inoltre Aura disponibile e tappata con ripristino a inizio turno, il limite massimo di 10, un attacco per Truppa per turno con punti di estensione per effetti che concedono attacchi aggiuntivi e la conclusione per esaurimento di entrambi i mazzi.
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
