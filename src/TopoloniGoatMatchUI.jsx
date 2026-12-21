@@ -52,8 +52,9 @@ function cardNumber(card) {
 
 function cardImage(card, imageUrls, preferOriginal = false) {
   if (!card) return "";
-  const rawPath = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath || card.image_path || card.imagePath || card.thumbnail_path || card.thumbnailPath || card.art_storage_path || card.artStoragePath || card.art_path || card.artPath;
-  const path = typeof rawPath === "string" && !/^https?:\\/\\//i.test(rawPath) && !rawPath.startsWith("data:") ? rawPath : "";
+  const imageField = card.image_url || card.imageUrl;
+  const rawPath = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath || card.image_path || card.imagePath || card.thumbnail_path || card.thumbnailPath || card.art_storage_path || card.artStoragePath || card.art_path || card.artPath || (typeof imageField === "string" && !/^https?:\/\//i.test(imageField) && !imageField.startsWith("data:") ? imageField : "");
+  const path = typeof rawPath === "string" && !/^https?:\/\//i.test(rawPath) && !rawPath.startsWith("data:") ? rawPath : "";
   if (path) {
     return (preferOriginal ? imageUrls?.["original/" + path] : "")
       || imageUrls?.["medium/" + path]
