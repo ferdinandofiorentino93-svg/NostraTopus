@@ -1734,6 +1734,17 @@ function App() {
   const activeAbilityAlert = notifications.find((item) =>
     item.notification_type === "ability_attack" && !item.read_at
   );
+  const groupedUserAbilities = Object.values(userAbilities.reduce((groups, ability) => {
+    if (!groups[ability.ability_code]) {
+      groups[ability.ability_code] = { ability_code: ability.ability_code, items: [] };
+    }
+    groups[ability.ability_code].items.push(ability);
+    return groups;
+  }, {})).sort((a, b) => {
+    const orderA = abilityCatalog.find((item) => item.code === a.ability_code)?.sort_order ?? 999;
+    const orderB = abilityCatalog.find((item) => item.code === b.ability_code)?.sort_order ?? 999;
+    return orderA - orderB;
+  });
   const solvedPredictionIds = new Set(adminReviewData.solutions.map((item) => item.question_id));
   const adminPendingPredictions = adminReviewData.questions
     .filter((question) => question.published && !solvedPredictionIds.has(question.id))
@@ -2723,57 +2734,98 @@ function App() {
             </div>
 
             <div className="ability-lab-list">
-              {userAbilities.map((ability) => {
-                const item = abilityCatalog.find((catalogItem) => catalogItem.code === ability.ability_code);
-                const targetId = abilityTargets[ability.id] || "";
-                const targetPlayer = leaderboard.find((player) => player.user_id === ability.target_user_id);
-                const expired = ability.status === "active" && ability.expires_at && new Date(ability.expires_at) <= new Date();
+              {groupedUserAbilities.map((group) => {
+                const item = abilityCatalog.find((catalogItem) => catalogItem.code === group.ability_code);
+                const copies = group.items;
+                const purchasedCopies = copies.filter((copy) => copy.status === "purchased");
+                const activeCopies = copies.filter((copy) =>
+                  copy.status === "active" &&
+                  (!copy.expires_at || new Date(copy.expires_at) > new Date())
+                );
+                const expiredCopies = copies.filter((copy) =>
+                  copy.status === "active" &&
+                  copy.expires_at &&
+                  new Date(copy.expires_at) <= new Date()
+                );
+                const activationAbility = purchasedCopies[0] || null;
                 const activeMacumba = userAbilities.find((ownedAbility) =>
                   ownedAbility.ability_code === "macumba" &&
                   ownedAbility.status === "active" &&
                   ownedAbility.expires_at &&
                   new Date(ownedAbility.expires_at) > new Date()
                 );
-                const macumbaWaitingForExpiration = ability.ability_code === "macumba" &&
-                  ability.status === "purchased" &&
+                const macumbaWaitingForExpiration = group.ability_code === "macumba" &&
+                  Boolean(activationAbility) &&
                   Boolean(activeMacumba);
-                return (
-                  <article className="ability-card lab-ability-card" key={ability.id}>
-                    <div className="ability-card-top">
-                      <span className={ability.status === "active" && !expired ? "status-chip open-chip" : ability.status === "used" ? "status-chip closed-chip" : expired ? "status-chip closed-chip" : "status-chip waiting-chip"}>
-                        {ability.status === "purchased" ? (macumbaWaitingForExpiration ? "IN ATTESA" : "DISPONIBILE") : ability.status === "used" ? "UTILIZZATA" : expired ? "SCADUTA" : "ATTIVA"}
-                      </span>
+                const targetId = activationAbility ? (abilityTargets[activationAbility.id] || "") : "";
 
+                return (
+                  <article className="ability-card lab-ability-card" key={group.ability_code}>
+                    <div className="ability-card-top">
+                      <span className="status-chip waiting-chip">
+                        {copies.length} {copies.length === 1 ? "UNITÀ" : "UNITÀ TOTALI"}
+                      </span>
+                      <div className="ability-lab-counts">
+                        {purchasedCopies.length > 0 && (
+                          <span className="status-chip waiting-chip">
+                            {purchasedCopies.length} disponibili
+                          </span>
+                        )}
+                        {activeCopies.length > 0 && (
+                          <span className="status-chip open-chip">
+                            {activeCopies.length} attive
+                          </span>
+                        )}
+                        {expiredCopies.length > 0 && (
+                          <span className="status-chip closed-chip">
+                            {expiredCopies.length} scadute
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <h3>{item?.name || ability.ability_code}</h3>
+                    <h3>{item?.name || group.ability_code}</h3>
                     <p>{item?.description || "Strumento speciale."}</p>
+                    <small className="ability-owned">
+                      Nel tuo inventario: {copies.length} {copies.length === 1 ? "copia" : "copie"}
+                    </small>
 
                     {macumbaWaitingForExpiration && (
                       <div className="ability-active-note">
-                        <small>Hai già una Macumba attiva. Questa copia resta nel Laboratorio e potrai attivarla quando scadrà quella in corso ({formatDate(activeMacumba.expires_at)}).</small>
+                        <small>Hai già una Macumba attiva. Le altre {purchasedCopies.length === 1 ? "copie acquistate restano" : "copie acquistate restano"} in attesa della scadenza ({formatDate(activeMacumba.expires_at)}).</small>
                       </div>
-                    )}
-                    {ability.status === "active" && !expired && ability.ability_code === "macumba" && (
-                      <div className="ability-active-note">
-                        Bersaglio: <strong>{targetPlayer?.username || "Topolone selezionato"}</strong>
-                        <small>Per un mese: nelle Sfide da 90 secondi il bersaglio perde un punto per risposta; a Tokyo parte con 4 vite, in UNO inizia con una carta in più e a Risiko riceve un rinforzo in meno al primo turno.</small>
-                        <small>Ogni penalità effettiva ti accredita +1 Aura nel portafoglio.</small>
-                        <small>Termina il {formatDate(ability.expires_at)}.</small>
-                      </div>
-                    )}
-                    {ability.status === "active" && !expired && ability.ability_code === "dignita" && (
-                      <div className="ability-active-note">Dignità è attiva: la prossima puntata persa verrà rimborsata automaticamente.</div>
-                    )}
-                    {ability.status === "active" && !expired && ability.ability_code === "non_e_dignitoso" && (
-                      <div className="ability-active-note">Protezione pronta: il prossimo effetto di un'abilità diretto contro di te verrà annullato.</div>
-                    )}
-                    {ability.status === "active" && !expired && ability.ability_code === "sono_batman" && (
-                      <div className="ability-active-note">Sei invisibile ai radar Prep Time e Massimo Boldi. Il primo radar che ti intercetta consuma questa protezione; poi torni visibile.</div>
                     )}
 
-                    {ability.status === "purchased" && ["macumba", "stalking", "pioggia_di_tunori"].includes(ability.ability_code) && (
+                    {activeCopies.map((activeAbility) => {
+                      const activeTarget = leaderboard.find((player) => player.user_id === activeAbility.target_user_id);
+                      if (group.ability_code === "macumba") {
+                        return (
+                          <div className="ability-active-note" key={activeAbility.id}>
+                            Bersaglio: <strong>{activeTarget?.username || "Topolone selezionato"}</strong>
+                            <small>Per un mese: nelle Sfide da 90 secondi il bersaglio perde un punto per risposta; a Tokyo parte con 4 vite, in UNO inizia con una carta in più e a Risiko riceve un rinforzo in meno al primo turno.</small>
+                            <small>Ogni penalità effettiva ti accredita +1 Aura nel portafoglio.</small>
+                            <small>Termina il {formatDate(activeAbility.expires_at)}.</small>
+                          </div>
+                        );
+                      }
+                      if (group.ability_code === "dignita") {
+                        return <div className="ability-active-note" key={activeAbility.id}>Dignità è attiva: la prossima puntata persa verrà rimborsata automaticamente.</div>;
+                      }
+                      if (group.ability_code === "non_e_dignitoso") {
+                        return <div className="ability-active-note" key={activeAbility.id}>Protezione pronta: il prossimo effetto di un'abilità diretto contro di te verrà annullato.</div>;
+                      }
+                      if (group.ability_code === "sono_batman") {
+                        return <div className="ability-active-note" key={activeAbility.id}>Sei invisibile ai radar Prep Time e Massimo Boldi. Il primo radar che ti intercetta consuma una copia di questa protezione; poi torni visibile.</div>;
+                      }
+                      return <div className="ability-active-note" key={activeAbility.id}>Unità attiva.</div>;
+                    })}
+
+                    {activationAbility && ["macumba", "stalking", "pioggia_di_tunori"].includes(group.ability_code) && (
                       <label className="ability-target-select">Scegli il Topolone
-                        <select value={targetId} disabled={busy || macumbaWaitingForExpiration || leaderboard.filter((player) => player.user_id !== session.user.id).length === 0} onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}>
+                        <select
+                          value={targetId}
+                          disabled={busy || macumbaWaitingForExpiration || leaderboard.filter((player) => player.user_id !== session.user.id).length === 0}
+                          onChange={(event) => setAbilityTargets({ ...abilityTargets, [activationAbility.id]: event.target.value })}
+                        >
                           <option value="">Seleziona un giocatore</option>
                           {leaderboard.filter((player) => player.user_id !== session.user.id).map((player) => (
                             <option key={player.user_id} value={player.user_id}>{player.username}</option>
@@ -2782,12 +2834,12 @@ function App() {
                       </label>
                     )}
 
-                    {ability.status === "purchased" && ability.ability_code === "smarmellata" && (
+                    {activationAbility && group.ability_code === "smarmellata" && (
                       <label className="ability-target-select">Scegli la puntata da annullare
                         <select
-                          value={abilityTargets[ability.id] || ""}
+                          value={abilityTargets[activationAbility.id] || ""}
                           disabled={busy || smarmellataTargets.length === 0}
-                          onChange={(event) => setAbilityTargets({ ...abilityTargets, [ability.id]: event.target.value })}
+                          onChange={(event) => setAbilityTargets({ ...abilityTargets, [activationAbility.id]: event.target.value })}
                         >
                           <option value="">Seleziona una puntata</option>
                           {smarmellataTargets.map((target) => (
@@ -2798,43 +2850,43 @@ function App() {
                         </select>
                       </label>
                     )}
-                    {ability.status === "purchased" && ability.ability_code === "smarmellata" && smarmellataTargets.length === 0 && (
+                    {activationAbility && group.ability_code === "smarmellata" && smarmellataTargets.length === 0 && (
                       <small className="muted">Non ci sono puntate attive di altri utenti da annullare.</small>
                     )}
 
-                    {ability.status === "purchased" && (
+                    {activationAbility && (
                       <button
                         className="primary prediction-submit"
                         disabled={busy ||
                           macumbaWaitingForExpiration ||
-                          (["macumba", "stalking", "pioggia_di_tunori"].includes(ability.ability_code) && !targetId) ||
-                          (ability.ability_code === "smarmellata" && !(abilityTargets[ability.id] || ""))}
+                          (["macumba", "stalking", "pioggia_di_tunori"].includes(group.ability_code) && !targetId) ||
+                          (group.ability_code === "smarmellata" && !(abilityTargets[activationAbility.id] || ""))}
                         onClick={() => activateAbility(
-                          ability,
-                          ["macumba", "stalking", "pioggia_di_tunori"].includes(ability.ability_code) ? targetId || null : null,
-                          ability.ability_code === "smarmellata" ? abilityTargets[ability.id] || null : null
+                          activationAbility,
+                          ["macumba", "stalking", "pioggia_di_tunori"].includes(group.ability_code) ? targetId || null : null,
+                          group.ability_code === "smarmellata" ? abilityTargets[activationAbility.id] || null : null
                         )}
                       >
                         {macumbaWaitingForExpiration ? "In attesa della scadenza"
-                          : ability.ability_code === "stalking" ? "Attiva e visualizza le risposte"
-                          : ability.ability_code === "macumba" ? "Attiva Macumba"
-                          : ability.ability_code === "dignita" ? "Attiva Dignità"
-                          : ability.ability_code === "non_e_dignitoso" ? "Attiva protezione"
-                          : ability.ability_code === "massimo_boldi" ? "Scansiona gli scudi"
-                          : ability.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
-                          : ability.ability_code === "prep_time" ? "Attiva Prep Time"
-                          : ability.ability_code === "sono_batman" ? "Attiva invisibilità"
-                          : ability.ability_code === "scooter" ? "Mostra la classifica Aura"
-                          : ability.ability_code === "dentro_il_prepuzio" ? "Recupera l'Aura persa"
-                          : ability.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
-                          : ability.ability_code === "smarmellata" ? "Annulla la puntata selezionata"
-                          : "Attiva strumento"} <span>✦</span>
+                          : group.ability_code === "stalking" ? "Attiva una copia e visualizza le risposte"
+                          : group.ability_code === "macumba" ? "Attiva una copia di Macumba"
+                          : group.ability_code === "dignita" ? "Attiva una copia di Dignità"
+                          : group.ability_code === "non_e_dignitoso" ? "Attiva una copia di protezione"
+                          : group.ability_code === "massimo_boldi" ? "Scansiona gli scudi"
+                          : group.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
+                          : group.ability_code === "prep_time" ? "Attiva Prep Time"
+                          : group.ability_code === "sono_batman" ? "Attiva una copia di invisibilità"
+                          : group.ability_code === "scooter" ? "Mostra la classifica Aura"
+                          : group.ability_code === "dentro_il_prepuzio" ? "Recupera l'Aura persa"
+                          : group.ability_code === "sbugbata_finale" ? "Attiva Sbugbata finale"
+                          : group.ability_code === "smarmellata" ? "Annulla la puntata selezionata"
+                          : "Attiva una copia"} <span>✦</span>
                       </button>
                     )}
                   </article>
                 );
               })}
-              {userAbilities.length === 0 && (
+              {groupedUserAbilities.length === 0 && (
                 <div className="empty-state">
                   <span className="empty-icon">⚗</span>
                   <strong>Il laboratorio è vuoto</strong>
