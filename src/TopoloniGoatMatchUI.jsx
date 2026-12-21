@@ -1389,7 +1389,7 @@ export default function TopoloniGoatMatchUI({
                   </div>
                 </div>
                 {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander?.zone === "commander" ? <div className="topoloni-goat-commander-corner-actions">
-                  {commanderEffectReady ? <button type="button" className="topoloni-goat-commander-activate" onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Abilità Commander</button> : null}
+                  {commanderAbilityId ? <button type="button" className="topoloni-goat-commander-activate" disabled={!commanderEffectReady} title={commanderEffectReady ? "Attiva l'abilità del Commander fuori dal campo" : "L'abilità sarà disponibile quando saranno soddisfatte le sue condizioni"} onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Abilità Commander</button> : null}
                   <button type="button" className="topoloni-goat-commander-deploy" disabled={Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} onClick={() => onCommanderEntersField?.({})}>
                     Schiera · {fieldPlayer.commander.card.aura_cost ?? 6} Aura
                   </button>
