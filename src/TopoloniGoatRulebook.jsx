@@ -5,7 +5,7 @@ const sections = [
     number: "01",
     title: "Obiettivo e preparazione",
     body: [
-      "Ogni mazzo deve contenere esattamente 20 carte: 12 Truppe, 5 Spell e 3 carte Evento. Non sono ammesse composizioni con meno di tre Eventi. Ogni giocatore deve inoltre scegliere 1 Commander Profetica Outnumbered, aggiuntiva rispetto al mazzo.",
+      "Ogni mazzo deve contenere esattamente 20 carte: 12 Truppe, 5 Spell e 3 carte Evento. Non sono ammesse composizioni con meno di tre Eventi. Le cinque Spell devono essere tutte diverse e i tre Eventi devono essere tutti diversi: è consentita una sola copia della stessa Spell e una sola copia dello stesso Evento per mazzo. Ogni giocatore deve inoltre scegliere 1 Commander Profetica Outnumbered, aggiuntiva rispetto al mazzo.",
       "Tutte le carte, incluso il Commander, devono essere presenti nel catalogo personale del giocatore e le quantità selezionate non possono superare le copie possedute.",
       `Topoloni Goat si gioca in due. Ogni giocatore comincia con ${GAME_RULES.startingShields} scudi e una mano iniziale di ${GAME_RULES.startingHand} carte. Il primo giocatore viene scelto con il lancio della moneta; anche all'apertura del primo turno chi inizia pesca subito una carta aggiuntiva.`,
       "Per vincere bisogna portare gli scudi dell'avversario a zero. Un danno diretto riduce gli scudi di 1; quando un giocatore arriva a zero, la partita termina. Se un solo mazzo è esaurito, quel giocatore salta la pescata ma continua normalmente; quando entrambi i mazzi sono vuoti, vince chi ha più scudi. A parità di scudi la partita finisce in pareggio."
