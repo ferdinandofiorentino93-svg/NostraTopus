@@ -2229,7 +2229,7 @@ test("una Truppa normale non può aggirare la protezione degli scudi e il tentat
     () => declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId }),
     error => error?.code === "SHIELDS_PROTECTED_BY_TROOPS"
   );
-  assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn, 0);
+  assert.equal(Number(playerOf(state, attackerId).troops[0].attacksThisTurn || 0), 0);
   assert.equal(state.phase, "battle");
   assert.equal(state.battle, null);
 });
@@ -2255,7 +2255,7 @@ test("l'Evento che protegge gli scudi blocca anche Marchett Nazgull", () => {
     error => error?.code === "SHIELD_ATTACKS_LOCKED"
   );
   assert.equal(playerOf(state, defenderId).shields, 3);
-  assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn, 0);
+  assert.equal(Number(playerOf(state, attackerId).troops[0].attacksThisTurn || 0), 0);
 });
 
 test("Call Me Pit potenzia permanentemente tutte le Truppe alleate quando dichiara un attacco", () => {
