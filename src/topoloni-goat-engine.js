@@ -2722,6 +2722,7 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
   if (next.status !== "active") return next;
 
   if (attackContext.cancelled) {
+    cleanupTemporaryOmega(next, "battle");
     next.phase = "battle";
     next.battle = null;
     addLog(next, "L'attacco viene annullato da un effetto: la fase battaglia continua.", "effect", { phase: "effect", playerId: attackerId, card: attackingCard });
