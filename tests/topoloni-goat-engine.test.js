@@ -3308,3 +3308,25 @@ test("Bisio Gang non evoca un Evento che ha soltanto il nome BisiOrezza", () => 
   assert.equal(resolvedOwner.troops.some(card => card?.instanceId === fakeBisiorezza.instanceId), false);
   assert.ok(state.log.some(entry => /non trova BisiOrezza in mano o nel cimitero/i.test(entry.message || "")));
 });
+
+
+test("il secondo giocatore inizia il suo primo turno con 3 Aura e poi guadagna 2 Aura per turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstPlayerId = state.startingPlayerId;
+  const secondPlayerId = state.players.find(player => player.id !== firstPlayerId).id;
+
+  assert.equal(playerOf(state, firstPlayerId).aura, 2);
+  assert.equal(playerOf(state, firstPlayerId).turnsStarted, 1);
+  assert.equal(playerOf(state, secondPlayerId).aura, 0);
+
+  state = startSecondTurn(state);
+  assert.equal(state.activePlayerId, secondPlayerId);
+  assert.equal(playerOf(state, secondPlayerId).aura, 3);
+  assert.equal(playerOf(state, secondPlayerId).turnsStarted, 1);
+
+  state = startSecondTurn(state);
+  state = startSecondTurn(state);
+  assert.equal(state.activePlayerId, secondPlayerId);
+  assert.equal(playerOf(state, secondPlayerId).aura, 5);
+  assert.equal(playerOf(state, secondPlayerId).turnsStarted, 2);
+});
