@@ -1886,6 +1886,7 @@ export function activateCommanderFieldAbility(state, playerId, options = {}) {
   if (registered.oncePerTurn && !markEffectUsed(commander.card, key, next.turnNumber)) fail("COMMANDER_FIELD_ABILITY_ALREADY_USED", "Hai già usato questa abilità in questo turno.");
   registered.handler({ state: next, playerId, card: commander.card, options: options || {} });
   addLog(next, player.name + " attiva l'abilità sul campo di " + commander.card.name + ".", "effect", { phase: "effect", playerId, card: commander.card });
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
