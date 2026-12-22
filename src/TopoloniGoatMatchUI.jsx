@@ -1216,9 +1216,10 @@ export default function TopoloniGoatMatchUI({
         ...entry,
         _animationKey: String(entry.id || Date.now()),
         cards: entry.cards?.length ? entry.cards : entry.card ? [entry.card] : [],
-        outcome: /entrambe le Truppe vengono distrutte|Omega pari/i.test(message)
-          ? "double"
-          : /viene distrutta|viene distrutto/i.test(message) ? "ko" : "clash",
+        outcome: entry.target?.type === "player" ? "shield"
+          : /entrambe le Truppe vengono distrutte|Omega pari/i.test(message)
+            ? "double"
+            : /viene distrutta|viene distrutto/i.test(message) ? "ko" : "clash",
         loser: /Truppa attaccante viene distrutta/i.test(message) ? "attacker"
           : /Truppa difensiva viene distrutta/i.test(message) ? "defender" : ""
       });
@@ -1434,7 +1435,7 @@ export default function TopoloniGoatMatchUI({
         </aside> : null}
 
         {activeBattleAnimation ? <div className={"topoloni-goat-battle-animation outcome-" + activeBattleAnimation.outcome + (activeBattleAnimation.loser ? " loser-" + activeBattleAnimation.loser : "")} key={activeBattleAnimation._animationKey} aria-hidden="true">
-          <div className="topoloni-goat-battle-animation-label">BATTLE CLASH</div>
+          <div className="topoloni-goat-battle-animation-label">{activeBattleAnimation.outcome === "shield" ? "DIRECT SHIELD ATTACK" : "BATTLE CLASH"}</div>
           <div className="topoloni-goat-battle-fighters">
             {[0,1].map(index => {
               const card = activeBattleAnimation.cards?.[index] || null;
@@ -1448,7 +1449,7 @@ export default function TopoloniGoatMatchUI({
             })}
           </div>
           <div className="topoloni-goat-battle-impact">⚡</div>
-          <span className="topoloni-goat-battle-caption">{activeBattleAnimation.outcome === "double" ? "DOUBLE K.O." : activeBattleAnimation.outcome === "ko" ? "K.O." : "FIGHT!"}</span>
+          <span className="topoloni-goat-battle-caption">{activeBattleAnimation.outcome === "shield" ? "SHIELD HIT!" : activeBattleAnimation.outcome === "double" ? "DOUBLE K.O." : activeBattleAnimation.outcome === "ko" ? "K.O." : "FIGHT!"}</span>
         </div> : null}
         {activeDrawAnimation?.cards?.length ? <div className="topoloni-goat-draw-flight" key={activeDrawAnimation._animationKey} aria-hidden="true">
           {activeDrawAnimation.cards.map((card,index) => {
