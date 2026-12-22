@@ -296,18 +296,17 @@ export default function TopoloniGoatPage(){
  },[]);
  useEffect(()=>{
   if(!multiplayerMatch?.id)return;
-  const version=Number(multiplayerMatch.version)||0;
-  remoteVersionRef.current=version;
-  if(["active","finished"].includes(multiplayerMatch.status)&&multiplayerMatch.game_state){
-   if(remoteSessionIdRef.current!==multiplayerMatch.id){
-    remoteSessionIdRef.current=multiplayerMatch.id;
-    setMatchSessionId(current=>current+1);
-   }
+  remoteVersionRef.current=Number(multiplayerMatch.version)||0;
+  if(multiplayerMatch.status==="active"&&multiplayerMatch.game_state){
+   if(remoteSessionIdRef.current!==multiplayerMatch.id){remoteSessionIdRef.current=multiplayerMatch.id;setMatchSessionId(current=>current+1);}
    setMatchState(multiplayerMatch.game_state);
    setViewerPlayerId(multiplayerMatch.viewer_role==="host"?"mp-host":"mp-guest");
-   setMatchDeckId(multiplayerMatch.host_deck_id||"");
-   setOpponentDeckId(multiplayerMatch.guest_deck_id||"");
+   setMatchDeckId(multiplayerMatch.host_deck_id||"");setOpponentDeckId(multiplayerMatch.guest_deck_id||"");
    setView("board");
+  }else if(multiplayerMatch.status==="finished"){
+   setMatchState(multiplayerMatch.game_state||null);setView("board");
+  }else if(multiplayerMatch.status==="cancelled"){
+   setMatchState(null);setViewerPlayerId(null);setView("multiplayer");
   }
  },[multiplayerMatch?.id,multiplayerMatch?.version,multiplayerMatch?.status,multiplayerMatch?.game_state,multiplayerMatch?.viewer_role]);
  useEffect(()=>{
@@ -323,7 +322,13 @@ export default function TopoloniGoatPage(){
    if(!active)return;
    if(error){console.warn("Aggiornamento partita multiplayer non riuscito:",error.message||error);return;}
    if(data&&!data.unchanged){
-    handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
+    if(data.status==="finished"){
+     setMultiplayerMatch({...data,viewer_role:multiplayerMatch.viewer_role});
+     setMatchState(data.game_state||null);
+     setView("board");
+    }else if(data.status==="cancelled"){
+     setMultiplayerMatch(null);setMatchState(null);setViewerPlayerId(null);setView("multiplayer");
+    }else handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
    }
   };
   const timer=window.setInterval(()=>{void refreshRemoteMatch();},1400);
@@ -667,14 +672,26 @@ export default function TopoloniGoatPage(){
   setViewerPlayerId(multiplayerMatch.viewer_role==="host"?"mp-host":"mp-guest");
   setView("board");
  }
- function leaveMultiplayerRoom(){
+ async function leaveMultiplayerRoom(){
+  const room=multiplayerMatch;
+  if(room?.id && ["lobby","active","finished"].includes(room.status)){
+   try{
+    const{error:leaveError}=await supabase.rpc("leave_topoloni_goat_multiplayer_match",{p_match_id:room.id});
+    if(leaveError)throw leaveError;
+   }catch(leaveError){
+    setError(leaveError?.message||"Non è stato possibile uscire dalla stanza.");
+    throw leaveError;
+   }
+  }
   setMultiplayerMatch(null);
   setMatchState(null);
   setViewerPlayerId(null);
   remoteVersionRef.current=0;
   remoteSessionIdRef.current="";
+  setMatchSessionId(current=>current+1);
   setView("multiplayer");
   setError("");
+  setNotice("Sessione multiplayer chiusa.");
  }
  function exitMultiplayerBoard(){
   setView("multiplayer");
@@ -916,6 +933,7 @@ export default function TopoloniGoatPage(){
   {multiplayerMatch&&["active","finished"].includes(multiplayerMatch.status)?<div className="topoloni-goat-match-start is-online-match">
    <div><strong>PARTITA ONLINE · {multiplayerMatch.invite_code}</strong><p>Sincronizzazione attiva tra {multiplayerMatch.host_username||"Host"} e {multiplayerMatch.guest_username||"Ospite"}.</p></div>
    <button type="button" className="topoloni-goat-secondary" onClick={exitMultiplayerBoard}>Torna alla stanza</button>
+   <button type="button" className="topoloni-goat-secondary" onClick={()=>void leaveMultiplayerRoom()}>Esci dalla sessione</button>
   </div>:<div className="topoloni-goat-match-start">
    <label>MAZZO · GIOCATORE 1<select value={matchDeckId} onChange={e=>setMatchDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
    <label>MAZZO · GIOCATORE 2<select value={opponentDeckId} onChange={e=>setOpponentDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
@@ -964,7 +982,7 @@ export default function TopoloniGoatPage(){
     </div>
     <div className="topoloni-goat-board-caption">Magia · 3 slot Truppa · Commander</div>
    </section>
-  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}{matchState&&<TopoloniGoatMatchErrorBoundary onReset={multiplayerMatch?.id?exitMultiplayerBoard:handleDeleteSavedMatch}><TopoloniGoatMatchUI key={matchSessionId} gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onMulligan={handleMulligan} onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onResolveBeraKumaGraveyardChoice={handleResolveBeraKumaGraveyardChoice} onResolveGiorgiaDarcoDrawChoice={handleResolveGiorgiaDarcoDrawChoice} onResolveReStregoneDrawChoice={handleResolveReStregoneDrawChoice} onResolveVulloTrumpoChoice={handleResolveVulloTrumpoChoice} onCommanderEntersField={handleCommanderEntersField} onResolveTroopDefenseAbility={handleResolveTroopDefenseAbility} onEndTurn={handleEndTurn} onTurnTimeout={handleTurnTimeout} onSurrender={handleSurrender} onAttack={handleAttack} onPassPriority={handlePassPriority} onBeginBattlePhase={handleBeginBattlePhase} onSkipBattlePhase={handleSkipBattlePhase} onFinishBattlePhase={handleFinishBattlePhase} /></TopoloniGoatMatchErrorBoundary>}</section>:<TopoloniGoatRulebook />}
+  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}{matchState&&<TopoloniGoatMatchErrorBoundary onReset={multiplayerMatch?.id?exitMultiplayerBoard:handleDeleteSavedMatch}><TopoloniGoatMatchUI key={matchSessionId} gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onResultAnimationComplete={multiplayerMatch?.status==="finished"?leaveMultiplayerRoom:undefined} onMulligan={handleMulligan> onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onResolveBeraKumaGraveyardChoice={handleResolveBeraKumaGraveyardChoice} onResolveGiorgiaDarcoDrawChoice={handleResolveGiorgiaDarcoDrawChoice} onResolveReStregoneDrawChoice={handleResolveReStregoneDrawChoice} onResolveVulloTrumpoChoice={handleResolveVulloTrumpoChoice} onCommanderEntersField={handleCommanderEntersField} onResolveTroopDefenseAbility={handleResolveTroopDefenseAbility} onEndTurn={handleEndTurn} onTurnTimeout={handleTurnTimeout} onSurrender={handleSurrender} onAttack={handleAttack} onPassPriority={handlePassPriority} onBeginBattlePhase={handleBeginBattlePhase} onSkipBattlePhase={handleSkipBattlePhase} onFinishBattlePhase={handleFinishBattlePhase} /></TopoloniGoatMatchErrorBoundary>}</section>:<TopoloniGoatRulebook />}
   {detailCard&&<TopoloniGoatCardDetailDialog card={detailCard} imageUrls={images} onClose={()=>{setDetailCard(null);setDetailVariants([]);}} cardVariants={detailVariants} onSelectVariant={selectDetailVariant}/>}
  </section>;
 }
