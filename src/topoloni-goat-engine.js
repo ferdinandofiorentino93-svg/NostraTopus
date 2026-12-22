@@ -2831,7 +2831,17 @@ function resolveBattleMutable(state) {
   const stack = [...(battle?.stack || [])].reverse();
 
   stack.forEach((item) => {
-    if (state.status !== "active") return;
+    // When a resolving Spell ends the game, later cards in the stack do not
+    // resolve, but they must still leave the stack and enter their owners'
+    // graveyards so no card disappears from the game state.
+    if (state.status !== "active") {
+      getPlayer(state, item.controllerId).graveyard.push(item.card);
+      addLog(state, `La Spell ${item.card.name || item.card.id} non si risolve perché la partita è terminata.`, "card_resolved", {
+        phase: "resolution", playerId: item.controllerId, card: item.card
+      });
+      return;
+    }
+
     const atomicState = cloneState(state);
     try {
       executeSpellEffect(atomicState, item.card, item.controllerId, item.targets, atomicState.battle?.attack || null);
