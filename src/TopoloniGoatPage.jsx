@@ -583,7 +583,7 @@ export default function TopoloniGoatPage(){
   handleGameAction(state=>engineActivateEventTurnEffect(state,state.activePlayerId,graveyardInstanceId,discardInstanceId));
  }
  function handleActivateEventAbility(options={}){
-  handleGameAction(state=>engineActivateEventAbility(state,state.activePlayerId,options));
+  return handleGameAction(state=>engineActivateEventAbility(state,state.activePlayerId,options));
  }
  function handleActivateCommanderAbility(options={}){
   handleGameAction(state=>engineActivateCommanderAbility(state,state.activePlayerId,options));
