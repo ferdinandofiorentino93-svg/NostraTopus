@@ -1,0 +1,35 @@
+name: Topoloni Goat Engine Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/topoloni-goat-engine.js"
+      - "tests/topoloni-goat-engine.test.js"
+      - "tests/topoloni-goat-simulation.test.js"
+      - "package.json"
+      - "package-lock.json"
+  push:
+    branches: [main]
+    paths:
+      - "src/topoloni-goat-engine.js"
+      - "tests/topoloni-goat-engine.test.js"
+      - "tests/topoloni-goat-simulation.test.js"
+      - "package.json"
+      - "package-lock.json"
+
+jobs:
+  engine-tests:
+    name: Regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Test Topoloni Goat game engine
+        run: npm run test:goat
