@@ -769,6 +769,38 @@ test("Mary Rabbit mette un personaggio in cima e fa pescare entrambi i giocatori
   assert.equal(playerOf(state, opponentId).hand.length, beforeEnemy + 1);
 });
 
+test("Kuma Teddy Bear attiva l'effetto all'ingresso della Truppa recuperata", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  player.aura = 2;
+
+  const revivedPit = addCard(player, "graveyard", makeTroop("kuma-teddy-revived-pisellone", {
+    name: "Pisellone Pit",
+    omega: 4,
+    effect_id: "pisellone_pit_enter_reduce_enemy_omega"
+  }));
+  const enemy = makeTroop("kuma-teddy-pit-enemy", { omega: 3 });
+  opponent.troops[0] = enemy;
+  const teddy = addCard(player, "hand", makeTroop("kuma-teddy-with-etb", {
+    omega: 2,
+    effect_id: "kuma_teddy_bear_pay_aura_summon_grave"
+  }));
+
+  state = playTroop(state, id, teddy.instanceId, null, {
+    graveyardCharacterInstanceId: revivedPit.instanceId
+  });
+
+  assert.equal(playerOf(state, opponentId).troops[0].omega, 2,
+    "Pisellone Pit deve applicare il proprio effetto quando viene rianimato da Kuma Teddy Bear");
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === revivedPit.instanceId));
+  assert.equal(playerOf(state, id).aura, 1);
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === teddy.instanceId).omega, 3,
+    "Kuma Teddy Bear deve comunque guadagnare il proprio +1 Omega temporaneo");
+});
+
 test("Kuma Teddy Bear paga un'Aura, evoca dal cimitero e guadagna +1 Omega temporaneo", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
