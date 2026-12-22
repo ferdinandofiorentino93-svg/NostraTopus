@@ -167,7 +167,7 @@ function makeEvent(id, effectId) {
 
 test("Stefano Montezuma assegna +1 Omega alle altre Truppe controllate", () => {
   const troop = makeTroop("team-troop", { omega: 3 });
-  const commander = { id: "stefano", instanceId: "stefano", name: "Stefano Montezuma", game_type: "commander", commander_passive_effect_id: "stefano_montezuma_team_omega" };
+  const commander = { id: "stefano", instanceId: "stefano", name: "Stefano Montezuma", game_type: "commander", omega: 3, commander_passive_effect_id: "stefano_montezuma_team_omega" };
   const state = { players: [
     { id: "p1", troops: [troop], commander: { zone: "field", card: commander }, graveyard: [], hand: [], deck: [] },
     { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
