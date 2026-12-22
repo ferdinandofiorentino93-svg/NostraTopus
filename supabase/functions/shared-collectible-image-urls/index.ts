@@ -8,6 +8,8 @@ const MARKET_SIGNED_URL_TTL_SECONDS = 10 * 60;
 const REFRESH_BEFORE_MS = 5 * 60 * 1000;
 const MAX_PATHS = 300;
 
+type InFlightBatchPayload = { status: number; statusText: string; headers: [string, string][]; body: ArrayBuffer };
+const inFlightBatches = new Map<string, Promise<InFlightBatchPayload>>();
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -206,6 +208,11 @@ Deno.serve(async (request: Request) => {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
+    const authorizationToken = authorization.replace(/^Bearer\s+/i, "");
+    const authScopeKey = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(authorizationToken)
+    ).then((value) => Array.from(new Uint8Array(value)).map((byte) => byte.toString(16).padStart(2, "0")).join(""));
     // verify_jwt=true rejects missing or invalid user JWTs at the Supabase gateway
     // before this handler runs. The caller JWT is still forwarded to PostgREST and
     // Storage below, where maintenance checks and Storage RLS enforce user access.
@@ -263,6 +270,32 @@ Deno.serve(async (request: Request) => {
     const scopeForPath = (path: string) =>
       marketPaths.has(path) ? marketCacheScope : sharedCacheScope;
 
+    // Coalesce only the shared-cache read, privileged signing and cache write
+    // for concurrent requests from the same session with identical authorized
+    // paths and behavior flags. The maintenance gate and caller-side Storage/RLS
+    // checks above still run independently for every invocation; this map is not
+    // an authorization cache and never skips those checks.
+    const normalizedBatchKey = [...authorizedPaths].sort().join("\n");
+    const normalizedMarketKey = [...marketPaths].sort().join("\n");
+    const normalizedForceRefreshKey = [...forceRefreshPaths].filter((path) => authorizedPaths.includes(path)).sort().join("\n");
+    const cacheBatchKey = [
+      authScopeKey,
+      accessScope,
+      requireShared ? "required" : "optional",
+      normalizedBatchKey,
+      normalizedMarketKey,
+      normalizedForceRefreshKey
+    ].join(":");
+    const pendingBatch = inFlightBatches.get(cacheBatchKey);
+    if (pendingBatch) {
+      const payload = await pendingBatch;
+      return new Response(payload.body.slice(0), {
+        status: payload.status,
+        statusText: payload.statusText,
+        headers: payload.headers
+      });
+    }
+    const processAuthorizedBatch = async () => {
     const { data: cachedRows, error: cacheReadError } = await serviceClient
       .from(CACHE_TABLE)
       .select("asset_path,cache_scope,signed_url,expires_at")
@@ -454,6 +487,27 @@ Deno.serve(async (request: Request) => {
       total_ms: Math.round(performance.now() - requestStartedAt)
     }));
     return jsonResponse({ urls: output });
+    };
+
+    const batchPromise = processAuthorizedBatch().then(async (response) => ({
+      status: response.status,
+      statusText: response.statusText,
+      headers: [...response.headers.entries()],
+      body: await response.arrayBuffer()
+    }));
+    inFlightBatches.set(cacheBatchKey, batchPromise);
+    try {
+      const payload = await batchPromise;
+      return new Response(payload.body.slice(0), {
+        status: payload.status,
+        statusText: payload.statusText,
+        headers: payload.headers
+      });
+    } finally {
+      if (inFlightBatches.get(cacheBatchKey) === batchPromise) {
+        inFlightBatches.delete(cacheBatchKey);
+      }
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Errore sconosciuto";
     console.error("Shared image URL function failed:", message);
