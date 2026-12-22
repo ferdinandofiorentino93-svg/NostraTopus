@@ -78,7 +78,7 @@ async function fetchManagementJson(url: string, token: string): Promise<JsonReco
   }
   if (!response.ok) {
     const detail = payload?.message || payload?.description || payload?.error || payload?.detail || "Risposta non valida";
-    throw new Error(`Management API HTTP ${response.status}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
+    throw new Error(`GET ${new URL(url).pathname} · Management API HTTP ${response.status}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
   }
   return payload;
 }
