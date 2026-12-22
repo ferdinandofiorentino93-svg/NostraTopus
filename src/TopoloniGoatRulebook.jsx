@@ -25,7 +25,7 @@ const sections = [
     title: "Valori delle carte",
     body: [
       "Aura indica il costo necessario per giocare una carta.",
-      "Omega è il valore di combattimento delle Truppe: rappresenta contemporaneamente attacco e costituzione/vita. La rarità Omega delle carte è un concetto distinto e identifica la tipologia Evento."
+      "Omega è il valore di combattimento delle Truppe: rappresenta contemporaneamente attacco e costituzione/vita. La rarità Omega è distinta dal tipo carta: l’appartenenza a Truppa, Spell o Evento dipende dal campo game_type del catalogo."
     ]
   },
   {
@@ -45,8 +45,8 @@ const sections = [
     title: "Classificazione delle carte",
     body: [
       "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche, esclusi i tipi carta classificati come Spell o Evento.",
-      "Le 12 carte Evento sono: Goffy's Dynasty (#39), Momento Game (#50), Pit. Niente Criminal Cup! (#51), Ci rivedremo, lo promett (#52), Scarta la prigione, altrimenti... (#53), Final Battle (#54), Lesbian Love (#56), Mai far arrabbiare la sposa (#66), Ti presto 5 euro (#79), Giavengers (#80), My Secret Parte 2 (Omega Outnumbered) e Non si molla (Omega Outnumbered). La categoria dipende dal game_type del catalogo e non soltanto dalla rarità.",
-      "Le 12 Spell sono: I Am The Blade (#41), My Secret (#42), Furiosa è nei guai! (#48), You are next, GOAT (#49), Who is she? (#58), Guardare ma non toccare (#64), Salva anche me. Chef (#78), Becoming Holmes (#89), L'ascensione (Omega Outnumbered), L'inizio della fine (Omega Outnumbered), Mary Holmes vs ??? (Omega Outnumbered) e Possessione (Omega Outnumbered). Le Spell non sono Truppe: alcune sono di rarità Omega e alcune sono Alternative.",
+      "Le 11 carte Evento sono: Goffy's Dynasty (#39), Momento Game (#50), Pit. Niente Criminal Cup! (#51), Ci rivedremo, lo promett (#52), Scarta la prigione, altrimenti... (#53), Final Battle (#54), Lesbian Love (#56), Mai far arrabbiare la sposa (#66), Ti presto 5 euro (#79), Giavengers (#80) e My Secret Parte 2 (Omega Outnumbered). La categoria dipende dal game_type del catalogo e non soltanto dalla rarità.",
+      "Le 12 Spell sono: I Am The Blade (#41), My Secret (#42), Furiosa è nei guai! (#48), You are next, GOAT (#49), Who is she? (#58), Guardare ma non toccare (#64), Salva anche me. Chef (#78), Non si molla (Omega Outnumbered), L’ascensione (Omega Outnumbered), L’inizio della fine (Omega Outnumbered), Mary Holmes vs ??? (Omega Outnumbered) e Possessione (Omega Outnumbered). Le Spell non sono Truppe: alcune sono di rarità Omega. Becoming Holmes resta esclusa dal pool GOAT finché non sarà definito e implementato il suo effetto.",
       "Le carte Forbidden restano escluse. Sono ammesse come Commander esclusivamente le 10 Profetiche Outnumbered; le Omega Outnumbered sono invece Eventi."
     ]
   },
@@ -54,10 +54,10 @@ const sections = [
     number: "06",
     title: "Spell e catena di risposta",
     body: [
-      "Le Spell non sono Truppe: le dodici carte Alternative consumano Aura e producono effetti specifici. Gli effetti delle singole carte potranno essere corretti e rifiniti durante la fase di testing.",
+      "Le Spell non sono Truppe: le dodici Spell disponibili consumano Aura e producono effetti specifici. La rarità Omega non trasforma automaticamente una carta in Evento.",
       "Durante il proprio turno, fuori dalla finestra di combattimento, il giocatore attivo può giocare le Spell quando vuole, purché abbia Aura sufficiente.",
       "Quando viene dichiarato un attacco si apre una finestra di risposta: ha priorità prima il difensore, poi l'attaccante; i giocatori continuano ad alternarsi. Ogni Spell giocata consuma subito la propria Aura.",
-      "Quando entrambi passano consecutivamente, la catena si risolve in ordine inverso: prima l'ultima Spell giocata, poi le precedenti. Questa regola dei due passaggi consecutivi è la modalità tecnica adottata dal motore per chiudere la finestra."
+      "Quando entrambi passano consecutivamente, la catena si risolve in ordine inverso: prima l'ultima Spell giocata, poi le precedenti. Questa regola dei due passaggi consecutivi è la modalità tecnica adottata dal motore per chiudere la finestra. Non si molla si gioca nella finestra di risposta quando una propria Truppa combatte una Truppa avversaria, sia come attaccante sia come difensore: dopo il combattimento, se l’avversario distrugge la propria Truppa, il controllore della Spell lancia una moneta; con testa viene distrutta anche la Truppa avversaria che ha combattuto, con croce resta in campo. Se le due Truppe hanno Omega pari, vengono distrutte entrambe e la moneta non viene lanciata."
     ]
   },
   {

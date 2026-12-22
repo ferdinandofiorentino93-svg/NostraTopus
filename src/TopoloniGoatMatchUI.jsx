@@ -851,6 +851,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
 
             {!readOnly && spell && (onPlaySpell || canPlaySpell || canPlayBattleSpell) ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Attivazione Spell</h3>
+              {cardEffectId === "non_si_molla_battle_revenge_coin" ? <p>Giocala nella finestra di risposta quando una tua Truppa combatte contro una Truppa avversaria, sia da attaccante sia da difensore. Dopo il combattimento, se l'avversario distrugge la tua Truppa, lancia una moneta: testa distrugge anche la Truppa avversaria; croce non ha effetto. In caso di parità le due Truppe vengono distrutte insieme e la moneta non si lancia.</p> : null}
               {cardEffectId === "salva_anche_me_chef_recover_character" ? <>
                 <p>Scegli un personaggio dal tuo cimitero da aggiungere alla mano; la Spell tornerà in fondo al mazzo.</p>
                 <select value={graveyardCharacterInstanceId} onChange={event => setGraveyardCharacterInstanceId(event.target.value)}>
@@ -1075,12 +1076,20 @@ export default function TopoloniGoatMatchUI({
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
+  const battleAttack = gameState?.battle?.attack;
+  const nonSiMollaOwnCombatant = battleAttack?.attackerId === playerId
+    ? player?.troops?.[battleAttack.attackerSlot]
+    : battleAttack?.target?.type === "troop" && battleAttack.target.playerId === playerId
+      ? player?.troops?.[battleAttack.target.slotIndex]
+      : null;
   const canPlayBattleSpell = Boolean(
     selectedCard && player && gameState?.phase === "battle_response"
     && !gameState?.pendingRuleResolution
     && gameState?.battle?.priorityPlayerId === playerId
     && cardType(selectedCard) === "spell"
     && getSpellActivationTiming(selectedCard) === "battle_response"
+    && (String(selectedCard.effect_id || "") !== "non_si_molla_battle_revenge_coin"
+      || (battleAttack?.target?.type === "troop" && Boolean(nonSiMollaOwnCombatant)))
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
