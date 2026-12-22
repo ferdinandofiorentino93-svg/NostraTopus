@@ -1249,7 +1249,7 @@ export default function TopoloniGoatMatchUI({
         }
         setActivePresentation(current => current?._presentationKey === presentationKey ? null : current);
         if (isFinalResult) onResultAnimationComplete?.();
-      }, isFinalResult ? 5000 : 30000);
+      }, isFinalResult ? 5000 : 8000);
     }, 0);
     presentationNextTimerRef.current = nextTimer;
     return () => {
@@ -1257,6 +1257,49 @@ export default function TopoloniGoatMatchUI({
       if (presentationNextTimerRef.current === nextTimer) presentationNextTimerRef.current = null;
     };
   }, [activePresentation?._presentationKey, presentationQueue[0]?._presentationKey]);
+
+  // A combat recap must never outlive the combat it describes. The server
+  // can advance the turn while this client is still displaying the notice.
+  // Close it as soon as the synchronized game state moves beyond that battle.
+  useEffect(() => {
+    if (!activePresentation || !gameState
+      || activePresentation.type === "result"
+      || activePresentation.phase === "result") return;
+
+    const presentationKey = activePresentation._presentationKey;
+    const presentationTurn = Number(activePresentation.turn);
+    const currentTurn = Number(gameState.turnNumber);
+    const turnAdvanced = Number.isFinite(presentationTurn)
+      && Number.isFinite(currentTurn)
+      && currentTurn > presentationTurn;
+    const isCombatRecap = activePresentation.type === "combat"
+      || activePresentation.phase === "combat";
+    const combatPhaseFinished = isCombatRecap
+      && currentTurn === presentationTurn
+      && (Number(gameState.mainPhaseNumber) === 2
+        || ["main_2", "turn_end", "turn_start", "draw", "main_1"].includes(String(gameState.phase || "")));
+
+    if (!turnAdvanced && !combatPhaseFinished) return;
+
+    if (presentationTimerKeyRef.current === presentationKey) {
+      if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
+      presentationTimerRef.current = null;
+      presentationTimerKeyRef.current = null;
+    }
+    setActivePresentation(current =>
+      current?._presentationKey === presentationKey ? null : current
+    );
+    setPresentationQueue([]);
+  }, [
+    activePresentation?._presentationKey,
+    activePresentation?.type,
+    activePresentation?.phase,
+    activePresentation?.turn,
+    gameState?.turnNumber,
+    gameState?.mainPhaseNumber,
+    gameState?.phase
+  ]);
+
   useEffect(() => {
     if (!gameState) {
       drawAnimationSeenRef.current.clear();
@@ -1511,7 +1554,7 @@ export default function TopoloniGoatMatchUI({
             <p>{activePresentation.message}</p>
             {(activePresentation.card?.name || activePresentation.sourceCard?.name) ? <strong>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</strong> : null}
           </div>
-          <button type="button" onClick={() => dismissPresentation(activePresentation._presentationKey)} aria-label="Chiudi resoconto">×</button>
+          <button type="button" onClick={event => { event.preventDefault(); event.stopPropagation(); dismissPresentation(activePresentation._presentationKey); }} aria-label="Chiudi resoconto">×</button>
           <div className="topoloni-goat-comic-timer"><span /></div>
         </aside> : null}
 
