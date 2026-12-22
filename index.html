@@ -46,6 +46,22 @@
         var splash = document.getElementById("boot-splash");
         var status = document.getElementById("boot-splash-status");
         var reload = document.getElementById("boot-reload");
+
+        // One-time, user-invoked reset for the current local Topoloni Goat match.
+        // This runs before React imports, so it also works when the app UI is stuck.
+        var bootUrl = new URL(window.location.href);
+        if (bootUrl.searchParams.get("nt_abort_goat_match") === "1") {
+          try {
+            window.localStorage.removeItem("nostratopus:topoloni-goat:local-match:v1");
+            bootUrl.searchParams.delete("nt_abort_goat_match");
+            window.history.replaceState(window.history.state, "", bootUrl.toString());
+            if (status) status.textContent = "Partita locale interrotta. Il salvataggio è stato eliminato.";
+          } catch (error) {
+            if (status) status.textContent = "Non è stato possibile eliminare il salvataggio locale. Verifica le autorizzazioni del browser.";
+            console.error("Interruzione partita Topoloni GOAT non riuscita:", error);
+          }
+        }
+
         window.__NOSTRATOPUS_BOOTED__ = false;
 
         function showBootFailure() {
