@@ -2414,3 +2414,25 @@ test("l'attacco all'ultimo scudo completa la partita e risolve i trigger di scud
   assert.deepEqual(shieldHitLog.target, { type: "player", playerId: defenderId },
     "il resoconto deve identificare esplicitamente gli scudi del difensore");
 });
+
+test("Bisio Gang non evoca un Evento che ha soltanto il nome BisiOrezza", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const playerId = state.activePlayerId;
+  const owner = playerOf(state, playerId);
+  const bisio = makeTroop("bisio-gang-fake-bisiorezza-test", {
+    name: "Bisio Gang",
+    effect_id: "bisio_gang_summon_bisiorezza_bonus"
+  });
+  const fakeBisiorezza = addCard(owner, "hand", makeEvent("fake-bisiorezza-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  fakeBisiorezza.name = "BisiOrezza";
+  addCard(owner, "hand", bisio);
+  owner.troops = [null, null, null];
+
+  state = playTroop(state, playerId, bisio.instanceId, null, {});
+
+  const resolvedOwner = playerOf(state, playerId);
+  assert.ok(resolvedOwner.hand.some(card => card.instanceId === fakeBisiorezza.instanceId),
+    "un Evento chiamato BisiOrezza deve restare in mano");
+  assert.equal(resolvedOwner.troops.some(card => card?.instanceId === fakeBisiorezza.instanceId), false);
+  assert.ok(state.log.some(entry => /non trova BisiOrezza in mano o nel cimitero/i.test(entry.message || "")));
+});
