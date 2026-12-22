@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   activateTroopAbility,
+  activateCommanderFieldAbility,
   beginBattlePhase,
   canTroopAttack,
   commanderEntersField,
@@ -18,6 +19,7 @@ import {
   playBattleSpell,
   playEvent,
   playTroop,
+  resolveTroopDefenseAbility,
   skipBattlePhase
 } from "../src/topoloni-goat-engine.js";
 
@@ -608,6 +610,83 @@ test("un attacco con costo obbligatorio non pagato lascia intatto lo stato della
   assert.equal(JSON.stringify(state), before,
     "un tentativo non valido non deve consumare attacchi, carte o risorse nello stato originale");
   assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn || 0, 0);
+});
+
+test("Giorgia Gothic Doll non può annullare un attacco diretto a un'altra Truppa", () => {
+  let state = keepAllMulligans(createSimulationFixture(130001));
+  const firstPlayerId = state.activePlayerId;
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  let attacker = playerOf(state, attackerId);
+  let defender = playerOf(state, defenderId);
+
+  const troopIndex = attacker.hand.findIndex(card => card.game_type === "troop");
+  assert.ok(troopIndex >= 0);
+  const [attackingTroop] = attacker.hand.splice(troopIndex, 1);
+  attackingTroop.effect_id = "";
+  attackingTroop.omega = 5;
+  attacker.troops[0] = attackingTroop;
+
+  const targetIndex = defender.hand.findIndex(card => card.game_type === "troop");
+  const gothicIndex = defender.hand.findIndex((card, index) => index !== targetIndex && card.game_type === "troop");
+  assert.ok(targetIndex >= 0 && gothicIndex >= 0);
+  const [targetTroop] = defender.hand.splice(targetIndex, 1);
+  const [gothic] = defender.hand.splice(defender.hand.findIndex(card => card.game_type === "troop"), 1);
+  targetTroop.effect_id = "";
+  targetTroop.omega = 1;
+  gothic.name = "Giorgia Gothic Doll";
+  gothic.effect_id = "giorgia_gothic_doll_discard_negate_attack";
+  defender.troops[0] = targetTroop;
+  defender.troops[1] = gothic;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop", playerId: defenderId, slotIndex: 0
+  });
+  const discardCard = playerOf(state, defenderId).hand[0];
+  assert.ok(discardCard);
+  const before = JSON.stringify(state);
+
+  assert.throws(
+    () => resolveTroopDefenseAbility(state, defenderId, gothic.instanceId, {
+      discardInstanceId: discardCard.instanceId
+    }),
+    error => error?.code === "DEFENSE_TARGET_MISMATCH"
+  );
+  assert.equal(JSON.stringify(state), before, "il tentativo non valido non deve modificare la battaglia");
+});
+
+test("l'abilità sul campo di Lady Furiosa conclude la partita se il suo mill esaurisce entrambi i mazzi", () => {
+  let state = keepAllMulligans(createSimulationFixture(130002));
+  const playerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== playerId).id;
+  const player = playerOf(state, playerId);
+  const opponent = playerOf(state, opponentId);
+
+  const spellIndex = player.hand.findIndex(card => card.game_type === "spell");
+  assert.ok(spellIndex >= 0);
+  const [spell] = player.hand.splice(spellIndex, 1);
+  player.graveyard.push(spell);
+
+  const lastCard = player.deck.pop();
+  assert.ok(lastCard);
+  player.graveyard.push(...player.deck.splice(0));
+  player.deck.push(lastCard);
+  opponent.graveyard.push(...opponent.deck.splice(0));
+
+  player.commander.zone = "field";
+  player.commander.card.commander_field_activated_effect_id = "lady_furiosa_commander_recover_spell_mill";
+  state = activateCommanderFieldAbility(state, playerId, {
+    graveyardSpellInstanceId: spell.instanceId
+  });
+
+  assert.equal(playerOf(state, playerId).deck.length, 0);
+  assert.equal(playerOf(state, opponentId).deck.length, 0);
+  assert.equal(state.status, "finished");
+  assert.equal(state.finishReason, "deck_exhaustion");
+  assertStateIntegrity(state, "Lady Furiosa Commander mill");
 });
 
 test("mille partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
