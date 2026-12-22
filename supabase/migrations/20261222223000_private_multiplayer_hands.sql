@@ -70,7 +70,10 @@ drop function if exists public.start_topoloni_goat_multiplayer_match(uuid,jsonb)
 create function public.start_topoloni_goat_multiplayer_match(p_match_id uuid,p_game_state jsonb)
 returns jsonb language plpgsql security definer set search_path = ''
 as $function$
-declare v_user_id uuid:=auth.uid(); v_match public.topoloni_goat_multiplayer_matches%rowtype; v_version integer;
+declare
+  v_user_id uuid:=auth.uid(); v_match public.topoloni_goat_multiplayer_matches%rowtype;
+  v_version integer; v_player jsonb; v_players jsonb:='[]'::jsonb;
+  v_all_cards jsonb; v_shuffled jsonb; v_hand jsonb; v_deck jsonb; v_game_state jsonb;
 begin
   if v_user_id is null or not public.can_use_topoloni_goat_testing() then raise exception 'Accesso multiplayer non autorizzato.' using errcode='42501'; end if;
   select * into v_match from public.topoloni_goat_multiplayer_matches where id=p_match_id for update;
@@ -79,9 +82,19 @@ begin
   if jsonb_typeof(p_game_state)<>'object' or jsonb_typeof(p_game_state->'players')<>'array' or jsonb_array_length(p_game_state->'players')<>2
   or p_game_state#>>'{players,0,id}'<>'mp-host' or p_game_state#>>'{players,1,id}'<>'mp-guest'
   or p_game_state->>'activePlayerId' not in ('mp-host','mp-guest') or p_game_state->>'status'<>'active' then raise exception 'Stato iniziale della partita non valido.'; end if;
+  -- Re-shuffle hand+deck on the database; the host's client-side seed hands are discarded.
+  for v_player in select value from jsonb_array_elements(p_game_state->'players') loop
+    v_all_cards:=coalesce(v_player->'hand','[]'::jsonb)||coalesce(v_player->'deck','[]'::jsonb);
+    select coalesce(jsonb_agg(value order by pg_catalog.random()),'[]'::jsonb) into v_shuffled from jsonb_array_elements(v_all_cards);
+    select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_hand from jsonb_array_elements(v_shuffled) with ordinality as shuffled(value,ord) where ord<=4;
+    select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_deck from jsonb_array_elements(v_shuffled) with ordinality as shuffled(value,ord) where ord>4;
+    v_player:=jsonb_set(jsonb_set(v_player,'{hand}',v_hand,true),'{deck}',v_deck,true);
+    v_players:=v_players||jsonb_build_array(v_player);
+  end loop;
+  v_game_state:=jsonb_set(p_game_state,'{players}',v_players,true);
   v_version:=v_match.version+1;
-  update public.topoloni_goat_multiplayer_matches set status='active',game_state=p_game_state,version=v_version,started_at=pg_catalog.now(),updated_at=pg_catalog.now() where id=p_match_id;
-  return jsonb_build_object('version',v_version,'game_state',public.topoloni_goat_multiplayer_private_view(p_game_state,'mp-host'));
+  update public.topoloni_goat_multiplayer_matches set status='active',game_state=v_game_state,version=v_version,started_at=pg_catalog.now(),updated_at=pg_catalog.now() where id=p_match_id;
+  return jsonb_build_object('version',v_version,'game_state',public.topoloni_goat_multiplayer_private_view(v_game_state,'mp-host'));
 end;
 $function$;
 revoke all on function public.start_topoloni_goat_multiplayer_match(uuid,jsonb) from public,anon;
