@@ -19,6 +19,7 @@ import {
   performMulligan,
   playBattleSpell,
   playEvent,
+  playSpell,
   playTroop,
   resolveTroopDefenseAbility,
   skipBattlePhase
@@ -738,6 +739,63 @@ test("l'abilità sul campo di Lady Furiosa conclude la partita se il suo mill es
   assert.equal(state.status, "finished");
   assert.equal(state.finishReason, "deck_exhaustion");
   assertStateIntegrity(state, "Lady Furiosa Commander mill");
+});
+
+test("una Spell principale che svuota entrambi i mazzi tramite Ivan Nosferatu termina subito la partita", () => {
+  let state = keepAllMulligans(createSimulationFixture(130003));
+  const playerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== playerId).id;
+  let player = playerOf(state, playerId);
+  let opponent = playerOf(state, opponentId);
+
+  const takeFromZones = (owner, predicate, zones = ["hand", "deck", "graveyard"]) => {
+    for (const zone of zones) {
+      const index = owner[zone].findIndex(predicate);
+      if (index >= 0) return owner[zone].splice(index, 1)[0];
+    }
+    assert.fail("Carta di prova non trovata nelle zone: " + owner.id);
+  };
+
+  const spell = takeFromZones(player, card => card.game_type === "troop");
+  spell.name = "L'inizio della fine";
+  spell.game_type = "spell";
+  spell.effect_id = "l_inizio_della_fine_bounce_destroy";
+  spell.aura_cost = 0;
+  player.hand.push(spell);
+
+  const ownTroop = takeFromZones(player, card => card.game_type === "troop");
+  ownTroop.name = "Truppa da riprendere";
+  ownTroop.game_type = "troop";
+  ownTroop.effect_id = "";
+  ownTroop.omega = 3;
+  player.troops[0] = ownTroop;
+
+  const ivan = takeFromZones(opponent, card => card.game_type === "troop");
+  ivan.name = "Ivan Nosferatu";
+  ivan.game_type = "troop";
+  ivan.effect_id = "ivan_nosferatu_draw_on_destroy";
+  ivan.omega = 1;
+  opponent.troops[0] = ivan;
+
+  player.graveyard.push(...player.deck.splice(0));
+  const lastDraw = opponent.deck.pop();
+  assert.ok(lastDraw, "l'avversario deve avere una carta da pescare con Ivan Nosferatu");
+  opponent.graveyard.push(...opponent.deck.splice(0));
+  opponent.deck.push(lastDraw);
+
+  state = playSpell(state, playerId, spell.instanceId, {
+    ownTroopInstanceId: ownTroop.instanceId,
+    enemyTroopInstanceId: ivan.instanceId
+  });
+
+  assert.equal(playerOf(state, playerId).deck.length, 0);
+  assert.equal(playerOf(state, opponentId).deck.length, 0);
+  assert.equal(state.status, "finished",
+    "la risoluzione della Spell deve verificare subito l'esaurimento di entrambi i mazzi");
+  assert.equal(state.phase, "finished");
+  assert.equal(state.finishReason, "deck_exhaustion");
+  assert.equal(state.winnerId, null);
+  assertStateIntegrity(state, "main spell and Ivan Nosferatu deck exhaustion");
 });
 
 test("duemilacinquecento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
