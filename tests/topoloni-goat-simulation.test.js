@@ -429,6 +429,77 @@ test("Giavengers e bonus permanenti convivono con un bonus Omega temporaneo in e
   assert.equal(playerOf(state, playerId).troops[0].omega, 3);
 });
 
+test("Mary Rabbits termina subito la partita se la sua pescata svuota entrambi i mazzi", () => {
+  let state = keepAllMulligans(createSimulationFixture(905));
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  const troop = player.hand.find(card => card.game_type === "troop");
+  assert.ok(troop, "serve una Truppa in mano per il test");
+
+  troop.effect_id = "mary_rabbits_before_ko_topdeck_character_draw";
+  troop.name = "Mary Rabbits";
+
+  for (const owner of state.players) {
+    const characterIndex = owner.deck.findIndex(card => card.game_type === "troop");
+    assert.ok(characterIndex >= 0, "serve una Truppa in cima a ciascun mazzo");
+    const [lastCharacter] = owner.deck.splice(characterIndex, 1);
+    owner.graveyard.push(...owner.deck.splice(0));
+    owner.deck.push(lastCharacter);
+  }
+
+  state = playTroop(state, playerId, troop.instanceId, 0);
+  assert.equal(playerOf(state, playerId).deck.length, 0);
+  assert.equal(playerOf(state, state.players.find(item => item.id !== playerId).id).deck.length, 0);
+  assert.equal(state.status, "finished");
+  assert.equal(state.finishReason, "deck_exhaustion");
+  assert.equal(state.winnerId, null, "con tre scudi a testa il risultato deve essere un pareggio");
+  assertStateIntegrity(state, "Mary Rabbits deck exhaustion");
+});
+
+test("la pescata di Ivan Nosferatu dopo la distruzione in battaglia controlla subito i mazzi vuoti", () => {
+  let state = keepAllMulligans(createSimulationFixture(906));
+  const firstPlayerId = state.activePlayerId;
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  const attackingTroop = attacker.hand.find(card => card.game_type === "troop");
+  assert.ok(attackingTroop);
+  attackingTroop.omega = 4;
+  state = playTroop(state, attackerId, attackingTroop.instanceId, 0);
+
+  const defenderIndex = defender.hand.findIndex(card => card.game_type === "troop");
+  assert.ok(defenderIndex >= 0);
+  const [ivan] = defender.hand.splice(defenderIndex, 1);
+  ivan.name = "Ivan Nosferatu";
+  ivan.effect_id = "ivan_nosferatu_draw_on_destroy";
+  ivan.omega = 1;
+  defender.troops[0] = ivan;
+
+  attacker.graveyard.push(...attacker.deck.splice(0));
+  const lastCard = defender.deck.pop();
+  defender.graveyard.push(...defender.deck.splice(0));
+  defender.deck.push(lastCard);
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop", playerId: defenderId, slotIndex: 0
+  });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(defender.deck.length, 0);
+  assert.equal(attacker.deck.length, 0);
+  assert.equal(state.status, "finished");
+  assert.equal(state.finishReason, "deck_exhaustion");
+  assert.equal(state.winnerId, null);
+  assertStateIntegrity(state, "Ivan Nosferatu deck exhaustion");
+});
+
 test("cento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
   for (let seed = 1; seed <= 100; seed += 1) {
     const state = simulateMatch(seed * 7919);
