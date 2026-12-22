@@ -24,6 +24,8 @@ import {
   playSpell,
   playTroop,
   resolveBeraKumaGraveyardChoice,
+  resolveGiorgiaDarcoDrawChoice,
+  resolveReStregoneDrawChoice,
   resolveScartaLaPrigioneChoice,
   resolveTroopDefenseAbility,
   resolveVulloTrumpoChoice,
@@ -1825,19 +1827,37 @@ test("Iaio e Bisio mette le carte selezionate in fondo e potenzia tutti i person
   assert.ok(playerOf(state, id).deck.some(card => card.instanceId === selected.instanceId));
 });
 
-test("Giorgia D'Arco sceglie una carta tra due e mette l'altra in fondo, una volta per turno", () => {
-  let state = keepAllMulligans(createFixture());
-  const id = state.activePlayerId;
+test("Giorgia D'Arco sostituisce automaticamente la pescata con la scelta tra le prime due carte", () => {
+  let state = createFixture();
+  const id = state.startingPlayerId;
   const player = playerOf(state, id);
+  player.commander.card.commander_activated_effect_id = "giorgia_darco_replace_draw_two";
   const first = player.deck[0];
   const second = player.deck[1];
-  player.commander.card.commander_activated_effect_id = "giorgia_darco_replace_draw_two";
-  state = activateCommanderAbility(state, id, { firstTopInstanceId: first.instanceId, secondTopInstanceId: second.instanceId });
-  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === first.instanceId));
-  assert.equal(playerOf(state, id).deck.at(-1).instanceId, second.instanceId);
+  const buried = player.deck[5];
+  const firstId = first.instanceId;
+  const secondId = second.instanceId;
+  const buriedId = buried.instanceId;
+
+  state = keepAllMulligans(state);
+  const pending = state.pendingRuleResolution;
+  assert.equal(pending?.type, "giorgia_darco_draw_choice");
+  assert.deepEqual(pending.revealedInstanceIds, [firstId, secondId]);
+  assert.equal(playerOf(state, id).deck[0].instanceId, firstId,
+    "le carte restano in cima al mazzo finché il giocatore non sceglie");
   assert.throws(
-    () => activateCommanderAbility(state, id, { firstTopInstanceId: playerOf(state, id).deck[0].instanceId, secondTopInstanceId: playerOf(state, id).deck[1].instanceId }),
-    error => error?.code === "COMMANDER_ABILITY_ALREADY_USED"
+    () => resolveGiorgiaDarcoDrawChoice(state, id, buriedId),
+    error => error?.code === "GIOGIA_DARCO_DRAW_CHOICE_REQUIRED"
+  );
+
+  state = resolveGiorgiaDarcoDrawChoice(state, id, secondId);
+  const resolved = playerOf(state, id);
+  assert.ok(resolved.hand.some(card => card.instanceId === secondId));
+  assert.equal(resolved.deck.at(-1).instanceId, firstId);
+  assert.equal(state.pendingRuleResolution, null);
+  assert.throws(
+    () => activateCommanderAbility(state, id, {}),
+    error => error?.code === "COMMANDER_ABILITY_AUTOMATIC"
   );
 });
 
@@ -1863,21 +1883,41 @@ test("Ivan Kira programma la distruzione alla fine del suo prossimo turno", () =
   assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
 });
 
-test("Re Stregone pesca l'Evento rivelato e mette una carta in fondo, una volta per turno", () => {
-  let state = keepAllMulligans(createFixture());
-  const id = state.activePlayerId;
+test("Re Stregone Sburrazio rivela automaticamente la pescata e risolve l'Evento con una seconda pescata", () => {
+  let state = createFixture();
+  const id = state.startingPlayerId;
   const player = playerOf(state, id);
-  const event = makeEvent("re-stregone-revealed-event", "pit_niente_criminal_cup_no_shield_attacks");
-  player.deck.unshift(event);
-  const bottom = addCard(player, "hand", { id: "re-stregone-bottom", game_type: "spell" });
   player.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
-  state = activateCommanderAbility(state, id, { revealedInstanceId: event.instanceId, bottomHandInstanceId: bottom.instanceId });
-  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === event.instanceId));
-  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+  const event = makeEvent("re-stregone-revealed-event", "pit_niente_criminal_cup_no_shield_attacks");
+  player.deck[0] = event;
+  const extraDrawn = player.deck[1];
+  const bottom = player.hand[0];
+  const extraDrawnId = extraDrawn.instanceId;
+  const bottomId = bottom.instanceId;
+  const handBefore = player.hand.length;
+
+  state = keepAllMulligans(state);
+  const resolvedPending = state.pendingRuleResolution;
+  const activePlayer = playerOf(state, id);
+  assert.equal(resolvedPending?.type, "re_stregone_draw_bottom_choice");
+  assert.equal(resolvedPending.revealedInstanceId, event.instanceId);
+  assert.ok(activePlayer.hand.some(card => card.instanceId === event.instanceId),
+    "la carta Evento rivelata resta in mano");
+  assert.ok(activePlayer.hand.some(card => card.instanceId === extraDrawnId),
+    "la carta aggiuntiva viene pescata automaticamente");
+  assert.equal(activePlayer.hand.length, handBefore + 2);
   assert.throws(
-    () => activateCommanderAbility(state, id, { revealedInstanceId: event.instanceId, bottomHandInstanceId: event.instanceId }),
-    error => error?.code === "COMMANDER_ABILITY_ALREADY_USED"
+    () => activateCommanderAbility(state, id, {}),
+    error => error?.code === "COMMANDER_ABILITY_AUTOMATIC"
   );
+
+  state = resolveReStregoneDrawChoice(state, id, bottomId);
+  const resolved = playerOf(state, id);
+  assert.equal(resolved.deck.at(-1).instanceId, bottomId);
+  assert.ok(resolved.hand.some(card => card.instanceId === event.instanceId));
+  assert.ok(resolved.hand.some(card => card.instanceId === extraDrawnId));
+  assert.ok(!resolved.hand.some(card => card.instanceId === bottomId));
+  assert.equal(state.pendingRuleResolution, null);
 });
 
 test("Giorgia D'Arco sul campo distrugge l'Evento e guadagna +1 Omega", () => {
@@ -2674,49 +2714,49 @@ test("Giorgia Gothic Doll annulla Josh Capoeira mantenendo la riduzione permanen
 });
 
 
-test("Giorgia D'Arco non può cercare carte oltre le prime due del mazzo", () => {
-  let state = keepAllMulligans(createFixture());
-  const playerId = state.activePlayerId;
-  const player = playerOf(state, playerId);
-  const originalDeckIds = player.deck.map(card => card.instanceId);
-  const secondTop = player.deck[1];
-  const buried = player.deck[5];
-  player.commander.card.commander_activated_effect_id = "giorgia_darco_replace_draw_two";
+test("Re Stregone Sburrazio rivela soltanto la carta appena pescata e non un Evento sepolto", () => {
+  let state = createFixture();
+  const id = state.startingPlayerId;
+  const player = playerOf(state, id);
+  player.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
+  const drawn = player.deck[0];
+  const buriedEvent = makeEvent("re-stregone-buried-event", "pit_niente_criminal_cup_no_shield_attacks");
+  player.deck[5] = buriedEvent;
+  const drawnId = drawn.instanceId;
 
-  assert.throws(
-    () => activateCommanderAbility(state, playerId, {
-      firstTopInstanceId: buried.instanceId,
-      secondTopInstanceId: secondTop.instanceId
-    }),
-    error => error?.code === "GIOGIA_DARCO_CHOOSE_TWO"
-  );
-  assert.deepEqual(playerOf(state, playerId).deck.map(card => card.instanceId), originalDeckIds,
-    "una scelta non valida non deve rimuovere carte né trasformare l'abilità in un tutor");
-  assert.equal(playerOf(state, playerId).commander.card.effectUseByTurn, undefined,
-    "una scelta respinta non deve consumare l'abilità una volta per turno");
+  state = keepAllMulligans(state);
+  const resolved = playerOf(state, id);
+  assert.equal(state.pendingRuleResolution, null,
+    "un Evento più in profondità nel mazzo non deve attivare il trigger");
+  assert.ok(resolved.hand.some(card => card.instanceId === drawnId),
+    "la normale carta di turno viene pescata");
+  assert.ok(!resolved.hand.some(card => card.instanceId === buriedEvent.instanceId));
+  assert.ok(state.log.some(entry => entry.message.includes("rivela automaticamente la carta pescata")));
 });
 
-test("Re Stregone può rivelare soltanto l'Evento in cima al mazzo", () => {
-  let state = keepAllMulligans(createFixture());
-  const playerId = state.activePlayerId;
-  const player = playerOf(state, playerId);
-  const top = player.deck[0];
-  const buriedEvent = makeEvent("re-stregone-buried-event", "pit_niente_criminal_cup_no_shield_attacks");
-  player.deck.splice(5, 0, buriedEvent);
-  const bottom = addCard(player, "hand", { id: "re-stregone-buried-bottom", game_type: "spell" });
-  player.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
-  const deckBefore = player.deck.map(card => card.instanceId);
+test("le scelte automatiche di Giorgia e Sburrazio vengono completate dal timer con una scelta predefinita", () => {
+  let giorgiaState = createFixture();
+  const giorgiaId = giorgiaState.startingPlayerId;
+  const giorgia = playerOf(giorgiaState, giorgiaId);
+  giorgia.commander.card.commander_activated_effect_id = "giorgia_darco_replace_draw_two";
+  const giorgiaFirst = giorgia.deck[0];
+  giorgiaState = keepAllMulligans(giorgiaState);
+  assert.equal(giorgiaState.pendingRuleResolution?.type, "giorgia_darco_draw_choice");
+  giorgiaState = expireTurn(giorgiaState, giorgiaId);
+  assert.equal(giorgiaState.pendingRuleResolution, null);
+  assert.ok(playerOf(giorgiaState, giorgiaId).hand.some(card => card.instanceId === giorgiaFirst.instanceId));
 
-  assert.throws(
-    () => activateCommanderAbility(state, playerId, {
-      revealedInstanceId: buriedEvent.instanceId,
-      bottomHandInstanceId: bottom.instanceId
-    }),
-    error => error?.code === "RE_STREGONE_EVENT_REQUIRED"
-  );
-  assert.deepEqual(playerOf(state, playerId).deck.map(card => card.instanceId), deckBefore);
-  assert.equal(playerOf(state, playerId).deck[0].instanceId, top.instanceId);
-  assert.equal(playerOf(state, playerId).commander.card.effectUseByTurn, undefined);
+  let reState = createFixture();
+  const reId = reState.startingPlayerId;
+  const rePlayer = playerOf(reState, reId);
+  rePlayer.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
+  rePlayer.deck[0] = makeEvent("re-stregone-timeout-event", "pit_niente_criminal_cup_no_shield_attacks");
+  const defaultBottom = rePlayer.hand[0];
+  reState = keepAllMulligans(reState);
+  assert.equal(reState.pendingRuleResolution?.type, "re_stregone_draw_bottom_choice");
+  reState = expireTurn(reState, reId);
+  assert.equal(reState.pendingRuleResolution, null);
+  assert.equal(playerOf(reState, reId).deck.at(-1).instanceId, defaultBottom.instanceId);
 });
 
 test("una catena di Spell risolve in ordine inverso e combina i trigger di morte con la pescata della Spell", () => {
