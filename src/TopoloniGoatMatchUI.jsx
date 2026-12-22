@@ -989,6 +989,7 @@ export default function TopoloniGoatMatchUI({
   const [activePresentation, setActivePresentation] = useState(null);
   const presentationTimerRef = useRef(null);
   const presentationNextTimerRef = useRef(null);
+  const presentationStartedAtRef = useRef(0);
   const drawAnimationSeenRef = useRef(new Set());
   const battleAnimationSeenRef = useRef(new Set());
   const [activeDrawAnimation, setActiveDrawAnimation] = useState(null);
@@ -1166,15 +1167,21 @@ export default function TopoloniGoatMatchUI({
   useEffect(() => {
     if (activePresentation || !presentationQueue.length) return undefined;
     const nextPresentation = presentationQueue[0];
+    // Show one log popup at a time. The next one is promoted only after the
+    // current popup has been explicitly dismissed or its full lifetime expires.
     const timeout = window.setTimeout(() => {
-      setActivePresentation(current => current || nextPresentation);
+      setActivePresentation(current => {
+        if (current) return current;
+        presentationStartedAtRef.current = Date.now();
+        return nextPresentation;
+      });
       setPresentationQueue(current =>
         current[0]?._presentationKey === nextPresentation._presentationKey
           ? current.slice(1)
           : current.filter(item => item._presentationKey !== nextPresentation._presentationKey)
       );
       presentationNextTimerRef.current = null;
-    }, 850);
+    }, 0);
     presentationNextTimerRef.current = timeout;
     return () => {
       window.clearTimeout(timeout);
@@ -1247,16 +1254,20 @@ export default function TopoloniGoatMatchUI({
       window.clearTimeout(presentationTimerRef.current);
       presentationTimerRef.current = null;
     }
-    setActivePresentation(current =>
-      current?._presentationKey === presentationKey ? null : current
-    );
+    setActivePresentation(current => {
+      if (current?._presentationKey !== presentationKey) return current;
+      presentationStartedAtRef.current = 0;
+      return null;
+    });
   }
 
   useEffect(() => {
     if (!activePresentation) return undefined;
-    // Each queued popup gets its own fresh 30-second lifetime after it becomes visible.
+    // A visible popup always has a hard deadline; it cannot remain stuck.
     const presentationKey = activePresentation._presentationKey;
-    const timeout = window.setTimeout(() => dismissPresentation(presentationKey), 30000);
+    const elapsed = Math.max(0, Date.now() - (presentationStartedAtRef.current || Date.now()));
+    const remaining = Math.max(0, 5000 - elapsed);
+    const timeout = window.setTimeout(() => dismissPresentation(presentationKey), remaining);
     presentationTimerRef.current = timeout;
     return () => {
       window.clearTimeout(timeout);
