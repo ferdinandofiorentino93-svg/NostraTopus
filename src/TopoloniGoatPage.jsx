@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { clearTopoloniGoatMatch, restoreTopoloniGoatMatch, saveTopoloniGoatMatch } from "./topoloni-goat-session.js";
 import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
@@ -65,11 +66,18 @@ const FAMILY_RARITIES = [
  {key:"profetica",label:"Profetica"}
 ];
 
-export default function TopoloniGoatPage(){
- const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
- const[matchState,setMatchState]=useState(null),[matchDeckId,setMatchDeckId]=useState(""),[opponentDeckId,setOpponentDeckId]=useState(""),[viewerPlayerId,setViewerPlayerId]=useState(null);
+export default function TopoloniGoatPage({session=null}={}){
+ const [initialMatchRecovery] = useState(() => restoreTopoloniGoatMatch(session?.user?.id));
+ const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(initialMatchRecovery ? "Partita locale recuperata." : ""),[error,setError]=useState(""),[images,setImages]=useState({});
+ const[matchState,setMatchState]=useState(()=>initialMatchRecovery?.matchState||null),[matchDeckId,setMatchDeckId]=useState(()=>initialMatchRecovery?.matchDeckId||""),[opponentDeckId,setOpponentDeckId]=useState(()=>initialMatchRecovery?.opponentDeckId||""),[viewerPlayerId,setViewerPlayerId]=useState(()=>initialMatchRecovery?.viewerPlayerId||null);
  const [matchSessionId,setMatchSessionId]=useState(0);
 
+ useEffect(()=>{
+  const userId=session?.user?.id;
+  if(!userId)return;
+  if(!matchState){clearTopoloniGoatMatch(userId);return;}
+  saveTopoloniGoatMatch(userId,{matchState,viewerPlayerId,matchDeckId,opponentDeckId});
+ },[session?.user?.id,matchState,viewerPlayerId,matchDeckId,opponentDeckId]);
  const isMatchActive=Boolean(matchState);
  useEffect(()=>{
   if(typeof document==="undefined")return undefined;
@@ -423,7 +431,9 @@ export default function TopoloniGoatPage(){
     players:[makePlayer(firstDeck,"local-player-1","Giocatore 1 · "+firstDeck.name),makePlayer(secondDeck,"local-player-2","Giocatore 2 · "+secondDeck.name)],
     cardsById
    });
-   setMatchState(next);setMatchSessionId(current=>current+1);setViewerPlayerId(next.activePlayerId);setError("");
+   const nextViewerPlayerId=next.activePlayerId;
+    saveTopoloniGoatMatch(session?.user?.id,{matchState:next,viewerPlayerId:nextViewerPlayerId,matchDeckId,opponentDeckId});
+    setMatchState(next);setMatchSessionId(current=>current+1);setViewerPlayerId(nextViewerPlayerId);setError("");
    setNotice(virtualCardIds.size
     ? "Partita locale avviata in modalità test: "+virtualCardIds.size+" carte non possedute sono disponibili come copie virtuali solo per questa sessione."
     : "Sessione locale avviata: la mano e la cronaca sono ora collegate al motore Topoloni Goat.");
@@ -433,8 +443,10 @@ export default function TopoloniGoatPage(){
   if(!matchState)return {ok:false,error:"La partita non è attiva."};
   try{
    const next=action(matchState);
+   const nextViewerPlayerId=resolveViewer?resolveViewer(next):(next.battle?.priorityPlayerId||next.activePlayerId);
+   saveTopoloniGoatMatch(session?.user?.id,{matchState:next,viewerPlayerId:nextViewerPlayerId,matchDeckId,opponentDeckId});
    setMatchState(next);
-   setViewerPlayerId(resolveViewer?resolveViewer(next):(next.battle?.priorityPlayerId||next.activePlayerId));
+   setViewerPlayerId(nextViewerPlayerId);
    setError("");
    return {ok:true};
   }catch(e){
@@ -601,7 +613,7 @@ export default function TopoloniGoatPage(){
    <label>MAZZO · GIOCATORE 1<select value={matchDeckId} onChange={e=>setMatchDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
    <label>MAZZO · GIOCATORE 2<select value={opponentDeckId} onChange={e=>setOpponentDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
    <button type="button" className="topoloni-goat-primary" disabled={!decks.length} onClick={startLocalMatch}>{matchState?"Riavvia partita locale":"Avvia partita locale"}</button>
-   {matchState?<button type="button" className="topoloni-goat-secondary" onClick={()=>{setMatchState(null);setViewerPlayerId(null);setNotice("Sessione locale chiusa.");}}>Chiudi sessione</button>:null}
+   {matchState?<button type="button" className="topoloni-goat-secondary" onClick={()=>{clearTopoloniGoatMatch(session?.user?.id);setMatchState(null);setViewerPlayerId(null);setNotice("Sessione locale chiusa.");}}>Chiudi sessione</button>:null}
    <p>Modalità di test a due giocatori sullo stesso dispositivo. Ogni volta che cambia la priorità, la schermata passa alla mano del giocatore che deve agire. Non è ancora una partita online tra account diversi.</p>
   </div>
   {!matchState && <div className="topoloni-goat-board">
