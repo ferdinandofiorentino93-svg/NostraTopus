@@ -309,7 +309,7 @@ function effectId(card) {
 }
 
 function isVulloBlattaCard(card) {
-  return Boolean(card && (
+  return Boolean(card && cardType(card) === "troop" && (
     effectId(card) === "vullo_blatta_marker"
     || Number(card.public_number) === 90
     || String(card.name || "").trim().toLowerCase() === "vullo blatta"
