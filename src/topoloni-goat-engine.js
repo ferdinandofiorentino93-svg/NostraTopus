@@ -2268,13 +2268,17 @@ export function performMulligan(state, playerId, selectedInstanceIds = []) {
   addLog(next,
     selected.length
       ? player.name + " completa il Mulligan " + mulligan.attempt + ": sostituisce " + selected.length + " carta/e."
-      : player.name + " mantiene la propria mano nel Mulligan " + mulligan.attempt + ".",
+      : Number(mulligan.attempt) < GAME_RULES.mulliganAttempts
+        ? player.name + " rinuncia al Mulligan: salta i tentativi rimanenti."
+        : player.name + " rinuncia al secondo Mulligan.",
     "mulligan",
     { phase: "mulligan", playerId, cards: selected }
   );
 
   const order = Array.isArray(mulligan.playerOrder) ? mulligan.playerOrder : next.players.map(item => item.id);
-  if (Number(mulligan.attempt) < GAME_RULES.mulliganAttempts) {
+  // Offer the second attempt only when the player actually used the first
+  // Mulligan to replace at least one card. Keeping the hand ends their Mulligans.
+  if (Number(mulligan.attempt) < GAME_RULES.mulliganAttempts && selected.length > 0) {
     next.mulligan = { ...mulligan, attempt: Number(mulligan.attempt) + 1 };
   } else if (Number(mulligan.playerIndex) < order.length - 1) {
     const nextIndex = Number(mulligan.playerIndex) + 1;
