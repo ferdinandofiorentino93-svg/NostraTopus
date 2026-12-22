@@ -17,6 +17,7 @@ import {
   expireTurn,
   getEffectiveOmegaValue,
   getTroopAttackAllowance,
+  isWomanTroop,
   passBattlePriority,
   performMulligan,
   playBattleSpell,
@@ -2223,15 +2224,41 @@ test("Becoming Holmes si arma e cerca una Truppa della stessa famiglia dopo la p
     "il trigger viene consumato alla prima distruzione utile");
 });
 
-test("Lesbian Love costa 5 Aura e distrugge tutte le Truppe avversarie se ne controlli esattamente 2", () => {
+test("Lesbian Love riconosce le famiglie Giorgia, Mary e Furiosa e le due carte singole #19 e #71", () => {
+  for (const family of ["Giorgia", "Mary", "Furiosa"]) {
+    assert.equal(isWomanTroop(makeTroop("woman-family-" + family, { character_family: family })), true,
+      family + " deve essere riconosciuta come famiglia femminile");
+  }
+
+  assert.equal(isWomanTroop(makeTroop("gabray-punk-rocker", {
+    name: "Gabray Punk Rocker", public_number: 19, character_family: "Vullo"
+  })), true, "Gabray Punk Rocker (#19) è una delle due eccezioni singole");
+  assert.equal(isWomanTroop(makeTroop("criminal-bombshell", {
+    name: "Criminal Bombshell", public_number: 71, character_family: "Criminal"
+  })), true, "Criminal Bombshell (#71) è una delle due eccezioni singole");
+
+  for (const family of ["Josh", "Iaio", "Bisio", "Ferdi", "Bera", "Kuma", "Vullo", "Criminal", "Chef", "Ste", "Samu", "Pit", "Marchett", "Enry", "Ivan"]) {
+    assert.equal(isWomanTroop(makeTroop("man-family-" + family, { character_family: family })), false,
+      family + " non deve essere conteggiata come famiglia femminile");
+  }
+  assert.equal(isWomanTroop({
+    name: "Carta non Truppa",
+    game_type: "spell",
+    public_number: 71,
+    character_family: "Giorgia"
+  }), false, "la classificazione vale soltanto per le Truppe");
+});
+
+test("Lesbian Love costa 5 Aura e distrugge tutte le Truppe avversarie se controlli esattamente 2 Truppe donna", () => {
   let state = keepAllMulligans(createFixture());
   const ownerId = state.activePlayerId;
   const opponentId = state.players.find(player => player.id !== ownerId).id;
   const owner = playerOf(state, ownerId);
   const opponent = playerOf(state, opponentId);
   owner.aura = 5;
-  owner.troops[0] = makeTroop("lesbian-love-own-one");
-  owner.troops[1] = makeTroop("lesbian-love-own-two");
+  owner.troops[0] = makeTroop("lesbian-love-giorgia", { character_family: "Giorgia" });
+  owner.troops[1] = makeTroop("lesbian-love-mary", { character_family: "Mary" });
+  owner.troops[2] = makeTroop("lesbian-love-male-ivan", { character_family: "Ivan" });
   const enemyOne = makeTroop("lesbian-love-enemy-one", { character_family: "Marta" });
   const enemyTwo = makeTroop("lesbian-love-enemy-two", { character_family: "Marta" });
   const enemyThree = makeTroop("lesbian-love-enemy-three", { character_family: "Ivan" });
@@ -2259,8 +2286,11 @@ test("Lesbian Love costa 5 Aura e distrugge tutte le Truppe avversarie se ne con
 
   assert.equal(playerOf(state, ownerId).aura, 0, "il costo Aura 5 viene pagato");
   assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === spell.instanceId));
+  assert.deepEqual(playerOf(state, ownerId).troops.map(card => card?.instanceId), [
+    "lesbian-love-giorgia", "lesbian-love-mary", "lesbian-love-male-ivan"
+  ], "le Truppe del controllore restano sul campo, compreso il maschio");
   assert.deepEqual(playerOf(state, opponentId).troops, [null, null, null],
-    "tutte le Truppe avversarie devono essere distrutte");
+    "tutte le Truppe avversarie devono essere distrutte, senza distinzione di genere");
   assert.ok([enemyOne, enemyTwo, enemyThree].every(card =>
     playerOf(state, opponentId).graveyard.some(item => item.instanceId === card.instanceId)));
   assert.ok(playerOf(state, opponentId).hand.some(card => card.instanceId === recoveredMarta.instanceId),
@@ -2268,31 +2298,82 @@ test("Lesbian Love costa 5 Aura e distrugge tutte le Truppe avversarie se ne con
   assert.equal(state.pendingTroopDestroyedSpellEffects.length, 0);
 });
 
-test("Lesbian Love non si risolve se controlli un numero di Truppe diverso da 2 e non consuma Aura", () => {
+test("Lesbian Love conta Gabray Punk Rocker #19 e Criminal Bombshell #71 come le due donne richieste", () => {
   let state = keepAllMulligans(createFixture());
   const ownerId = state.activePlayerId;
   const opponentId = state.players.find(player => player.id !== ownerId).id;
   const owner = playerOf(state, ownerId);
-  const enemy = makeTroop("lesbian-love-invalid-enemy");
   owner.aura = 5;
-  owner.troops[0] = makeTroop("lesbian-love-only-own-troop");
-  playerOf(state, opponentId).troops[0] = enemy;
+  owner.troops[0] = makeTroop("lesbian-love-gabray", {
+    name: "Gabray Punk Rocker", public_number: 19, character_family: "Vullo"
+  });
+  owner.troops[1] = makeTroop("lesbian-love-bombshell", {
+    name: "Criminal Bombshell", public_number: 71, character_family: "Criminal"
+  });
+  owner.troops[2] = makeTroop("lesbian-love-male-ferdi", { character_family: "Ferdi" });
+  playerOf(state, opponentId).troops[0] = makeTroop("lesbian-love-singleton-test-target");
+
   const spell = addCard(owner, "hand", {
-    id: "lesbian-love-invalid-spell",
+    id: "lesbian-love-singletons-spell",
     name: "Lesbian Love",
     game_type: "spell",
     aura_cost: 5,
     effect_id: "lesbian_love_destroy_enemy_troops_if_exactly_two"
   });
-  const handBefore = owner.hand.map(card => card.instanceId);
+  state = playSpell(state, ownerId, spell.instanceId);
+  assert.equal(playerOf(state, opponentId).troops[0], null,
+    "le due carte singole devono soddisfare il requisito anche in presenza di una Truppa maschile");
+});
 
-  assert.throws(
-    () => playSpell(state, ownerId, spell.instanceId),
-    error => error?.code === "LESBIAN_LOVE_REQUIRES_EXACTLY_TWO_TROOPS"
-  );
-  assert.equal(playerOf(state, ownerId).aura, 5);
-  assert.deepEqual(playerOf(state, ownerId).hand.map(card => card.instanceId), handBefore);
-  assert.equal(playerOf(state, opponentId).troops[0].instanceId, enemy.instanceId);
+test("Lesbian Love non si risolve se controlli una o tre Truppe donna e non consuma Aura", () => {
+  const scenarios = [
+    {
+      name: "una donna e due uomini",
+      troops: [
+        makeTroop("lesbian-love-one-woman", { character_family: "Giorgia" }),
+        makeTroop("lesbian-love-one-man", { character_family: "Ivan" }),
+        makeTroop("lesbian-love-second-man", { character_family: "Josh" })
+      ]
+    },
+    {
+      name: "tre donne",
+      troops: [
+        makeTroop("lesbian-love-three-women-one", { character_family: "Giorgia" }),
+        makeTroop("lesbian-love-three-women-two", { character_family: "Mary" }),
+        makeTroop("lesbian-love-three-women-three", { character_family: "Furiosa" })
+      ]
+    }
+  ];
+
+  for (const scenario of scenarios) {
+    let state = keepAllMulligans(createFixture());
+    const ownerId = state.activePlayerId;
+    const opponentId = state.players.find(player => player.id !== ownerId).id;
+    const owner = playerOf(state, ownerId);
+    const enemy = makeTroop("lesbian-love-invalid-enemy-" + scenario.name);
+    owner.aura = 5;
+    owner.troops = [...scenario.troops];
+    playerOf(state, opponentId).troops[0] = enemy;
+    const spell = addCard(owner, "hand", {
+      id: "lesbian-love-invalid-spell-" + scenario.name,
+      name: "Lesbian Love",
+      game_type: "spell",
+      aura_cost: 5,
+      effect_id: "lesbian_love_destroy_enemy_troops_if_exactly_two"
+    });
+    const handBefore = owner.hand.map(card => card.instanceId);
+
+    assert.throws(
+      () => playSpell(state, ownerId, spell.instanceId),
+      error => error?.code === "LESBIAN_LOVE_REQUIRES_EXACTLY_TWO_WOMEN",
+      scenario.name + ": devono essere contate soltanto le donne e devono essere esattamente due"
+    );
+    assert.equal(playerOf(state, ownerId).aura, 5, scenario.name + ": Aura non consumata");
+    assert.deepEqual(playerOf(state, ownerId).hand.map(card => card.instanceId), handBefore,
+      scenario.name + ": la Spell resta in mano");
+    assert.equal(playerOf(state, opponentId).troops[0].instanceId, enemy.instanceId,
+      scenario.name + ": il bersaglio non viene distrutto");
+  }
 });
 
 test("Vullo Re dei Giochi evoca Vullo Blatta soltanto all'inizio del proprio turno", () => {
