@@ -16,6 +16,7 @@ export const GAME_RULES = Object.freeze({
   mulliganMaxCards: 2,
   startingShields: 3,
   auraPerTurn: 2,
+  secondPlayerFirstTurnAura: 3,
   maxAura: 10,
   attacksPerTroopPerTurn: 1,
   maxTroops: 3,
@@ -808,8 +809,16 @@ function beginTurnMutable(state, playerId) {
     });
   }
 
-  // Regolamento: prima si stappa e si guadagna Aura, poi si pesca.
-  gainAuraMutable(state, playerId, GAME_RULES.auraPerTurn);
+  // Il primo giocatore riceve 2 Aura al proprio primo turno.
+  // Il secondo giocatore riceve 3 Aura al proprio primo turno; da quel momento
+  // entrambi guadagnano sempre 2 Aura all'inizio dei turni successivi.
+  const turnsStarted = Math.max(0, Number(player.turnsStarted) || 0);
+  const isSecondPlayerFirstTurn = playerId !== state.startingPlayerId && turnsStarted === 0;
+  const auraGain = isSecondPlayerFirstTurn
+    ? GAME_RULES.secondPlayerFirstTurnAura
+    : GAME_RULES.auraPerTurn;
+  gainAuraMutable(state, playerId, auraGain);
+  player.turnsStarted = turnsStarted + 1;
 
   (player.troops || []).forEach((troop) => {
     if (!troop) return;
@@ -2506,7 +2515,8 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
       commander,
       shields: GAME_RULES.startingShields,
       aura: 0,
-      auraTapped: 0
+      auraTapped: 0,
+      turnsStarted: 0
     };
   });
 
