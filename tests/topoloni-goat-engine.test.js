@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  applyDirectDamage,
   beginBattlePhase,
   createGameState,
   commanderEntersField,
@@ -74,6 +75,12 @@ function withRandom(value, callback) {
   Math.random = () => value;
   try { return callback(); }
   finally { Math.random = original; }
+}
+
+function startSecondTurn(state) {
+  let next = skipBattlePhase(state, state.activePlayerId);
+  next = endTurn(next, next.activePlayerId);
+  return next;
 }
 
 test("il Mulligan consente due tentativi per giocatore, massimo due carte ciascuno, prima della pescata", () => {
@@ -754,4 +761,195 @@ test("Stefano K con un 6 distrugge uno scudo avversario", () => {
   state = withRandom(0.999999, () => playTroop(state, id, troop.instanceId));
   assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 6);
   assert.equal(playerOf(state, opponentId).shields, 2);
+});
+
+
+test("Kuma Prince Charming recupera una Spell dal cimitero quando attacca", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const spell = addCard(player, "graveyard", { id: "kuma-attack-spell", game_type: "spell" });
+  player.troops[0] = makeTroop("kuma-prince", { effect_id: "kuma_prince_charming_recover_spell_attack" });
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "player", playerId: state.players.find(p => p.id !== id).id });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+});
+
+test("Enry God Mode guadagna +3 Omega quando la moneta dà testa durante l'attacco", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).troops[0] = makeTroop("enry-god-attack", { omega: 2, effect_id: "enry_god_mode_d6_enter_coin_attack" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(playerOf(state, id).troops[0].omega, 5);
+});
+
+test("Marchett Tekken King guadagna Omega temporaneo in base al d4", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).troops[0] = makeTroop("marchett-tekken", { omega: 2, effect_id: "marchett_tekken_king_d4_attack_omega" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.25, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(playerOf(state, id).troops[0].omega, 4);
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBase, 2);
+});
+
+test("Criminal Bombshell distrugge il bersaglio e ottiene un attacco aggiuntivo con testa", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const target = makeTroop("bombshell-target", { omega: 5 });
+  playerOf(state, opponentId).troops[0] = target;
+  playerOf(state, id).troops[0] = makeTroop("criminal-bombshell", { effect_id: "criminal_bombshell_coin_destroy_attack_extra" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0, () => declareAttack(state, id, 0, { type: "troop", playerId: opponentId, slotIndex: 0 }));
+  assert.equal(playerOf(state, opponentId).troops[0], null);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, id).troops[0].additionalAttacksThisTurn, 1);
+});
+
+test("PitSuka guadagna 1 Aura quando il d4 mostra 4 durante l'attacco", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const player = playerOf(state, id);
+  player.aura = 0;
+  player.auraTapped = 0;
+  player.troops[0] = makeTroop("pitsuka", { effect_id: "pitsuka_d4_attack_gain_aura" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.999999, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(playerOf(state, id).aura, 1);
+});
+
+test("Bisio Bankai guadagna Omega in base alle Spell nei due cimiteri", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  addCard(playerOf(state, id), "graveyard", { id: "bankai-spell-1", game_type: "spell" });
+  addCard(playerOf(state, opponentId), "graveyard", { id: "bankai-spell-2", game_type: "spell" });
+  addCard(playerOf(state, opponentId), "graveyard", { id: "bankai-spell-3", game_type: "spell" });
+  playerOf(state, id).troops[0] = makeTroop("bisio-bankai", { omega: 2, effect_id: "bisio_bankai_spells_graveyards_attack_omega" });
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId });
+  assert.equal(playerOf(state, id).troops[0].omega, 5);
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBonus, 3);
+});
+
+test("Josh Osi deve pagare l'attacco scartando una carta o mandando la cima del mazzo al cimitero", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const player = playerOf(state, id);
+  const discard = addCard(player, "hand", { id: "josh-osi-cost", game_type: "spell" });
+  player.troops[0] = makeTroop("josh-osi", { effect_id: "josh_osi_graveyard_omega_and_attack_cost" });
+  state = beginBattlePhase(state, id);
+  assert.throws(
+    () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }),
+    error => error?.code === "JOSH_OSI_ATTACK_COST"
+  );
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId }, { discardInstanceId: discard.instanceId });
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+});
+
+test("Josh Capoeira ottiene Omega fino alla fine della battaglia e poi torna al valore base", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).troops[0] = makeTroop("josh-capoeira", { omega: 2, effect_id: "josh_capoeira_d6_combat_omega" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.5, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(playerOf(state, id).troops[0].omega, 6);
+  assert.equal(playerOf(state, id).troops[0].battleOmegaBase, 2);
+  state = passBattlePriority(state, opponentId);
+  state = passBattlePriority(state, id);
+  assert.equal(playerOf(state, id).troops[0].omega, 2);
+  assert.equal(playerOf(state, id).troops[0].battleOmegaBase, undefined);
+});
+
+test("Samu Giovediddi annulla l'attacco quando la moneta dà croce", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).troops[0] = makeTroop("samu-giovediddi", { effect_id: "samu_giovediddi_coin_cancel_attack" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.99, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, id).troops[0].attacksThisTurn, 1);
+});
+
+test("Giorgia Queen guadagna Omega pari agli scudi del proprio controllore quando viene attaccata", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  const queen = makeTroop("giorgia-queen", { omega: 2, effect_id: "giorgia_queen_attacked_shield_omega" });
+  playerOf(state, defenderId).troops[0] = queen;
+  playerOf(state, defenderId).shields = 2;
+  playerOf(state, attackerId).troops[0] = makeTroop("queen-attacker", { omega: 5 });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  assert.equal(playerOf(state, defenderId).troops[0].omega, 4);
+});
+
+test("Criminal Pumped riduce di 1 Omega l'attaccante quando la moneta dà testa", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("pumped-attacker", { omega: 5 });
+  playerOf(state, defenderId).troops[0] = makeTroop("criminal-pumped", { effect_id: "criminal_pumped_coin_defender_reduce_attacker" });
+  state = beginBattlePhase(state, attackerId);
+  state = withRandom(0, () => declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 }));
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 4);
+});
+
+test("Lady Furiosa e Bat Down torna in mano quando viene distrutto uno scudo", () => {
+  let state = keepAllMulligans(createFixture());
+  const targetId = state.activePlayerId;
+  const sourceId = state.players.find(p => p.id !== targetId).id;
+  const lady = addCard(playerOf(state, targetId), "graveyard", makeTroop("lady-bat-down", { effect_id: "lady_furiosa_bat_down_return_from_grave_on_shield" }));
+  state = applyDirectDamage(state, targetId, 1, { playerId: sourceId });
+  assert.equal(playerOf(state, targetId).shields, 2);
+  assert.ok(playerOf(state, targetId).hand.some(card => card.instanceId === lady.instanceId));
+  assert.ok(!playerOf(state, targetId).graveyard.some(card => card.instanceId === lady.instanceId));
+});
+
+test("Criminal Moriarty guadagna 1 Omega per ogni scudo distrutto", () => {
+  let state = keepAllMulligans(createFixture());
+  const targetId = state.activePlayerId;
+  const sourceId = state.players.find(p => p.id !== targetId).id;
+  const moriarty = makeTroop("criminal-moriarty", { omega: 2, effect_id: "criminal_moriarty_shield_omega" });
+  playerOf(state, targetId).troops[0] = moriarty;
+  state = applyDirectDamage(state, targetId, 1, { playerId: sourceId });
+  assert.equal(playerOf(state, targetId).troops[0].omega, 3);
+});
+
+test("Ivan Nosferatu fa pescare il controllore quando viene distrutto in combattimento", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("nosferatu-attacker", { omega: 6 });
+  const nosferatu = makeTroop("ivan-nosferatu", { omega: 1, effect_id: "ivan_nosferatu_draw_on_destroy" });
+  playerOf(state, defenderId).troops[0] = nosferatu;
+  const handBefore = playerOf(state, defenderId).hand.length;
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === nosferatu.instanceId));
+  assert.equal(playerOf(state, defenderId).hand.length, handBefore + 1);
+});
+
+test("Chef Watson recupera una Spell e guadagna +1 Omega a fine turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const spell = addCard(player, "graveyard", { id: "chef-watson-spell", game_type: "spell" });
+  const chef = makeTroop("chef-watson", { omega: 3, effect_id: "chef_watson_end_turn_recover_spell_omega" });
+  player.troops[0] = chef;
+  state = skipBattlePhase(state, id);
+  state = endTurn(state, id);
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+  assert.equal(playerOf(state, id).troops[0].omega, 4);
 });
