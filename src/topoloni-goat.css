@@ -4229,6 +4229,7 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
 .topoloni-goat-comic-notice>button{
   align-self:start;display:grid;place-items:center;width:28px;height:28px;border:2px solid #242033;border-radius:50%;
   background:#fff;color:#242033;font-size:1.2rem;font-weight:1000;line-height:1;
+  cursor:pointer;pointer-events:auto!important;touch-action:manipulation;
 }
 .topoloni-goat-comic-timer{position:absolute;left:0;right:0;bottom:0;height:5px;background:#d7bd8e}
 .topoloni-goat-comic-timer>span{display:block;width:100%;height:100%;background:#a63d46;transform-origin:left;animation:topoloniComicTimer 30s linear forwards}
