@@ -102,10 +102,10 @@
  .topoloni-goat-match-hand,.topoloni-goat-match-chronicle{padding:11px}
  .topoloni-goat-card-dialog{padding:6px}
  .topoloni-goat-card-dialog-shell{height:96dvh;border-radius:10px}
- .topoloni-goat-card-dialog-content{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,.85fr);gap:9px;padding:9px;overflow:auto}
+ .topoloni-goat-card-dialog-content{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,34dvh) minmax(0,1fr);gap:9px;padding:9px;overflow:hidden}
  .topoloni-goat-card-dialog-art{min-height:0}
  .topoloni-goat-card-dialog-art img{max-height:100%;max-width:100%}
- .topoloni-goat-card-dialog-info{padding:5px 3px}
+ .topoloni-goat-card-dialog-info{min-height:0;padding:5px 3px;overflow-y:auto;overscroll-behavior:contain}
  .topoloni-goat-card-dialog-info h2{font-size:1.1rem}
  .topoloni-goat-card-effect{margin-top:10px;padding:9px}
  .topoloni-goat-card-effect p{font-size:.68rem}
@@ -198,6 +198,41 @@
 }
 .topoloni-goat-entry-requirement {
   margin-top: 1rem;
+}
+
+.topoloni-goat-entry-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin-top: 10px;
+  color: #d7dced;
+  font-size: .72rem;
+  font-weight: 800;
+}
+.topoloni-goat-entry-field > span {
+  color: #e6d5aa;
+  line-height: 1.4;
+}
+.topoloni-goat-entry-field select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #596584;
+  border-radius: 8px;
+  color: #f0efff;
+  background: #101a2d;
+  font: inherit;
+  font-size: .76rem;
+}
+.topoloni-goat-bisio-space-hint {
+  display: block;
+  margin-top: 9px;
+  color: #d4c7a6;
+  font-size: .7rem;
+  line-height: 1.55;
 }
 
 .topoloni-goat-live-event-zone{display:grid;place-items:center;gap:7px;min-height:58px;padding:10px;border:1px dashed #a9824b;border-radius:9px;color:#f3d49e;background:#332818;text-align:center}

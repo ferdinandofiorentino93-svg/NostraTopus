@@ -73,9 +73,8 @@ async function getPrivateImageCacheUser(clientId) {
   }
 }
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(self.skipWaiting());
-});
+// Intentionally keep the default waiting lifecycle: a new app version must not
+// take control while a player is in the middle of a local match.
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {

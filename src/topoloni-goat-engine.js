@@ -1263,8 +1263,15 @@ registerTroopEnterEffect("josh_fresco_di_zona_coin_destroy_field_card", ({ state
 
 registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
-  if (player.troops.every(Boolean)) return;
-  const isBisiorezza = item => String(item?.name || "").trim().toLowerCase() === "bisiorezza";
+  const freeSlotIndexes = player.troops
+    .map((unit, index) => unit ? -1 : index)
+    .filter(index => index >= 0);
+  if (!freeSlotIndexes.length) {
+    addLog(state, "Bisio Gang entra in campo, ma non resta uno slot libero per evocare BisiOrezza.", "effect", { phase: "effect", playerId, card });
+    return;
+  }
+
+  const isBisiorezza = item => cardType(item) === "troop" && String(item?.name || "").trim().toLowerCase() === "bisiorezza";
   const wanted = String(entryPayment?.bisiorezzaInstanceId || "");
   let zone = "hand";
   let index = player.hand.findIndex(item => item.instanceId === wanted && isBisiorezza(item));
@@ -1275,11 +1282,16 @@ registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerI
     addLog(state, "Bisio Gang entra in campo, ma non trova BisiOrezza in mano o nel cimitero.", "effect", { phase: "effect", playerId, card });
     return;
   }
+
+  const requestedSlotIndex = Number(entryPayment?.bisiorezzaSlotIndex);
+  const slotIndex = freeSlotIndexes.includes(requestedSlotIndex)
+    ? requestedSlotIndex
+    : freeSlotIndexes[0];
   const summoned = zone === "hand" ? player.hand.splice(index, 1)[0] : player.graveyard.splice(index, 1)[0];
   summoned.attacksThisTurn = 0;
   summoned.additionalAttacksThisTurn = 0;
-  player.troops[player.troops.findIndex(item => !item)] = summoned;
-  addLog(state, "Bisio Gang evoca BisiOrezza da " + zone + ".", "effect", { phase: "effect", playerId, card: summoned, sourceCard: card });
+  player.troops[slotIndex] = summoned;
+  addLog(state, "Bisio Gang evoca BisiOrezza da " + zone + " nello slot " + (slotIndex + 1) + ".", "effect", { phase: "effect", playerId, card: summoned, sourceCard: card });
 });
 
 registerTroopEnterEffect("mary_rabbits_before_ko_topdeck_character_draw", ({ state, playerId, card, entryPayment }) => {
@@ -2849,7 +2861,7 @@ function triggerTroopShieldDestroyedEffects(state, shieldsDestroyed) {
   });
 }
 
-function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId) {
+function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId, sourceCard = null) {
   const target = getPlayer(state, targetPlayerId);
   const damage = Number(amount);
   if (!Number.isInteger(damage) || damage < 1) {
@@ -2858,7 +2870,12 @@ function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId)
   const before = target.shields;
   target.shields = Math.max(0, target.shields - damage);
   const shieldsDestroyed = before - target.shields;
-  addLog(state, `${target.name} subisce ${shieldsDestroyed} danno diretto: restano ${target.shields} scudi.`, "combat");
+  addLog(state, `${target.name} subisce ${shieldsDestroyed} danno diretto: restano ${target.shields} scudi.`, "combat", {
+    phase: "combat",
+    playerId: sourcePlayerId,
+    card: sourceCard,
+    target: { type: "player", playerId: targetPlayerId }
+  });
   triggerTroopShieldDestroyedEffects(state, shieldsDestroyed);
   if (target.shields === 0) {
     state.status = "finished";
@@ -2872,7 +2889,7 @@ function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId)
 export function applyDirectDamage(state, targetPlayerId, amount = 1, source = {}) {
   const next = cloneState(state);
   ensureActiveGame(next);
-  applyDirectDamageMutable(next, targetPlayerId, amount, source.playerId ?? null);
+  applyDirectDamageMutable(next, targetPlayerId, amount, source.playerId ?? null, source.card ?? source.sourceCard ?? null);
   return next;
 }
 
@@ -2891,7 +2908,7 @@ function resolveDeclaredAttackMutable(state, attack) {
       addLog(state, `L'attacco agli scudi di ${defender.name} viene bloccato: ha ancora Truppe sul campo.`, "combat");
       return;
     }
-    applyDirectDamageMutable(state, attack.target.playerId, 1, attack.attackerId);
+    applyDirectDamageMutable(state, attack.target.playerId, 1, attack.attackerId, attackerSnapshot);
     return;
   }
 
