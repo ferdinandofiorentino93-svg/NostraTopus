@@ -14,6 +14,7 @@ import {
   finishBattlePhase,
   getEffectiveOmegaValue,
   getSpellActivationTiming,
+  getTroopAttackAllowance,
   passBattlePriority,
   performMulligan,
   playBattleSpell,
@@ -167,30 +168,73 @@ function assertStateIntegrity(state, label) {
     assert.equal(player.troops.length, 3, label + ": il campo deve avere tre slot");
     assert.ok(Number.isInteger(player.shields) && player.shields >= 0 && player.shields <= 3,
       label + ": numero scudi fuori dai limiti");
-    assert.ok(Number(player.aura) >= 0 && Number(player.auraTapped) >= 0,
-      label + ": Aura negativa");
+    assert.ok(Number.isFinite(Number(player.aura)) && Number(player.aura) >= 0
+      && Number.isFinite(Number(player.auraTapped)) && Number(player.auraTapped) >= 0,
+      label + ": Aura negativa o non numerica");
     assert.ok(Number(player.aura) + Number(player.auraTapped) <= 10,
       label + ": Aura totale oltre il limite di 10");
-    for (const card of player.deck) remember(card, player.id + ".deck");
-    for (const card of player.hand) remember(card, player.id + ".hand");
+    for (const card of player.deck) {
+      assert.ok(["troop", "spell", "event"].includes(card.game_type), label + ": carta non valida nel mazzo");
+      remember(card, player.id + ".deck");
+    }
+    for (const card of player.hand) {
+      assert.ok(["troop", "spell", "event"].includes(card.game_type), label + ": carta non valida in mano");
+      remember(card, player.id + ".hand");
+    }
     for (const card of player.graveyard) remember(card, player.id + ".graveyard");
     for (const card of player.troops) {
-      if (card) assert.equal(card.game_type, "troop", label + ": carta non Truppa sul campo");
+      if (card) {
+        assert.equal(card.game_type, "troop", label + ": carta non Truppa sul campo");
+        const attacks = Number(card.attacksThisTurn) || 0;
+        const extras = Number(card.additionalAttacksThisTurn) || 0;
+        assert.ok(Number.isInteger(attacks) && attacks >= 0, label + ": contatore attacchi non valido");
+        assert.ok(Number.isInteger(extras) && extras >= 0, label + ": contatore attacchi aggiuntivi non valido");
+        assert.ok(attacks <= getTroopAttackAllowance(state, player.id, card),
+          label + ": una Truppa ha superato il numero massimo di attacchi");
+      }
       remember(card, player.id + ".troops");
     }
+    assert.ok(["commander", "field", "graveyard"].includes(player.commander?.zone),
+      label + ": zona Commander non valida");
+    assert.equal(player.commander?.card?.game_type, "commander", label + ": carta Commander non valida");
     if (player.commander?.zone !== "graveyard") remember(player.commander?.card, player.id + ".commander");
   }
+  if (state.eventZone?.card) {
+    assert.equal(state.eventZone.card.game_type, "event", label + ": carta non Evento nella Zona Evento");
+    assert.ok(state.players.some(player => player.id === state.eventZone.controllerId),
+      label + ": controllore Evento assente");
+  }
   remember(state.eventZone?.card, "eventZone");
-  for (const item of state.battle?.stack || []) remember(item.card, "battle.stack");
+  for (const item of state.battle?.stack || []) {
+    assert.equal(item.card.game_type, "spell", label + ": carta non Spell nella catena");
+    assert.ok(state.players.some(player => player.id === item.controllerId),
+      label + ": controllore Spell assente");
+    remember(item.card, "battle.stack");
+  }
+
+  if (state.phase === "battle_response") {
+    assert.ok(state.battle, label + ": finestra di risposta senza combattimento");
+  }
+  if (state.battle) {
+    assert.equal(state.phase, "battle_response", label + ": combattimento presente fuori dalla finestra di risposta");
+    assert.ok(state.players.some(player => player.id === state.battle.priorityPlayerId),
+      label + ": priorità battaglia assegnata a un giocatore inesistente");
+    assert.ok(state.players.some(player => player.id === state.battle.attack.attackerId),
+      label + ": attaccante battaglia assente");
+    assert.ok(Number.isInteger(state.battle.attack.attackerSlot)
+      && state.battle.attack.attackerSlot >= 0 && state.battle.attack.attackerSlot < 3,
+      label + ": slot attaccante battaglia non valido");
+    assert.ok(state.players.some(player => player.id === state.battle.attack.target.playerId),
+      label + ": bersaglio battaglia assente");
+  }
+  if (state.status === "finished") assert.equal(state.phase, "finished", label + ": partita conclusa con fase non conclusa");
 
   assert.equal(seen.size, 42, label + ": il numero totale di carte non coincide (20 per mazzo + 2 Commander)");
   if (state.pendingRuleResolution) {
-    assert.ok([
-      "scarta_la_prigione_choice",
-      "bera_e_kuma_graveyard_choice",
-      "vullo_trumpo_choice",
-      "omega_tie"
-    ].includes(state.pendingRuleResolution.type), label + ": scelta pendente sconosciuta");
+    assert.ok(["scarta_la_prigione_choice", "bera_e_kuma_graveyard_choice", "vullo_trumpo_choice", "omega_tie"]
+      .includes(state.pendingRuleResolution.type), label + ": scelta pendente sconosciuta");
+    assert.ok(state.players.some(player => player.id === state.pendingRuleResolution.playerId),
+      label + ": proprietario della scelta pendente assente");
   }
 }
 
