@@ -1025,8 +1025,8 @@ registerTroopShieldDestroyedEffect("lady_furiosa_bat_down_return_from_grave_on_s
 });
 
 registerTroopShieldDestroyedEffect("criminal_moriarty_shield_omega", ({ state, playerId, card, shieldsDestroyed }) => {
-  const before = omegaValue(card);
-  card.omega = before + shieldsDestroyed;
+  // This increase is permanent and must update any active temporary baselines.
+  addOmegaMutable(card, shieldsDestroyed);
   addLog(
     state,
     `${card.name || "Criminal Moriarty"} guadagna ${shieldsDestroyed} Omega per gli scudi distrutti (Omega: ${card.omega}).`,
