@@ -4738,20 +4738,20 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-li
 @media (max-width: 760px) {
   html:has(body.topoloni-goat-session-active),
   body.topoloni-goat-session-active {
-    height: calc(100dvh + 60px) !important;
-    min-height: calc(100dvh + 60px) !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
     overflow: hidden !important;
   }
   body.topoloni-goat-session-active #root,
   body.topoloni-goat-session-active .app-shell,
   body.topoloni-goat-session-active .content.dashboard-content {
-    height: calc(100dvh + 60px) !important;
+    height: 100dvh !important;
     min-height: 0 !important;
     max-height: none !important;
   }
   body.topoloni-goat-session-active .topoloni-goat-page.is-board-view,
   body.topoloni-goat-session-active .topoloni-goat-page.is-match-immersive {
-    height: calc(100dvh + 60px) !important;
+    height: 100dvh !important;
     min-height: 0 !important;
     max-height: none !important;
     flex: 1 1 auto !important;
