@@ -1651,7 +1651,9 @@ test("Il timer risolve Scarta la prigione scartando la prima carta della mano", 
   const player = playerOf(state, timedOutPlayerId);
   const discarded = player.hand[0];
   const next = expireTurn(state, timedOutPlayerId);
-  assert.equal(next.pendingRuleResolution, null);
+  assert.equal(next.pendingRuleResolution?.type, "scarta_la_prigione_choice");
+  assert.equal(next.pendingRuleResolution.playerId, next.activePlayerId);
+  assert.notEqual(next.pendingRuleResolution.playerId, timedOutPlayerId);
   assert.ok(playerOf(next, timedOutPlayerId).graveyard.some(card => card.instanceId === discarded.instanceId));
   assert.notEqual(next.activePlayerId, timedOutPlayerId);
 });
@@ -1669,7 +1671,9 @@ test("Il timer risolve Scarta la prigione distruggendo una Truppa se la mano è 
   player.troops[0] = troop;
   player.hand = [];
   const next = expireTurn(state, timedOutPlayerId);
-  assert.equal(next.pendingRuleResolution, null);
+  assert.equal(next.pendingRuleResolution?.type, "scarta_la_prigione_choice");
+  assert.equal(next.pendingRuleResolution.playerId, next.activePlayerId);
+  assert.notEqual(next.pendingRuleResolution.playerId, timedOutPlayerId);
   assert.ok(playerOf(next, timedOutPlayerId).graveyard.some(card => card.instanceId === troop.instanceId));
   assert.equal(playerOf(next, timedOutPlayerId).troops[0], null);
   assert.notEqual(next.activePlayerId, timedOutPlayerId);
