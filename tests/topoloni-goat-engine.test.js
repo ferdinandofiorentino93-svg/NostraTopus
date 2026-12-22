@@ -1827,6 +1827,16 @@ test("The Iacker non consuma l'attivazione con scelte incomplete o duplicate", (
     () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [original[0], original[0], original[2]] }),
     error => error?.code === "IACKER_ORDER_INVALID"
   );
+  const sparse = [];
+  sparse[1] = original[1];
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: sparse }),
+    error => error?.code === "IACKER_ORDER_INVALID"
+  );
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [original[0], original[1], "not-on-top"] }),
+    error => error?.code === "IACKER_ORDER_INVALID"
+  );
   assert.deepEqual(playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId), original,
     "input incompleti o duplicati non devono modificare il mazzo avversario");
   assert.equal(playerOf(state, id).troops[0].effectUseByTurn, undefined,
