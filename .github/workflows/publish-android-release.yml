@@ -16,7 +16,7 @@ permissions:
 jobs:
   publish:
     name: Publish signed Android APK
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != 'ff1f28b459cb3046e6006383124624ea2bdaf2d4' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
