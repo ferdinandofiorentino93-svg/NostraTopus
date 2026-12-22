@@ -314,6 +314,16 @@ export default function TopoloniGoatPage(){
   void load();
   return ()=>{loadGeneration.current+=1;};
  },[load]);
+ useEffect(()=>{
+  if(!testingAllowed)return undefined;
+  let active=true;
+  supabase.rpc("get_my_topoloni_goat_multiplayer_match").then(({data,error})=>{
+   if(!active)return;
+   if(error){console.warn("Ripristino stanza multiplayer non riuscito:",error.message||error);return;}
+   if(data)handleMultiplayerMatchChange(data);
+  }).catch(error=>console.warn("Ripristino stanza multiplayer non riuscito:",error?.message||error));
+  return ()=>{active=false;};
+ },[testingAllowed,handleMultiplayerMatchChange]);
  function resolveDetailCard(card){
   if(!card)return null;
   const full=cards.find(item=>item.id===card.id)||commanderGallery.find(item=>item.id===card.id)||characterGallery.find(item=>item.id===card.id);
