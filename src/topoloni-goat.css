@@ -6404,3 +6404,46 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-li
     min-height: 46px;
   }
 }
+
+/* TOPOLONI GOAT · fail-safe: keep match rendering errors visible on mobile */
+.topoloni-goat-match-crash {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 12px;
+  width: min(100% - 24px, 620px);
+  min-width: 0;
+  margin: 18px auto;
+  padding: 18px;
+  border: 1px solid rgba(232, 126, 145, .68);
+  border-radius: 14px;
+  color: #fff0f2;
+  background: linear-gradient(145deg, #342033, #171a35);
+  box-shadow: 0 16px 38px rgba(0,0,0,.3);
+  overflow: auto;
+}
+.topoloni-goat-match-crash h3,
+.topoloni-goat-match-crash p {
+  margin: 0;
+}
+.topoloni-goat-match-crash p:not(.topoloni-goat-eyebrow) {
+  color: #d7c5d0;
+  font-size: .82rem;
+  line-height: 1.5;
+}
+.topoloni-goat-match-crash details {
+  width: 100%;
+  color: #ffd5dd;
+}
+.topoloni-goat-match-crash pre {
+  max-width: 100%;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #f0dce2;
+  font-size: .68rem;
+}
+.topoloni-goat-match-crash .topoloni-goat-delete-match {
+  width: 100%;
+}
