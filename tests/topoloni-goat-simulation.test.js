@@ -689,8 +689,8 @@ test("l'abilità sul campo di Lady Furiosa conclude la partita se il suo mill es
   assertStateIntegrity(state, "Lady Furiosa Commander mill");
 });
 
-test("mille partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
-  for (let seed = 1; seed <= 1000; seed += 1) {
+test("duemilacinquecento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
+  for (let seed = 1; seed <= 2500; seed += 1) {
     const state = simulateMatch(seed * 7919);
     assert.equal(state.status, "finished");
     assertStateIntegrity(state, "risultato finale seed " + seed);
