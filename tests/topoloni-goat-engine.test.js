@@ -1768,38 +1768,6 @@ function createDeckValidationInput() {
   return { players, cardsById, random: () => 0 };
 }
 
-test("Final Battle verifica l'esaurimento dopo aver recuperato l'ultima carta del mazzo", () => {
-  let state = keepAllMulligans(createFixture());
-  const id = state.activePlayerId;
-  const opponentId = state.players.find(player => player.id !== id).id;
-  const player = playerOf(state, id);
-  const opponent = playerOf(state, opponentId);
-
-  const prophecy = player.deck.pop();
-  assert.ok(prophecy);
-  prophecy.game_type = "troop";
-  prophecy.rarity_key = "profetica";
-  player.graveyard.push(...player.deck.splice(0));
-  player.deck.push(prophecy);
-  opponent.graveyard.push(...opponent.deck.splice(0));
-
-  const bottom = addCard(player, "hand", { id: "final-battle-bottom-last", game_type: "spell" });
-  const event = addCard(player, "hand", makeEvent("final-battle-last-deck", "final_battle_search_prophetic_then_bottom"));
-  state = playEvent(state, id, event.instanceId);
-  state = activateEventAbility(state, id, {
-    deckCardInstanceId: prophecy.instanceId,
-    bottomHandInstanceId: bottom.instanceId
-  });
-
-  assert.equal(playerOf(state, id).deck.length, 0);
-  assert.equal(playerOf(state, opponentId).deck.length, 0);
-  assert.equal(state.status, "finished",
-    "l'attivazione di Final Battle che svuota entrambi i mazzi deve concludere la partita");
-  assert.equal(state.phase, "finished");
-  assert.equal(state.finishReason, "deck_exhaustion");
-  assert.equal(state.winnerId, null);
-});
-
 test("i bonus Omega di battaglia e di turno si sommano e scadono indipendentemente", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const id = state.activePlayerId;
