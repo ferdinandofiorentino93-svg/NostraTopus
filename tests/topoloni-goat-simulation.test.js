@@ -233,8 +233,15 @@ function assertStateIntegrity(state, label) {
   if (state.pendingRuleResolution) {
     assert.ok(["scarta_la_prigione_choice", "bera_e_kuma_graveyard_choice", "vullo_trumpo_choice", "omega_tie"]
       .includes(state.pendingRuleResolution.type), label + ": scelta pendente sconosciuta");
-    assert.ok(state.players.some(player => player.id === state.pendingRuleResolution.playerId),
-      label + ": proprietario della scelta pendente assente");
+    if (state.pendingRuleResolution.type === "omega_tie") {
+      assert.ok(state.players.some(player => player.id === state.pendingRuleResolution.attackerId),
+        label + ": attaccante del pareggio Omega assente");
+      assert.ok(state.players.some(player => player.id === state.pendingRuleResolution.defenderId),
+        label + ": difensore del pareggio Omega assente");
+    } else {
+      assert.ok(state.players.some(player => player.id === state.pendingRuleResolution.playerId),
+        label + ": proprietario della scelta pendente assente");
+    }
   }
 }
 
