@@ -317,7 +317,9 @@ export default function TopoloniGoatPage(){
    const{data,error}=await supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:multiplayerMatch.id});
    if(!active)return;
    if(error){console.warn("Aggiornamento partita multiplayer non riuscito:",error.message||error);return;}
-   if(data)handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
+   if(data&&(Number(data.version||0)>Number(remoteVersionRef.current||0)||data.status!==multiplayerMatch.status)){
+    handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
+   }
   };
   const timer=window.setInterval(()=>{void refreshRemoteMatch();},1400);
   return ()=>{active=false;window.clearInterval(timer);};
