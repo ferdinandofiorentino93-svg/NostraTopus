@@ -129,6 +129,69 @@ function bottomDeckCard(player, instanceId) {
   return card;
 }
 
+function resolveAutomaticCommanderDrawMutable(state, playerId) {
+  const player = getPlayer(state, playerId);
+  const commander = player.commander?.zone === "commander" ? player.commander.card : null;
+  const commanderEffectId = String(commander?.commander_activated_effect_id || "");
+
+  if (commanderEffectId === "giorgia_darco_replace_draw_two") {
+    const revealed = player.deck.slice(0, 2);
+    if (revealed.length === 2) {
+      state.pendingRuleResolution = {
+        type: "giorgia_darco_draw_choice",
+        playerId,
+        commanderInstanceId: commander.instanceId,
+        revealedInstanceIds: revealed.map(card => card.instanceId)
+      };
+      addLog(state, "Giorgia D'Arco rivela obbligatoriamente le prime due carte: scegli quale aggiungere alla mano; l'altra sarà messa in fondo al mazzo.", "card_revealed", {
+        phase: "draw", playerId, card: commander, cards: revealed
+      });
+      return true;
+    }
+    if (revealed.length === 1) {
+      const onlyCard = player.deck.shift();
+      player.hand.push(onlyCard);
+      addLog(state, "Giorgia D'Arco rivela l'ultima carta del mazzo e la aggiunge alla mano: non c'è una seconda carta da mettere in fondo.", "card_revealed", {
+        phase: "draw", playerId, card: commander, cards: [onlyCard]
+      });
+      return false;
+    }
+    addLog(state, player.name + " salta la pescata di Giorgia D'Arco: il mazzo è vuoto.", "warning", {
+      phase: "draw", playerId, card: commander
+    });
+    return false;
+  }
+
+  const drawn = drawCardsMutable(state, playerId, 1, null, "draw");
+  if (!drawn.length) {
+    addLog(state, player.name + " salta la fase di pescata: il mazzo è vuoto.", "warning", { phase: "draw", playerId });
+    return false;
+  }
+
+  if (commanderEffectId === "re_stregone_reveal_event_extra_draw") {
+    const revealed = drawn[0];
+    addLog(state, "Re Stregone Sburrazio rivela automaticamente la carta pescata: " + (revealed.name || "carta senza nome") + ".", "card_revealed", {
+      phase: "draw", playerId, card: revealed, sourceCard: commander
+    });
+    if (cardType(revealed) === "event") {
+      const extraDrawn = drawCardsMutable(state, playerId, 1, commander, "draw");
+      addLog(state, "La carta rivelata è un Evento: l'effetto obbligatorio di Re Stregone Sburrazio pesca 1 carta e richiede di mettere una carta dalla mano in fondo al mazzo.", "effect", {
+        phase: "draw", playerId, card: revealed, sourceCard: commander, cards: extraDrawn
+      });
+      state.pendingRuleResolution = {
+        type: "re_stregone_draw_bottom_choice",
+        playerId,
+        commanderInstanceId: commander.instanceId,
+        revealedInstanceId: revealed.instanceId,
+        extraDrawnInstanceIds: extraDrawn.map(card => card.instanceId)
+      };
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function addOmegaMutable(card, amount, duration = null) {
   const delta = Number(amount);
   if (!Number.isFinite(delta)) return;
@@ -735,16 +798,12 @@ function beginTurnMutable(state, playerId) {
       }
     });
   }
-  if (player.deck.length) {
-    drawCardsMutable(state, playerId, 1, null, "draw");
-  } else {
-    addLog(state, `${player.name} salta la fase di pescata: il mazzo è vuoto.`, "warning", { phase: "draw", playerId });
-  }
+  resolveAutomaticCommanderDrawMutable(state, playerId);
   state.phase = "main";
   state.mainPhaseNumber = 1;
   state.battle = null;
-  addLog(state, `${player.name}: inizia la prima fase principale.`, "phase", { phase: "main_1", playerId });
-  finishWhenBothDecksEmptyMutable(state);
+  addLog(state, player.name + ": inizia la prima fase principale.", "phase", { phase: "main_1", playerId });
+  if (!state.pendingRuleResolution) finishWhenBothDecksEmptyMutable(state);
 }
 
 function getOwnedCardCounts(player) {
@@ -1862,28 +1921,6 @@ registerCommanderActivatedEffect("iaio_e_bisio_hand_bottom_team_omega", ({ state
   addLog(state, "Iaio e Bisio assegna +" + chosen.length + " Omega a tutti i tuoi personaggi.", "effect", { phase: "effect", playerId, card, cards: affected });
 });
 
-registerCommanderActivatedEffect("giorgia_darco_replace_draw_two", ({ state, playerId, card, options }) => {
-  const player = getPlayer(state, playerId);
-  const firstId = String(options?.firstTopInstanceId || "");
-  const secondId = String(options?.secondTopInstanceId || "");
-  const top = player.deck.slice(0, 2);
-  if (top.length !== 2
-    || !firstId
-    || !secondId
-    || firstId === secondId
-    || !top.some(item => item.instanceId === firstId)
-    || !top.some(item => item.instanceId === secondId)) {
-    fail("GIOGIA_DARCO_CHOOSE_TWO", "Scegli due carte diverse tra le prime due del mazzo.");
-  }
-  const first = top.find(item => item.instanceId === firstId);
-  const second = top.find(item => item.instanceId === secondId);
-  const sorted = [first, second];
-  player.deck.splice(0, 2);
-  player.hand.push(first);
-  player.deck.push(second);
-  addLog(state, "Giorgia D'Arco rivela le prime due carte: una va in mano, l'altra in fondo al mazzo.", "effect", { phase: "effect", playerId, card, cards: sorted });
-}, { oncePerTurn: true });
-
 registerCommanderActivatedEffect("ivan_kira_pay_two_delayed_destroy", ({ state, playerId, card, options }) => {
   const player = getPlayer(state, playerId);
   if (player.aura < 2) fail("COMMANDER_AURA_REQUIRED", "Servono 2 Aura disponibili.");
@@ -1895,17 +1932,6 @@ registerCommanderActivatedEffect("ivan_kira_pay_two_delayed_destroy", ({ state, 
   state.delayedDestruction = state.delayedDestruction || [];
   state.delayedDestruction.push({ instanceId: targetId, ownerId: targetEntry.owner.id, activatorId: playerId, dueTurnNumber: state.turnNumber + 2, sourceCard: card });
   addLog(state, targetEntry.item.name + " sarà distrutto alla fine del prossimo turno.", "effect", { phase: "effect", playerId, card: targetEntry.item, sourceCard: card });
-}, { oncePerTurn: true });
-
-registerCommanderActivatedEffect("re_stregone_reveal_event_extra_draw", ({ state, playerId, card, options }) => {
-  const player = getPlayer(state, playerId);
-  const id = String(options?.revealedInstanceId || "");
-  const revealed = player.deck[0] || null;
-  if (!revealed || revealed.instanceId !== id || cardType(revealed) !== "event") {
-    fail("RE_STREGONE_EVENT_REQUIRED", "Puoi rivelare e pescare soltanto un Evento che si trova in cima al tuo mazzo.");
-  }
-  drawCardsMutable(state, playerId, 1, card);
-  if (!bottomDeckCard(player, options?.bottomHandInstanceId) && player.hand.length) player.deck.push(player.hand.shift());
 }, { oncePerTurn: true });
 
 registerCommanderFieldActivatedEffect("giorgia_darco_destroy_event_gain_omega", ({ state, playerId, card }) => {
@@ -2019,6 +2045,9 @@ export function activateCommanderAbility(state, playerId, options = {}) {
   const commander = player.commander;
   if (!commander || commander.zone !== "commander") fail("COMMANDER_NOT_IN_COMMAND_ZONE", "Questa abilità è disponibile soltanto quando il Commander è fuori dal campo.");
   const key = String(commander.card.commander_activated_effect_id || "");
+  if (["giorgia_darco_replace_draw_two", "re_stregone_reveal_event_extra_draw"].includes(key)) {
+    fail("COMMANDER_ABILITY_AUTOMATIC", "L'effetto di questo Commander si attiva automaticamente durante la fase di pesca e non può essere attivato manualmente.");
+  }
   const registered = COMMANDER_ACTIVATED_EFFECTS.get(key);
   if (!key || !registered) fail("COMMANDER_ABILITY_NOT_REGISTERED", "L'abilità fuori dal campo di questo Commander non è disponibile nel motore.");
   if (registered.oncePerTurn && !markEffectUsed(commander.card, key, next.turnNumber)) fail("COMMANDER_ABILITY_ALREADY_USED", "Hai già utilizzato questa abilità Commander in questo turno.");
@@ -2725,6 +2754,53 @@ export function resolveScartaLaPrigioneChoice(state, playerId, choice = {}) {
 }
 
 
+export function resolveGiorgiaDarcoDrawChoice(state, playerId, handInstanceId) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (!pending || pending.type !== "giorgia_darco_draw_choice" || pending.playerId !== playerId) {
+    fail("NO_GIORGIA_DARCO_DRAW_CHOICE", "Non c'è una scelta di pescata di Giorgia D'Arco aperta per questo giocatore.");
+  }
+  const player = getPlayer(next, playerId);
+  const revealedIds = Array.isArray(pending.revealedInstanceIds) ? pending.revealedInstanceIds.map(String) : [];
+  const top = player.deck.slice(0, 2);
+  if (revealedIds.length !== 2 || top.length !== 2
+    || top.some((card, index) => card.instanceId !== revealedIds[index])) {
+    fail("GIOGIA_DARCO_REVEAL_CHANGED", "Le due carte rivelate da Giorgia D'Arco non sono più in cima al mazzo.");
+  }
+  const chosenId = String(handInstanceId || "");
+  if (!revealedIds.includes(chosenId)) {
+    fail("GIOGIA_DARCO_DRAW_CHOICE_REQUIRED", "Scegli una delle due carte rivelate da aggiungere alla mano.");
+  }
+  const [first, second] = player.deck.splice(0, 2);
+  const chosen = first.instanceId === chosenId ? first : second;
+  const bottom = first.instanceId === chosenId ? second : first;
+  player.hand.push(chosen);
+  player.deck.push(bottom);
+  next.pendingRuleResolution = null;
+  addLog(next, player.name + " aggiunge " + chosen.name + " alla mano e mette " + bottom.name + " in fondo al mazzo grazie a Giorgia D'Arco.", "effect", {
+    phase: "draw", playerId, card: chosen, sourceCard: player.commander?.card, cards: [first, second]
+  });
+  finishWhenBothDecksEmptyMutable(next);
+  return next;
+}
+
+export function resolveReStregoneDrawChoice(state, playerId, handInstanceId) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (!pending || pending.type !== "re_stregone_draw_bottom_choice" || pending.playerId !== playerId) {
+    fail("NO_RE_STREGONE_DRAW_CHOICE", "Non c'è una scelta di Re Stregone Sburrazio aperta per questo giocatore.");
+  }
+  const player = getPlayer(next, playerId);
+  const returned = bottomDeckCard(player, handInstanceId);
+  if (!returned) fail("RE_STREGONE_BOTTOM_CARD_REQUIRED", "Scegli una carta ancora presente nella tua mano da mettere in fondo al mazzo.");
+  next.pendingRuleResolution = null;
+  addLog(next, player.name + " mette " + returned.name + " in fondo al mazzo per completare l'effetto obbligatorio di Re Stregone Sburrazio.", "effect", {
+    phase: "draw", playerId, card: returned, sourceCard: player.commander?.card
+  });
+  finishWhenBothDecksEmptyMutable(next);
+  return next;
+}
+
 export function resolveBeraKumaGraveyardChoice(state, playerId, instanceId) {
   const next = cloneState(state);
   const pending = next.pendingRuleResolution;
@@ -3283,6 +3359,20 @@ export function expireTurn(state, playerId) {
       if (firstTroop) next = resolveVulloTrumpoChoice(next, pending.playerId, { type: "destroy", instanceId: firstTroop.instanceId });
       else next.pendingRuleResolution = null;
     }
+  } else if (next.pendingRuleResolution?.type === "giorgia_darco_draw_choice") {
+    const pending = next.pendingRuleResolution;
+    const firstId = pending.revealedInstanceIds?.[0];
+    if (firstId) {
+      next = resolveGiorgiaDarcoDrawChoice(next, pending.playerId, firstId);
+      addLog(next, "Tempo scaduto: Giorgia D'Arco viene risolta scegliendo la prima carta rivelata.", "warning", { phase: "draw", playerId: pending.playerId });
+    } else next.pendingRuleResolution = null;
+  } else if (next.pendingRuleResolution?.type === "re_stregone_draw_bottom_choice") {
+    const pending = next.pendingRuleResolution;
+    const owner = getPlayer(next, pending.playerId);
+    if (owner.hand.length) {
+      next = resolveReStregoneDrawChoice(next, pending.playerId, owner.hand[0].instanceId);
+      addLog(next, "Tempo scaduto: Re Stregone Sburrazio viene risolto mettendo in fondo la prima carta della mano.", "warning", { phase: "draw", playerId: pending.playerId });
+    } else next.pendingRuleResolution = null;
   } else if (next.pendingRuleResolution?.type === "omega_tie") {
     next = resolveOmegaTie(next);
   } else if (next.pendingRuleResolution) {
