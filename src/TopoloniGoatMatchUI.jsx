@@ -927,7 +927,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                   if (result === false || result?.ok === false) setActionError(result?.error || "La Spell non può essere attivata in questa situazione.");
                   else onClose();
                 }}>Gioca Spell nella finestra di risposta · {aura ?? "—"} Aura</button> : null}
-                {cardEffectId === "lesbian_love_destroy_enemy_troops_if_exactly_two" && lesbianLoveWomenCount !== 2
+                {cardEffectId === "lesbian_love_destroy_enemy_troops_if_exactly_two" && (player?.troops || []).filter(isWomanTroop).length !== 2
                   ? <small>Per giocare Lesbian Love devi controllare esattamente 2 Truppe donna: le famiglie Giorgia, Mary e Furiosa, Gabray Punk Rocker (#19) o Criminal Bombshell (#71).</small>
                   : !canPlaySpell && !canPlayBattleSpell
                     ? <small>La Spell è disponibile quando sei il giocatore attivo in fase principale, oppure quando hai la priorità durante una risposta all'attacco. È necessario avere Aura sufficiente.</small>
