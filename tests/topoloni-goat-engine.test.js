@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { clearTopoloniGoatMatch, restoreTopoloniGoatMatch, saveTopoloniGoatMatch, TOPOLONI_GOAT_MATCH_RECOVERY_MAX_AGE_MS } from "../src/topoloni-goat-session.js";
 
 import {
   activateEventAbility,
@@ -2317,4 +2318,125 @@ test("Vullo Re non scambia un Evento chiamato Vullo Blatta per la Truppa da evoc
   assert.ok(owner.hand.some(card => card.instanceId === fakeBlatta.instanceId),
     "un Evento con lo stesso nome non deve essere consumato come se fosse Vullo Blatta");
   assert.equal(owner.troops.some(card => card?.instanceId === fakeBlatta.instanceId), false);
+});
+
+
+test("la sessione locale Topoloni Goat viene salvata e ripristinata solo per lo stesso account", () => {
+  const values = new Map();
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, value); },
+    removeItem(key) { values.delete(key); }
+  };
+  const state = keepAllMulligans(createFixture());
+  const userId = "admin-test-user";
+  const viewerPlayerId = state.activePlayerId;
+
+  assert.equal(saveTopoloniGoatMatch(userId, {
+    matchState: state,
+    viewerPlayerId,
+    matchDeckId: "deck-one",
+    opponentDeckId: "deck-two"
+  }, storage, 100_000), true);
+
+  const restored = restoreTopoloniGoatMatch(userId, storage, 100_001);
+  assert.ok(restored);
+  assert.equal(restored.viewerPlayerId, viewerPlayerId);
+  assert.equal(restored.matchDeckId, "deck-one");
+  assert.equal(restored.opponentDeckId, "deck-two");
+  assert.deepEqual(restored.matchState, state);
+  assert.equal(restoreTopoloniGoatMatch("different-user", storage, 100_001), null);
+
+  assert.equal(restoreTopoloniGoatMatch(
+    userId,
+    storage,
+    100_000 + TOPOLONI_GOAT_MATCH_RECOVERY_MAX_AGE_MS + 1
+  ), null);
+  assert.equal(values.size, 0, "una sessione scaduta deve essere eliminata");
+});
+
+test("la chiusura esplicita cancella soltanto il salvataggio della partita dell'account", () => {
+  const values = new Map();
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, value); },
+    removeItem(key) { values.delete(key); }
+  };
+  const state = keepAllMulligans(createFixture());
+  saveTopoloniGoatMatch("user-one", { matchState: state }, storage, 200_000);
+  saveTopoloniGoatMatch("user-two", { matchState: state }, storage, 200_000);
+
+  assert.equal(clearTopoloniGoatMatch("user-one", storage), true);
+  assert.equal(restoreTopoloniGoatMatch("user-one", storage, 200_001), null);
+  assert.ok(restoreTopoloniGoatMatch("user-two", storage, 200_001));
+});
+
+test("Bisio Gang mette BisiOrezza nello slot libero scelto dopo il proprio ingresso", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const blocker = makeTroop("bisio-slot-blocker");
+  player.troops[1] = blocker;
+  const bisiorezza = addCard(player, "hand", makeTroop("bisiorezza-selected-slot", { name: "BisiOrezza" }));
+  const gang = addCard(player, "hand", makeTroop("bisio-gang-selected-slot", {
+    effect_id: "bisio_gang_summon_bisiorezza_bonus"
+  }));
+
+  state = playTroop(state, id, gang.instanceId, null, {
+    bisiorezzaInstanceId: bisiorezza.instanceId,
+    bisiorezzaSlotIndex: 2
+  });
+
+  assert.equal(playerOf(state, id).troops[0].instanceId, gang.instanceId,
+    "Bisio Gang deve occupare il primo slot libero");
+  assert.equal(playerOf(state, id).troops[1].instanceId, blocker.instanceId);
+  assert.equal(playerOf(state, id).troops[2].instanceId, bisiorezza.instanceId,
+    "BisiOrezza deve occupare lo slot selezionato");
+  assert.equal(playerOf(state, id).hand.some(card => card.instanceId === bisiorezza.instanceId), false);
+});
+
+test("Bisio Gang rifiuta uno slot occupato senza consumare BisiOrezza", () => {
+  const state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const bisiorezza = addCard(player, "hand", makeTroop("bisiorezza-occupied-slot", { name: "BisiOrezza" }));
+  const gang = addCard(player, "hand", makeTroop("bisio-gang-occupied-slot", {
+    effect_id: "bisio_gang_summon_bisiorezza_bonus"
+  }));
+
+  assert.throws(
+    () => playTroop(state, id, gang.instanceId, null, {
+      bisiorezzaInstanceId: bisiorezza.instanceId,
+      bisiorezzaSlotIndex: 0
+    }),
+    error => error?.code === "BISIO_GANG_SLOT_OCCUPIED"
+  );
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === bisiorezza.instanceId));
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === gang.instanceId));
+});
+
+test("attaccare l'ultimo scudo chiude la partita senza lasciare un combattimento aperto", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const defender = playerOf(state, defenderId);
+  const attacker = makeTroop("final-shield-attacker", { omega: 4 });
+  playerOf(state, attackerId).troops[0] = attacker;
+  defender.shields = 1;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  assert.equal(state.phase, "battle_response");
+  assert.equal(state.battle?.priorityPlayerId, defenderId);
+
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(playerOf(state, defenderId).shields, 0);
+  assert.equal(state.status, "finished");
+  assert.equal(state.phase, "finished");
+  assert.equal(state.winnerId, attackerId);
+  assert.equal(state.finishReason, "shields");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn, 1);
 });
