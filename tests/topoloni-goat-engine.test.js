@@ -2293,3 +2293,28 @@ test("Call Me Pit potenzia permanentemente tutte le Truppe alleate quando dichia
   assert.equal(playerOf(state, attackerId).troops[2].omega, 5);
   assert.equal(playerOf(state, defenderId).troops[0], null);
 });
+
+
+test("Vullo Re non scambia un Evento chiamato Vullo Blatta per la Truppa da evocare", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const fakeBlatta = addCard(playerOf(state, ownerId), "hand", makeEvent(
+    "vullo-blatta-fake-event",
+    "pit_niente_criminal_cup_no_shield_attacks"
+  ));
+  fakeBlatta.name = "Vullo Blatta";
+  playerOf(state, ownerId).troops[0] = makeTroop("vullo-re-no-fake-summon", {
+    effect_id: "vullo_re_dei_giochi_summon_vullo_blatta"
+  });
+
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  state = skipBattlePhase(state, opponentId);
+  state = endTurn(state, opponentId);
+
+  const owner = playerOf(state, ownerId);
+  assert.ok(owner.hand.some(card => card.instanceId === fakeBlatta.instanceId),
+    "un Evento con lo stesso nome non deve essere consumato come se fosse Vullo Blatta");
+  assert.equal(owner.troops.some(card => card?.instanceId === fakeBlatta.instanceId), false);
+});
