@@ -519,6 +519,19 @@ test("Non si molla non si attiva in caso di parità Omega", () => {
     "la reazione non si attiva quando le due Truppe vengono distrutte simultaneamente");
 });
 
+test("Non si molla non lancia la moneta quando la propria Truppa attaccante vince", () => {
+  const fight = prepareNonSiMollaCombat(5, 2, "attacker");
+  let state = passBattlePriority(fight.state, fight.defenderId);
+  state = withRandom(0, () => passBattlePriority(state, fight.attackerId));
+
+  assert.ok(playerOf(state, fight.attackerId).troops.some(card => card?.instanceId === fight.attackerInstanceId),
+    "la Truppa attaccante del controllore deve sopravvivere");
+  assert.ok(playerOf(state, fight.defenderId).graveyard.some(card => card.instanceId === fight.defenderInstanceId),
+    "la Truppa difensiva avversaria deve essere distrutta");
+  assert.ok(!state.log.some(entry => entry.message.includes("Non si molla lancia una moneta")),
+    "la Spell non deve attivarsi quando la Truppa del controllore sopravvive");
+});
+
 test("Non si molla protegge anche una propria Truppa attaccante quando viene distrutta", () => {
   const fight = prepareNonSiMollaCombat(2, 5, "attacker");
   assert.equal(playerOf(fight.state, fight.attackerId).aura, 2,
