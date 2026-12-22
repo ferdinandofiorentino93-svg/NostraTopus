@@ -147,18 +147,19 @@ function addOmegaMutable(card, amount, duration = null) {
 function cleanupTemporaryOmega(state, duration) {
   const baseKey = duration === "battle" ? "battleOmegaBase" : "turnOmegaBase";
   const bonusKey = duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus";
-  state.players.forEach(player => characterCards(player).forEach(card => {
-    if (card[baseKey] == null) return;
-    card.omega = card[baseKey];
-    delete card[baseKey];
-    delete card[bonusKey];
-  }));
-  state.players.forEach(player => (player.graveyard || []).forEach(card => {
-    if (card[baseKey] == null) return;
-    card.omega = card[baseKey];
-    delete card[baseKey];
-    delete card[bonusKey];
-  }));
+  state.players.forEach(player => {
+    // A card can leave the field before the temporary bonus expires.
+    const cards = new Set([
+      ...(player.troops || []), ...(player.hand || []), ...(player.deck || []),
+      ...(player.graveyard || []), player.commander?.card
+    ].filter(Boolean));
+    cards.forEach(card => {
+      if (card[baseKey] == null) return;
+      card.omega = card[baseKey];
+      delete card[baseKey];
+      delete card[bonusKey];
+    });
+  });
 }
 
 function effectiveOmegaValue(state, playerId, card) {
@@ -187,6 +188,8 @@ function effectiveOmegaValue(state, playerId, card) {
     if (owner?.troops?.some(item => item && item.effect_id === "vullo_blatta_marker")) value += 1;
     else if (owner?.troops?.some(item => item && item.public_number === 90)) value += 1;
   }
+  if (id === "bisio_gang_summon_bisiorezza_bonus"
+    && owner?.troops?.some(item => item && String(item.name || "").trim().toLowerCase() === "bisiorezza")) value += 1;
   if (id === "mary_rabbit_opponent_field_difference_omega" && owner && opponent) {
     value += Math.max(0, characterCount(opponent) - characterCount(owner));
   }
@@ -198,9 +201,10 @@ function effectiveOmegaValue(state, playerId, card) {
     if (eventId === "ti_presto_5_euro_draw_and_dignitosa_cmp_bonus" && ["dignitosa", "cmp"].includes(rarity)) value += 1;
     if (eventId === "goffis_dynasty_family_bonus_recycle_opponent_grave" && ["Ivan", "Criminal", "Giorgia", "Marta"].includes(family)) value += 1;
   }
-  if (id === "stefano_montezuma_team_omega" && owner?.commander?.zone === "field"
-    && owner.commander.card.commander_passive_effect_id === "stefano_montezuma_team_omega"
-    && owner.commander.card.instanceId !== card.instanceId) value += 1;
+  if (owner?.commander?.zone === "field"
+    && commanderPassiveEffectId(owner.commander.card) === "stefano_montezuma_team_omega"
+    && owner.commander.card.instanceId !== card.instanceId
+    && (owner.troops || []).some(unit => unit?.instanceId === card.instanceId)) value += 1;
   if (card.commander_passive_effect_id === "ivan_kira_graveyard_omega" && owner && opponent) {
     value += (opponent.graveyard || []).filter(item => isCharacterCard(item)).length;
   }
@@ -1005,7 +1009,12 @@ registerTroopEnterEffect("ferdi_parigino_fetch_marta_opponent_topdeck", ({ state
 registerTroopEnterEffect("gabray_punk_rocker_recover_event_bottom_hand", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
   const eventIndex = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardEventInstanceId || "") && cardType(item) === "event");
-  if (eventIndex < 0) fail("GABRAY_EVENT_REQUIRED", "Scegli una carta Evento dal tuo cimitero.");
+  if (eventIndex < 0) {
+    addLog(state, "Gabray Punk Rocker entra in campo, ma non ci sono Eventi nel tuo cimitero da recuperare.", "effect", {
+      phase: "effect", playerId, card
+    });
+    return;
+  }
   const recovered = player.graveyard.splice(eventIndex, 1)[0];
   player.hand.push(recovered);
   const bottomId = String(entryPayment?.bottomHandInstanceId || "");
@@ -1167,13 +1176,17 @@ registerTroopEnterEffect("josh_fresco_di_zona_coin_destroy_field_card", ({ state
 registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
   if (player.troops.every(Boolean)) return;
+  const isBisiorezza = item => String(item?.name || "").trim().toLowerCase() === "bisiorezza";
   const wanted = String(entryPayment?.bisiorezzaInstanceId || "");
   let zone = "hand";
-  let index = player.hand.findIndex(item => item.instanceId === wanted && item.name.toLowerCase() === "bisiorezza");
-  if (index < 0) { zone = "graveyard"; index = player.graveyard.findIndex(item => item.instanceId === wanted && item.name.toLowerCase() === "bisiorezza"); }
-  if (index < 0) { zone = "hand"; index = player.hand.findIndex(item => item.name.toLowerCase() === "bisiorezza"); }
-  if (index < 0) { zone = "graveyard"; index = player.graveyard.findIndex(item => item.name.toLowerCase() === "bisiorezza"); }
-  if (index < 0) return;
+  let index = player.hand.findIndex(item => item.instanceId === wanted && isBisiorezza(item));
+  if (index < 0) { zone = "graveyard"; index = player.graveyard.findIndex(item => item.instanceId === wanted && isBisiorezza(item)); }
+  if (index < 0) { zone = "hand"; index = player.hand.findIndex(isBisiorezza); }
+  if (index < 0) { zone = "graveyard"; index = player.graveyard.findIndex(isBisiorezza); }
+  if (index < 0) {
+    addLog(state, "Bisio Gang entra in campo, ma non trova BisiOrezza in mano o nel cimitero.", "effect", { phase: "effect", playerId, card });
+    return;
+  }
   const summoned = zone === "hand" ? player.hand.splice(index, 1)[0] : player.graveyard.splice(index, 1)[0];
   summoned.attacksThisTurn = 0;
   summoned.additionalAttacksThisTurn = 0;
@@ -1739,13 +1752,27 @@ registerCommanderEnterEffect("el_pharaon_team_omega_on_enter", ({ state, control
 });
 
 registerCommanderEnterEffect("bera_e_kuma_each_player_bottom_grave", ({ state, controllerId, card, options }) => {
-  state.players.forEach(player => {
-    const chosenId = String(options?.graveyardInstanceIds?.[player.id] || "");
-    let index = player.graveyard.findIndex(item => item.instanceId === chosenId);
-    if (index < 0) index = player.graveyard.length ? 0 : -1;
-    if (index >= 0) player.deck.push(player.graveyard.splice(index, 1)[0]);
-  });
-  addLog(state, "Bera e Kuma: ogni giocatore rimette una carta dal cimitero in fondo al mazzo.", "effect", { phase: "effect", playerId: controllerId, card });
+  const owner = getPlayer(state, controllerId);
+  if (owner.graveyard.length) {
+    const ownId = String(options?.graveyardInstanceId || "");
+    const ownIndex = owner.graveyard.findIndex(item => item.instanceId === ownId);
+    if (ownIndex < 0) fail("BERA_KUMA_OWN_GRAVEYARD_CHOICE_REQUIRED", "Scegli una carta dal tuo cimitero da mettere in fondo al mazzo.");
+    const ownCard = owner.graveyard.splice(ownIndex, 1)[0];
+    owner.deck.push(ownCard);
+    addLog(state, owner.name + " rimette " + ownCard.name + " in fondo al mazzo grazie a Bera e Kuma.", "effect", { phase: "effect", playerId: controllerId, card: ownCard, sourceCard: card });
+  }
+  const opponent = getPlayer(state, getOtherPlayerId(state, controllerId));
+  if (opponent.graveyard.length) {
+    state.pendingRuleResolution = {
+      type: "bera_e_kuma_graveyard_choice",
+      playerId: opponent.id,
+      commanderPlayerId: controllerId,
+      commanderInstanceId: card.instanceId
+    };
+    addLog(state, opponent.name + " deve scegliere una carta dal proprio cimitero per Bera e Kuma.", "effect", { phase: "effect", playerId: opponent.id, card });
+  } else {
+    addLog(state, "Bera e Kuma: l'avversario non ha carte nel cimitero da rimettere nel mazzo.", "effect", { phase: "effect", playerId: controllerId, card });
+  }
 });
 
 registerCommanderEnterEffect("vullo_trumpo_coin_discard_or_destroy", ({ state, controllerId, card }) => {
@@ -1753,11 +1780,14 @@ registerCommanderEnterEffect("vullo_trumpo_coin_discard_or_destroy", ({ state, c
   const result = flipCoin();
   addLog(state, "Vullo Trumpo lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId: controllerId, card });
   if (result !== "testa") return;
-  if (opponent.hand.length) opponent.graveyard.push(opponent.hand.shift());
-  else {
-    const slot = opponent.troops.findIndex(Boolean);
-    if (slot >= 0) moveTroopToGraveyard(opponent, slot, state);
-  }
+  if (!opponent.hand.length && !(opponent.troops || []).some(Boolean)) return;
+  state.pendingRuleResolution = {
+    type: "vullo_trumpo_choice",
+    playerId: opponent.id,
+    commanderPlayerId: controllerId,
+    commanderInstanceId: card.instanceId
+  };
+  addLog(state, opponent.name + " deve scegliere come risolvere l'effetto di Vullo Trumpo.", "effect", { phase: "effect", playerId: opponent.id, card });
 });
 
 registerCommanderFieldActivatedEffect("lady_furiosa_commander_recover_spell_mill", ({ state, playerId, card, options }) => {
@@ -1772,10 +1802,13 @@ registerCommanderFieldActivatedEffect("lady_furiosa_commander_recover_spell_mill
 
 registerCommanderEnterEffect("re_stregone_discard_destroy_event", ({ state, controllerId, card, options }) => {
   const player = getPlayer(state, controllerId);
+  if (!state.eventZone?.card || !player.hand.length) return;
   const index = player.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
-  if (index < 0 || !state.eventZone?.card) return;
-  player.graveyard.push(player.hand.splice(index, 1)[0]);
+  if (index < 0) fail("RE_STREGONE_DISCARD_REQUIRED", "Scegli una carta dalla mano da scartare per distruggere l'Evento.");
+  const discarded = player.hand.splice(index, 1)[0];
+  player.graveyard.push(discarded);
   destroyEventMutable(state, { playerId: controllerId, sourceCard: card, reason: "destroyed" });
+  addLog(state, "Re Stregone scarta " + discarded.name + " e distrugge l'Evento in gioco.", "effect", { phase: "effect", playerId: controllerId, card, sourceCard: discarded });
 });
 
 export function registerCommanderPassiveEffect(id, handler) {
@@ -1860,7 +1893,7 @@ export function resolveTroopDefenseAbility(state, defenderId, troopInstanceId, o
   addLog(next, "Giorgia Gothic Doll scarta una carta, nega l'attacco e riduce di 1 l'Omega dell'attaccante.", "effect", { phase: "effect", playerId: defenderId, card: troop.card, sourceCard: discarded });
   cleanupTemporaryOmega(next, "battle");
   next.battle = null;
-  next.phase = "main";
+  next.phase = "battle";
   return next;
 }
 
@@ -2489,6 +2522,40 @@ export function resolveScartaLaPrigioneChoice(state, playerId, choice = {}) {
 }
 
 
+export function resolveBeraKumaGraveyardChoice(state, playerId, instanceId) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (!pending || pending.type !== "bera_e_kuma_graveyard_choice" || pending.playerId !== playerId) fail("NO_BERA_KUMA_GRAVEYARD_CHOICE", "Non c'è una scelta di Bera e Kuma aperta per questo giocatore.");
+  const player = getPlayer(next, playerId);
+  const index = player.graveyard.findIndex(item => item.instanceId === String(instanceId || ""));
+  if (index < 0) fail("BERA_KUMA_GRAVEYARD_CARD_REQUIRED", "Scegli una carta ancora presente nel tuo cimitero.");
+  const returned = player.graveyard.splice(index, 1)[0];
+  player.deck.push(returned);
+  next.pendingRuleResolution = null;
+  addLog(next, player.name + " rimette " + returned.name + " in fondo al mazzo grazie a Bera e Kuma.", "effect", { phase: "effect", playerId, card: returned });
+  return next;
+}
+
+export function resolveVulloTrumpoChoice(state, playerId, choice = {}) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (!pending || pending.type !== "vullo_trumpo_choice" || pending.playerId !== playerId) fail("NO_VULLO_TRUMPO_CHOICE", "Non c'è una scelta di Vullo Trumpo aperta per questo giocatore.");
+  const player = getPlayer(next, playerId);
+  if (choice.type === "discard") {
+    const index = player.hand.findIndex(item => item.instanceId === String(choice.instanceId || ""));
+    if (index < 0) fail("VULLO_TRUMPO_DISCARD_REQUIRED", "Scegli una carta ancora presente nella tua mano.");
+    const discarded = player.hand.splice(index, 1)[0];
+    player.graveyard.push(discarded);
+    addLog(next, player.name + " scarta " + discarded.name + " per Vullo Trumpo.", "effect", { phase: "effect", playerId, card: discarded });
+  } else if (choice.type === "destroy") {
+    const target = getTroopByInstance(player, choice.instanceId);
+    if (!target) fail("VULLO_TRUMPO_DESTROY_REQUIRED", "Scegli una tua Truppa ancora sul campo.");
+    destroyTroopByInstance(next, playerId, target.card.instanceId, null);
+  } else fail("VULLO_TRUMPO_CHOICE_REQUIRED", "Scegli se scartare una carta o distruggere una tua Truppa.");
+  next.pendingRuleResolution = null;
+  return next;
+}
+
 export function declareAttack(state, attackerId, troopSlotIndex, target, attackPayment = {}) {
   const next = cloneState(state);
   ensureBattlePhase(next, attackerId);
@@ -2918,6 +2985,20 @@ export function expireTurn(state, playerId) {
           phase: "effect", playerId
         });
       }
+    }
+  } else if (next.pendingRuleResolution?.type === "bera_e_kuma_graveyard_choice") {
+    const pending = next.pendingRuleResolution;
+    const owner = getPlayer(next, pending.playerId);
+    if (owner.graveyard.length) next = resolveBeraKumaGraveyardChoice(next, pending.playerId, owner.graveyard[0].instanceId);
+    else next.pendingRuleResolution = null;
+  } else if (next.pendingRuleResolution?.type === "vullo_trumpo_choice") {
+    const pending = next.pendingRuleResolution;
+    const owner = getPlayer(next, pending.playerId);
+    if (owner.hand.length) next = resolveVulloTrumpoChoice(next, pending.playerId, { type: "discard", instanceId: owner.hand[0].instanceId });
+    else {
+      const firstTroop = (owner.troops || []).find(Boolean);
+      if (firstTroop) next = resolveVulloTrumpoChoice(next, pending.playerId, { type: "destroy", instanceId: firstTroop.instanceId });
+      else next.pendingRuleResolution = null;
     }
   } else if (next.pendingRuleResolution?.type === "omega_tie") {
     next = resolveOmegaTie(next);

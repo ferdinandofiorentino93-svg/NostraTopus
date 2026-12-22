@@ -267,11 +267,12 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
   const [selected, setSelected] = useState({});
   const [deckOrder, setDeckOrder] = useState([]);
   const isFieldAbility = kind === "field";
-  const title = isFieldAbility ? "Abilità sul campo" : "Abilità fuori dal campo";
+  const isEnterAbility = kind === "enter";
+  const title = isEnterAbility ? "Abilità all'ingresso" : isFieldAbility ? "Abilità sul campo" : "Abilità fuori dal campo";
   const description = cardDescription(commander);
   const parsedDescription = commanderEffectSections(commander, description);
   const effectDescription = parsedDescription
-    ? (isFieldAbility ? parsedDescription.inside : parsedDescription.outside)
+    ? (isFieldAbility || isEnterAbility ? parsedDescription.inside : parsedDescription.outside)
     : description;
   const hand = player?.hand || [];
   const graveyard = player?.graveyard || [];
@@ -426,6 +427,32 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
       choiceContent = renderCardChoices("SPELL NEL TUO CIMITERO", graveyard.filter(card => cardType(card) === "spell"), "graveyardSpellInstanceId");
       options = { graveyardSpellInstanceId: selected.graveyardSpellInstanceId || "" };
       canConfirm = Boolean(selected.graveyardSpellInstanceId);
+      break;
+    case "bera_e_kuma_each_player_bottom_grave":
+      instruction = "Scegli una carta dal tuo cimitero da mettere in fondo al mazzo. Dopo la tua scelta, l'avversario sceglierà dal proprio cimitero.";
+      choiceContent = graveyard.length
+        ? renderCardChoices("IL TUO CIMITERO", graveyard, "graveyardInstanceId")
+        : <div className="topoloni-goat-ability-effect-preview"><strong>IL TUO CIMITERO</strong><span>Non hai carte: la tua scelta viene saltata.</span></div>;
+      options = { graveyardInstanceId: selected.graveyardInstanceId || "" };
+      canConfirm = graveyard.length === 0 || Boolean(selected.graveyardInstanceId);
+      break;
+    case "re_stregone_discard_destroy_event":
+      instruction = "Se c'è un Evento nella Zona Evento, puoi scartare una carta dalla mano per distruggerlo.";
+      if (gameState?.eventZone?.card && hand.length) {
+        choiceContent = renderCardChoices("CARTA DA SCARTARE", hand, "discardInstanceId");
+        options = { discardInstanceId: selected.discardInstanceId || "" };
+        canConfirm = Boolean(selected.discardInstanceId);
+      } else {
+        choiceContent = <div className="topoloni-goat-ability-effect-preview"><strong>NESSUN COSTO DISPONIBILE</strong><span>{gameState?.eventZone?.card ? "Non hai carte da scartare: l'Evento resta in gioco." : "Non c'è un Evento nella Zona Evento da distruggere."}</span></div>;
+        options = {};
+        canConfirm = true;
+      }
+      break;
+    case "vullo_trumpo_coin_discard_or_destroy":
+      instruction = "Lancia una moneta all'ingresso. Se esce testa, l'avversario sceglierà se scartare una carta o distruggere una propria Truppa.";
+      choiceContent = <div className="topoloni-goat-ability-effect-preview"><strong>EFFETTO AUTOMATICO</strong><span>La scelta, se richiesta, verrà mostrata all'avversario dopo il lancio della moneta.</span></div>;
+      options = {};
+      canConfirm = true;
       break;
     default:
       instruction = effectDescription || "Conferma l'attivazione dell'effetto del Commander.";
@@ -906,6 +933,8 @@ export default function TopoloniGoatMatchUI({
   onActivateCommanderFieldAbility,
   onActivateTroopAbility,
   onResolveScartaLaPrigioneChoice,
+  onResolveBeraKumaGraveyardChoice,
+  onResolveVulloTrumpoChoice,
   onCommanderEntersField,
   onResolveTroopDefenseAbility,
   onEndTurn,
@@ -935,6 +964,9 @@ export default function TopoloniGoatMatchUI({
   const [eventActionOptions, setEventActionOptions] = useState({});
   const [prigioneDiscardChoiceId, setPrigioneDiscardChoiceId] = useState("");
   const [prigioneDestroyChoiceId, setPrigioneDestroyChoiceId] = useState("");
+  const [beraKumaGraveyardChoiceId, setBeraKumaGraveyardChoiceId] = useState("");
+  const [vulloTrumpoDiscardChoiceId, setVulloTrumpoDiscardChoiceId] = useState("");
+  const [vulloTrumpoDestroyChoiceId, setVulloTrumpoDestroyChoiceId] = useState("");
   const [commanderActionOptions, setCommanderActionOptions] = useState({});
   const [commanderAbilityDialog, setCommanderAbilityDialog] = useState(null);
   const [troopActionOptions, setTroopActionOptions] = useState({});
@@ -1262,6 +1294,7 @@ export default function TopoloniGoatMatchUI({
   }, [turnClockKey, gameState?.status, gameState?.phase]);
 
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
+  useEffect(() => { setAttackPayment({}); }, [selectedAttackerSlot]);
   useEffect(() => { setMulliganSelectedIds([]); }, [gameState?.mulligan?.playerId, gameState?.mulligan?.attempt]);
   useEffect(() => {
     setEventRecoveryInstanceId("");
@@ -1269,6 +1302,9 @@ export default function TopoloniGoatMatchUI({
     setEventActionOptions({});
     setPrigioneDiscardChoiceId("");
     setPrigioneDestroyChoiceId("");
+    setBeraKumaGraveyardChoiceId("");
+    setVulloTrumpoDiscardChoiceId("");
+    setVulloTrumpoDestroyChoiceId("");
     setCommanderActionOptions({});
     setTroopActionOptions({});
     setAttackPayment({});
@@ -1489,6 +1525,24 @@ export default function TopoloniGoatMatchUI({
           <label><span>Oppure distruggi un personaggio</span><select value={prigioneDestroyChoiceId} onChange={event=>setPrigioneDestroyChoiceId(event.target.value)}><option value="">Scegli sul terreno…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
           <button type="button" disabled={!prigioneDestroyChoiceId} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"destroy",instanceId:prigioneDestroyChoiceId});setPrigioneDestroyChoiceId("");}}>Distruggi personaggio</button>
         </section> : null}
+        {gameState.pendingRuleResolution?.type === "bera_e_kuma_graveyard_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
+          <strong>Bera e Kuma · scelta del cimitero</strong>
+          <p>Scegli una carta dal tuo cimitero da mettere in fondo al tuo mazzo.</p>
+          <label><span>Carta da rimettere nel mazzo</span><select value={beraKumaGraveyardChoiceId} onChange={event=>setBeraKumaGraveyardChoiceId(event.target.value)}><option value="">Scegli dal cimitero…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+          <button type="button" disabled={!beraKumaGraveyardChoiceId} onClick={()=>{onResolveBeraKumaGraveyardChoice?.(beraKumaGraveyardChoiceId);setBeraKumaGraveyardChoiceId("");}}>Conferma scelta</button>
+        </section> : null}
+        {gameState.pendingRuleResolution?.type === "vullo_trumpo_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
+          <strong>Vullo Trumpo · scegli una penalità</strong>
+          <p>Scegli se scartare una carta dalla mano oppure distruggere una tua Truppa.</p>
+          {(player?.hand||[]).length ? <>
+            <label><span>Carta da scartare</span><select value={vulloTrumpoDiscardChoiceId} onChange={event=>{setVulloTrumpoDiscardChoiceId(event.target.value);setVulloTrumpoDestroyChoiceId("");}}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+            <button type="button" disabled={!vulloTrumpoDiscardChoiceId} onClick={()=>{onResolveVulloTrumpoChoice?.({type:"discard",instanceId:vulloTrumpoDiscardChoiceId});setVulloTrumpoDiscardChoiceId("");}}>Scarta carta</button>
+          </> : null}
+          {(player?.troops||[]).some(Boolean) ? <>
+            <label><span>Truppa da distruggere</span><select value={vulloTrumpoDestroyChoiceId} onChange={event=>{setVulloTrumpoDestroyChoiceId(event.target.value);setVulloTrumpoDiscardChoiceId("");}}><option value="">Scegli una tua Truppa…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+            <button type="button" disabled={!vulloTrumpoDestroyChoiceId} onClick={()=>{onResolveVulloTrumpoChoice?.({type:"destroy",instanceId:vulloTrumpoDestroyChoiceId});setVulloTrumpoDestroyChoiceId("");}}>Distruggi Truppa</button>
+          </> : null}
+        </section> : null}
                 </> : null}
               <article className={"topoloni-goat-live-field " + (isViewer ? "is-player " : "is-opponent ") + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")}>
                 <header>
@@ -1590,7 +1644,12 @@ export default function TopoloniGoatMatchUI({
                 </div>
                 {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander?.zone === "commander" ? <div className="topoloni-goat-commander-corner-actions">
                   {commanderAbilityId ? <button type="button" className="topoloni-goat-commander-activate" disabled={!commanderEffectReady} title={commanderEffectReady ? "Attiva l'abilità del Commander fuori dal campo" : "L'abilità sarà disponibile quando saranno soddisfatte le sue condizioni"} onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Abilità Commander</button> : null}
-                  <button type="button" className="topoloni-goat-commander-deploy" disabled={Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} onClick={() => onCommanderEntersField?.({})}>
+                  <button type="button" className="topoloni-goat-commander-deploy" disabled={Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} onClick={() => {
+                    const enterId = String(fieldPlayer.commander.card.commander_enter_effect_id || "");
+                    if (["bera_e_kuma_each_player_bottom_grave","re_stregone_discard_destroy_event","vullo_trumpo_coin_discard_or_destroy"].includes(enterId)) {
+                      setCommanderAbilityDialog({ kind: "enter", effectId: enterId, card: fieldPlayer.commander.card });
+                    } else onCommanderEntersField?.({});
+                  }}>
                     Schiera · {fieldPlayer.commander.card.aura_cost ?? 6} Aura
                   </button>
                 </div> : null}
@@ -1633,7 +1692,9 @@ export default function TopoloniGoatMatchUI({
         onClose={() => setCommanderAbilityDialog(null)}
         onConfirm={options => commanderAbilityDialog.kind === "field"
           ? onActivateCommanderFieldAbility?.(options)
-          : onActivateCommanderAbility?.(options)}
+          : commanderAbilityDialog.kind === "enter"
+            ? onCommanderEntersField?.(options)
+            : onActivateCommanderAbility?.(options)}
       /> : null}
       <CardDetailDialog card={selectedCard} player={player} opponent={opponent} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} canPlaySpell={canPlaySpell} canPlayBattleSpell={canPlayBattleSpell} onPlaySpell={onPlaySpell} />
     </section>

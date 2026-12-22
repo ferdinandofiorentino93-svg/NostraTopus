@@ -4,11 +4,18 @@ import test from "node:test";
 import {
   beginBattlePhase,
   createGameState,
+  commanderEntersField,
   declareAttack,
   endTurn,
+  getEffectiveOmegaValue,
   passBattlePriority,
   performMulligan,
+  playBattleSpell,
+  playEvent,
   playTroop,
+  resolveBeraKumaGraveyardChoice,
+  resolveTroopDefenseAbility,
+  resolveVulloTrumpoChoice,
   skipBattlePhase
 } from "../src/topoloni-goat-engine.js";
 
@@ -144,4 +151,163 @@ test("l'Aura spesa viene stappata e poi incrementata all'inizio del turno succes
   assert.equal(state.turnNumber, 3);
   assert.equal(playerOf(state, firstPlayerId).aura, 4);
   assert.equal(playerOf(state, firstPlayerId).auraTapped, 0);
+});
+
+function addCard(player, zone, card) {
+  const value = { ...card, instanceId: card.instanceId || `test:${player.id}:${card.id}` };
+  player[zone].push(value);
+  return value;
+}
+function makeTroop(id, overrides = {}) {
+  return { id, cardId: id, instanceId: id, name: id, game_type: "troop", rarity_key: "non-dignitosa", aura_cost: 1, omega: 3, ...overrides };
+}
+function makeEvent(id, effectId) {
+  return { id, cardId: id, instanceId: id, name: id, game_type: "event", effect_id: effectId, aura_cost: 0 };
+}
+
+test("Stefano Montezuma assegna +1 Omega alle altre Truppe controllate", () => {
+  const troop = makeTroop("team-troop", { omega: 3 });
+  const commander = { id: "stefano", instanceId: "stefano", name: "Stefano Montezuma", game_type: "commander", commander_passive_effect_id: "stefano_montezuma_team_omega" };
+  const state = { players: [
+    { id: "p1", troops: [troop], commander: { zone: "field", card: commander }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", troop), 4);
+  assert.equal(getEffectiveOmegaValue(state, "p1", commander), 3);
+});
+
+test("Bisio Gang riceve +1 Omega mentre BisiOrezza è in campo", () => {
+  const bisio = makeTroop("bisio-gang", { omega: 3, effect_id: "bisio_gang_summon_bisiorezza_bonus" });
+  const bisiorezza = makeTroop("bisiorezza", { name: "BisiOrezza", omega: 2 });
+  const owner = { id: "p1", troops: [bisio, bisiorezza], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] };
+  const other = { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] };
+  const state = { players: [owner, other], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", bisio), 4);
+  owner.troops[1] = null;
+  assert.equal(getEffectiveOmegaValue(state, "p1", bisio), 3);
+});
+
+test("i bonus Omega di turno scadono anche quando la carta è tornata in mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const active = playerOf(state, state.activePlayerId);
+  const bounced = addCard(active, "hand", makeTroop("bounced-temp", { omega: 7, turnOmegaBase: 4, turnOmegaBonus: 3 }));
+  state = skipBattlePhase(state, state.activePlayerId);
+  state = endTurn(state, state.activePlayerId);
+  const cleaned = playerOf(state, active.id).hand.find(card => card.instanceId === bounced.instanceId);
+  assert.equal(cleaned.omega, 4);
+  assert.equal(cleaned.turnOmegaBase, undefined);
+  assert.equal(cleaned.turnOmegaBonus, undefined);
+});
+
+test("Giorgia Gothic Doll annulla l'attacco ma lascia la fase battaglia aperta", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstId = state.activePlayerId;
+  state = skipBattlePhase(state, firstId);
+  state = endTurn(state, firstId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("attacker", { omega: 5 });
+  const doll = makeTroop("gothic-doll", { effect_id: "giorgia_gothic_doll_discard_negate_attack", omega: 4 });
+  const defender = playerOf(state, defenderId);
+  playerOf(state, attackerId).troops[0] = attacker;
+  defender.troops[0] = doll;
+  const discard = addCard(defender, "hand", { id: "discard", name: "Scarto", game_type: "spell" });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = resolveTroopDefenseAbility(state, defenderId, doll.instanceId, { discardInstanceId: discard.instanceId });
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 4);
+  assert.equal(playerOf(state, defenderId).troops[0].instanceId, doll.instanceId);
+});
+
+test("Gabray Punk Rocker non blocca l'evocazione se manca un Evento nel cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const activeId = state.activePlayerId;
+  const gabray = addCard(playerOf(state, activeId), "hand", makeTroop("gabray", { effect_id: "gabray_punk_rocker_recover_event_bottom_hand" }));
+  state = playTroop(state, activeId, gabray.instanceId, null, {});
+  assert.equal(playerOf(state, activeId).troops.some(card => card?.instanceId === gabray.instanceId), true);
+  assert.equal(state.log.some(entry => entry.message.includes("non ci sono Eventi")), true);
+});
+
+test("Bera e Kuma richiede una scelta separata ai due giocatori", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  owner.commander.card.commander_enter_effect_id = "bera_e_kuma_each_player_bottom_grave";
+  owner.aura = 10;
+  const ownGrave = makeTroop("own-grave");
+  const enemyGrave = makeTroop("enemy-grave");
+  owner.graveyard.push(ownGrave);
+  opponent.graveyard.push(enemyGrave);
+  assert.throws(() => commanderEntersField(state, ownerId, {}), error => error?.code === "BERA_KUMA_OWN_GRAVEYARD_CHOICE_REQUIRED");
+  state = commanderEntersField(state, ownerId, { graveyardInstanceId: ownGrave.instanceId });
+  assert.equal(state.pendingRuleResolution.type, "bera_e_kuma_graveyard_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  assert.equal(playerOf(state, ownerId).deck.at(-1).instanceId, ownGrave.instanceId);
+  state = resolveBeraKumaGraveyardChoice(state, opponentId, enemyGrave.instanceId);
+  assert.equal(state.pendingRuleResolution, null);
+  assert.equal(playerOf(state, opponentId).deck.at(-1).instanceId, enemyGrave.instanceId);
+});
+
+test("Vullo Trumpo lascia scegliere all'avversario scarto o distruzione", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  owner.commander.card.commander_enter_effect_id = "vullo_trumpo_coin_discard_or_destroy";
+  owner.aura = 10;
+  const discard = addCard(opponent, "hand", { id: "vullo-discard", name: "Scarto", game_type: "spell" });
+  const oldRandom = Math.random;
+  try { Math.random = () => 0; state = commanderEntersField(state, ownerId, {}); }
+  finally { Math.random = oldRandom; }
+  assert.equal(state.pendingRuleResolution.type, "vullo_trumpo_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  state = resolveVulloTrumpoChoice(state, opponentId, { type: "discard", instanceId: discard.instanceId });
+  assert.equal(state.pendingRuleResolution, null);
+  assert.equal(playerOf(state, opponentId).graveyard.some(card => card.instanceId === discard.instanceId), true);
+});
+
+test("Re Stregone scarta la carta selezionata e distrugge l'Evento attivo", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const owner = playerOf(state, ownerId);
+  owner.aura = 10;
+  owner.commander.card.commander_enter_effect_id = "re_stregone_discard_destroy_event";
+  const event = addCard(owner, "hand", makeEvent("event-active", "pit_niente_criminal_cup_no_shield_attacks"));
+  const discard = addCard(owner, "hand", { id: "re-stregone-cost", name: "Carta da scartare", game_type: "spell" });
+  state = playEvent(state, ownerId, event.instanceId);
+  state = commanderEntersField(state, ownerId, { discardInstanceId: discard.instanceId });
+  assert.equal(state.eventZone, null);
+  assert.equal(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId), true);
+  assert.equal(playerOf(state, ownerId).graveyard.some(card => card.instanceId === discard.instanceId), true);
+});
+
+test("Spell difensiva di risposta nega l'attacco e consuma l'Aura", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstId = state.activePlayerId;
+  state = skipBattlePhase(state, firstId);
+  state = endTurn(state, firstId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("spell-target", { omega: 5 });
+  const defender = playerOf(state, defenderId);
+  defender.aura = 6;
+  const spell = addCard(defender, "hand", {
+    id: "furiosa-response", name: "Furiosa è nei guai!", game_type: "spell",
+    effect_id: "furiosa_e_nei_guai_negate_attack_reduce_omega", aura_cost: 3
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  state = playBattleSpell(state, defenderId, spell.instanceId, {});
+  assert.equal(playerOf(state, defenderId).aura, 3);
+  assert.equal(playerOf(state, defenderId).auraTapped, 3);
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, defenderId).shields, 3);
 });
