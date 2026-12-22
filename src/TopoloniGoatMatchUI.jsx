@@ -1015,11 +1015,12 @@ export default function TopoloniGoatMatchUI({
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
   const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
   const iackerTopCards = useMemo(() => (opponent?.deck || []).slice(0, 3), [opponent?.deck]);
-  const iackerOrderedIds = Array.isArray(troopActionOptions.orderedInstanceIds) ? troopActionOptions.orderedInstanceIds : [];
+  const iackerStoredIds = Array.isArray(troopActionOptions.orderedInstanceIds) ? troopActionOptions.orderedInstanceIds : [];
+  const iackerOrderedIds = Array.from({ length: iackerTopCards.length }, (_, index) => iackerStoredIds[index] || "");
   const iackerOrderValid = iackerTopCards.length > 0
     && iackerOrderedIds.length === iackerTopCards.length
-    && new Set(iackerOrderedIds).size === iackerTopCards.length
-    && iackerOrderedIds.every(id => iackerTopCards.some(card => card.instanceId === id));
+    && iackerOrderedIds.every(id => Boolean(id) && iackerTopCards.some(card => card.instanceId === id))
+    && new Set(iackerOrderedIds).size === iackerTopCards.length;
   const hand = player?.hand || [];
   const isMulliganPhase = gameState?.phase === "mulligan" && Boolean(gameState?.mulligan);
   const canChooseMulligan = Boolean(isMulliganPhase && gameState.mulligan.playerId === playerId);
@@ -1665,7 +1666,7 @@ export default function TopoloniGoatMatchUI({
                         {isViewer && isActivePlayer && isMainPhase && troop.effect_id === "the_iacker_opponent_top_three_once_turn" ? <div className="topoloni-goat-event-turn-action">
                           {iackerTopCards.length ? <>
                             <p>Riordina le prime {iackerTopCards.length} carte del mazzo avversario (dalla cima verso il basso). Ogni carta deve essere scelta una sola volta.</p>
-                            {iackerTopCards.map((topCard, position) => <label key={topCard.instanceId}><span>Posizione {position+1}</span><select value={iackerOrderedIds[position]||""} onChange={event=>setTroopActionOptions(old=>{const values=[...(old.orderedInstanceIds||[])];values[position]=event.target.value;return {...old,orderedInstanceIds:values};})}><option value="">Scegli carta…</option>{iackerTopCards.map(optionCard=><option key={optionCard.instanceId} value={optionCard.instanceId} disabled={iackerOrderedIds.some((id,index)=>index!==position&&id===optionCard.instanceId)}>{optionCard.name}</option>)}</select></label>)}
+                            {iackerTopCards.map((topCard, position) => <label key={topCard.instanceId}><span>Posizione {position+1}</span><select value={iackerOrderedIds[position]||""} onChange={event=>setTroopActionOptions(old=>{const values=Array.from({length:iackerTopCards.length},(_,index)=>(old.orderedInstanceIds||[])[index]||"");values[position]=event.target.value;return {...old,orderedInstanceIds:values};})}><option value="">Scegli carta…</option>{iackerTopCards.map(optionCard=><option key={optionCard.instanceId} value={optionCard.instanceId} disabled={iackerOrderedIds.some((id,index)=>index!==position&&id===optionCard.instanceId)}>{optionCard.name}</option>)}</select></label>)}
                           </> : <p>Il mazzo avversario è vuoto: l'abilità non è attivabile.</p>}
                           <button type="button" disabled={!iackerOrderValid} onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{orderedInstanceIds:iackerOrderedIds});setTroopActionOptions({});}}>Attiva The Iacker</button>
                         </div> : null}
