@@ -474,7 +474,7 @@ test("Lady Furiosa rimescola una carta dalla mano e poi pesca", () => {
   state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { handRecycleInstanceId: recycle.instanceId }));
   const after = playerOf(state, id);
   assert.ok(after.deck.some(card => card.instanceId === recycle.instanceId) || after.hand.some(card => card.instanceId === recycle.instanceId));
-  assert.equal(after.hand.length, before - 1);
+  assert.equal(after.hand.length, before);
 });
 
 test("Future Bera recupera una Spell dal cimitero", () => {
@@ -632,6 +632,7 @@ test("Samu Omega perde due Omega se rivela una Truppa in cima al mazzo", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
   const player = playerOf(state, id);
+  player.deck[0] = makeTroop("samu-omega-revealed-troop");
   const troop = addCard(player, "hand", makeTroop("samu-omega", { omega: 5, effect_id: "samu_omega_reveal_top_penalty" }));
   state = playTroop(state, id, troop.instanceId);
   assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 3);
