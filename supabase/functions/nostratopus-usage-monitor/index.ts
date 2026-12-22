@@ -217,6 +217,35 @@ async function buildEgressSnapshot(token: string, sampledAt: string) {
     projectTargetTotalGb: PROJECT_MONTHLY_TARGET_GB
   };
 }
+function toDatabaseStorageMetrics(databaseUsedMb: number, storageUsedMb: number) {
+  return [
+    {
+      key: "database_size",
+      meter: "database_size",
+      displayName: "Database size · NostraTopus",
+      used: databaseUsedMb,
+      quota: 500,
+      percent: databaseUsedMb / 500 * 100,
+      unit: "MB",
+      scope: "project",
+      scopeLabel: "progetto NostraTopus",
+      status: "measured"
+    },
+    {
+      key: "storage_size",
+      meter: "storage_size",
+      displayName: "Storage · NostraTopus (minimo organizzazione)",
+      used: storageUsedMb,
+      quota: 1000,
+      percent: storageUsedMb / 1000 * 100,
+      unit: "MB",
+      scope: "project_lower_bound",
+      scopeLabel: "oggetti del progetto; quota condivisa a livello organizzazione",
+      status: "measured_lower_bound"
+    }
+  ];
+}
+
 function snapshotErrorRow(sampledAt: string, status: string, errorMessage: string) {
   return {
     sampled_at: sampledAt,
@@ -363,14 +392,35 @@ Deno.serve(async (request: Request) => {
       egressSnapshot = await buildEgressSnapshot(managementToken, sampledAt);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Errore di lettura Egress.";
+      await recordSnapshot(supabaseUrl, serviceRoleKey, snapshotErrorRow(sampledAt, "api_error", message));
+
       if (isInternalCron) {
-        await recordSnapshot(supabaseUrl, serviceRoleKey, snapshotErrorRow(sampledAt, "api_error", message));
+        return jsonResponse({
+          ok: false,
+          code: "EGRESS_API_ERROR",
+          message: `Lettura Egress non riuscita: ${message}`
+        }, 200);
       }
+
+      // Preserve the existing database and Storage dashboard when the official
+      // egress meter is unavailable for this organization.
+      const dbSnapshot = await getDatabaseAndStorageSnapshot(supabaseUrl, serviceRoleKey);
+      const databaseUsedMb = Number(dbSnapshot.database_size_bytes || 0) / MB;
+      const storageUsedMb = Number(dbSnapshot.storage_size_bytes || 0) / MB;
       return jsonResponse({
-        ok: false,
+        ok: true,
         code: "EGRESS_API_ERROR",
-        message: `Lettura Egress non riuscita: ${message}`
-      }, 200);
+        egressUnavailable: true,
+        egressError: message,
+        planId: "free",
+        planName: "Free",
+        refreshedAt: sampledAt,
+        window: { start: null, end: sampledAt, label: "Egress non disponibile" },
+        metrics: toDatabaseStorageMetrics(databaseUsedMb, storageUsedMb),
+        storageObjectCount: Number(dbSnapshot.storage_object_count || 0),
+        storageByBucket: dbSnapshot.storage_by_bucket || [],
+        note: "Database e Storage sono misurati direttamente nel progetto. Il contatore ufficiale Egress cached/uncached non è disponibile tramite la Management API per questa organizzazione; consulta il report orario per il proxy parziale dei byte nei log gateway."
+      });
     }
 
     const snapshotRow = {
