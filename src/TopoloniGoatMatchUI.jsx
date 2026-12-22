@@ -325,9 +325,9 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
             return <button type="button" key={card.instanceId} className={"topoloni-goat-ability-card" + (active ? " is-selected" : "")}
               aria-pressed={Boolean(active)}
               onClick={() => multiple ? toggleMany(key, card.instanceId, limit) : selectOne(key, card.instanceId)}>
-              <CardThumbnail card={card} imageUrls={imageUrls} />
-              <span>{card.name || "Carta senza nome"}</span>
-              <small>{active ? "SELEZIONATA" : (card.rarity_key || card.game_type || card.type || "Seleziona")}</small>
+              {card.hidden ? <div className="topoloni-goat-card-back topoloni-goat-hidden-hand-card" aria-label="Carta coperta"><span>?</span></div> : <CardThumbnail card={card} imageUrls={imageUrls} />}
+              <span>{card.hidden ? "Carta coperta" : (card.name || "Carta senza nome")}</span>
+              <small>{active ? "SELEZIONATA" : (card.hidden ? "IDENTITÀ NASCOSTA" : (card.rarity_key || card.game_type || card.type || "Seleziona"))}</small>
             </button>;
           })}
         </div> : <p className="topoloni-goat-ability-empty">Non ci sono carte disponibili in questa zona.</p>}
