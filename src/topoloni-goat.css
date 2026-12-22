@@ -5151,3 +5151,100 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-li
     white-space: normal !important;
   }
 }
+
+/* FINAL MOBILE FIT · compact the information bands and recover room
+   for the complete lower hand and the three match action buttons. */
+@media (max-width: 760px) {
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match {
+    padding: 2px 3px 3px !important;
+    gap: 2px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-start {
+    flex: 0 0 19px !important;
+    min-height: 19px !important;
+    height: 19px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-start > .topoloni-goat-secondary {
+    min-height: 18px !important;
+    height: 18px !important;
+    padding: 1px 7px !important;
+    font-size: .5rem !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-tools {
+    gap: 2px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-header {
+    padding: 3px 7px !important;
+    gap: 2px 5px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-header .topoloni-goat-eyebrow {
+    margin: 0 0 1px !important;
+    font-size: .45rem !important;
+    line-height: 1 !important;
+    letter-spacing: .1em !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-header h3 {
+    margin: 0 !important;
+    font-size: clamp(.64rem, 2.65vw, .73rem) !important;
+    line-height: 1 !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-header > div:first-child > span {
+    margin-top: 1px !important;
+    font-size: .48rem !important;
+    line-height: 1 !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-header .topoloni-goat-turn-clock {
+    min-width: 80px !important;
+    padding: 3px 6px !important;
+    gap: 2px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-turn-clock small {
+    font-size: .4rem !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-turn-clock strong {
+    font-size: 1rem !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-turn-progress {
+    min-height: 25px !important;
+    padding: 0 2px !important;
+    gap: 2px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-turn-progress > span {
+    min-height: 23px !important;
+    padding: 2px 3px !important;
+    gap: 3px !important;
+    font-size: clamp(.43rem, 1.65vw, .5rem) !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-turn-progress > span i {
+    flex-basis: 15px !important;
+    width: 15px !important;
+    height: 15px !important;
+    font-size: .48rem !important;
+  }
+
+  /* Keep the same field/card proportions, trimming only internal
+     labels and hand gutters to make room for the bottom action row. */
+  body.topoloni-goat-session-active .topoloni-goat-live-field {
+    grid-template-rows: 14px minmax(0, 1fr) 26px 38px !important;
+    padding: 2px !important;
+    gap: 2px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-live-event-zone {
+    min-height: 24px !important;
+    max-height: 26px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-actions-bottom {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    min-height: 38px !important;
+    padding: 2px 3px max(5px, env(safe-area-inset-bottom)) !important;
+    margin: 0 !important;
+    gap: 4px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-actions-bottom button {
+    min-height: 34px !important;
+    padding: 4px 3px !important;
+    font-size: clamp(.49rem, 2.1vw, .6rem) !important;
+    line-height: 1.05 !important;
+  }
+}
