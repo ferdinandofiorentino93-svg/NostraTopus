@@ -2110,7 +2110,8 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
         grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
     }
   });
-  finishWhenBothDecksEmptyMutable(state);
+  // The caller must move the resolved Spell to its final zone before checking
+  // deck exhaustion: some effects return the Spell itself to the bottom deck.
   return result;
 }
 
@@ -2852,6 +2853,7 @@ function resolveBattleMutable(state) {
       executeSpellEffect(atomicState, item.card, item.controllerId, item.targets, atomicState.battle?.attack || null);
       getPlayer(atomicState, item.controllerId).graveyard.push(item.card);
       addLog(atomicState, `Si risolve la Spell ${item.card.name || item.card.id}.`, "card_resolved", { phase: "resolution", playerId: item.controllerId, card: item.card });
+      finishWhenBothDecksEmptyMutable(atomicState);
       Object.keys(state).forEach(key => { state[key] = atomicState[key]; });
       battle = state.battle;
     } catch (error) {
