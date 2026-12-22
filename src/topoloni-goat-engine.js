@@ -1903,6 +1903,9 @@ export function resolveTroopDefenseAbility(state, defenderId, troopInstanceId, o
   if (!troop || effectId(troop.card) !== "giorgia_gothic_doll_discard_negate_attack") {
     fail("DEFENSE_ABILITY_NOT_AVAILABLE", "Questa abilità difensiva non è disponibile per il personaggio bersagliato.");
   }
+  if (battle.attack.target.slotIndex !== troop.slotIndex) {
+    fail("DEFENSE_TARGET_MISMATCH", "Può usare l'abilità difensiva soltanto la Giorgia Gothic Doll bersagliata dall'attacco.");
+  }
   const discardIndex = defender.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
   if (discardIndex < 0) fail("DEFENSE_DISCARD_REQUIRED", "Scegli una carta dalla tua mano da scartare per annullare l'attacco.");
   const discarded = defender.hand.splice(discardIndex, 1)[0];
