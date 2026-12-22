@@ -8,6 +8,7 @@ import {
   declareAttack,
   endTurn,
   getEffectiveOmegaValue,
+  getTroopAttackAllowance,
   passBattlePriority,
   performMulligan,
   playBattleSpell,
@@ -174,6 +175,8 @@ test("Stefano Montezuma assegna +1 Omega alle altre Truppe controllate", () => {
   ], eventZone: null };
   assert.equal(getEffectiveOmegaValue(state, "p1", troop), 4);
   assert.equal(getEffectiveOmegaValue(state, "p1", commander), 3);
+  state.players[0].commander.zone = "commander";
+  assert.equal(getEffectiveOmegaValue(state, "p1", troop), 3, "il bonus è attivo soltanto quando Stefano Montezuma è sul campo");
 });
 
 test("Bisio Gang riceve +1 Omega mentre BisiOrezza è in campo", () => {
@@ -310,4 +313,145 @@ test("Spell difensiva di risposta nega l'attacco e consuma l'Aura", () => {
   assert.equal(state.phase, "battle");
   assert.equal(state.battle, null);
   assert.equal(playerOf(state, defenderId).shields, 3);
+});
+
+
+test("Stefano BBQ King conta tutti i personaggi nei cimiteri, inclusi i Commander", () => {
+  const bbq = makeTroop("bbq-king", { omega: 1, effect_id: "stefano_bbq_king_graveyard_character_count" });
+  const ownGraveTroop = makeTroop("bbq-own-grave");
+  const enemyGraveCommander = { id: "bbq-enemy-commander", instanceId: "bbq-enemy-commander", game_type: "commander" };
+  const spell = { id: "bbq-spell", instanceId: "bbq-spell", game_type: "spell" };
+  const state = { players: [
+    { id: "p1", troops: [bbq], commander: { zone: "commander", card: {} }, graveyard: [ownGraveTroop, spell], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [enemyGraveCommander], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", bbq), 3);
+});
+
+test("la passiva di Ivan Kira si attiva soltanto quando il Commander è sul campo", () => {
+  const commander = {
+    id: "ivan-kira", instanceId: "ivan-kira", game_type: "commander", omega: 3,
+    commander_passive_effect_id: "ivan_kira_graveyard_omega"
+  };
+  const opponentGrave = [makeTroop("ivan-grave-1"), makeTroop("ivan-grave-2")];
+  const state = { players: [
+    { id: "p1", troops: [], commander: { zone: "commander", card: commander }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: opponentGrave, hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", commander), 3);
+  state.players[0].commander.zone = "field";
+  assert.equal(getEffectiveOmegaValue(state, "p1", commander), 5);
+});
+
+test("Mary Rabbit calcola correttamente la differenza dei personaggi sul terreno", () => {
+  const mary = makeTroop("mary-rabbit", { omega: 2, effect_id: "mary_rabbit_opponent_field_difference_omega" });
+  const ownCommander = { id: "own-commander", instanceId: "own-commander", game_type: "commander" };
+  const state = { players: [
+    { id: "p1", troops: [mary], commander: { zone: "commander", card: ownCommander }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [makeTroop("opp-1"), makeTroop("opp-2"), makeTroop("opp-3")], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", mary), 4);
+  state.players[0].commander.zone = "field";
+  assert.equal(getEffectiveOmegaValue(state, "p1", mary), 3, "il Commander sul campo riduce la differenza di un personaggio");
+});
+
+test("Older Bisio conta le altre versioni Bisio sul terreno e nei cimiteri", () => {
+  const older = makeTroop("older-bisio", { omega: 3, effect_id: "older_bisio_family_field_grave_omega", character_family: "Bisio" });
+  const allyBisio = makeTroop("ally-bisio", { character_family: "Bisio" });
+  const enemyMarta = makeTroop("enemy-marta", { character_family: "Marta" });
+  const graveBisio = makeTroop("grave-bisio", { character_family: "Bisio" });
+  const state = { players: [
+    { id: "p1", troops: [older, allyBisio], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [enemyMarta], commander: { zone: "commander", card: {} }, graveyard: [graveBisio], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", older), 5);
+});
+
+test("Ivan Giorgia guadagna +4 Omega se Giorgia è sul terreno o in un cimitero", () => {
+  const ivan = makeTroop("ivan-giorgia", { omega: 2, effect_id: "ivan_giorgia_family_condition_omega" });
+  const giorgia = makeTroop("giorgia-grave", { character_family: "Giorgia" });
+  const state = { players: [
+    { id: "p1", troops: [ivan], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [giorgia], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", ivan), 6);
+  state.players[1].graveyard = [];
+  assert.equal(getEffectiveOmegaValue(state, "p1", ivan), 2);
+  state.players[1].troops[0] = giorgia;
+  assert.equal(getEffectiveOmegaValue(state, "p1", ivan), 6);
+});
+
+test("COD Stefano guadagna +2 Omega soltanto con un Evento attivo", () => {
+  const cod = makeTroop("cod-stefano", { omega: 3, effect_id: "cod_stefano_event_zone_omega" });
+  const state = { players: [
+    { id: "p1", troops: [cod], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", cod), 3);
+  state.eventZone = { card: makeEvent("active-event", "pit_niente_criminal_cup_no_shield_attacks"), controllerId: "p2" };
+  assert.equal(getEffectiveOmegaValue(state, "p1", cod), 5);
+});
+
+test("Vullo Re dei Giochi riceve +1 Omega quando Vullo Blatta è sul terreno", () => {
+  const re = makeTroop("vullo-re", { omega: 5, effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
+  const blatta = makeTroop("vullo-blatta", { effect_id: "vullo_blatta_marker" });
+  const state = { players: [
+    { id: "p1", troops: [re, blatta], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", re), 6);
+  state.players[0].troops[1] = null;
+  assert.equal(getEffectiveOmegaValue(state, "p1", re), 5);
+});
+
+test("Gli Intelligenti ha tre attacchi per turno", () => {
+  const intelligent = makeTroop("gli-intelligenti", { effect_id: "gli_intelligenti_three_attacks", attacksThisTurn: 0 });
+  const state = { players: [
+    { id: "p1", troops: [intelligent], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getTroopAttackAllowance(state, "p1", intelligent), 3);
+  intelligent.attacksThisTurn = 2;
+  assert.equal(getTroopAttackAllowance(state, "p1", intelligent), 3);
+});
+
+test("Criminal Dux pesca dopo la vittoria in combattimento quando è sul campo", () => {
+  let state = keepAllMulligans(createFixture());
+  state = skipBattlePhase(state, state.activePlayerId);
+  state = endTurn(state, state.activePlayerId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("dux-attacker", { omega: 5 });
+  const defender = makeTroop("dux-defender", { omega: 1 });
+  playerOf(state, attackerId).troops[0] = attacker;
+  playerOf(state, defenderId).troops[0] = defender;
+  playerOf(state, attackerId).commander.zone = "field";
+  playerOf(state, attackerId).commander.card.commander_passive_effect_id = "criminal_dux_winning_combat_draw";
+  const handBefore = playerOf(state, attackerId).hand.length;
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.equal(playerOf(state, defenderId).troops[0], null);
+  assert.equal(playerOf(state, attackerId).hand.length, handBefore + 1);
+});
+
+test("una scelta Commander pendente impedisce di giocare altre carte", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  owner.commander.card.commander_enter_effect_id = "bera_e_kuma_each_player_bottom_grave";
+  owner.aura = 10;
+  const ownGrave = makeTroop("pending-own-grave");
+  const enemyGrave = makeTroop("pending-enemy-grave");
+  owner.graveyard.push(ownGrave);
+  playerOf(state, opponentId).graveyard.push(enemyGrave);
+  state = commanderEntersField(state, ownerId, { graveyardInstanceId: ownGrave.instanceId });
+  const pendingCard = addCard(playerOf(state, ownerId), "hand", makeTroop("pending-card"));
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  assert.throws(
+    () => playTroop(state, ownerId, pendingCard.instanceId),
+    error => error?.code === "RULE_PENDING"
+  );
 });

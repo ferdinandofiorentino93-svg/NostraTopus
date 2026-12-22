@@ -171,7 +171,7 @@ function effectiveOmegaValue(state, playerId, card) {
     value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(item => isCharacterCard(item)).length, 0);
   }
   if (id === "stefano_bbq_king_graveyard_character_count") {
-    value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(item => cardType(item) === "troop").length, 0);
+    value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(isCharacterCard).length, 0);
   }
   if (id === "older_bisio_family_field_grave_omega") {
     value += state.players.reduce((sum, player) =>
@@ -205,8 +205,11 @@ function effectiveOmegaValue(state, playerId, card) {
     && commanderPassiveEffectId(owner.commander.card) === "stefano_montezuma_team_omega"
     && owner.commander.card.instanceId !== card.instanceId
     && (owner.troops || []).some(unit => unit?.instanceId === card.instanceId)) value += 1;
-  if (card.commander_passive_effect_id === "ivan_kira_graveyard_omega" && owner && opponent) {
-    value += (opponent.graveyard || []).filter(item => isCharacterCard(item)).length;
+  if (card.commander_passive_effect_id === "ivan_kira_graveyard_omega"
+    && owner?.commander?.zone === "field"
+    && owner.commander.card?.instanceId === card.instanceId
+    && opponent) {
+    value += (opponent.graveyard || []).filter(isCharacterCard).length;
   }
   return Math.max(0, value);
 }
