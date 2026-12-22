@@ -167,6 +167,40 @@ function addOmegaMutable(card, amount, duration = null) {
     + (Number(card.battleOmegaBonus) || 0));
 }
 
+function permanentOmegaBase(card) {
+  const turnBase = card.turnOmegaBase;
+  const battleBase = card.battleOmegaBase;
+  const temporaryBonus = (Number(card.turnOmegaBonus) || 0) + (Number(card.battleOmegaBonus) || 0);
+  const storedBase = turnBase != null ? turnBase
+    : battleBase != null ? battleBase
+      : omegaValue(card) - temporaryBonus;
+  return Math.max(0, (Number(storedBase) || 0) - (Number(card.giavengersOmegaBonus) || 0));
+}
+
+function setOmegaBaseMutable(card, value) {
+  const baseValue = Number(value);
+  if (!Number.isFinite(baseValue)) return;
+  // Giavengers is a persistent modifier layered over the card's native base.
+  // Temporary turn/battle bonuses remain independent and expire as normal.
+  const baseline = Math.max(0, baseValue) + (Number(card.giavengersOmegaBonus) || 0);
+  if (card.turnOmegaBase != null) card.turnOmegaBase = baseline;
+  if (card.battleOmegaBase != null) card.battleOmegaBase = baseline;
+  card.omega = Math.max(0, baseline
+    + (Number(card.turnOmegaBonus) || 0)
+    + (Number(card.battleOmegaBonus) || 0));
+}
+
+function setOmegaValueMutable(card, value) {
+  const desired = Number(value);
+  if (!Number.isFinite(desired)) return;
+  const temporaryBonus = (Number(card.turnOmegaBonus) || 0) + (Number(card.battleOmegaBonus) || 0);
+  const persistentBonus = Number(card.giavengersOmegaBonus) || 0;
+  // Keep each temporary effect attached to its original card while rebasing
+  // the underlying value. If the modifiers alone exceed the target, Omega
+  // correctly remains clamped at zero rather than creating a negative base.
+  setOmegaBaseMutable(card, Math.max(0, desired - temporaryBonus - persistentBonus));
+}
+
 function cleanupTemporaryOmega(state, duration) {
   const baseKey = duration === "battle" ? "battleOmegaBase" : "turnOmegaBase";
   const bonusKey = duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus";
@@ -432,24 +466,19 @@ function giAvengersEligibleTroop(card) {
 
 function applyGiAvengersBonus(card) {
   if (!giAvengersEligibleTroop(card) || card.giavengersOmegaBonus) return false;
-  const currentOmega = Number(card.omega);
-  if (card.omega == null || !Number.isFinite(currentOmega)) return false;
-  card.omega = currentOmega + 1;
+  if (card.omega == null || !Number.isFinite(Number(card.omega))) return false;
+  const base = permanentOmegaBase(card);
   card.giavengersOmegaBonus = 1;
-  // Giavengers is a lasting modifier, even when a temporary buff is active.
-  if (card.turnOmegaBase != null) card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) + 1);
-  if (card.battleOmegaBase != null) card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) + 1);
+  setOmegaBaseMutable(card, base);
   return true;
 }
 
 function removeGiAvengersBonus(card) {
   const bonus = Number(card?.giavengersOmegaBonus) || 0;
   if (!bonus) return false;
-  const currentOmega = Number(card.omega);
-  if (Number.isFinite(currentOmega)) card.omega = Math.max(0, currentOmega - bonus);
-  if (card.turnOmegaBase != null) card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) - bonus);
-  if (card.battleOmegaBase != null) card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) - bonus);
+  const base = permanentOmegaBase(card);
   delete card.giavengersOmegaBonus;
+  setOmegaBaseMutable(card, base);
   return true;
 }
 
@@ -1089,7 +1118,7 @@ registerTroopEnterEffect("lara_croft_furiosa_recover_spell_event", ({ state, pla
 
 registerTroopEnterEffect("enry_god_mode_d6_enter_coin_attack", ({ state, playerId, card }) => {
   const roll = rollDie(6);
-  card.omega = roll;
+  setOmegaBaseMutable(card, roll);
   addLog(state, "Enry God Mode tira un d6 e ottiene " + roll + " Omega.", "effect", { phase: "effect", playerId, card });
 });
 
@@ -1150,13 +1179,13 @@ registerTroopEnterEffect("bera_alien_surgeon_recover_character_bottom_hand", ({ 
 
 registerTroopEnterEffect("kuma_dungeon_master_d6_enter_omega", ({ state, playerId, card }) => {
   const roll = rollDie(6);
-  card.omega = roll;
+  setOmegaBaseMutable(card, roll);
   addLog(state, "Kuma Dungeon Master tira un d6 e ottiene " + roll + " Omega.", "effect", { phase: "effect", playerId, card });
 });
 
 registerTroopEnterEffect("marchetts_mathemathician_d4_omega_draw_four", ({ state, playerId, card }) => {
   const roll = rollDie(4);
-  card.omega = roll;
+  setOmegaBaseMutable(card, roll);
   addLog(state, "Marchetts Mathemathician tira un d4 e ottiene " + roll + " Omega.", "effect", { phase: "effect", playerId, card });
   if (roll === 4) drawCardsMutable(state, playerId, 1, card);
 });
@@ -1291,7 +1320,7 @@ registerTroopAttackEffect("enry_god_mode_d6_enter_coin_attack", ({ state, player
 
 registerTroopEnterEffect("stefano_k_d6_enter_destroy_shield_six", ({ state, playerId, card }) => {
   const roll = rollDie(6);
-  card.omega = roll;
+  setOmegaBaseMutable(card, roll);
   addLog(state, "Stefano K tira un d6 e ottiene " + roll + " Omega.", "effect", { phase: "effect", playerId, card });
   if (roll === 6) applyDirectDamageMutable(state, getOtherPlayerId(state, playerId), 1, playerId);
 });
@@ -1506,9 +1535,10 @@ registerSpellEffect("mary_holmes_vs_swap_combat_omega", ({ state, controllerId, 
   const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
   const defender = getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex];
   if (!attacker || !defender) return;
-  const value = omegaValue(attacker);
-  attacker.omega = omegaValue(defender);
-  defender.omega = value;
+  const attackerOmega = omegaValue(attacker);
+  const defenderOmega = omegaValue(defender);
+  setOmegaValueMutable(attacker, defenderOmega);
+  setOmegaValueMutable(defender, attackerOmega);
   addLog(state, "Mary Holmes vs ??? scambia i valori Omega dei due personaggi.", "effect", { phase: "effect", playerId: controllerId, card, cards: [attacker, defender] });
 });
 
