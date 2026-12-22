@@ -144,8 +144,10 @@ export default function TopoloniGoatMultiplayerLobby({
             {match.status === "active" || match.status === "finished" ? (
               <button type="button" className="topoloni-goat-primary" onClick={onOpenBoard}>Apri plancia online</button>
             ) : null}
-            {match.status === "lobby" ? (
-              <button type="button" className="topoloni-goat-secondary" disabled={busy} onClick={leaveRoom}>Esci dalla stanza</button>
+            {["lobby", "active", "finished"].includes(match.status) ? (
+              <button type="button" className="topoloni-goat-secondary" disabled={busy} onClick={leaveRoom}>
+                {busy ? "Uscita…" : match.status === "active" ? "Abbandona partita" : "Esci dalla stanza"}
+              </button>
             ) : null}
           </div>
           {match.status === "active" ? <p className="topoloni-goat-help">La plancia si aggiorna automaticamente quando l'avversario gioca. Ogni azione viene sincronizzata con controllo di turno e versione.</p> : null}
