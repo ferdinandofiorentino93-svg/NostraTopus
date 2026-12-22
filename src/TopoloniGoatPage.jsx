@@ -47,6 +47,7 @@ function readSavedLocalMatch() {
       && Array.isArray(state.players)
       && state.players.length === 2
       && ["active", "finished"].includes(state.status)
+      && state.finishReason !== "surrender"
       && saved.viewerPlayerId != null
       && state.players.some(player => player.id === saved.viewerPlayerId)
       && Number.isFinite(savedAt)
@@ -63,6 +64,10 @@ function readSavedLocalMatch() {
 
 function persistSavedLocalMatch(matchState, viewerPlayerId, matchDeckId, opponentDeckId) {
   if (typeof window === "undefined" || !matchState) return;
+  if (matchState.finishReason === "surrender") {
+    clearSavedLocalMatch();
+    return;
+  }
   try {
     window.localStorage.setItem(LOCAL_MATCH_STORAGE_KEY, JSON.stringify({
       version: 1,
