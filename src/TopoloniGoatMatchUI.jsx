@@ -999,6 +999,7 @@ export default function TopoloniGoatMatchUI({
   const [presentationQueue, setPresentationQueue] = useState([]);
   const [activePresentation, setActivePresentation] = useState(null);
   const presentationTimerRef = useRef(null);
+  const presentationTimerKeyRef = useRef(null);
   const presentationNextTimerRef = useRef(null);
   const drawAnimationSeenRef = useRef(new Set());
   const battleAnimationSeenRef = useRef(new Set());
@@ -1176,6 +1177,7 @@ export default function TopoloniGoatMatchUI({
       window.clearTimeout(presentationTimerRef.current);
       window.clearTimeout(presentationNextTimerRef.current);
       presentationTimerRef.current = null;
+      presentationTimerKeyRef.current = null;
       presentationNextTimerRef.current = null;
       setPresentationQueue([]);
       setActivePresentation(null);
@@ -1185,6 +1187,7 @@ export default function TopoloniGoatMatchUI({
       window.clearTimeout(presentationTimerRef.current);
       window.clearTimeout(presentationNextTimerRef.current);
       presentationTimerRef.current = null;
+      presentationTimerKeyRef.current = null;
       presentationNextTimerRef.current = null;
       setPresentationQueue([]);
       setActivePresentation(null);
@@ -1225,8 +1228,14 @@ export default function TopoloniGoatMatchUI({
       presentationNextTimerRef.current = null;
 
       if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
+      presentationTimerKeyRef.current = presentationKey;
       presentationTimerRef.current = window.setTimeout(() => {
-        presentationTimerRef.current = null;
+        // A timeout may only dismiss the notice that created it. This prevents
+        // a delayed callback from an older notice from affecting the next one.
+        if (presentationTimerKeyRef.current === presentationKey) {
+          presentationTimerRef.current = null;
+          presentationTimerKeyRef.current = null;
+        }
         setActivePresentation(current =>
           current?._presentationKey === presentationKey ? null : current
         );
@@ -1299,15 +1308,17 @@ export default function TopoloniGoatMatchUI({
   }, [activeBattleAnimation]);
 
 
-  function dismissPresentation(presentationKey, force = false) {
-    if (presentationTimerRef.current) {
-      window.clearTimeout(presentationTimerRef.current);
+  function dismissPresentation(presentationKey) {
+    // Clear only the timer owned by this exact notice. A late click/animation
+    // callback for an older notice must never cancel the current notice timer.
+    if (presentationTimerKeyRef.current === presentationKey) {
+      if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
       presentationTimerRef.current = null;
+      presentationTimerKeyRef.current = null;
     }
-    setActivePresentation(current => {
-      if (!force && current?._presentationKey !== presentationKey) return current;
-      return null;
-    });
+    setActivePresentation(current =>
+      current?._presentationKey === presentationKey ? null : current
+    );
     if (presentationKey) {
       setPresentationQueue(current => current.filter(item => item._presentationKey !== presentationKey));
     }
@@ -1316,6 +1327,9 @@ export default function TopoloniGoatMatchUI({
   useEffect(() => () => {
     if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
     if (presentationNextTimerRef.current) window.clearTimeout(presentationNextTimerRef.current);
+    presentationTimerRef.current = null;
+    presentationTimerKeyRef.current = null;
+    presentationNextTimerRef.current = null;
   }, []);
 
   function isPresentationCard(card) {
@@ -1487,8 +1501,8 @@ export default function TopoloniGoatMatchUI({
             <p>{activePresentation.message}</p>
             {(activePresentation.card?.name || activePresentation.sourceCard?.name) ? <strong>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</strong> : null}
           </div>
-          <button type="button" onClick={() => dismissPresentation(activePresentation._presentationKey, true)} aria-label="Chiudi resoconto">×</button>
-          <div className="topoloni-goat-comic-timer"><span onAnimationEnd={() => dismissPresentation(activePresentation._presentationKey)} /></div>
+          <button type="button" onClick={() => dismissPresentation(activePresentation._presentationKey)} aria-label="Chiudi resoconto">×</button>
+          <div className="topoloni-goat-comic-timer"><span /></div>
         </aside> : null}
 
         {activeBattleAnimation ? <div className={"topoloni-goat-battle-animation outcome-" + activeBattleAnimation.outcome + (activeBattleAnimation.loser ? " loser-" + activeBattleAnimation.loser : "")} key={activeBattleAnimation._animationKey} aria-hidden="true">
