@@ -311,7 +311,7 @@ export default function TopoloniGoatPage(){
   }
  },[multiplayerMatch?.id,multiplayerMatch?.version,multiplayerMatch?.status,multiplayerMatch?.game_state,multiplayerMatch?.viewer_role]);
  useEffect(()=>{
-  if(!multiplayerMatch?.id)return undefined;
+  if(!multiplayerMatch?.id||!["active","finished"].includes(multiplayerMatch.status))return undefined;
   let active=true;
   const refreshRemoteMatch=async()=>{
    const{data,error}=await supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:multiplayerMatch.id});
@@ -319,17 +319,9 @@ export default function TopoloniGoatPage(){
    if(error){console.warn("Aggiornamento partita multiplayer non riuscito:",error.message||error);return;}
    if(data)handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
   };
-  const channel=supabase.channel("topoloni-goat-live-"+multiplayerMatch.id)
-   .on("postgres_changes",{
-    event:"UPDATE",schema:"public",table:"topoloni_goat_multiplayer_matches",
-    filter:"id=eq."+multiplayerMatch.id
-   },()=>{void refreshRemoteMatch();})
-   .subscribe();
-  return ()=>{
-   active=false;
-   void supabase.removeChannel(channel);
-  };
- },[multiplayerMatch?.id,multiplayerMatch?.viewer_role,handleMultiplayerMatchChange]);
+  const timer=window.setInterval(()=>{void refreshRemoteMatch();},1400);
+  return ()=>{active=false;window.clearInterval(timer);};
+ },[multiplayerMatch?.id,multiplayerMatch?.status,multiplayerMatch?.viewer_role,handleMultiplayerMatchChange]);
  useEffect(()=>{
   void load();
   return ()=>{loadGeneration.current+=1;};
@@ -649,12 +641,13 @@ export default function TopoloniGoatPage(){
     ],
     cardsById
    });
-   const{data:version,error:startError}=await supabase.rpc("start_topoloni_goat_multiplayer_match",{
+   const{data:startResult,error:startError}=await supabase.rpc("start_topoloni_goat_multiplayer_match",{
     p_match_id:room.id,p_game_state:next
    });
    if(startError)throw startError;
-   remoteVersionRef.current=Number(version)||1;
-   setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:next,version:Number(version)||1}:previous);
+   if(!startResult?.game_state||!startResult?.version)throw new Error("Il server non ha restituito la plancia privata iniziale.");
+   remoteVersionRef.current=Number(startResult.version)||1;
+   setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:startResult.game_state,version:Number(startResult.version)||1}:previous);
    setNotice("Partita multiplayer avviata. Il lancio della moneta ha assegnato il primo turno.");
    const cardsForImages=requiredCardIds.map(id=>catalogById.get(id)).filter(Boolean);
    if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current);
