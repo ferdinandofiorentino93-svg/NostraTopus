@@ -165,13 +165,6 @@ export default function TopoloniGoatPage(){
  const[matchState,setMatchState]=useState(()=>restoredMatchSnapshot?.matchState||null),[matchDeckId,setMatchDeckId]=useState(()=>restoredMatchSnapshot?.matchDeckId||""),[opponentDeckId,setOpponentDeckId]=useState(()=>restoredMatchSnapshot?.opponentDeckId||""),[viewerPlayerId,setViewerPlayerId]=useState(()=>restoredMatchSnapshot?.viewerPlayerId??null);
  const [matchSessionId,setMatchSessionId]=useState(0);
 
- const isMatchImmersive=view==="board" && matchState?.status==="active";
- useEffect(()=>{
-  if(typeof document==="undefined")return undefined;
-  const className="topoloni-goat-session-active";
-  document.body.classList.toggle(className,isMatchImmersive);
-  return ()=>document.body.classList.remove(className);
- },[isMatchImmersive]);
 
  useEffect(()=>{
   if(restoredMatchSnapshot?.matchState){
@@ -652,7 +645,7 @@ export default function TopoloniGoatPage(){
   if(!matchState||!viewerPlayerId)return;
   handleGameAction(state=>engineSurrenderGame(state,viewerPlayerId),()=>viewerPlayerId);
  }
- return <section className={"topoloni-goat-page" + (view === "board" ? " is-board-view" : "") + (view === "board" && matchState?.status === "active" ? " is-match-immersive" : "")}>
+ return <section className={"topoloni-goat-page" + (view === "board" ? " is-board-view" : "")}>
   <header className="topoloni-goat-hero"><div className="topoloni-goat-emblem"><span>♛</span><small>TCG</small></div><div className="topoloni-goat-hero-copy"><p className="section-kicker">NOSTRATOPUS · AREA RISERVATA</p><h1>Topoloni <span>Goat</span></h1><p>Il TCG dei Topoloni. Costruiamo il gioco un tassello alla volta.</p><div className="topoloni-goat-status"><span/> IN SVILUPPO · SOLO AMMINISTRATORE E VULEX</div></div></header>
   <nav className="topoloni-goat-tabs"><button className={view==="decks"?"active":""} onClick={()=>setView("decks")}>I miei mazzi</button><button className={view==="board"?"active":""} onClick={()=>setView("board")}>Plancia di gioco</button><button className={view==="rules"?"active":""} onClick={()=>setView("rules")}>Regolamento</button></nav>
   {testingAllowed&&<div className="topoloni-goat-testing-control"><div><strong>Modalità Testing</strong><small>Accesso temporaneo a tutte le carte giocabili, senza modificare la collezione reale.</small></div><button type="button" className={testingMode?"topoloni-goat-primary":"topoloni-goat-secondary"} aria-pressed={testingMode} onClick={()=>{setTestingMode(value=>!value);setDraft({});setCommanderId("");setEditId(null);setNotice(testingMode?"Modalità Testing disattivata: torni alle copie realmente possedute.":"Modalità Testing attivata: carte disponibili in quantità virtuale per i test.");}}>{testingMode?"TESTING ON · Disattiva":"Attiva Testing"}</button></div>}
