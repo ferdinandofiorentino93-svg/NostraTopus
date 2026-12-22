@@ -44,13 +44,26 @@ jobs:
           test "$actual_hash" = "$expected_hash"
           echo "APK SHA-256 verified: $actual_hash"
 
-      - name: Create public GitHub Release
+      - name: Publish signed Android APK (create or update release)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.4 \
-            release-files/NostraTopus-release-signed.apk \
-            release-files/SHA256SUMS.txt \
-            --title "NostraTopus Android 1.0.4" \
-            --notes "Aggiornamento Android 1.0.4 di NostraTopus: barra inferiore compatta e stabile, navigazione diretta tra Carte e Catalogo personale e tra Strumentopoli e Laboratorio, ritorno in cima alla pagina a ogni cambio sezione. Firmato con lo stesso certificato delle release precedenti e verificato automaticamente durante la build." \
-            --latest
+          set -euo pipefail
+          tag="v1.0.4"
+          title="NostraTopus Android 1.0.4"
+          notes="Aggiornamento Android 1.0.4 di NostraTopus: barra inferiore compatta e stabile, navigazione diretta tra Carte e Catalogo personale e tra Strumentopoli e Laboratorio, ritorno in cima alla pagina a ogni cambio sezione. Firmato con lo stesso certificato delle release precedenti e verificato automaticamente durante la build."
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" \
+              release-files/NostraTopus-release-signed.apk \
+              release-files/SHA256SUMS.txt \
+              --clobber
+            gh release edit "$tag" --title "$title" --notes "$notes" --latest
+          else
+            gh release create "$tag" \
+              release-files/NostraTopus-release-signed.apk \
+              release-files/SHA256SUMS.txt \
+              --title "$title" \
+              --notes "$notes" \
+              --latest
+          fi
