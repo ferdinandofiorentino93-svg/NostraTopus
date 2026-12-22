@@ -1523,12 +1523,17 @@ registerTroopActivatedEffect("enry_goat_graveyard_bottom_omega_three", ({ state,
 registerTroopActivatedEffect("the_iacker_opponent_top_three_once_turn", ({ state, playerId, card, options }) => {
   const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
   const top = opponent.deck.slice(0, 3);
-  if (!top.length) return;
+  if (!top.length) {
+    fail("IACKER_OPPONENT_DECK_EMPTY", "Il mazzo avversario è vuoto: The Iacker non può riordinare carte.");
+  }
   const ids = Array.isArray(options?.orderedInstanceIds) ? options.orderedInstanceIds.map(String) : [];
-  const reordered = ids.length === top.length && new Set(ids).size === top.length
-    ? ids.map(id => top.find(item => item.instanceId === id)).filter(Boolean)
-    : top;
-  if (reordered.length !== top.length) fail("IACKER_ORDER_INVALID", "L'ordine indicato per le carte avversarie non è valido.");
+  const validIds = new Set(top.map(item => item.instanceId));
+  if (ids.length !== top.length
+    || new Set(ids).size !== top.length
+    || ids.some(id => !validIds.has(id))) {
+    fail("IACKER_ORDER_INVALID", "Devi scegliere una sola volta ciascuna delle " + top.length + " carte attualmente in cima al mazzo avversario.");
+  }
+  const reordered = ids.map(id => top.find(item => item.instanceId === id));
   opponent.deck.splice(0, top.length, ...reordered);
   addLog(state, "The Iacker guarda e riordina le prime " + top.length + " carte del mazzo avversario.", "effect", { phase: "effect", playerId, card, cards: reordered });
 }, { oncePerTurn: true });
