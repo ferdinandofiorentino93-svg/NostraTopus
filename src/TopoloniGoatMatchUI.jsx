@@ -587,6 +587,25 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     [ownFieldTroops,enemyFieldTroops,player?.id,opponent?.id]
   );
   const vulloMyersTargets = enemyFieldTroops.filter(item=>["cmp","dignitosa","non-dignitosa"].includes(String(item.rarity_key||"").toLowerCase()));
+  const hasBisioGangEffect = troop && cardEffectId === "bisio_gang_summon_bisiorezza_bonus";
+  const bisiorezzaCandidates = useMemo(
+    () => [...(player?.hand || []), ...(player?.graveyard || [])].filter(candidate =>
+      candidate.instanceId !== card?.instanceId
+      && cardType(candidate) === "troop"
+      && String(candidate.name || "").trim().toLowerCase() === "bisiorezza"
+    ),
+    [player?.hand, player?.graveyard, card?.instanceId]
+  );
+  const firstFreeTroopSlot = (player?.troops || []).findIndex(slot => !slot);
+  const bisiorezzaFreeSlots = (player?.troops || [])
+    .map((slot, slotIndex) => ({ slot, slotIndex }))
+    .filter(({ slot, slotIndex }) => !slot && slotIndex !== firstFreeTroopSlot)
+    .map(({ slotIndex }) => slotIndex);
+  const selectedBisiorezzaSlotIndex = entryOptions.bisiorezzaSlotIndex === undefined
+    || entryOptions.bisiorezzaSlotIndex === null
+    || entryOptions.bisiorezzaSlotIndex === ""
+    ? (bisiorezzaFreeSlots[0] ?? null)
+    : Number(entryOptions.bisiorezzaSlotIndex);
   const entryEffectReady = cardEffectId === "ivan_elder_lord_enter_reduce_enemy_omega"
     ? !enemyFieldTroops.length || Boolean(entryOptions.targetTroopInstanceId)
     : cardEffectId === "josh_fresco_di_zona_coin_destroy_field_card"
@@ -751,7 +770,38 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                 <label><span>Personaggio da recuperare</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
                 <label><span>Carta da mettere in fondo al mazzo</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
               </> : null}
-              {cardEffectId === "bisio_gang_summon_bisiorezza_bonus" ? <label><span>BisiOrezza da evocare (opzionale)</span><select value={entryOptions.bisiorezzaInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bisiorezzaInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{[...(player?.hand||[]),...(player?.graveyard||[])].filter(candidate=>String(candidate.name||"").toLowerCase()==="bisiorezza").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "bisio_gang_summon_bisiorezza_bonus" ? <div className="topoloni-goat-bisio-entry-choice">
+                <p>Bisio Gang cerca una BisiOrezza nella tua mano o nel cimitero. La prima posizione libera viene occupata da Bisio Gang; scegli la posizione successiva per BisiOrezza.</p>
+                {bisiorezzaCandidates.length ? <>
+                  <div className="topoloni-goat-entry-options">
+                    <label className="topoloni-goat-entry-option">
+                      <input type="radio" name={"bisio-gang-card-" + card.instanceId} checked={!entryOptions.bisiorezzaInstanceId} onChange={() => setEntryOptions(old => ({ ...old, bisiorezzaInstanceId: "" }))} />
+                      <span><strong>Selezione automatica</strong><small>Prima BisiOrezza disponibile tra mano e cimitero</small></span>
+                    </label>
+                    {bisiorezzaCandidates.map(candidate => {
+                      const zone = (player?.hand || []).some(item => item.instanceId === candidate.instanceId) ? "Mano" : "Cimitero";
+                      return <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
+                        <input type="radio" name={"bisio-gang-card-" + card.instanceId} value={candidate.instanceId} checked={entryOptions.bisiorezzaInstanceId === candidate.instanceId} onChange={() => setEntryOptions(old => ({ ...old, bisiorezzaInstanceId: candidate.instanceId }))} />
+                        <span><strong>{candidate.name || "BisiOrezza"}</strong><small>{zone} · Truppa</small></span>
+                      </label>;
+                    })}
+                  </div>
+                  {bisiorezzaFreeSlots.length ? <div className="topoloni-goat-bisio-slots">
+                    <strong>POSIZIONE DI BisiOrezza</strong>
+                    <div className="topoloni-goat-bisio-slot-grid">
+                      {(player?.troops || []).map((slot, slotIndex) => {
+                        const reserved = slotIndex === firstFreeTroopSlot;
+                        const available = !slot && !reserved;
+                        const selected = available && slotIndex === selectedBisiorezzaSlotIndex;
+                        return <button type="button" key={slotIndex} className={"topoloni-goat-bisio-slot" + (selected ? " is-selected" : "")} disabled={!available} aria-pressed={selected} onClick={() => setEntryOptions(old => ({ ...old, bisiorezzaSlotIndex: slotIndex }))}>
+                          <strong>Slot {slotIndex + 1}</strong>
+                          <small>{slot ? "Occupato" : reserved ? "Riservato a Bisio Gang" : "Libero"}</small>
+                        </button>;
+                      })}
+                    </div>
+                  </div> : <small className="topoloni-goat-bisio-no-slot">Non c'è un secondo slot libero dopo l'ingresso di Bisio Gang: BisiOrezza resterà nella sua zona.</small>}
+                </> : <small>Non hai BisiOrezza nella mano o nel cimitero: l'effetto non evocherà una seconda Truppa.</small>}
+              </div> : null}
               {cardEffectId === "mary_rabbits_before_ko_topdeck_character_draw" ? <label><span>Personaggio da mettere in cima al mazzo (opzionale)</span><select value={entryOptions.deckCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,deckCharacterInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.deck||[]).filter(candidate=>cardType(candidate)==="troop"||cardType(candidate)==="commander").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
               {cardEffectId === "kuma_teddy_bear_pay_aura_summon_grave" ? <label><span>Personaggio da evocare dal cimitero (opzionale · 1 Aura)</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Non attivare il recupero</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
               {cardEffectId === "chef_a_funghi_d4_draw_two_bottom_one" ? <label><span>Carta da mettere in fondo se il dado dà 1 o 4 (opzionale)</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
@@ -799,7 +849,10 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                   ...(hasLadyFuriosaEffect && handRecycleCandidates.length
                     ? { handRecycleInstanceId }
                     : {}),
-                  ...entryOptions
+                  ...entryOptions,
+                  ...(cardEffectId === "bisio_gang_summon_bisiorezza_bonus" && bisiorezzaFreeSlots.length && selectedBisiorezzaSlotIndex != null
+                    ? { bisiorezzaSlotIndex: selectedBisiorezzaSlotIndex }
+                    : {})
                 };
                 const result = onPlayTroop(card.instanceId, payment);
                 if (result === false || result?.ok === false) {
