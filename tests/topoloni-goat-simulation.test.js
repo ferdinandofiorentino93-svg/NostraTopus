@@ -361,7 +361,8 @@ test("il bonus Giavengers resta attivo dopo la scadenza di un bonus Omega tempor
   const player = playerOf(state, playerId);
   const enry = makeTroop("enry-giavengers", {
     omega: 2,
-    effect_id: "enry_goat_graveyard_bottom_omega_three"
+    effect_id: "enry_goat_graveyard_bottom_omega_three",
+    character_family: "Mary"
   });
   player.troops[0] = enry;
   const recycled = addCard(player, "graveyard", { id: "giavengers-recycled", game_type: "spell" });
