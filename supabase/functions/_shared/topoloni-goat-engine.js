@@ -812,7 +812,12 @@ function beginTurnMutable(state, playerId) {
   // Il primo giocatore riceve 2 Aura al proprio primo turno.
   // Il secondo giocatore riceve 3 Aura al proprio primo turno; da quel momento
   // entrambi guadagnano sempre 2 Aura all'inizio dei turni successivi.
-  const turnsStarted = Math.max(0, Number(player.turnsStarted) || 0);
+  const inferredLegacyTurnsStarted = playerId === state.startingPlayerId
+    ? Math.floor((Number(state.turnNumber || 1) - 1) / 2)
+    : Math.floor((Number(state.turnNumber || 2) - 2) / 2);
+  const turnsStarted = Math.max(0, player.turnsStarted == null
+    ? inferredLegacyTurnsStarted
+    : Number(player.turnsStarted) || 0);
   const isSecondPlayerFirstTurn = playerId !== state.startingPlayerId && turnsStarted === 0;
   const auraGain = isSecondPlayerFirstTurn
     ? GAME_RULES.secondPlayerFirstTurnAura
