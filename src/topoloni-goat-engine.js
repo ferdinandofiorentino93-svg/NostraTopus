@@ -1526,9 +1526,12 @@ registerTroopActivatedEffect("the_iacker_opponent_top_three_once_turn", ({ state
   if (!top.length) {
     fail("IACKER_OPPONENT_DECK_EMPTY", "Il mazzo avversario è vuoto: The Iacker non può riordinare carte.");
   }
-  const ids = Array.isArray(options?.orderedInstanceIds) ? options.orderedInstanceIds.map(String) : [];
+  const rawIds = Array.isArray(options?.orderedInstanceIds) ? options.orderedInstanceIds : [];
+  // Array.from fills sparse slots too, preventing holes from being mistaken for a valid choice.
+  const ids = Array.from(rawIds, value => String(value ?? "").trim());
   const validIds = new Set(top.map(item => item.instanceId));
   if (ids.length !== top.length
+    || ids.some(id => !id)
     || new Set(ids).size !== top.length
     || ids.some(id => !validIds.has(id))) {
     fail("IACKER_ORDER_INVALID", "Devi scegliere una sola volta ciascuna delle " + top.length + " carte attualmente in cima al mazzo avversario.");
