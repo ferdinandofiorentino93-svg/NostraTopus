@@ -16,6 +16,13 @@ export default function TopoloniGoatMultiplayerLobby({
   const [message, setMessage] = useState("");
   const [localError, setLocalError] = useState("");
 
+  useEffect(() => {
+    if (!selectedDeckId && decks.length) setSelectedDeckId(decks[0].id);
+    if (selectedDeckId && !decks.some(deck => deck.id === selectedDeckId)) {
+      setSelectedDeckId(decks[0]?.id || "");
+    }
+  }, [decks, selectedDeckId]);
+
   const selectedDeck = useMemo(
     () => decks.find(deck => deck.id === selectedDeckId) || null,
     [decks, selectedDeckId]
