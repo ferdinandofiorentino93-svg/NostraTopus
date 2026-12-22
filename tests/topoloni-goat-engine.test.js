@@ -1811,6 +1811,122 @@ test("Enry Goat mette una carta dal cimitero in fondo e guadagna +3 Omega tempor
   assert.equal(playerOf(state, id).troops[0].turnOmegaBase, 2);
 });
 
+test("The Iacker non consuma l'attivazione con scelte incomplete o duplicate", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const troop = makeTroop("the-iacker-invalid-selection", { effect_id: "the_iacker_opponent_top_three_once_turn" });
+  playerOf(state, id).troops[0] = troop;
+  const original = playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId);
+
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [original[0], original[1]] }),
+    error => error?.code === "IACKER_ORDER_INVALID"
+  );
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [original[0], original[0], original[2]] }),
+    error => error?.code === "IACKER_ORDER_INVALID"
+  );
+  assert.deepEqual(playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId), original,
+    "input incompleti o duplicati non devono modificare il mazzo avversario");
+  assert.equal(playerOf(state, id).troops[0].effectUseByTurn, undefined,
+    "un tentativo non valido non deve consumare l'uso per turno");
+
+  const reordered = [original[2], original[0], original[1]];
+  state = activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: reordered });
+  assert.deepEqual(playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId), reordered,
+    "dopo una selezione valida l'abilità deve essere ancora disponibile e applicarsi");
+});
+
+test("The Iacker riordina correttamente anche quando all'avversario restano soltanto due carte", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const troop = makeTroop("the-iacker-short-deck", { effect_id: "the_iacker_opponent_top_three_once_turn" });
+  const opponent = playerOf(state, opponentId);
+  opponent.deck = opponent.deck.slice(0, 2);
+  playerOf(state, id).troops[0] = troop;
+  const original = opponent.deck.map(card => card.instanceId);
+  const reordered = [...original].reverse();
+
+  state = activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: reordered });
+  assert.deepEqual(playerOf(state, opponentId).deck.map(card => card.instanceId), reordered);
+  assert.equal(playerOf(state, id).troops[0].effectUseByTurn.the_iacker_opponent_top_three_once_turn, state.turnNumber);
+});
+
+test("The Iacker non consuma l'abilità se il mazzo avversario è vuoto", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const troop = makeTroop("the-iacker-empty-deck", { effect_id: "the_iacker_opponent_top_three_once_turn" });
+  playerOf(state, id).troops[0] = troop;
+  playerOf(state, opponentId).deck = [];
+
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [] }),
+    error => error?.code === "IACKER_OPPONENT_DECK_EMPTY"
+  );
+  assert.equal(playerOf(state, id).troops[0].effectUseByTurn, undefined);
+});
+
+test("The Iacker si può evocare rivelando un'altra Truppa della famiglia Iaio dalla mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 6;
+  const iaioWoods = addCard(player, "hand", makeTroop("iaio-the-woods-for-iacker", {
+    name: "Iaio The Woods",
+    rarity_key: "non-dignitosa",
+    character_family: "Iaio"
+  }));
+  const iacker = addCard(player, "hand", makeTroop("the-iacker-summon-test", {
+    name: "The Iacker",
+    rarity_key: "dignitosa",
+    character_family: "Iaio",
+    aura_cost: 4,
+    omega: 3,
+    effect_id: "the_iacker_opponent_top_three_once_turn"
+  }));
+
+  state = playTroop(state, id, iacker.instanceId, null, { revealInstanceId: iaioWoods.instanceId });
+
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === iacker.instanceId),
+    "The Iacker deve entrare sul terreno");
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === iaioWoods.instanceId),
+    "Iaio The Woods viene rivelata, non scartata né consumata");
+  assert.equal(playerOf(state, id).aura, 2);
+  assert.ok(state.log.some(entry => entry.type === "card_revealed" && entry.card?.instanceId === iaioWoods.instanceId));
+});
+
+test("The Iacker non si evoca senza rivelare una Truppa della famiglia Iaio", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 6;
+  const wrongFamily = addCard(player, "hand", makeTroop("not-iaio-reveal", {
+    name: "Josh Capoeira",
+    rarity_key: "non-dignitosa",
+    character_family: "Josh"
+  }));
+  const iacker = addCard(player, "hand", makeTroop("the-iacker-invalid-summon", {
+    name: "The Iacker",
+    rarity_key: "dignitosa",
+    character_family: "Iaio",
+    aura_cost: 4,
+    omega: 3,
+    effect_id: "the_iacker_opponent_top_three_once_turn"
+  }));
+  const handBefore = player.hand.map(card => card.instanceId);
+
+  assert.throws(
+    () => playTroop(state, id, iacker.instanceId, null, { revealInstanceId: wrongFamily.instanceId }),
+    error => error?.code === "CHARACTER_REVEAL_REQUIRED"
+  );
+  assert.deepEqual(playerOf(state, id).hand.map(card => card.instanceId), handBefore);
+  assert.equal(playerOf(state, id).aura, 6);
+  assert.equal(playerOf(state, id).troops.filter(Boolean).length, 0);
+});
+
 test("The Iacker riordina le prime tre carte avversarie e non si riattiva nello stesso turno", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
