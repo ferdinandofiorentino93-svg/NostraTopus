@@ -856,7 +856,8 @@ test("Kuma Teddy Bear attiva l'effetto all'ingresso della Truppa recuperata", ()
   assert.equal(playerOf(state, opponentId).troops[0].omega, 2,
     "Pisellone Pit deve applicare il proprio effetto quando viene rianimato da Kuma Teddy Bear");
   assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === revivedPit.instanceId));
-  assert.equal(playerOf(state, id).aura, 1);
+  assert.equal(playerOf(state, id).aura, 0,
+    "Kuma paga 1 Aura per essere evocata e 1 Aura aggiuntiva per rianimare la Truppa");
   assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === teddy.instanceId).omega, 3,
     "Kuma Teddy Bear deve comunque guadagnare il proprio +1 Omega temporaneo");
 });
