@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:goat": "node --test tests/topoloni-goat-engine.test.js",
+    "test:goat": "node --test tests/topoloni-goat-engine.test.js tests/topoloni-goat-simulation.test.js",
     "preview": "vite preview",
     "build:android": "node scripts/build-android.mjs",
     "android:init": "npm run build:android && cap add android",

@@ -141,6 +141,13 @@ function addOmegaMutable(card, amount, duration = null) {
       (Number(card[duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus"]) || 0) + delta;
   } else {
     card.omega = Math.max(0, current + delta);
+    // Keep temporary-effect baselines in sync with permanent Omega changes.
+    if (card.turnOmegaBase != null) {
+      card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) + delta);
+    }
+    if (card.battleOmegaBase != null) {
+      card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) + delta);
+    }
   }
 }
 
@@ -404,6 +411,9 @@ function applyGiAvengersBonus(card) {
   if (card.omega == null || !Number.isFinite(currentOmega)) return false;
   card.omega = currentOmega + 1;
   card.giavengersOmegaBonus = 1;
+  // Giavengers is a lasting modifier, even when a temporary buff is active.
+  if (card.turnOmegaBase != null) card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) + 1);
+  if (card.battleOmegaBase != null) card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) + 1);
   return true;
 }
 
@@ -412,6 +422,8 @@ function removeGiAvengersBonus(card) {
   if (!bonus) return false;
   const currentOmega = Number(card.omega);
   if (Number.isFinite(currentOmega)) card.omega = Math.max(0, currentOmega - bonus);
+  if (card.turnOmegaBase != null) card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) - bonus);
+  if (card.battleOmegaBase != null) card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) - bonus);
   delete card.giavengersOmegaBonus;
   return true;
 }
@@ -1858,6 +1870,7 @@ export function activateCommanderAbility(state, playerId, options = {}) {
   if (registered.oncePerTurn && !markEffectUsed(commander.card, key, next.turnNumber)) fail("COMMANDER_ABILITY_ALREADY_USED", "Hai già utilizzato questa abilità Commander in questo turno.");
   registered.handler({ state: next, playerId, card: commander.card, options: options || {} });
   addLog(next, player.name + " attiva l'abilità fuori dal campo di " + commander.card.name + ".", "effect", { phase: "effect", playerId, card: commander.card });
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
@@ -2421,6 +2434,7 @@ export function playTroop(state, playerId, instanceId, slotIndex = null, entryPa
   else if (enterEffectKey && ["future_bera_recover_spell", "iaio_ai_master_replace_event", "lady_furiosa_shuffle_draw"].includes(enterEffectKey)) {
     fail("TROOP_ENTER_EFFECT_NOT_REGISTERED", `L'effetto all'ingresso della Truppa "${playedCard.name || playedCard.id}" non è implementato.`);
   }
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
@@ -2523,6 +2537,7 @@ export function resolveScartaLaPrigioneChoice(state, playerId, choice = {}) {
     fail("SCARTA_PRIGIONE_CHOICE_REQUIRED", "Scegli se scartare una carta o distruggere un personaggio.");
   }
   next.pendingRuleResolution = null;
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
@@ -2558,6 +2573,7 @@ export function resolveVulloTrumpoChoice(state, playerId, choice = {}) {
     destroyTroopByInstance(next, playerId, target.card.instanceId, null);
   } else fail("VULLO_TRUMPO_CHOICE_REQUIRED", "Scegli se scartare una carta o distruggere una tua Truppa.");
   next.pendingRuleResolution = null;
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
@@ -2588,6 +2604,9 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
     fail("INVALID_DEFENDER_SLOT", "Lo slot della Truppa difensiva non è valido.");
   }
   const defender = getPlayer(next, defenderId);
+  if (target.type === "troop" && !defender.troops[target.slotIndex]) {
+    fail("EMPTY_DEFENDER_SLOT", "Non puoi attaccare uno slot che non contiene una Truppa avversaria.");
+  }
   const canBypassTroopShield = effectId(attackingCard) === "marchett_nazgull_direct_shields";
   if (target.type === "player") {
     const activeEventId = effectId(next.eventZone?.card);
@@ -2648,6 +2667,9 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
       phase: "effect", playerId: attackerId, sourceCard: attackingCard, cards: buffedTroops
     });
   }
+
+  finishWhenBothDecksEmptyMutable(next);
+  if (next.status !== "active") return next;
 
   if (attackContext.cancelled) {
     next.phase = "battle";
@@ -2830,6 +2852,7 @@ function resolveBattleMutable(state) {
   if (state.status === "active" && !battle?.attack?.cancelled) resolveDeclaredAttackMutable(state, battle.attack);
   cleanupTemporaryOmega(state, "battle");
   state.battle = null;
+  finishWhenBothDecksEmptyMutable(state);
   if (state.status === "active" && !state.pendingRuleResolution) state.phase = "battle";
   if (state.status === "finished") state.phase = "finished";
 }
@@ -2925,6 +2948,7 @@ export function resolveOmegaTie(state) {
   next.pendingRuleResolution = null;
   next.phase = "battle";
   addLog(next, "Omega pari: entrambe le Truppe vengono distrutte.", "combat");
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
@@ -3061,6 +3085,9 @@ export function endTurn(state, playerId) {
     }
     return false;
   });
+  finishWhenBothDecksEmptyMutable(next);
+  if (next.status !== "active") return next;
+
   const nextPlayerId = getOtherPlayerId(next, playerId);
   next.activePlayerId = nextPlayerId;
   next.turnNumber += 1;
