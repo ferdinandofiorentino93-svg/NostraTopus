@@ -1314,6 +1314,23 @@ registerTroopEnterEffect("kuma_teddy_bear_pay_aura_summon_grave", ({ state, play
   summoned.attacksThisTurn = 0;
   summoned.additionalAttacksThisTurn = 0;
   player.troops[player.troops.findIndex(item => !item)] = summoned;
+
+  // A troop revived by Kuma Teddy Bear has entered the field just like a
+  // normally played troop: active Event and entry effects must both apply.
+  applyActiveEventToEnteringTroop(state, playerId, summoned);
+  const summonedEnterEffect = TROOP_ENTER_EFFECTS.get(effectId(summoned));
+  if (summonedEnterEffect) {
+    summonedEnterEffect({
+      state,
+      playerId,
+      card: summoned,
+      entryPayment: entryPayment?.revivedTroopEntryPayment || {},
+      helpers: {
+        grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+          grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+      }
+    });
+  }
   addOmegaMutable(card, 1, "turn");
 });
 
