@@ -92,6 +92,66 @@ function startSecondTurn(state) {
   return next;
 }
 
+test("una Spell senza effetto registrato viene rifiutata senza consumare carta o Aura", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  player.aura = 3;
+  const invalidSpell = addCard(player, "hand", {
+    id: "becoming-holmes-without-effect",
+    name: "Becoming Holmes",
+    game_type: "spell",
+    rarity_key: "cmp",
+    aura_cost: 2,
+    effect_id: null
+  });
+  const handBefore = player.hand.map(card => card.instanceId);
+  const deckBefore = player.deck.map(card => card.instanceId);
+
+  assert.throws(
+    () => playSpell(state, playerId, invalidSpell.instanceId),
+    error => error?.code === "SPELL_EFFECT_NOT_REGISTERED"
+  );
+
+  assert.deepEqual(playerOf(state, playerId).hand.map(card => card.instanceId), handBefore);
+  assert.deepEqual(playerOf(state, playerId).deck.map(card => card.instanceId), deckBefore);
+  assert.equal(playerOf(state, playerId).aura, 3,
+    "una Spell non implementata non deve consumare Aura");
+});
+
+test("un Evento senza effetto registrato non sostituisce l'Evento già attivo", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  const activeEvent = makeEvent("active-event-preserved", "pit_niente_criminal_cup_no_shield_attacks");
+  state.eventZone = {
+    card: activeEvent,
+    ownerId: playerId,
+    controllerId: playerId,
+    turnEffectUsed: false,
+    turnPlayerId: playerId,
+    turnNumber: state.turnNumber
+  };
+  const invalidEvent = addCard(player, "hand", {
+    id: "non-si-molla-without-effect",
+    name: "Non si molla",
+    game_type: "event",
+    rarity_key: "omega",
+    aura_cost: 0,
+    effect_id: null
+  });
+  const handBefore = player.hand.map(card => card.instanceId);
+
+  assert.throws(
+    () => playEvent(state, playerId, invalidEvent.instanceId),
+    error => error?.code === "EVENT_EFFECT_NOT_REGISTERED"
+  );
+
+  assert.deepEqual(playerOf(state, playerId).hand.map(card => card.instanceId), handBefore);
+  assert.equal(state.eventZone.card.instanceId, activeEvent.instanceId,
+    "l'Evento non valido non deve distruggere né sostituire quello già in gioco");
+});
+
 test("il Mulligan consente due tentativi per giocatore, massimo due carte ciascuno, prima della pescata", () => {
   let state = createFixture();
   const firstPlayerId = state.startingPlayerId;
