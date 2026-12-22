@@ -385,8 +385,44 @@ test("il bonus Giavengers resta attivo dopo la scadenza di un bonus Omega tempor
   assert.equal(playerOf(state, playerId).troops[0].omega, 2);
 });
 
-test("dodici partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
-  for (let seed = 1; seed <= 12; seed += 1) {
+test("Giavengers e bonus permanenti convivono con un bonus Omega temporaneo in entrambi gli ordini di scadenza", () => {
+  let state = keepAllMulligans(createSimulationFixture(904));
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  const troop = makeTroop("enry-multiple-omega", {
+    omega: 2,
+    effect_id: "enry_goat_graveyard_bottom_omega_three",
+    character_family: "Mary"
+  });
+  player.troops[0] = troop;
+  const recycled = addCard(player, "graveyard", { id: "multiple-omega-recycled", game_type: "spell" });
+
+  state = activateTroopAbility(state, playerId, troop.instanceId, {
+    graveyardInstanceId: recycled.instanceId
+  });
+  assert.equal(playerOf(state, playerId).troops[0].omega, 5);
+
+  const giavengers = addCard(playerOf(state, playerId), "hand", makeEvent(
+    "giavengers-multiple-event",
+    "giavengers_family_omega_graveyard_cycle"
+  ));
+  state = playEvent(state, playerId, giavengers.instanceId);
+  assert.equal(playerOf(state, playerId).troops[0].omega, 6);
+
+  playerOf(state, playerId).commander.card.commander_enter_effect_id = "el_pharaon_team_omega_on_enter";
+  playerOf(state, playerId).aura = 10;
+  state = commanderEntersField(state, playerId);
+  assert.equal(playerOf(state, playerId).troops[0].omega, 7);
+
+  state = destroyEvent(state, { playerId });
+  assert.equal(playerOf(state, playerId).troops[0].omega, 6);
+  state = skipBattlePhase(state, playerId);
+  state = endTurn(state, playerId);
+  assert.equal(playerOf(state, playerId).troops[0].omega, 3);
+});
+
+test("cento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
+  for (let seed = 1; seed <= 100; seed += 1) {
     const state = simulateMatch(seed * 7919);
     assert.equal(state.status, "finished");
     assertStateIntegrity(state, "risultato finale seed " + seed);
