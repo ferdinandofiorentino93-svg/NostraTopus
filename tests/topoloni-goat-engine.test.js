@@ -1627,15 +1627,80 @@ test("Lesbian Love Lock termina dopo tre inizi turno e va nel cimitero del propr
   assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId));
 });
 
-test("Vullo Re dei Giochi evoca Vullo Blatta dalla mano all'inizio del turno", () => {
+test("Vullo Re dei Giochi evoca Vullo Blatta soltanto all'inizio del proprio turno", () => {
   let state = keepAllMulligans(createFixture());
-  const id = state.activePlayerId;
-  const blatta = addCard(playerOf(state, id), "hand", makeTroop("vullo-blatta-start-turn", { name: "Vullo Blatta" }));
-  playerOf(state, id).troops[0] = makeTroop("vullo-re-start-turn", { effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
-  state = skipBattlePhase(state, id);
-  state = endTurn(state, id);
-  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === blatta.instanceId));
-  assert.ok(!playerOf(state, id).hand.some(card => card.instanceId === blatta.instanceId));
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const blatta = addCard(playerOf(state, ownerId), "hand", makeTroop("vullo-blatta-start-turn", { name: "Vullo Blatta" }));
+  playerOf(state, ownerId).troops[0] = makeTroop("vullo-re-start-turn", { effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
+
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  assert.ok(!playerOf(state, ownerId).troops.some(card => card?.instanceId === blatta.instanceId),
+    "l'effetto non deve attivarsi all'inizio del turno avversario");
+  assert.ok(playerOf(state, ownerId).hand.some(card => card.instanceId === blatta.instanceId));
+
+  state = skipBattlePhase(state, opponentId);
+  state = endTurn(state, opponentId);
+  assert.ok(playerOf(state, ownerId).troops.some(card => card?.instanceId === blatta.instanceId));
+  assert.ok(!playerOf(state, ownerId).hand.some(card => card.instanceId === blatta.instanceId));
+});
+
+test("Vullo Re riconosce il marcatore Vullo Blatta in mano e ne applica il bonus Omega", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const re = makeTroop("vullo-re-marker-hand", {
+    omega: 4,
+    effect_id: "vullo_re_dei_giochi_summon_vullo_blatta"
+  });
+  const marker = addCard(playerOf(state, ownerId), "hand", makeTroop("vullo-marker-hand", {
+    name: "Segnalino speciale",
+    effect_id: "vullo_blatta_marker",
+    omega: 1
+  }));
+  playerOf(state, ownerId).troops[0] = re;
+
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  state = skipBattlePhase(state, opponentId);
+  state = endTurn(state, opponentId);
+
+  const owner = playerOf(state, ownerId);
+  assert.ok(owner.troops.some(card => card?.instanceId === marker.instanceId),
+    "il marcatore deve essere riconosciuto anche senza nome o numero pubblico");
+  assert.equal(getEffectiveOmegaValue(state, ownerId, owner.troops[0]), 5);
+});
+
+test("Vullo Re non evoca una seconda Blatta se il marcatore è già sul campo", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const marker = makeTroop("vullo-marker-field", {
+    name: "Segnalino speciale",
+    effect_id: "vullo_blatta_marker"
+  });
+  const duplicate = addCard(playerOf(state, ownerId), "hand", makeTroop("vullo-named-duplicate", {
+    name: "Vullo Blatta"
+  }));
+  playerOf(state, ownerId).troops[0] = makeTroop("vullo-re-no-duplicate", {
+    effect_id: "vullo_re_dei_giochi_summon_vullo_blatta"
+  });
+  playerOf(state, ownerId).troops[1] = marker;
+
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  state = skipBattlePhase(state, opponentId);
+  state = endTurn(state, opponentId);
+
+  const owner = playerOf(state, ownerId);
+  assert.equal(owner.troops.filter(card => card && (
+    card.effect_id === "vullo_blatta_marker"
+    || Number(card.public_number) === 90
+    || String(card.name || "").trim().toLowerCase() === "vullo blatta"
+  )).length, 1,
+  "un marcatore già sul campo deve impedire una seconda evocazione");
+  assert.ok(owner.hand.some(card => card.instanceId === duplicate.instanceId));
 });
 
 
