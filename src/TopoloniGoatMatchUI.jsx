@@ -1110,10 +1110,24 @@ export default function TopoloniGoatMatchUI({
   const activeEventId = String(activeEvent?.card?.effect_id || "");
   const isGiAvengersActive = activeEventId === "giavengers_family_omega_graveyard_cycle";
   const allFieldTroops = (gameState?.players || []).flatMap(owner => (owner.troops || []).filter(Boolean).map(card => ({ ...card, ownerId: owner.id })));
-  const canUseEventAbility = Boolean(isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution && !isResolvingSequence && activeEvent?.turnPlayerId === playerId && activeEvent?.turnNumber === gameState?.turnNumber);
   const eventTargetTroops = allFieldTroops;
+  // Manual event powers are available only to the event controller during
+  // their own main phase; the activation button stays visible whenever relevant.
+  const canUseEventAbility = Boolean(
+    isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution
+    && !isResolvingSequence && activeEvent?.card
+    && activeEvent?.turnPlayerId === playerId
+    && activeEvent?.turnNumber === gameState?.turnNumber
+  );
+  const eventHasManualAction = [
+    "mai_far_arrabbiare_la_sposa_three_activations",
+    "final_battle_search_prophetic_then_bottom",
+    "ci_rivedremo_put_bottom_recover_character",
+    "momento_game_spend_aura_extra_attack",
+    "goffis_dynasty_family_bonus_recycle_opponent_grave"
+  ].includes(activeEventId);
   const eventActionReady = activeEventId === "mai_far_arrabbiare_la_sposa_three_activations"
-    ? Boolean(eventActionOptions.discardInstanceId && eventActionOptions.targetTroopInstanceId)
+    ? Boolean(Number(activeEvent?.activationCount || 0) < 3 && eventActionOptions.discardInstanceId && eventActionOptions.targetTroopInstanceId)
     : activeEventId === "final_battle_search_prophetic_then_bottom"
       ? Boolean(eventActionOptions.deckCardInstanceId && eventActionOptions.bottomHandInstanceId)
       : activeEventId === "ci_rivedremo_put_bottom_recover_character"
@@ -1562,7 +1576,7 @@ export default function TopoloniGoatMatchUI({
                     }}>Recupera e scarta</button>
                   </> : <small>{activeEvent.turnEffectUsed ? "Effetto già usato in questo turno." : isActivePlayer && isMainPhase ? "Non hai carte nel cimitero da recuperare." : "L'azione è disponibile al giocatore attivo durante il proprio turno."}</small>}
                 </div> : null}
-                {!isGiAvengersActive && ["mai_far_arrabbiare_la_sposa_three_activations","final_battle_search_prophetic_then_bottom","ci_rivedremo_put_bottom_recover_character","momento_game_spend_aura_extra_attack","goffis_dynasty_family_bonus_recycle_opponent_grave"].includes(activeEventId) ? <div className="topoloni-goat-event-turn-action">
+                {!isGiAvengersActive && eventHasManualAction ? <div className="topoloni-goat-event-turn-action">
                   {activeEventId === "mai_far_arrabbiare_la_sposa_three_activations" ? <>
                     <p>Scarta una carta per dare +3 Omega a un personaggio in gioco. Attivazioni: {Number(activeEvent.activationCount)||0}/3.</p>
                     <label><span>Carta da scartare</span><select value={eventActionOptions.discardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
@@ -1586,7 +1600,10 @@ export default function TopoloniGoatMatchUI({
                     <p>Scegli una carta dal cimitero avversario da rimescolare nel suo mazzo.</p>
                     <label><span>Carta avversaria</span><select value={eventActionOptions.opponentGraveyardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,opponentGraveyardInstanceId:event.target.value}))}><option value="">Scegli…</option>{(opponent?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
                   </> : null}
-                  {canUseEventAbility ? <button type="button" disabled={!eventActionReady} onClick={()=>{onActivateEventAbility?.(eventActionOptions);setEventActionOptions({});}}>Attiva effetto Evento</button> : <small>Disponibile nel turno del giocatore attivo.</small>}
+                  {canUseEventAbility ? <button type="button" disabled={!eventActionReady} onClick={()=>{
+                    const result = onActivateEventAbility?.(eventActionOptions);
+                    if (result?.ok !== false) setEventActionOptions({});
+                  }}>Attiva effetto Evento</button> : <small>Disponibile al giocatore attivo durante la propria fase principale.</small>}
                 </div> : null}
               </div>
             : <small>Nessun Evento attualmente in gioco</small>}
