@@ -5,7 +5,7 @@ set game_type = 'spell',
     aura_cost = 2,
     effect_id = 'non_si_molla_battle_revenge_coin',
     goat_effect_description =
-      'Costo Aura 2. Giocala nella finestra di risposta quando l’avversario attacca una tua Truppa. Dopo il combattimento, se la Truppa attaccante distrugge la tua Truppa, lancia una moneta: se esce testa, distruggi anche la Truppa attaccante.',
+      'Costo Aura 2. Giocala nella finestra di risposta quando una tua Truppa combatte una Truppa avversaria, da attaccante o da difensore. Dopo il combattimento, se l’avversario distrugge la tua Truppa, lancia una moneta: se esce testa, distruggi anche la Truppa avversaria che ha combattuto.',
     updated_at = now()
 where id = 'adacb771-b704-403e-a2a2-88d2a7f26ea5'::uuid
   and name = 'Non si molla';
