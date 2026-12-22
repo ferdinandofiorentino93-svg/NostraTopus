@@ -251,11 +251,7 @@ function effectiveOmegaValue(state, playerId, card) {
     if (giorgiaPresent) value += 4;
   }
   if (id === "vullo_re_dei_giochi_summon_vullo_blatta"
-    && owner?.troops?.some(item => item && (
-      item.effect_id === "vullo_blatta_marker"
-      || Number(item.public_number) === 90
-      || String(item.name || "").trim().toLowerCase() === "vullo blatta"
-    ))) value += 1;
+    && owner?.troops?.some(isVulloBlattaCard)) value += 1;
   if (id === "bisio_gang_summon_bisiorezza_bonus"
     && owner?.troops?.some(item => item && String(item.name || "").trim().toLowerCase() === "bisiorezza")) value += 1;
   if (id === "mary_rabbit_opponent_field_difference_omega" && owner && opponent) {
@@ -310,6 +306,14 @@ function isCharacterCard(card) {
 
 function effectId(card) {
   return String(card?.effect_id ?? card?.effectId ?? card?.ability_effect_id ?? "").trim();
+}
+
+function isVulloBlattaCard(card) {
+  return Boolean(card && (
+    effectId(card) === "vullo_blatta_marker"
+    || Number(card.public_number) === 90
+    || String(card.name || "").trim().toLowerCase() === "vullo blatta"
+  ));
 }
 
 const SPELL_ACTIVATION_TIMING = new Map([
@@ -691,29 +695,31 @@ function beginTurnMutable(state, playerId) {
     troop.additionalAttacksThisTurn = 0;
   });
 
-  state.players.forEach(owner => {
-    const vulloRe = (owner.troops || []).find(unit => unit && effectId(unit) === "vullo_re_dei_giochi_summon_vullo_blatta");
-    const hasVulloBlatta = (owner.troops || []).some(unit => unit && (Number(unit.public_number) === 90 || String(unit.name || "").toLowerCase() === "vullo blatta"));
-    if (!vulloRe || hasVulloBlatta) return;
+  const owner = getPlayer(state, playerId);
+  const vulloRe = (owner.troops || []).find(unit => unit && effectId(unit) === "vullo_re_dei_giochi_summon_vullo_blatta");
+  const hasVulloBlatta = (owner.troops || []).some(isVulloBlattaCard);
+  if (vulloRe && !hasVulloBlatta) {
     const freeSlot = owner.troops.findIndex(unit => !unit);
-    if (freeSlot < 0) return;
-    let zone = "hand";
-    let index = owner.hand.findIndex(unit => Number(unit.public_number) === 90 || String(unit.name || "").toLowerCase() === "vullo blatta");
-    if (index < 0) {
-      zone = "graveyard";
-      index = owner.graveyard.findIndex(unit => Number(unit.public_number) === 90 || String(unit.name || "").toLowerCase() === "vullo blatta");
+    if (freeSlot >= 0) {
+      let zone = "hand";
+      let index = owner.hand.findIndex(isVulloBlattaCard);
+      if (index < 0) {
+        zone = "graveyard";
+        index = owner.graveyard.findIndex(isVulloBlattaCard);
+      }
+      if (index < 0) {
+        zone = "deck";
+        index = owner.deck.findIndex(isVulloBlattaCard);
+      }
+      if (index >= 0) {
+        const summoned = owner[zone].splice(index, 1)[0];
+        summoned.attacksThisTurn = 0;
+        summoned.additionalAttacksThisTurn = 0;
+        owner.troops[freeSlot] = summoned;
+        addLog(state, "Vullo Re dei Giochi mette Vullo Blatta in campo dalla " + zone + " all'inizio del turno.", "effect", { phase: "effect", playerId: owner.id, card: summoned, sourceCard: vulloRe });
+      }
     }
-    if (index < 0) {
-      zone = "deck";
-      index = owner.deck.findIndex(unit => Number(unit.public_number) === 90 || String(unit.name || "").toLowerCase() === "vullo blatta");
-    }
-    if (index < 0) return;
-    const summoned = owner[zone].splice(index, 1)[0];
-    summoned.attacksThisTurn = 0;
-    summoned.additionalAttacksThisTurn = 0;
-    owner.troops[freeSlot] = summoned;
-    addLog(state, "Vullo Re dei Giochi mette Vullo Blatta in campo dalla " + zone + " all'inizio del turno.", "effect", { phase: "effect", playerId: owner.id, card: summoned, sourceCard: vulloRe });
-  });
+  }
 
   if (state.eventZone?.card) {
     state.eventZone.turnEffectUsed = false;
