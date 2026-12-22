@@ -1271,7 +1271,7 @@ registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerI
     return;
   }
 
-  const isBisiorezza = item => String(item?.name || "").trim().toLowerCase() === "bisiorezza";
+  const isBisiorezza = item => cardType(item) === "troop" && String(item?.name || "").trim().toLowerCase() === "bisiorezza";
   const wanted = String(entryPayment?.bisiorezzaInstanceId || "");
   let zone = "hand";
   let index = player.hand.findIndex(item => item.instanceId === wanted && isBisiorezza(item));
