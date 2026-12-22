@@ -1249,7 +1249,7 @@ export default function TopoloniGoatMatchUI({
         }
         setActivePresentation(current => current?._presentationKey === presentationKey ? null : current);
         if (isFinalResult) onResultAnimationComplete?.();
-      }, isFinalResult ? 3000 : 30000);
+      }, isFinalResult ? 5000 : 30000);
     }, 0);
     presentationNextTimerRef.current = nextTimer;
     return () => {
