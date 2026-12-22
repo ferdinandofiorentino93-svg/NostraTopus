@@ -1263,8 +1263,8 @@ registerTroopEnterEffect("josh_fresco_di_zona_coin_destroy_field_card", ({ state
 
 registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
-  if (player.troops.every(Boolean)) return;
-  const isBisiorezza = item => String(item?.name || "").trim().toLowerCase() === "bisiorezza";
+  const isBisiorezza = item => cardType(item) === "troop"
+    && String(item?.name || "").trim().toLowerCase() === "bisiorezza";
   const wanted = String(entryPayment?.bisiorezzaInstanceId || "");
   let zone = "hand";
   let index = player.hand.findIndex(item => item.instanceId === wanted && isBisiorezza(item));
@@ -1272,14 +1272,29 @@ registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerI
   if (index < 0) { zone = "hand"; index = player.hand.findIndex(isBisiorezza); }
   if (index < 0) { zone = "graveyard"; index = player.graveyard.findIndex(isBisiorezza); }
   if (index < 0) {
-    addLog(state, "Bisio Gang entra in campo, ma non trova BisiOrezza in mano o nel cimitero.", "effect", { phase: "effect", playerId, card });
+    addLog(state, "Bisio Gang entra in campo, ma non trova una BisiOrezza evocabile in mano o nel cimitero.", "effect", { phase: "effect", playerId, card });
     return;
   }
+
+  const requestedSlot = entryPayment?.bisiorezzaSlotIndex;
+  const hasRequestedSlot = requestedSlot !== undefined && requestedSlot !== null && requestedSlot !== "";
+  const destinationSlot = hasRequestedSlot ? Number(requestedSlot) : player.troops.findIndex(item => !item);
+  if (hasRequestedSlot && (!Number.isInteger(destinationSlot) || destinationSlot < 0 || destinationSlot >= GAME_RULES.maxTroops)) {
+    fail("BISIO_GANG_INVALID_SLOT", "Scegli uno slot valido per BisiOrezza.");
+  }
+  if (destinationSlot < 0) {
+    addLog(state, "Bisio Gang trova BisiOrezza, ma non c'è uno slot libero per evocarla dopo il proprio ingresso.", "warning", { phase: "effect", playerId, card });
+    return;
+  }
+  if (player.troops[destinationSlot]) {
+    fail("BISIO_GANG_SLOT_OCCUPIED", "Lo slot scelto per BisiOrezza non è più libero. Scegline un altro.");
+  }
+
   const summoned = zone === "hand" ? player.hand.splice(index, 1)[0] : player.graveyard.splice(index, 1)[0];
   summoned.attacksThisTurn = 0;
   summoned.additionalAttacksThisTurn = 0;
-  player.troops[player.troops.findIndex(item => !item)] = summoned;
-  addLog(state, "Bisio Gang evoca BisiOrezza da " + zone + ".", "effect", { phase: "effect", playerId, card: summoned, sourceCard: card });
+  player.troops[destinationSlot] = summoned;
+  addLog(state, "Bisio Gang evoca BisiOrezza da " + zone + " nello slot " + (destinationSlot + 1) + ".", "effect", { phase: "effect", playerId, card: summoned, sourceCard: card });
 });
 
 registerTroopEnterEffect("mary_rabbits_before_ko_topdeck_character_draw", ({ state, playerId, card, entryPayment }) => {
