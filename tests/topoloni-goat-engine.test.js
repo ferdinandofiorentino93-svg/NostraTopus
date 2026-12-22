@@ -1908,7 +1908,7 @@ test("Re Stregone Sburrazio rivela automaticamente la pescata e risolve l'Evento
   assert.equal(activePlayer.hand.length, handBefore + 2);
   assert.throws(
     () => activateCommanderAbility(state, id, {}),
-    error => error?.code === "COMMANDER_ABILITY_AUTOMATIC"
+    error => error?.code === "RULE_PENDING"
   );
 
   state = resolveReStregoneDrawChoice(state, id, bottomId);
@@ -1918,6 +1918,10 @@ test("Re Stregone Sburrazio rivela automaticamente la pescata e risolve l'Evento
   assert.ok(resolved.hand.some(card => card.instanceId === extraDrawnId));
   assert.ok(!resolved.hand.some(card => card.instanceId === bottomId));
   assert.equal(state.pendingRuleResolution, null);
+  assert.throws(
+    () => activateCommanderAbility(state, id, {}),
+    error => error?.code === "COMMANDER_ABILITY_AUTOMATIC"
+  );
 });
 
 test("Giorgia D'Arco sul campo distrugge l'Evento e guadagna +1 Omega", () => {
