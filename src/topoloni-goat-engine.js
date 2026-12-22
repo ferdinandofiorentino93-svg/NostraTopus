@@ -1263,7 +1263,14 @@ registerTroopEnterEffect("josh_fresco_di_zona_coin_destroy_field_card", ({ state
 
 registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
-  if (player.troops.every(Boolean)) return;
+  const freeSlotIndexes = player.troops
+    .map((unit, index) => unit ? -1 : index)
+    .filter(index => index >= 0);
+  if (!freeSlotIndexes.length) {
+    addLog(state, "Bisio Gang entra in campo, ma non resta uno slot libero per evocare BisiOrezza.", "effect", { phase: "effect", playerId, card });
+    return;
+  }
+
   const isBisiorezza = item => String(item?.name || "").trim().toLowerCase() === "bisiorezza";
   const wanted = String(entryPayment?.bisiorezzaInstanceId || "");
   let zone = "hand";
@@ -1275,11 +1282,16 @@ registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerI
     addLog(state, "Bisio Gang entra in campo, ma non trova BisiOrezza in mano o nel cimitero.", "effect", { phase: "effect", playerId, card });
     return;
   }
+
+  const requestedSlotIndex = Number(entryPayment?.bisiorezzaSlotIndex);
+  const slotIndex = freeSlotIndexes.includes(requestedSlotIndex)
+    ? requestedSlotIndex
+    : freeSlotIndexes[0];
   const summoned = zone === "hand" ? player.hand.splice(index, 1)[0] : player.graveyard.splice(index, 1)[0];
   summoned.attacksThisTurn = 0;
   summoned.additionalAttacksThisTurn = 0;
-  player.troops[player.troops.findIndex(item => !item)] = summoned;
-  addLog(state, "Bisio Gang evoca BisiOrezza da " + zone + ".", "effect", { phase: "effect", playerId, card: summoned, sourceCard: card });
+  player.troops[slotIndex] = summoned;
+  addLog(state, "Bisio Gang evoca BisiOrezza da " + zone + " nello slot " + (slotIndex + 1) + ".", "effect", { phase: "effect", playerId, card: summoned, sourceCard: card });
 });
 
 registerTroopEnterEffect("mary_rabbits_before_ko_topdeck_character_draw", ({ state, playerId, card, entryPayment }) => {
