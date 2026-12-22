@@ -464,8 +464,8 @@ test("la pescata di Ivan Nosferatu dopo la distruzione in battaglia controlla su
 
   const attackerId = state.activePlayerId;
   const defenderId = state.players.find(player => player.id !== attackerId).id;
-  const attacker = playerOf(state, attackerId);
-  const defender = playerOf(state, defenderId);
+  let attacker = playerOf(state, attackerId);
+  let defender = playerOf(state, defenderId);
 
   const attackingTroop = attacker.hand.find(card => card.game_type === "troop");
   assert.ok(attackingTroop);
@@ -474,6 +474,8 @@ test("la pescata di Ivan Nosferatu dopo la distruzione in battaglia controlla su
   attackingTroop.effectId = "";
   attackingTroop.omega = 4;
   state = playTroop(state, attackerId, attackingTroop.instanceId, 0);
+  attacker = playerOf(state, attackerId);
+  defender = playerOf(state, defenderId);
 
   const defenderIndex = defender.hand.findIndex(card => card.game_type === "troop");
   assert.ok(defenderIndex >= 0);
@@ -495,6 +497,8 @@ test("la pescata di Ivan Nosferatu dopo la distruzione in battaglia controlla su
   });
   state = passBattlePriority(state, defenderId);
   state = passBattlePriority(state, attackerId);
+  attacker = playerOf(state, attackerId);
+  defender = playerOf(state, defenderId);
 
   assert.equal(defender.deck.length, 0);
   assert.equal(attacker.deck.length, 0);
