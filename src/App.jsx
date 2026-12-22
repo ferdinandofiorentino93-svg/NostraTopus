@@ -579,7 +579,7 @@ function App() {
           supabase.from("answers").select("*").eq("user_id", userId)
         ),
         withDashboardRequestTimeout(
-          supabase.from("leaderboard").select("*").order("total_points", { ascending: false })
+          supabase.from("leaderboard").select("*").order("total_points", { ascending: false }).order("username", { ascending: true }).order("user_id", { ascending: true })
         ),
         includeExtended
           ? withDashboardRequestTimeout(
@@ -1980,7 +1980,7 @@ function App() {
                       key={item.id}
                       onClick={() => markNotificationRead(item)}
                     >
-                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.notification_type === "profetica_outnumbered_find" ? "🔮" : item.reference_type === "wheel" ? "🎡" : item.reference_type === "bet" ? "♙" : item.reference_type === "bingo" ? "🎱" : item.reference_type === "challenge" ? "⚔" : "✧"}</span>
+                      <span className="notification-item-icon">{item.notification_type === "ability_attack" ? "☠" : item.notification_type === "profetica_outnumbered_find" ? "🔮" : item.notification_type === "weekly_leaderboard_reward" ? "🏆" : item.reference_type === "wheel" ? "🎡" : item.reference_type === "bet" ? "♙" : item.reference_type === "bingo" ? "🎱" : item.reference_type === "challenge" ? "⚔" : "✧"}</span>
                       <span className="notification-item-copy">
                         <strong>{item.title}</strong>
                         <span>{item.body}</span>
