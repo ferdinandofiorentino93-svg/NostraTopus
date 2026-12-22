@@ -2015,3 +2015,108 @@ test("Giorgia Gothic Doll annulla Josh Capoeira mantenendo la riduzione permanen
   assert.equal(survivingJosh.battleOmegaBonus, undefined);
   assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === discard.instanceId));
 });
+
+
+test("Giorgia D'Arco non può cercare carte oltre le prime due del mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  const originalDeckIds = player.deck.map(card => card.instanceId);
+  const secondTop = player.deck[1];
+  const buried = player.deck[5];
+  player.commander.card.commander_activated_effect_id = "giorgia_darco_replace_draw_two";
+
+  assert.throws(
+    () => activateCommanderAbility(state, playerId, {
+      firstTopInstanceId: buried.instanceId,
+      secondTopInstanceId: secondTop.instanceId
+    }),
+    error => error?.code === "GIOGIA_DARCO_CHOOSE_TWO"
+  );
+  assert.deepEqual(playerOf(state, playerId).deck.map(card => card.instanceId), originalDeckIds,
+    "una scelta non valida non deve rimuovere carte né trasformare l'abilità in un tutor");
+  assert.equal(playerOf(state, playerId).commander.card.effectUseByTurn, undefined,
+    "una scelta respinta non deve consumare l'abilità una volta per turno");
+});
+
+test("Re Stregone può rivelare soltanto l'Evento in cima al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  const top = player.deck[0];
+  const buriedEvent = makeEvent("re-stregone-buried-event", "pit_niente_criminal_cup_no_shield_attacks");
+  player.deck.splice(5, 0, buriedEvent);
+  const bottom = addCard(player, "hand", { id: "re-stregone-buried-bottom", game_type: "spell" });
+  player.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
+  const deckBefore = player.deck.map(card => card.instanceId);
+
+  assert.throws(
+    () => activateCommanderAbility(state, playerId, {
+      revealedInstanceId: buriedEvent.instanceId,
+      bottomHandInstanceId: bottom.instanceId
+    }),
+    error => error?.code === "RE_STREGONE_EVENT_REQUIRED"
+  );
+  assert.deepEqual(playerOf(state, playerId).deck.map(card => card.instanceId), deckBefore);
+  assert.equal(playerOf(state, playerId).deck[0].instanceId, top.instanceId);
+  assert.equal(playerOf(state, playerId).commander.card.effectUseByTurn, undefined);
+});
+
+test("una catena di Spell risolve in ordine inverso e combina i trigger di morte con la pescata della Spell", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  const attackingTroop = makeTroop("chain-spell-attacker", { omega: 2 });
+  const ivan = makeTroop("chain-spell-ivan-nosferatu", {
+    omega: 6,
+    effect_id: "ivan_nosferatu_draw_on_destroy"
+  });
+  attacker.troops[0] = attackingTroop;
+  defender.troops[0] = ivan;
+
+  const blade = addCard(attacker, "hand", {
+    id: "chain-spell-blade",
+    game_type: "spell",
+    effect_id: "i_am_the_blade_destroy_defender_draw",
+    aura_cost: 1
+  });
+  const possession = addCard(defender, "hand", {
+    id: "chain-spell-possession",
+    game_type: "spell",
+    effect_id: "possessione_mill_reduce_enemy_omega",
+    aura_cost: 1
+  });
+  const defenderHandBefore = defender.hand.length;
+  const defenderDeckBefore = defender.deck.length;
+  const milled = defender.deck[0];
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop", playerId: defenderId, slotIndex: 0
+  });
+
+  // The defender passes so the attacker can start the chain.
+  state = passBattlePriority(state, defenderId);
+  state = playBattleSpell(state, attackerId, blade.instanceId);
+  state = playBattleSpell(state, defenderId, possession.instanceId, { millCount: 1 });
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+
+  const resolvedAttacker = playerOf(state, attackerId);
+  const resolvedDefender = playerOf(state, defenderId);
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(resolvedDefender.troops[0], null);
+  assert.ok(resolvedDefender.graveyard.some(card => card.instanceId === ivan.instanceId));
+  assert.ok(resolvedDefender.graveyard.some(card => card.instanceId === possession.instanceId));
+  assert.ok(resolvedAttacker.graveyard.some(card => card.instanceId === blade.instanceId));
+  assert.ok(resolvedDefender.graveyard.some(card => card.instanceId === milled.instanceId),
+    "Possessione deve risolversi prima e mandare al cimitero la prima carta del mazzo");
+
+  assert.equal(resolvedDefender.hand.length, defenderHandBefore + 1,
+    "il difensore lancia una Spell e poi pesca una carta per Ivan Nosferatu e una per I Am The Blade");
+  assert.equal(resolvedDefender.deck.length, defenderDeckBefore - 3,
+    "una carta viene macinata da Possessione e due vengono pescate dai trigger concatenati");
+});
