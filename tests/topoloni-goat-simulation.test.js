@@ -82,7 +82,7 @@ function createCards() {
 
   const eventDefinitions = [
     ["event-pit", "Pit Niente Criminal Cup", "pit_niente_criminal_cup_no_shield_attacks"],
-    ["event-lesbian", "Lesbian Love Lock", "lesbian_love_lock_shield_attacks_three_turns"],
+    ["event-giavengers", "Giavengers", "giavengers_family_omega_graveyard_cycle"],
     ["event-ti-presto", "Ti presto 5 euro", "ti_presto_5_euro_draw_and_dignitosa_cmp_bonus"]
   ];
   eventDefinitions.forEach(([id, name, effect_id]) => {
