@@ -5939,3 +5939,17 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
     width: 100%;
   }
 }
+
+/* Private multiplayer hand: fixed card-back footprint, never a face thumbnail. */
+.topoloni-goat-hidden-hand-card{
+  width:64px;
+  height:90px;
+  display:grid;
+  place-items:center;
+  background:linear-gradient(145deg,#382653,#17142d);
+}
+.topoloni-goat-hidden-hand-card span{
+  color:#e4c47d;
+  font-size:1.6rem;
+  font-weight:900;
+}
