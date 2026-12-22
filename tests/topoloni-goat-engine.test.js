@@ -861,6 +861,140 @@ test("Kuma Teddy Bear attiva l'effetto all'ingresso della Truppa recuperata", ()
     "Kuma Teddy Bear deve comunque guadagnare il proprio +1 Omega temporaneo");
 });
 
+test("Future Bera recupera la Spell scelta dal cimitero quando entra", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  player.aura = 3;
+
+  const reveal = addCard(player, "hand", makeTroop("future-bera-family-reveal", {
+    rarity_key: "non-dignitosa",
+    character_family: "Bera"
+  }));
+  const spell = addCard(player, "graveyard", {
+    id: "future-bera-spell-target",
+    name: "Spell recuperata",
+    instanceId: "future-bera-spell-target",
+    game_type: "spell",
+    effect_id: "salva_anche_me_chef_recover_character",
+    aura_cost: 1
+  });
+  const futureBera = addCard(player, "hand", makeTroop("future-bera-enter", {
+    name: "Future Bera",
+    rarity_key: "cmp",
+    character_family: "Bera",
+    effect_id: "future_bera_recover_spell",
+    aura_cost: 1
+  }));
+
+  state = playTroop(state, playerId, futureBera.instanceId, null, {
+    revealInstanceId: reveal.instanceId,
+    graveyardSpellInstanceId: spell.instanceId
+  });
+
+  assert.ok(playerOf(state, playerId).troops.some(card => card?.instanceId === futureBera.instanceId));
+  assert.ok(playerOf(state, playerId).hand.some(card => card.instanceId === spell.instanceId),
+    "la Spell selezionata deve tornare in mano");
+  assert.ok(!playerOf(state, playerId).graveyard.some(card => card.instanceId === spell.instanceId));
+  assert.ok(playerOf(state, playerId).hand.some(card => card.instanceId === reveal.instanceId),
+    "la carta rivelata per il requisito CMP non deve essere consumata");
+});
+
+test("Iaio AI Master sostituisce l'Evento attivo con quello scelto dal cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  player.aura = 3;
+
+  const familyOne = addCard(player, "hand", makeTroop("iaio-master-family-one", {
+    rarity_key: "non-dignitosa",
+    character_family: "Iaio"
+  }));
+  const familyTwo = addCard(player, "graveyard", makeTroop("iaio-master-family-two", {
+    rarity_key: "dignitosa",
+    character_family: "Iaio"
+  }));
+  const selectedEvent = addCard(player, "graveyard", makeEvent(
+    "iaio-master-selected-event",
+    "ci_rivedremo_put_bottom_recover_character"
+  ));
+  const previousEvent = makeEvent("iaio-master-previous-event", "pit_niente_criminal_cup_no_shield_attacks");
+  state.eventZone = {
+    card: previousEvent,
+    ownerId: playerId,
+    controllerId: playerId,
+    turnEffectUsed: false,
+    turnPlayerId: playerId,
+    turnNumber: state.turnNumber
+  };
+  const iaio = addCard(player, "hand", makeTroop("iaio-ai-master-enter", {
+    name: "Iaio AI Master",
+    rarity_key: "profetica",
+    character_family: "Iaio",
+    effect_id: "iaio_ai_master_replace_event",
+    aura_cost: 1
+  }));
+
+  state = playTroop(state, playerId, iaio.instanceId, null, {
+    returnInstanceIds: [familyOne.instanceId, familyTwo.instanceId],
+    graveyardEventInstanceId: selectedEvent.instanceId
+  });
+
+  assert.ok(playerOf(state, playerId).troops.some(card => card?.instanceId === iaio.instanceId));
+  assert.equal(state.eventZone.card.instanceId, selectedEvent.instanceId,
+    "l'Evento scelto deve entrare nella Zona Evento");
+  assert.ok(playerOf(state, playerId).graveyard.some(card => card.instanceId === previousEvent.instanceId),
+    "l'Evento precedente deve essere distrutto e mandato al cimitero");
+  assert.ok(!playerOf(state, playerId).graveyard.some(card => card.instanceId === selectedEvent.instanceId));
+  assert.ok(playerOf(state, playerId).deck.some(card => card.instanceId === familyOne.instanceId));
+  assert.ok(playerOf(state, playerId).deck.some(card => card.instanceId === familyTwo.instanceId));
+});
+
+test("Lady Furiosa rimescola la carta scelta dalla mano e pesca una carta", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  player.aura = 3;
+
+  const reveal = addCard(player, "hand", makeTroop("lady-furiosa-family-reveal", {
+    rarity_key: "non-dignitosa",
+    character_family: "Furiosa"
+  }));
+  const recycled = addCard(player, "hand", {
+    id: "lady-furiosa-recycled-spell",
+    instanceId: "lady-furiosa-recycled-spell",
+    name: "Carta da rimescolare",
+    game_type: "spell",
+    effect_id: "salva_anche_me_chef_recover_character",
+    aura_cost: 1
+  });
+  const lady = addCard(player, "hand", makeTroop("lady-furiosa-enter", {
+    name: "Lady Furiosa",
+    rarity_key: "dignitosa",
+    character_family: "Furiosa",
+    effect_id: "lady_furiosa_shuffle_draw",
+    aura_cost: 1
+  }));
+  const handBefore = player.hand.length;
+  const deckBefore = player.deck.length;
+
+  state = withRandom(0, () => playTroop(state, playerId, lady.instanceId, null, {
+    revealInstanceId: reveal.instanceId,
+    handRecycleInstanceId: recycled.instanceId
+  }));
+
+  const resolvedPlayer = playerOf(state, playerId);
+  assert.ok(resolvedPlayer.troops.some(card => card?.instanceId === lady.instanceId));
+  assert.ok(resolvedPlayer.deck.some(card => card.instanceId === recycled.instanceId),
+    "la carta scelta deve essere rimescolata nel mazzo");
+  assert.ok(resolvedPlayer.hand.some(card => card.instanceId === reveal.instanceId),
+    "la carta rivelata per il requisito Dignitosa deve rimanere in mano");
+  assert.equal(resolvedPlayer.hand.length, handBefore - 1,
+    "si gioca Lady Furiosa, si rimescola una carta e se ne pesca una");
+  assert.equal(resolvedPlayer.deck.length, deckBefore,
+    "il rimescolamento aggiunge una carta al mazzo e la pescata ne rimuove una");
+});
+
 test("Kuma Teddy Bear paga un'Aura, evoca dal cimitero e guadagna +1 Omega temporaneo", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
