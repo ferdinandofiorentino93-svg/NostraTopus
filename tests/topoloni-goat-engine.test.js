@@ -1893,3 +1893,83 @@ test("My Secret Parte 2 rimuove i bonus fino a fine battaglia quando annulla l'a
   assert.equal(playerOf(state, attackerId).troops[0].battleOmegaBase, undefined);
   assert.equal(playerOf(state, attackerId).troops[0].battleOmegaBonus, undefined);
 });
+
+test("Giavengers si somma ai valori Omega assegnati dai dadi all'ingresso e viene rimosso correttamente", () => {
+  const scenarios = [
+    { effect: "enry_god_mode_d6_enter_coin_attack", family: "Mary", roll: 4, random: 0.5 },
+    { effect: "kuma_dungeon_master_d6_enter_omega", family: "Chef", roll: 4, random: 0.5 },
+    { effect: "marchetts_mathemathician_d4_omega_draw_four", family: "Ste", roll: 4, random: 0.999999 },
+    { effect: "stefano_k_d6_enter_destroy_shield_six", family: "Mary", roll: 6, random: 0.999999 }
+  ];
+
+  for (const [index, scenario] of scenarios.entries()) {
+    let state = keepAllMulligans(createFixture());
+    const playerId = state.activePlayerId;
+    const player = playerOf(state, playerId);
+    const event = addCard(player, "hand", makeEvent(
+      "giavengers-dice-" + index,
+      "giavengers_family_omega_graveyard_cycle"
+    ));
+    state = playEvent(state, playerId, event.instanceId);
+
+    const troop = addCard(playerOf(state, playerId), "hand", makeTroop(
+      "dice-troop-" + index,
+      { omega: 1, effect_id: scenario.effect, character_family: scenario.family }
+    ));
+    state = withRandom(scenario.random, () => playTroop(state, playerId, troop.instanceId));
+
+    const entered = playerOf(state, playerId).troops.find(card => card?.instanceId === troop.instanceId);
+    assert.equal(entered.omega, scenario.roll + 1,
+      scenario.effect + " deve conservare il +1 di Giavengers dopo aver assegnato Omega con il dado");
+
+    state = destroyEvent(state, { playerId });
+    const afterEvent = playerOf(state, playerId).troops.find(card => card?.instanceId === troop.instanceId);
+    assert.equal(afterEvent.omega, scenario.roll,
+      scenario.effect + " deve perdere soltanto il bonus Giavengers quando l'Evento termina");
+  }
+});
+
+test("Mary Holmes vs scambia l'Omega senza perdere gli effetti temporanei alla fine del combattimento", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  const josh = makeTroop("mary-vs-josh-capoeira", {
+    omega: 2,
+    effect_id: "josh_capoeira_d6_combat_omega"
+  });
+  const target = makeTroop("mary-vs-target", { omega: 5 });
+  attacker.troops[0] = josh;
+  defender.troops[0] = target;
+  const spell = addCard(defender, "hand", {
+    id: "mary-holmes-vs-layered",
+    cardId: "mary-holmes-vs-layered",
+    instanceId: "mary-holmes-vs-layered",
+    name: "Mary Holmes vs ???",
+    game_type: "spell",
+    effect_id: "mary_holmes_vs_swap_combat_omega",
+    aura_cost: 0
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = withRandom(0.5, () => declareAttack(state, attackerId, 0, {
+    type: "troop", playerId: defenderId, slotIndex: 0
+  }));
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 6,
+    "Josh Capoeira deve ricevere il bonus Omega fino alla fine della battaglia");
+
+  state = playBattleSpell(state, defenderId, spell.instanceId);
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+
+  const attackerInGraveyard = playerOf(state, attackerId).graveyard.find(card => card.instanceId === josh.instanceId);
+  assert.ok(attackerInGraveyard, "lo scambio lascia Josh con 5 Omega contro i 6 del difensore, quindi viene distrutto");
+  assert.equal(attackerInGraveyard.omega, 1,
+    "dopo la scadenza del bonus di battaglia resta il valore base ricalibrato dallo scambio");
+  assert.equal(attackerInGraveyard.battleOmegaBase, undefined);
+  assert.equal(attackerInGraveyard.battleOmegaBonus, undefined);
+  assert.equal(playerOf(state, defenderId).troops[0].omega, 6,
+    "il valore scambiato sul difensore deve restare dopo la battaglia");
+});
