@@ -2940,6 +2940,11 @@ function resolveDeclaredAttackMutable(state, attack) {
   } else if (attackerOmega < defenderOmega) {
     moveTroopToGraveyard(attacker, attack.attackerSlot, state);
     addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    const commander = defender.commander;
+    if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
+      drawCardsMutable(state, defender.id, 1, commander.card);
+      addLog(state, "Criminal Dux fa pescare una carta dopo la vittoria in combattimento.", "effect", { phase: "effect", playerId: defender.id, card: commander.card });
+    }
   } else {
     moveTroopToGraveyard(attacker, attack.attackerSlot, state);
     moveTroopToGraveyard(defender, attack.target.slotIndex, state);
