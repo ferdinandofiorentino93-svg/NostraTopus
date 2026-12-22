@@ -643,8 +643,8 @@ export default function TopoloniGoatPage(){
     ],
     cardsById
    });
-   const{data:startResult,error:startError}=await supabase.rpc("start_topoloni_goat_multiplayer_match",{
-    p_match_id:room.id,p_game_state:next
+   const{data:startResult,error:startError}=await supabase.functions.invoke("topoloni-goat-multiplayer-action",{
+    body:{action:"start",matchId:room.id}
    });
    if(startError)throw startError;
    if(!startResult?.game_state||!startResult?.version)throw new Error("Il server non ha restituito la plancia privata iniziale.");
@@ -675,47 +675,38 @@ export default function TopoloniGoatPage(){
   setView("multiplayer");
   setError("");
  }
- function handleGameAction(action,resolveViewer){
+ function handleGameAction(action,resolveViewer,multiplayerCommand){
   if(!matchState)return {ok:false,error:"La partita non è attiva."};
   if(multiplayerMatch?.status==="active"){
    if(remoteWritePendingRef.current){
     const message="Sincronizzazione in corso: attendi la conferma dell'ultima azione.";
     setError(message);return {ok:false,error:message};
    }
-   try{
-    const next=action(matchState);
-    const expectedVersion=remoteVersionRef.current;
-    remoteWritePendingRef.current=true;
-    const nextViewerPlayerId=viewerPlayerId;
-    setMatchState(next);
-    setViewerPlayerId(nextViewerPlayerId);
-    setError("");
-    void supabase.rpc("update_topoloni_goat_multiplayer_state",{
-     p_match_id:multiplayerMatch.id,
-     p_expected_version:expectedVersion,
-     p_game_state:next
-    }).then(async({data,error:syncError})=>{
-     remoteWritePendingRef.current=false;
-     if(syncError){
-      setError(syncError.message||"Sincronizzazione della mossa non riuscita.");
-      const{data:latest,error:refreshError}=await supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:multiplayerMatch.id});
-      if(!refreshError&&latest)handleMultiplayerMatchChange({...latest,viewer_role:multiplayerMatch.viewer_role});
-      return;
-     }
-     remoteVersionRef.current=Number(data)||expectedVersion+1;
-     setMultiplayerMatch(previous=>previous?{
-      ...previous,game_state:next,version:remoteVersionRef.current,
-      status:next.status==="finished"?"finished":"active"
-     }:previous);
-    }).catch(syncError=>{
-     remoteWritePendingRef.current=false;
-     setError(syncError?.message||"Connessione multiplayer interrotta.");
-    });
-    return {ok:true};
-   }catch(e){
-    const message=e.message||"Azione non valida.";
+   if(!multiplayerCommand){
+    const message="Azione non ancora collegata al motore autorevole del server.";
     setError(message);return {ok:false,error:message};
    }
+   remoteWritePendingRef.current=true;
+   setError("");
+   void supabase.functions.invoke("topoloni-goat-multiplayer-action",{
+    body:{matchId:multiplayerMatch.id,expectedVersion:remoteVersionRef.current,action:multiplayerCommand.action,payload:multiplayerCommand.payload||{}}
+   }).then(async({data,error:syncError})=>{
+    remoteWritePendingRef.current=false;
+    if(syncError||data?.error){
+     setError(data?.error||syncError?.message||"Mossa rifiutata dal server.");
+     const{data:latest,error:refreshError}=await supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:multiplayerMatch.id});
+     if(!refreshError&&latest)handleMultiplayerMatchChange({...latest,viewer_role:multiplayerMatch.viewer_role});
+     return;
+    }
+    remoteVersionRef.current=Number(data.version)||remoteVersionRef.current+1;
+    setMatchState(data.game_state);
+    setViewerPlayerId(viewerPlayerId);
+    setMultiplayerMatch(previous=>previous?{...previous,game_state:data.game_state,version:remoteVersionRef.current,status:data.status||"active"}:previous);
+   }).catch(syncError=>{
+    remoteWritePendingRef.current=false;
+    setError(syncError?.message||"Connessione multiplayer interrotta.");
+   });
+   return {ok:true};
   }
   try{
    const next=action(matchState);
@@ -734,7 +725,8 @@ export default function TopoloniGoatPage(){
  function handleMulligan(selectedInstanceIds=[]){
   return handleGameAction(
    state=>enginePerformMulligan(state,viewerPlayerId,selectedInstanceIds),
-   next=>next.mulligan?.playerId||next.activePlayerId
+   next=>next.mulligan?.playerId||next.activePlayerId,
+   {action:"mulligan",payload:{selectedInstanceIds}}
   );
  }
  function handlePlayTroop(instanceId,entryPayment){
@@ -747,75 +739,76 @@ export default function TopoloniGoatPage(){
     throw new Error("Il motore non ha collocato la Truppa in uno slot libero. La carta non è stata consumata.");
    }
    return next;
-  });
+  },undefined,{action:"play_troop",payload:{instanceId,entryPayment:entryPayment||{}}});
  }
  function handlePlaySpell(instanceId,targets={},battleResponse=false){
   return handleGameAction(state=>battleResponse
    ?enginePlayBattleSpell(state,viewerPlayerId,instanceId,targets)
    :enginePlaySpell(state,state.activePlayerId,instanceId,targets),
-   next=>next.battle?.priorityPlayerId||next.activePlayerId);
+   next=>next.battle?.priorityPlayerId||next.activePlayerId,
+   {action:battleResponse?"play_battle_spell":"play_spell",payload:{instanceId,targets}});
  }
  function handlePlayEvent(instanceId){
-  handleGameAction(state=>enginePlayEvent(state,state.activePlayerId,instanceId));
+  handleGameAction(state=>enginePlayEvent(state,state.activePlayerId,instanceId),undefined,{action:"play_event",payload:{instanceId}});
  }
  function handleActivateEventTurnEffect(graveyardInstanceId,discardInstanceId){
-  handleGameAction(state=>engineActivateEventTurnEffect(state,state.activePlayerId,graveyardInstanceId,discardInstanceId));
+  handleGameAction(state=>engineActivateEventTurnEffect(state,state.activePlayerId,graveyardInstanceId,discardInstanceId),undefined,{action:"activate_event_turn_effect",payload:{graveyardInstanceId,discardInstanceId}});
  }
  function handleActivateEventAbility(options={}){
-  return handleGameAction(state=>engineActivateEventAbility(state,state.activePlayerId,options));
+  return handleGameAction(state=>engineActivateEventAbility(state,state.activePlayerId,options),undefined,{action:"activate_event_ability",payload:{options}});
  }
  function handleActivateCommanderAbility(options={}){
-  handleGameAction(state=>engineActivateCommanderAbility(state,state.activePlayerId,options));
+  handleGameAction(state=>engineActivateCommanderAbility(state,state.activePlayerId,options),undefined,{action:"activate_commander_ability",payload:{options}});
  }
  function handleActivateCommanderFieldAbility(options={}){
-  handleGameAction(state=>engineActivateCommanderFieldAbility(state,state.activePlayerId,options));
+  handleGameAction(state=>engineActivateCommanderFieldAbility(state,state.activePlayerId,options),undefined,{action:"activate_commander_field_ability",payload:{options}});
  }
  function handleActivateTroopAbility(instanceId,options={}){
-  handleGameAction(state=>engineActivateTroopAbility(state,state.activePlayerId,instanceId,options));
+  handleGameAction(state=>engineActivateTroopAbility(state,state.activePlayerId,instanceId,options),undefined,{action:"activate_troop_ability",payload:{instanceId,options}});
  }
  function handleResolveScartaLaPrigioneChoice(choice={}){
-  handleGameAction(state=>engineResolveScartaLaPrigioneChoice(state,viewerPlayerId,choice),next=>next.activePlayerId);
+  handleGameAction(state=>engineResolveScartaLaPrigioneChoice(state,viewerPlayerId,choice),next=>next.activePlayerId,{action:"resolve_scarta_la_prigione",payload:{choice}});
  }
  function handleResolveBeraKumaGraveyardChoice(instanceId){
-  handleGameAction(state=>engineResolveBeraKumaGraveyardChoice(state,viewerPlayerId,instanceId),next=>next.activePlayerId);
+  handleGameAction(state=>engineResolveBeraKumaGraveyardChoice(state,viewerPlayerId,instanceId),next=>next.activePlayerId,{action:"resolve_bera_kuma_graveyard",payload:{instanceId}});
  }
  function handleResolveGiorgiaDarcoDrawChoice(instanceId){
-  handleGameAction(state=>engineResolveGiorgiaDarcoDrawChoice(state,viewerPlayerId,instanceId),next=>next.activePlayerId);
+  handleGameAction(state=>engineResolveGiorgiaDarcoDrawChoice(state,viewerPlayerId,instanceId),next=>next.activePlayerId,{action:"resolve_giorgia_darco_draw",payload:{instanceId}});
  }
  function handleResolveReStregoneDrawChoice(instanceId){
-  handleGameAction(state=>engineResolveReStregoneDrawChoice(state,viewerPlayerId,instanceId),next=>next.activePlayerId);
+  handleGameAction(state=>engineResolveReStregoneDrawChoice(state,viewerPlayerId,instanceId),next=>next.activePlayerId,{action:"resolve_re_stregone_draw",payload:{instanceId}});
  }
  function handleResolveVulloTrumpoChoice(choice={}){
-  handleGameAction(state=>engineResolveVulloTrumpoChoice(state,viewerPlayerId,choice),next=>next.activePlayerId);
+  handleGameAction(state=>engineResolveVulloTrumpoChoice(state,viewerPlayerId,choice),next=>next.activePlayerId,{action:"resolve_vullo_trumpo",payload:{choice}});
  }
  function handleCommanderEntersField(options={}){
-  handleGameAction(state=>engineCommanderEntersField(state,state.activePlayerId,options),next=>next.pendingRuleResolution?.playerId||next.activePlayerId);
+  handleGameAction(state=>engineCommanderEntersField(state,state.activePlayerId,options),next=>next.pendingRuleResolution?.playerId||next.activePlayerId,{action:"commander_enters_field",payload:{options}});
  }
  function handleResolveTroopDefenseAbility(troopInstanceId,options={}){
-  handleGameAction(state=>engineResolveTroopDefenseAbility(state,viewerPlayerId,troopInstanceId,options),next=>next.activePlayerId);
+  handleGameAction(state=>engineResolveTroopDefenseAbility(state,viewerPlayerId,troopInstanceId,options),next=>next.activePlayerId,{action:"resolve_troop_defense",payload:{troopInstanceId,options}});
  }
  function handleAttack(slotIndex,target,attackPayment={}){
   const payment={...attackPayment,millTopCard:attackPayment.costType==="mill"};
-  handleGameAction(state=>engineDeclareAttack(state,state.activePlayerId,slotIndex,target,payment),next=>next.battle?.priorityPlayerId||next.activePlayerId);
+  handleGameAction(state=>engineDeclareAttack(state,state.activePlayerId,slotIndex,target,payment),next=>next.battle?.priorityPlayerId||next.activePlayerId,{action:"declare_attack",payload:{slotIndex,target,payment}});
  }
  function handlePassPriority(){
-  handleGameAction(state=>enginePassBattlePriority(state,viewerPlayerId),next=>next.battle?.priorityPlayerId||next.activePlayerId);
+  handleGameAction(state=>enginePassBattlePriority(state,viewerPlayerId),next=>next.battle?.priorityPlayerId||next.activePlayerId,{action:"pass_priority",payload:{}});
  }
  function handleBeginBattlePhase(){
-  handleGameAction(state=>engineBeginBattlePhase(state,state.activePlayerId));
+  handleGameAction(state=>engineBeginBattlePhase(state,state.activePlayerId),undefined,{action:"begin_battle_phase",payload:{}});
  }
  function handleSkipBattlePhase(){
-  handleGameAction(state=>engineSkipBattlePhase(state,state.activePlayerId));
+  handleGameAction(state=>engineSkipBattlePhase(state,state.activePlayerId),undefined,{action:"skip_battle_phase",payload:{}});
  }
  function handleFinishBattlePhase(){
-  handleGameAction(state=>engineFinishBattlePhase(state,state.activePlayerId));
+  handleGameAction(state=>engineFinishBattlePhase(state,state.activePlayerId),undefined,{action:"finish_battle_phase",payload:{}});
  }
  function handleEndTurn(){
-  handleGameAction(state=>engineEndTurn(state,state.activePlayerId),next=>next.activePlayerId);
+  handleGameAction(state=>engineEndTurn(state,state.activePlayerId),next=>next.activePlayerId,{action:"end_turn",payload:{}});
  }
  function handleTurnTimeout(){
   if(!matchState||matchState.status!=="active")return;
-  handleGameAction(state=>engineExpireTurn(state,state.activePlayerId),next=>next.activePlayerId);
+  handleGameAction(state=>engineExpireTurn(state,state.activePlayerId),next=>next.activePlayerId,{action:"expire_turn",payload:{}});
  }
  function handleDeleteSavedMatch(){
   if(typeof window!=="undefined" && !window.confirm("Eliminare definitivamente la partita locale salvata su questo dispositivo? Mazzi e carte resteranno invariati."))return;
@@ -833,7 +826,7 @@ export default function TopoloniGoatPage(){
  }
  function handleSurrender(){
   if(!matchState||!viewerPlayerId)return;
-  handleGameAction(state=>engineSurrenderGame(state,viewerPlayerId),()=>viewerPlayerId);
+  handleGameAction(state=>engineSurrenderGame(state,viewerPlayerId),()=>viewerPlayerId,{action:"surrender",payload:{}});
  }
  return <section className={"topoloni-goat-page" + (view === "board" ? " is-board-view" : "") + (view === "board" && matchState?.status === "active" ? " is-match-immersive" : "")}>
   <header className="topoloni-goat-hero"><div className="topoloni-goat-emblem"><span>♛</span><small>TCG</small></div><div className="topoloni-goat-hero-copy"><p className="section-kicker">NOSTRATOPUS · AREA RISERVATA</p><h1>Topoloni <span>Goat</span></h1><p>Il TCG dei Topoloni. Costruiamo il gioco un tassello alla volta.</p><div className="topoloni-goat-status"><span/> IN SVILUPPO · SOLO AMMINISTRATORE E VULEX</div></div></header>
