@@ -996,7 +996,6 @@ export default function TopoloniGoatMatchUI({
   const [activePresentation, setActivePresentation] = useState(null);
   const presentationTimerRef = useRef(null);
   const presentationNextTimerRef = useRef(null);
-  const presentationStartedAtRef = useRef(0);
   const drawAnimationSeenRef = useRef(new Set());
   const battleAnimationSeenRef = useRef(new Set());
   const [activeDrawAnimation, setActiveDrawAnimation] = useState(null);
@@ -1205,25 +1204,31 @@ export default function TopoloniGoatMatchUI({
   useEffect(() => {
     if (activePresentation || !presentationQueue.length) return undefined;
     const nextPresentation = presentationQueue[0];
-    // Show one log popup at a time. The next one is promoted only after the
-    // current popup has been explicitly dismissed or its full lifetime expires.
-    const timeout = window.setTimeout(() => {
-      setActivePresentation(current => {
-        if (current) return current;
-        presentationStartedAtRef.current = Date.now();
-        return nextPresentation;
-      });
+    const presentationKey = nextPresentation._presentationKey;
+    // Promote exactly one notice and start its deadline at the same moment.
+    // Keeping activation and timeout in one place prevents a stale effect from
+    // leaving a combat notice visible after its close window has elapsed.
+    const nextTimer = window.setTimeout(() => {
+      setActivePresentation(nextPresentation);
       setPresentationQueue(current =>
-        current[0]?._presentationKey === nextPresentation._presentationKey
+        current[0]?._presentationKey === presentationKey
           ? current.slice(1)
-          : current.filter(item => item._presentationKey !== nextPresentation._presentationKey)
+          : current.filter(item => item._presentationKey !== presentationKey)
       );
       presentationNextTimerRef.current = null;
+
+      if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
+      presentationTimerRef.current = window.setTimeout(() => {
+        presentationTimerRef.current = null;
+        setActivePresentation(current =>
+          current?._presentationKey === presentationKey ? null : current
+        );
+      }, 30000);
     }, 0);
-    presentationNextTimerRef.current = timeout;
+    presentationNextTimerRef.current = nextTimer;
     return () => {
-      window.clearTimeout(timeout);
-      if (presentationNextTimerRef.current === timeout) presentationNextTimerRef.current = null;
+      window.clearTimeout(nextTimer);
+      if (presentationNextTimerRef.current === nextTimer) presentationNextTimerRef.current = null;
     };
   }, [activePresentation?._presentationKey, presentationQueue[0]?._presentationKey]);
   useEffect(() => {
@@ -1287,31 +1292,24 @@ export default function TopoloniGoatMatchUI({
   }, [activeBattleAnimation]);
 
 
-  function dismissPresentation(presentationKey) {
+  function dismissPresentation(presentationKey, force = false) {
     if (presentationTimerRef.current) {
       window.clearTimeout(presentationTimerRef.current);
       presentationTimerRef.current = null;
     }
     setActivePresentation(current => {
-      if (current?._presentationKey !== presentationKey) return current;
-      presentationStartedAtRef.current = 0;
+      if (!force && current?._presentationKey !== presentationKey) return current;
       return null;
     });
+    if (presentationKey) {
+      setPresentationQueue(current => current.filter(item => item._presentationKey !== presentationKey));
+    }
   }
 
-  useEffect(() => {
-    if (!activePresentation) return undefined;
-    // A visible popup always has a hard deadline; it cannot remain stuck.
-    const presentationKey = activePresentation._presentationKey;
-    const elapsed = Math.max(0, Date.now() - (presentationStartedAtRef.current || Date.now()));
-    const remaining = Math.max(0, 5000 - elapsed);
-    const timeout = window.setTimeout(() => dismissPresentation(presentationKey), remaining);
-    presentationTimerRef.current = timeout;
-    return () => {
-      window.clearTimeout(timeout);
-      if (presentationTimerRef.current === timeout) presentationTimerRef.current = null;
-    };
-  }, [activePresentation?._presentationKey]);
+  useEffect(() => () => {
+    if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
+    if (presentationNextTimerRef.current) window.clearTimeout(presentationNextTimerRef.current);
+  }, []);
 
   function isPresentationCard(card) {
     if (!card || !activePresentation) return false;
@@ -1482,8 +1480,8 @@ export default function TopoloniGoatMatchUI({
             <p>{activePresentation.message}</p>
             {(activePresentation.card?.name || activePresentation.sourceCard?.name) ? <strong>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</strong> : null}
           </div>
-          <button type="button" onClick={() => dismissPresentation(activePresentation._presentationKey)} aria-label="Chiudi resoconto">×</button>
-          <div className="topoloni-goat-comic-timer"><span /></div>
+          <button type="button" onClick={() => dismissPresentation(activePresentation._presentationKey, true)} aria-label="Chiudi resoconto">×</button>
+          <div className="topoloni-goat-comic-timer"><span onAnimationEnd={() => dismissPresentation(activePresentation._presentationKey)} /></div>
         </aside> : null}
 
         {activeBattleAnimation ? <div className={"topoloni-goat-battle-animation outcome-" + activeBattleAnimation.outcome + (activeBattleAnimation.loser ? " loser-" + activeBattleAnimation.loser : "")} key={activeBattleAnimation._animationKey} aria-hidden="true">
