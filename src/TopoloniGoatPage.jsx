@@ -132,13 +132,6 @@ export default function TopoloniGoatPage(){
    setNotice("Partita locale ripristinata automaticamente: puoi continuare dal punto in cui si era interrotta.");
   }
  },[restoredMatchSnapshot]);
- useEffect(()=>{
-  if(!matchState){
-   clearSavedLocalMatch();
-   return;
-  }
-  persistSavedLocalMatch(matchState,viewerPlayerId,matchDeckId,opponentDeckId);
- },[matchState,viewerPlayerId,matchDeckId,opponentDeckId]);
  const[testingMode,setTestingMode]=useState(false),[testingAllowed,setTestingAllowed]=useState(false),[detailCard,setDetailCard]=useState(null),[detailVariants,setDetailVariants]=useState([]);
  const loadGeneration=useRef(0);
  const count=useMemo(()=>Object.values(draft).reduce((s,n)=>s+Number(n||0),0),[draft]);
