@@ -4654,3 +4654,351 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
 .topoloni-goat-match-crash .topoloni-goat-delete-match {
   width: 100%;
 }
+
+/* TOPOLONI GOAT · RESPONSIVE VERTICAL SPACE DISTRIBUTION
+   Layout-only override: preserve the existing field grid and all controls.
+   The title and clock receive explicit grid areas; the playfield owns the
+   remaining viewport height between the compact header and action rail. */
+@media (max-width: 760px) {
+  body.topoloni-goat-session-active .content.dashboard-content {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-page.is-match-immersive {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 2px !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  /* Keep the session-close action compact but comfortably tappable. */
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-start {
+    display: flex !important;
+    flex: 0 0 34px !important;
+    width: 100% !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-start > .topoloni-goat-secondary {
+    width: 100% !important;
+    min-height: 32px !important;
+    height: 32px !important;
+    padding: 3px 8px !important;
+    font-size: .58rem !important;
+  }
+
+  /* The match tools are a vertical stack: compact header, phases,
+     flexible battlefield, then the original action buttons. */
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-tools {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  /* Fix the title/clock collision: both named grid areas must exist. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-header {
+    display: grid !important;
+    flex: 0 0 auto !important;
+    grid-template-columns: minmax(0, 1fr) clamp(104px, 29vw, 116px) !important;
+    grid-template-rows: minmax(0, auto) !important;
+    grid-template-areas: "title clock" !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 4px 7px !important;
+    gap: 3px 6px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-header > div:first-child {
+    grid-area: title !important;
+    align-self: center !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-header > div:first-child > p {
+    margin: 0 0 2px !important;
+    font-size: .46rem !important;
+    line-height: 1.1 !important;
+    letter-spacing: .11em !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-header h3 {
+    display: block !important;
+    margin: 0 0 2px !important;
+    max-width: 100% !important;
+    font-size: clamp(.76rem, 3.35vw, .9rem) !important;
+    line-height: 1.08 !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-header > div:first-child > span {
+    display: block !important;
+    font-size: .52rem !important;
+    line-height: 1.08 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-header > .topoloni-goat-turn-clock {
+    grid-area: clock !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 5px 6px !important;
+    gap: 3px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-clock > div:first-child {
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+    min-width: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-clock small {
+    font-size: clamp(.37rem, 1.55vw, .43rem) !important;
+    letter-spacing: .08em !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-clock strong {
+    font-size: clamp(1rem, 4vw, 1.15rem) !important;
+    line-height: 1 !important;
+  }
+
+  /* Mulligan has no clock: use the complete header width. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools.is-mulligan-phase > .topoloni-goat-live-header {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "title" !important;
+  }
+
+  /* Compact phase rail without removing or hiding any of its four steps. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-turn-progress {
+    display: grid !important;
+    flex: 0 0 38px !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    margin: 0 !important;
+    padding: 1px 3px !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-progress > span {
+    display: flex !important;
+    flex: initial !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 2px 3px !important;
+    gap: 3px !important;
+    font-size: clamp(.43rem, 1.75vw, .53rem) !important;
+    line-height: 1.05 !important;
+    white-space: normal !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-progress > span i {
+    flex: 0 0 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+    font-size: .48rem !important;
+  }
+
+  /* Let the board consume all height left by header and phase rail. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-board-layout {
+    display: block !important;
+    position: relative !important;
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 1px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-layout > .topoloni-goat-play-area {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  /* Keep the existing opponent / event / player proportions untouched. */
+  body.topoloni-goat-session-active .topoloni-goat-play-area > .topoloni-goat-live-fields {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  /* The current battle/skip/surrender handlers stay mounted and visible. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-actions-bottom {
+    display: flex !important;
+    flex: 0 0 48px !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    width: 100% !important;
+    height: 48px !important;
+    min-width: 0 !important;
+    min-height: 48px !important;
+    margin: 0 !important;
+    padding: 3px 3px max(4px, env(safe-area-inset-bottom)) !important;
+    gap: 5px !important;
+    overflow: visible !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-actions-bottom button {
+    display: block !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 42px !important;
+    height: 42px !important;
+    margin: 0 !important;
+    padding: 5px 3px !important;
+    font-size: clamp(.48rem, 1.95vw, .59rem) !important;
+    line-height: 1.05 !important;
+    white-space: normal !important;
+  }
+
+  /* Compact but preserve the two-player Mulligan instructions and action. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools.is-mulligan-phase > .topoloni-goat-mulligan-panel {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 6px 7px !important;
+    gap: 7px !important;
+    overflow: visible !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-mulligan-copy {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-mulligan-copy > small {
+    font-size: .45rem !important;
+    line-height: 1.1 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-mulligan-copy > strong {
+    margin: 0 !important;
+    font-size: .86rem !important;
+    line-height: 1.05 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-mulligan-copy > p,
+  body.topoloni-goat-session-active .topoloni-goat-mulligan-copy > span {
+    margin: 0 !important;
+    font-size: .53rem !important;
+    line-height: 1.15 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-mulligan-actions {
+    display: flex !important;
+    flex: 0 0 120px !important;
+    width: 120px !important;
+    min-width: 0 !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    gap: 3px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-mulligan-actions > span {
+    font-size: .48rem !important;
+    line-height: 1 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-mulligan-actions > button {
+    min-width: 0 !important;
+    min-height: 34px !important;
+    padding: 4px 5px !important;
+    font-size: .48rem !important;
+    line-height: 1.05 !important;
+    white-space: normal !important;
+  }
+}
