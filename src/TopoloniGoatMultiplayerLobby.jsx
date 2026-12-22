@@ -72,11 +72,9 @@ export default function TopoloniGoatMultiplayerLobby({
     setBusy(true);
     setLocalError("");
     try {
-      const { error } = await supabase.rpc("leave_topoloni_goat_multiplayer_match", {
-        p_match_id: match.id
-      });
-      if (error) throw error;
-      onLeaveMatch?.();
+      // The parent owns the server RPC and clears local state only after the
+      // database confirms the room has been closed for the participants.
+      await onLeaveMatch?.();
       setMessage("Sei uscito dalla stanza.");
     } catch (error) {
       setLocalError(error?.message || "Non è stato possibile uscire dalla stanza.");
@@ -146,7 +144,7 @@ export default function TopoloniGoatMultiplayerLobby({
             ) : null}
             {["lobby", "active", "finished"].includes(match.status) ? (
               <button type="button" className="topoloni-goat-secondary" disabled={busy} onClick={leaveRoom}>
-                {busy ? "Uscita…" : match.status === "active" ? "Abbandona partita" : "Esci dalla stanza"}
+                {busy ? "Uscita…" : match.status === "active" ? "Abbandona partita" : match.status === "finished" ? "Chiudi sessione" : "Esci dalla stanza"}
               </button>
             ) : null}
           </div>
