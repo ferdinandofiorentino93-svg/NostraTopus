@@ -1664,11 +1664,15 @@ export default function TopoloniGoatMatchUI({
                           <button type="button" disabled={!troopActionOptions.graveyardInstanceId} onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{graveyardInstanceId:troopActionOptions.graveyardInstanceId});setTroopActionOptions({});}}>Attiva Enry Goat · +3 Omega</button>
                         </div> : null}
                         {isViewer && isActivePlayer && isMainPhase && troop.effect_id === "the_iacker_opponent_top_three_once_turn" ? <div className="topoloni-goat-event-turn-action">
-                          {iackerTopCards.length ? <>
-                            <p>Riordina le prime {iackerTopCards.length} carte del mazzo avversario (dalla cima verso il basso). Ogni carta deve essere scelta una sola volta.</p>
-                            {iackerTopCards.map((topCard, position) => <label key={topCard.instanceId}><span>Posizione {position+1}</span><select value={iackerOrderedIds[position]||""} onChange={event=>setTroopActionOptions(old=>{const values=Array.from({length:iackerTopCards.length},(_,index)=>(old.orderedInstanceIds||[])[index]||"");values[position]=event.target.value;return {...old,orderedInstanceIds:values};})}><option value="">Scegli carta…</option>{iackerTopCards.map(optionCard=><option key={optionCard.instanceId} value={optionCard.instanceId} disabled={iackerOrderedIds.some((id,index)=>index!==position&&id===optionCard.instanceId)}>{optionCard.name}</option>)}</select></label>)}
-                          </> : <p>Il mazzo avversario è vuoto: l'abilità non è attivabile.</p>}
-                          <button type="button" disabled={!iackerOrderValid} onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{orderedInstanceIds:iackerOrderedIds});setTroopActionOptions({});}}>Attiva The Iacker</button>
+                          {troop.effectUseByTurn?.the_iacker_opponent_top_three_once_turn === gameState.turnNumber
+                            ? <p>Hai già utilizzato l'abilità di The Iacker in questo turno.</p>
+                            : <>
+                              {iackerTopCards.length ? <>
+                                <p>Riordina le prime {iackerTopCards.length} carte del mazzo avversario (dalla cima verso il basso). Ogni carta deve essere scelta una sola volta.</p>
+                                {iackerTopCards.map((topCard, position) => <label key={topCard.instanceId}><span>Posizione {position+1}</span><select value={iackerOrderedIds[position]||""} onChange={event=>setTroopActionOptions(old=>{const values=Array.from({length:iackerTopCards.length},(_,index)=>(old.orderedInstanceIds||[])[index]||"");values[position]=event.target.value;return {...old,orderedInstanceIds:values};})}><option value="">Scegli carta…</option>{iackerTopCards.map(optionCard=><option key={optionCard.instanceId} value={optionCard.instanceId} disabled={iackerOrderedIds.some((id,index)=>index!==position&&id===optionCard.instanceId)}>{optionCard.name}</option>)}</select></label>)}
+                              </> : <p>Il mazzo avversario è vuoto: l'abilità non è attivabile.</p>}
+                              <button type="button" disabled={!iackerOrderValid} onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{orderedInstanceIds:iackerOrderedIds});setTroopActionOptions({});}}>Attiva The Iacker</button>
+                            </>}
                         </div> : null}
                       </> : <><b>Slot {index + 1}</b><small>Truppa libero</small></>}
                     </div>
