@@ -311,13 +311,13 @@ export default function TopoloniGoatPage(){
   }
  },[multiplayerMatch?.id,multiplayerMatch?.version,multiplayerMatch?.status,multiplayerMatch?.game_state,multiplayerMatch?.viewer_role]);
  useEffect(()=>{
-  if(!multiplayerMatch?.id||!["active","finished"].includes(multiplayerMatch.status))return undefined;
+  if(!multiplayerMatch?.id||multiplayerMatch.status==="cancelled")return undefined;
   let active=true;
   const refreshRemoteMatch=async()=>{
    const{data,error}=await supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:multiplayerMatch.id});
    if(!active)return;
    if(error){console.warn("Aggiornamento partita multiplayer non riuscito:",error.message||error);return;}
-   if(data&&(Number(data.version||0)>Number(remoteVersionRef.current||0)||data.status!==multiplayerMatch.status)){
+   if(data&&(Number(data.version||0)>Number(remoteVersionRef.current||0)||data.status!==multiplayerMatch.status||data.guest_user_id!==multiplayerMatch.guest_user_id)){
     handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
    }
   };
