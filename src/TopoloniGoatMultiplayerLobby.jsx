@@ -16,42 +16,6 @@ export default function TopoloniGoatMultiplayerLobby({
   const [message, setMessage] = useState("");
   const [localError, setLocalError] = useState("");
 
-  useEffect(() => {
-    if (!selectedDeckId && decks.length) setSelectedDeckId(decks[0].id);
-    if (selectedDeckId && !decks.some(deck => deck.id === selectedDeckId)) {
-      setSelectedDeckId(decks[0]?.id || "");
-    }
-  }, [decks, selectedDeckId]);
-
-  useEffect(() => {
-    if (!match?.id) return undefined;
-    let alive = true;
-    const refresh = async () => {
-      const { data, error } = await supabase.rpc("get_topoloni_goat_multiplayer_match", {
-        p_match_id: match.id
-      });
-      if (!alive) return;
-      if (error) {
-        setLocalError(error.message || "Impossibile aggiornare la stanza.");
-        return;
-      }
-      if (data) onMatchChange?.({ ...data, viewer_role: match.viewer_role });
-    };
-    const channel = supabase
-      .channel("topoloni-goat-multiplayer-" + match.id)
-      .on("postgres_changes", {
-        event: "*",
-        schema: "public",
-        table: "topoloni_goat_multiplayer_matches",
-        filter: "id=eq." + match.id
-      }, () => { void refresh(); })
-      .subscribe();
-    return () => {
-      alive = false;
-      void supabase.removeChannel(channel);
-    };
-  }, [match?.id, match?.viewer_role, onMatchChange]);
-
   const selectedDeck = useMemo(
     () => decks.find(deck => deck.id === selectedDeckId) || null,
     [decks, selectedDeckId]
