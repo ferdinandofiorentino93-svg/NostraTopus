@@ -211,46 +211,36 @@ export default function TopoloniGoatPage(){
   };
   async function preloadGoatImages(sourceCards,generation){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
-   for(let offset=0;offset<sourcePaths.length;offset+=24){
+   // Gallery and deck-builder tiles only display compact artwork. Larger files
+   // are requested only after the user opens a card's detail view.
+   for(let offset=0;offset<sourcePaths.length;offset+=48){
     if(generation!==loadGeneration.current)return;
-    const sourceBatch=sourcePaths.slice(offset,offset+24);
+    const sourceBatch=sourcePaths.slice(offset,offset+48);
     const compactPaths=sourceBatch.map(getGoatThumbnailPath);
-    const mediumPaths=sourceBatch.map(getMediumImagePath);
     const fallbackPaths=sourceBatch.map(getThumbnailPath);
-    const variantPaths=[...compactPaths,...mediumPaths,...fallbackPaths,...sourceBatch];
-    const [compactUrls,mediumUrls,originalUrls,fallbackUrls]=await Promise.all([
-     getSharedImageUrls(compactPaths,{accessScope:"private"}),
-     getSharedImageUrls(mediumPaths,{accessScope:"private"}),
-     getSharedImageUrls(sourceBatch,{accessScope:"private"}),
-     getSharedImageUrls(fallbackPaths,{accessScope:"private"})
-    ]);
+    const variantPaths=[...new Set([...compactPaths,...fallbackPaths])];
+    const compactUrls=await getSharedImageUrls(variantPaths,{accessScope:"private"});
     if(generation!==loadGeneration.current)return;
-    const sharedByPath={...compactUrls,...mediumUrls,...originalUrls,...fallbackUrls};
-    const missingPaths=variantPaths.filter(path=>!sharedByPath[path]);
+    const urls={...compactUrls};
+    const missingPaths=variantPaths.filter(path=>!urls[path]);
     const signedFallbacks=missingPaths.length
      ? await getSignedImageUrls(missingPaths,{accessScope:"private"})
      : {};
     if(generation!==loadGeneration.current)return;
-    const urls={...sharedByPath,...signedFallbacks};
+    Object.assign(urls,signedFallbacks);
     const nextImages={};
     sourceBatch.forEach((path,index)=>{
      const compactPath=compactPaths[index];
-     const mediumPath=mediumPaths[index];
      const fallbackPath=fallbackPaths[index];
      const compactUrl=urls[compactPath]||"";
-     const mediumUrl=urls[mediumPath]||"";
-     const originalUrl=urls[path]||"";
      const fallbackUrl=urls[fallbackPath]||"";
      if(compactUrl)nextImages[compactPath]=compactUrl;
-     if(mediumUrl)nextImages[mediumPath]=mediumUrl;
-     if(originalUrl)nextImages["original/"+path]=originalUrl;
      if(fallbackUrl)nextImages[fallbackPath]=fallbackUrl;
-     nextImages[path]=compactUrl||mediumUrl||fallbackUrl||originalUrl;
+     nextImages[path]=compactUrl||fallbackUrl;
     });
     if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
    }
   }
- 
  const load=useCallback(async(testMode=testingMode)=>{
   const generation=++loadGeneration.current;
   setLoading(true);setError("");
@@ -297,19 +287,18 @@ export default function TopoloniGoatPage(){
   const path=getCardStoragePath(card);
   if(!path)return;
   const mediumPath=getMediumImagePath(path);
-  const compactPath=getGoatThumbnailPath(path), fallbackPath=getThumbnailPath(path);
-  if(images[mediumPath]||images["original/"+path]||images[compactPath]||images[fallbackPath])return;
+  // A grid thumbnail is not sufficient for detail: only a previously loaded
+  // medium/original may skip this request.
+  if(images[mediumPath]||images["original/"+path])return;
   try{
-   const [urls,originalUrls,thumbUrls]=await Promise.all([
-    getSharedImageUrls([mediumPath],{accessScope:"private"}),
-    getSharedImageUrls([path],{accessScope:"private"}),
-    getSharedImageUrls([compactPath,fallbackPath],{accessScope:"private"})
-   ]);
+   const mediumUrls=await getSharedImageUrls([mediumPath],{accessScope:"private"});
    const nextImages={};
-   if(urls[mediumPath])nextImages[mediumPath]=urls[mediumPath];
-   if(originalUrls[path])nextImages["original/"+path]=originalUrls[path];
-   if(thumbUrls[compactPath])nextImages[compactPath]=thumbUrls[compactPath];
-   if(thumbUrls[fallbackPath])nextImages[fallbackPath]=thumbUrls[fallbackPath];
+   if(mediumUrls[mediumPath]){
+    nextImages[mediumPath]=mediumUrls[mediumPath];
+   }else{
+    const originalUrls=await getSharedImageUrls([path],{accessScope:"private"});
+    if(originalUrls[path])nextImages["original/"+path]=originalUrls[path];
+   }
    if(Object.keys(nextImages).length)setImages(old=>({...old,...nextImages}));
   }catch(e){console.warn("Versione immagine della carta non disponibile:",e?.message||e);}
  }
