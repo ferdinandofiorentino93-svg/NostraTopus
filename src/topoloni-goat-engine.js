@@ -327,7 +327,8 @@ const SPELL_ACTIVATION_TIMING = new Map([
   ["i_am_the_blade_destroy_defender_draw", "battle_response"],
   ["l_ascensione_graveyard_shuffle_combat_omega", "battle_response"],
   ["mary_holmes_vs_swap_combat_omega", "battle_response"],
-  ["possessione_mill_reduce_enemy_omega", "battle_response"]
+  ["possessione_mill_reduce_enemy_omega", "battle_response"],
+  ["non_si_molla_battle_revenge_coin", "battle_response"]
 ]);
 
 export function getSpellActivationTiming(card) {
@@ -1598,6 +1599,29 @@ registerSpellEffect("possessione_mill_reduce_enemy_omega", ({ state, controllerI
   addLog(state, "Possessione manda " + milled.length + " carte al cimitero e riduce di altrettanti Omega il personaggio avversario.", "effect", { phase: "effect", playerId: controllerId, card, cards: milled, sourceCard: victim });
 });
 
+registerSpellEffect("non_si_molla_battle_revenge_coin", ({ state, controllerId, card, battle }) => {
+  if (!battle || battle.attackerId === controllerId || battle.target?.type !== "troop" || battle.target.playerId !== controllerId) {
+    fail("NON_SI_MOLLA_REQUIRES_DEFENDING_TROOP", "Non si molla si attiva soltanto quando l'avversario attacca una tua Truppa.");
+  }
+
+  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
+  const defender = getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex];
+  if (!attacker || !defender) {
+    fail("NON_SI_MOLLA_COMBATANTS_MISSING", "Le due Truppe devono essere ancora presenti sul campo quando Non si molla si risolve.");
+  }
+
+  if (!Array.isArray(battle.nonSiMollaReactions)) battle.nonSiMollaReactions = [];
+  battle.nonSiMollaReactions.push({
+    controllerId,
+    attackerInstanceId: attacker.instanceId,
+    defenderInstanceId: defender.instanceId,
+    sourceCard: card
+  });
+  addLog(state, "Non si molla prepara la propria reazione: se la Truppa attaccante distrugge quella difensiva, verrà lanciata una moneta.", "effect", {
+    phase: "effect", playerId: controllerId, card
+  });
+});
+
 registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId, card, targets }) => {
   const player = getPlayer(state, controllerId);
   const opponent = getPlayer(state, getOtherPlayerId(state, controllerId));
@@ -2185,6 +2209,13 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       }
       break;
     }
+    case "non_si_molla_battle_revenge_coin":
+      if (battle.attackerId === playerId) fail("SPELL_WRONG_CONTROLLER", "Non si molla può essere giocata soltanto quando è l'avversario ad attaccare.");
+      if (battle.target?.type !== "troop" || battle.target.playerId !== playerId || !defender) {
+        fail("NON_SI_MOLLA_REQUIRES_DEFENDING_TROOP", "Non si molla si attiva soltanto quando l'avversario attacca una tua Truppa.");
+      }
+      if (!attacker) fail("SPELL_ATTACKER_MISSING", "La Truppa avversaria che ha dichiarato l'attacco non è più sul campo.");
+      break;
     default:
       fail("SPELL_WINDOW_NOT_REGISTERED", "Questa Spell non ha una finestra di attivazione valida per il combattimento.");
   }
@@ -2925,6 +2956,51 @@ export function applyDirectDamage(state, targetPlayerId, amount = 1, source = {}
   return next;
 }
 
+function resolveNonSiMollaReactionsMutable(state, attack, destroyedDefenderInstanceId, attackerInstanceId) {
+  const reactions = Array.isArray(attack.nonSiMollaReactions) ? attack.nonSiMollaReactions : [];
+  reactions.forEach((reaction) => {
+    if (reaction.defenderInstanceId !== destroyedDefenderInstanceId
+      || reaction.attackerInstanceId !== attackerInstanceId
+      || reaction.controllerId !== attack.target?.playerId) return;
+
+    const result = flipCoin();
+    addLog(state, "Non si molla lancia una moneta: " + result + ".", "effect", {
+      phase: "effect",
+      playerId: reaction.controllerId,
+      card: reaction.sourceCard
+    });
+
+    if (result === "testa") {
+      const destroyedAttacker = destroyTroopByInstance(
+        state,
+        attack.attackerId,
+        reaction.attackerInstanceId,
+        reaction.sourceCard
+      );
+      if (destroyedAttacker) {
+        addLog(state, "Non si molla fa uscire testa e distrugge la Truppa avversaria che ha appena combattuto.", "effect", {
+          phase: "effect",
+          playerId: reaction.controllerId,
+          card: reaction.sourceCard,
+          sourceCard: destroyedAttacker
+        });
+      } else {
+        addLog(state, "Non si molla fa uscire testa, ma la Truppa attaccante non è più sul campo.", "warning", {
+          phase: "effect",
+          playerId: reaction.controllerId,
+          card: reaction.sourceCard
+        });
+      }
+    } else {
+      addLog(state, "Non si molla fa uscire croce: la Truppa attaccante resta in campo.", "effect", {
+        phase: "effect",
+        playerId: reaction.controllerId,
+        card: reaction.sourceCard
+      });
+    }
+  });
+}
+
 function resolveDeclaredAttackMutable(state, attack) {
   const attacker = getPlayer(state, attack.attackerId);
   const attackingCard = attacker.troops[attack.attackerSlot];
@@ -2962,6 +3038,7 @@ function resolveDeclaredAttackMutable(state, attack) {
       drawCardsMutable(state, attacker.id, 1, commander.card);
       addLog(state, "Criminal Dux fa pescare una carta dopo la vittoria in combattimento.", "effect", { phase: "effect", playerId: attacker.id, card: commander.card });
     }
+    resolveNonSiMollaReactionsMutable(state, attack, defenderSnapshot.instanceId, attackerSnapshot.instanceId);
   } else if (attackerOmega < defenderOmega) {
     moveTroopToGraveyard(attacker, attack.attackerSlot, state);
     addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
