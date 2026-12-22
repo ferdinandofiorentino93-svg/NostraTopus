@@ -311,6 +311,26 @@ export default function TopoloniGoatPage(){
   }
  },[multiplayerMatch?.id,multiplayerMatch?.version,multiplayerMatch?.status,multiplayerMatch?.game_state,multiplayerMatch?.viewer_role]);
  useEffect(()=>{
+  if(!multiplayerMatch?.id)return undefined;
+  let active=true;
+  const refreshRemoteMatch=async()=>{
+   const{data,error}=await supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:multiplayerMatch.id});
+   if(!active)return;
+   if(error){console.warn("Aggiornamento partita multiplayer non riuscito:",error.message||error);return;}
+   if(data)handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
+  };
+  const channel=supabase.channel("topoloni-goat-live-"+multiplayerMatch.id)
+   .on("postgres_changes",{
+    event:"UPDATE",schema:"public",table:"topoloni_goat_multiplayer_matches",
+    filter:"id=eq."+multiplayerMatch.id
+   },()=>{void refreshRemoteMatch();})
+   .subscribe();
+  return ()=>{
+   active=false;
+   void supabase.removeChannel(channel);
+  };
+ },[multiplayerMatch?.id,multiplayerMatch?.viewer_role,handleMultiplayerMatchChange]);
+ useEffect(()=>{
   void load();
   return ()=>{loadGeneration.current+=1;};
  },[load]);
