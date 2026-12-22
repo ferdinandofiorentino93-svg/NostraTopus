@@ -2861,7 +2861,7 @@ function triggerTroopShieldDestroyedEffects(state, shieldsDestroyed) {
   });
 }
 
-function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId) {
+function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId, sourceCard = null) {
   const target = getPlayer(state, targetPlayerId);
   const damage = Number(amount);
   if (!Number.isInteger(damage) || damage < 1) {
@@ -2870,7 +2870,12 @@ function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId)
   const before = target.shields;
   target.shields = Math.max(0, target.shields - damage);
   const shieldsDestroyed = before - target.shields;
-  addLog(state, `${target.name} subisce ${shieldsDestroyed} danno diretto: restano ${target.shields} scudi.`, "combat");
+  addLog(state, `${target.name} subisce ${shieldsDestroyed} danno diretto: restano ${target.shields} scudi.`, "combat", {
+    phase: "combat",
+    playerId: sourcePlayerId,
+    card: sourceCard,
+    target: { type: "player", playerId: targetPlayerId }
+  });
   triggerTroopShieldDestroyedEffects(state, shieldsDestroyed);
   if (target.shields === 0) {
     state.status = "finished";
@@ -2884,7 +2889,7 @@ function applyDirectDamageMutable(state, targetPlayerId, amount, sourcePlayerId)
 export function applyDirectDamage(state, targetPlayerId, amount = 1, source = {}) {
   const next = cloneState(state);
   ensureActiveGame(next);
-  applyDirectDamageMutable(next, targetPlayerId, amount, source.playerId ?? null);
+  applyDirectDamageMutable(next, targetPlayerId, amount, source.playerId ?? null, source.card ?? source.sourceCard ?? null);
   return next;
 }
 
@@ -2903,7 +2908,7 @@ function resolveDeclaredAttackMutable(state, attack) {
       addLog(state, `L'attacco agli scudi di ${defender.name} viene bloccato: ha ancora Truppe sul campo.`, "combat");
       return;
     }
-    applyDirectDamageMutable(state, attack.target.playerId, 1, attack.attackerId);
+    applyDirectDamageMutable(state, attack.target.playerId, 1, attack.attackerId, attackerSnapshot);
     return;
   }
 
