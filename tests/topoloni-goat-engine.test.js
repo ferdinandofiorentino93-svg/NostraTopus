@@ -2059,6 +2059,69 @@ test("Mary Holmes vs scambia l'Omega senza perdere gli effetti temporanei alla f
     "il valore scambiato sul difensore deve restare dopo la battaglia");
 });
 
+test("Giorgia Gothic Doll non può chiudere una catena di Spell ancora aperta", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  const attackerTroop = makeTroop("gothic-open-chain-attacker", { omega: 2 });
+  const gothic = makeTroop("gothic-open-chain-defender", {
+    omega: 3,
+    effect_id: "giorgia_gothic_doll_discard_negate_attack"
+  });
+  attacker.troops[0] = attackerTroop;
+  defender.troops[0] = gothic;
+  attacker.aura = 2;
+
+  const spell = addCard(attacker, "hand", {
+    id: "gothic-open-chain-who-is-she",
+    name: "Who is she?",
+    game_type: "spell",
+    effect_id: "who_is_she_shields_attack_omega",
+    aura_cost: 1
+  });
+  const discard = addCard(defender, "hand", {
+    id: "gothic-open-chain-discard",
+    game_type: "spell",
+    aura_cost: 0
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop",
+    playerId: defenderId,
+    slotIndex: 0
+  });
+  state = passBattlePriority(state, defenderId);
+  state = playBattleSpell(state, attackerId, spell.instanceId);
+
+  assert.equal(state.battle.stack.length, 1);
+  assert.throws(
+    () => resolveTroopDefenseAbility(state, defenderId, gothic.instanceId, {
+      discardInstanceId: discard.instanceId
+    }),
+    error => error?.code === "DEFENSE_ABILITY_CHAIN_OPEN"
+  );
+
+  assert.equal(state.battle.stack.length, 1, "la catena deve restare intatta dopo il rifiuto");
+  assert.equal(state.battle.stack[0].card.instanceId, spell.instanceId);
+  assert.ok(defender.hand.some(card => card.instanceId === discard.instanceId),
+    "la carta scelta per lo scarto non deve essere consumata");
+  assert.ok(defender.troops.some(card => card?.instanceId === gothic.instanceId),
+    "Giorgia Gothic Doll deve restare sul campo");
+
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.ok(attacker.graveyard.some(card => card.instanceId === spell.instanceId),
+    "la Spell deve risolversi e raggiungere il cimitero, non sparire");
+  assert.ok(defender.graveyard.some(card => card.instanceId === gothic.instanceId),
+    "dopo la risoluzione della Spell l'attacco deve essere normalmente risolto");
+});
+
 test("Giorgia Gothic Doll annulla Josh Capoeira mantenendo la riduzione permanente dopo il cleanup di battaglia", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const attackerId = state.activePlayerId;
