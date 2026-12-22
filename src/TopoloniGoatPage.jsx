@@ -83,8 +83,14 @@ function persistSavedLocalMatch(matchState, viewerPlayerId, matchDeckId, opponen
 }
 
 function clearSavedLocalMatch() {
-  if (typeof window === "undefined") return;
-  try { window.localStorage.removeItem(LOCAL_MATCH_STORAGE_KEY); } catch {}
+  if (typeof window === "undefined") return false;
+  try {
+    window.localStorage.removeItem(LOCAL_MATCH_STORAGE_KEY);
+    return true;
+  } catch (error) {
+    console.warn("Impossibile eliminare il salvataggio della partita locale:", error?.message || error);
+    return false;
+  }
 }
 
 const MAX_CARDS = 20;
@@ -587,6 +593,20 @@ export default function TopoloniGoatPage(){
   if(!matchState||matchState.status!=="active")return;
   handleGameAction(state=>engineExpireTurn(state,state.activePlayerId),next=>next.activePlayerId);
  }
+ function handleDeleteSavedMatch(){
+  if(typeof window!=="undefined" && !window.confirm("Eliminare definitivamente la partita locale salvata su questo dispositivo? Mazzi e carte resteranno invariati."))return;
+  const cleared=clearSavedLocalMatch();
+  setMatchState(null);
+  setMatchDeckId("");
+  setOpponentDeckId("");
+  setViewerPlayerId(null);
+  setMatchSessionId(current=>current+1);
+  setView("decks");
+  setError("");
+  setNotice(cleared
+   ? "Partita locale eliminata. Il Deck Building è pronto per avviare una nuova partita."
+   : "Non è stato possibile eliminare il salvataggio locale. Verifica le autorizzazioni del browser.");
+ }
  function handleSurrender(){
   if(!matchState||!viewerPlayerId)return;
   handleGameAction(state=>engineSurrenderGame(state,viewerPlayerId),()=>viewerPlayerId);
@@ -597,6 +617,16 @@ export default function TopoloniGoatPage(){
   {testingAllowed&&<div className="topoloni-goat-testing-control"><div><strong>Modalità Testing</strong><small>Accesso temporaneo a tutte le carte giocabili, senza modificare la collezione reale.</small></div><button type="button" className={testingMode?"topoloni-goat-primary":"topoloni-goat-secondary"} aria-pressed={testingMode} onClick={()=>{setTestingMode(value=>!value);setDraft({});setCommanderId("");setEditId(null);setNotice(testingMode?"Modalità Testing disattivata: torni alle copie realmente possedute.":"Modalità Testing attivata: carte disponibili in quantità virtuale per i test.");}}>{testingMode?"TESTING ON · Disattiva":"Attiva Testing"}</button></div>}
   {notice&&<div className="topoloni-goat-notice">{notice}</div>}{error&&<div className="topoloni-goat-error">{error}</div>}
   {loading?<div className="topoloni-goat-loading">Caricamento carte e mazzi…</div>:view==="decks"?<div className="topoloni-goat-builder-layout">
+   <section className="topoloni-goat-match-reset" aria-label="Gestione partita locale">
+    <div className="topoloni-goat-match-reset-copy">
+     <p className="topoloni-goat-eyebrow">RECUPERO PARTITA · GESTIONE SESSIONE</p>
+     <strong>{matchState?.status==="active"?"È presente una partita locale salvata su questo dispositivo.":"Puoi eliminare una partita locale bloccata prima di avviarne un'altra."}</strong>
+     <small>Elimina esclusivamente il salvataggio della partita. I tuoi mazzi, le carte e la collezione non verranno modificati.</small>
+    </div>
+    <button type="button" className="topoloni-goat-delete-match" onClick={handleDeleteSavedMatch}>
+     <span aria-hidden="true">✕</span> ELIMINA PARTITA SALVATA
+    </button>
+   </section>
    <section className="topoloni-goat-panel"><div className="topoloni-goat-panel-heading"><div><p className="topoloni-goat-eyebrow">DECK BUILDER</p><h2>{editId?"Modifica mazzo":"Crea un mazzo"}</h2></div><span className="topoloni-goat-counter">{count}/20</span></div>
     <div className="topoloni-goat-help">Composizione obbligatoria: <strong>{composition.troops}/12 Truppe</strong> · <strong>{composition.spells}/5 Spell</strong> · <strong>{composition.events}/3 Eventi</strong> · <strong>{count}/20 carte totali</strong>. Il Commander è aggiuntivo.</div>
     <label className="topoloni-goat-field">Nome del mazzo<input value={name} maxLength={40} onChange={e=>setName(e.target.value)}/></label>{editId&&<div className="topoloni-goat-editing-banner"><div><strong>MODIFICA IN CORSO</strong><span>Stai aggiornando «{name}». Il mazzo originale resta invariato finché non salvi.</span></div><button type="button" onClick={cancelEdit}>Annulla modifica</button></div>}<div className="topoloni-goat-builder-section">
