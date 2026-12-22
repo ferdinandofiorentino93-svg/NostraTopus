@@ -43,9 +43,6 @@ function withSeed(seed, callback) {
 function createCards() {
   const cardsById = {};
   const troopDefinitions = [
-    ["troop-01", "Truppa base 1", ""],
-    ["troop-02", "Truppa base 2", ""],
-    ["troop-03", "Truppa base 3", ""],
     ["vullo-re", "Vullo Re dei Giochi", "vullo_re_dei_giochi_summon_vullo_blatta"],
     ["vullo-blatta", "Vullo Blatta", ""],
     ["gli-intelligenti", "Gli Intelligenti", "gli_intelligenti_three_attacks"],
@@ -53,8 +50,11 @@ function createCards() {
     ["criminal-bombshell", "Criminal Bombshell", "criminal_bombshell_coin_destroy_attack_extra"],
     ["pisellone-pit", "Pisellone Pit", "pisellone_pit_enter_reduce_enemy_omega"],
     ["marchett-tekken", "Marchett Tekken King", "marchett_tekken_king_d4_attack_omega"],
-    ["josh-capoeira", "Josh Capoeira", "josh_capoeira_d6_combat_omega"],
-    ["samu-giovediddi", "Samu Giovediddi", "samu_giovediddi_coin_cancel_attack"]
+    ["samu-giovediddi", "Samu Giovediddi", "samu_giovediddi_coin_cancel_attack"],
+    ["giorgia-queen", "Giorgia Queen", "giorgia_queen_attacked_shield_omega"],
+    ["criminal-pumped", "Criminal Pumped", "criminal_pumped_coin_defender_reduce_attacker"],
+    ["giorgia-gothic", "Giorgia Gothic Doll", "giorgia_gothic_doll_discard_negate_attack"],
+    ["ivan-nosferatu", "Ivan Nosferatu", "ivan_nosferatu_draw_on_destroy"]
   ];
   troopDefinitions.forEach(([id, name, effect_id], index) => {
     cardsById[id] = {
@@ -86,7 +86,8 @@ function createCards() {
   });
 
   cardsById.commander = {
-    id: "commander", name: "Commander Test", game_type: "commander", aura_cost: 6
+    id: "commander", name: "Criminal Dux", game_type: "commander",
+    commander_passive_effect_id: "criminal_dux_winning_combat_draw", aura_cost: 6
   };
   return cardsById;
 }
@@ -286,7 +287,14 @@ function simulateMatch(seed) {
             if (shieldLocked) break;
             target = { type: "player", playerId: opponentId };
           }
-          state = declareAttack(state, playerId, slot, target);
+          const payment = {};
+          if (target.type === "troop") {
+            const defendingTroop = defender.troops[target.slotIndex];
+            if (defendingTroop?.effect_id === "giorgia_gothic_doll_discard_negate_attack" && defender.hand.length) {
+              payment.defenseDiscardInstanceId = defender.hand[0].instanceId;
+            }
+          }
+          state = declareAttack(state, playerId, slot, target, payment);
           assertStateIntegrity(state, "attacco dichiarato seed " + seed + " turno " + loop);
           if (state.phase === "battle_response") state = resolveBattle(state);
           assertStateIntegrity(state, "attacco risolto seed " + seed + " turno " + loop);
