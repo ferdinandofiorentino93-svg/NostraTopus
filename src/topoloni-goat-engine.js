@@ -141,6 +141,13 @@ function addOmegaMutable(card, amount, duration = null) {
       (Number(card[duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus"]) || 0) + delta;
   } else {
     card.omega = Math.max(0, current + delta);
+    // Keep temporary-effect baselines in sync with permanent Omega changes.
+    if (card.turnOmegaBase != null) {
+      card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) + delta);
+    }
+    if (card.battleOmegaBase != null) {
+      card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) + delta);
+    }
   }
 }
 
@@ -404,6 +411,9 @@ function applyGiAvengersBonus(card) {
   if (card.omega == null || !Number.isFinite(currentOmega)) return false;
   card.omega = currentOmega + 1;
   card.giavengersOmegaBonus = 1;
+  // Giavengers is a lasting modifier, even when a temporary buff is active.
+  if (card.turnOmegaBase != null) card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) + 1);
+  if (card.battleOmegaBase != null) card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) + 1);
   return true;
 }
 
@@ -412,6 +422,8 @@ function removeGiAvengersBonus(card) {
   if (!bonus) return false;
   const currentOmega = Number(card.omega);
   if (Number.isFinite(currentOmega)) card.omega = Math.max(0, currentOmega - bonus);
+  if (card.turnOmegaBase != null) card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) - bonus);
+  if (card.battleOmegaBase != null) card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) - bonus);
   delete card.giavengersOmegaBonus;
   return true;
 }
@@ -2588,6 +2600,9 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
     fail("INVALID_DEFENDER_SLOT", "Lo slot della Truppa difensiva non è valido.");
   }
   const defender = getPlayer(next, defenderId);
+  if (target.type === "troop" && !defender.troops[target.slotIndex]) {
+    fail("EMPTY_DEFENDER_SLOT", "Non puoi attaccare uno slot che non contiene una Truppa avversaria.");
+  }
   const canBypassTroopShield = effectId(attackingCard) === "marchett_nazgull_direct_shields";
   if (target.type === "player") {
     const activeEventId = effectId(next.eventZone?.card);
