@@ -587,7 +587,6 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     [ownFieldTroops,enemyFieldTroops,player?.id,opponent?.id]
   );
   const vulloMyersTargets = enemyFieldTroops.filter(item=>["cmp","dignitosa","non-dignitosa"].includes(String(item.rarity_key||"").toLowerCase()));
-  const hasBisioGangEffect = troop && cardEffectId === "bisio_gang_summon_bisiorezza_bonus";
   const bisiorezzaCandidates = useMemo(
     () => [...(player?.hand || []), ...(player?.graveyard || [])].filter(candidate =>
       candidate.instanceId !== card?.instanceId
