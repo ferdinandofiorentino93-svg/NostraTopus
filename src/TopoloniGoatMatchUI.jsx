@@ -1707,7 +1707,7 @@ export default function TopoloniGoatMatchUI({
                   {(fieldPlayer.hand || []).map((card,index) => {
                     const src=cardImage(card,imageUrls);
                     const isMulliganSelected=mulliganSelectedIds.includes(card.instanceId);
-                    return <button type="button" className={"topoloni-goat-hand-card" + (canChooseMulligan && isMulliganSelected ? " is-mulligan-selected" : "")} key={card.instanceId || card.cardId || card.id || index} onClick={() => canChooseMulligan ? toggleMulliganCard(card) : openCard(card)} aria-pressed={canChooseMulligan ? isMulliganSelected : undefined} aria-label={canChooseMulligan ? ((isMulliganSelected ? "Deseleziona " : "Seleziona per Mulligan ") + (card.name || "carta")) : "Seleziona " + (card.name || "carta")} title={canChooseMulligan ? (isMulliganSelected ? "Escludi dal Mulligan" : "Seleziona per Mulligan") : (card.name || "Apri carta")}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
+                    return <button type="button" className={"topoloni-goat-hand-card" + (canChooseMulligan && isMulliganSelected ? " is-mulligan-selected" : "")} key={card.instanceId || card.cardId || card.id || index} onClick={() => { if (canChooseMulligan) toggleMulliganCard(card); openCard(card); }} aria-pressed={canChooseMulligan ? isMulliganSelected : undefined} aria-label={canChooseMulligan ? ((isMulliganSelected ? "Deseleziona " : "Seleziona per Mulligan ") + (card.name || "carta")) : "Seleziona " + (card.name || "carta")} title={canChooseMulligan ? (isMulliganSelected ? "Escludi dal Mulligan" : "Seleziona per Mulligan") : (card.name || "Apri carta")}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
                   })}
                 </div> : <div className="topoloni-goat-field-hand opponent-hand" aria-label={hiddenHandCount + " carte avversarie coperte"}>
                   {Array.from({length:Math.min(5,hiddenHandCount)},(_,index)=><CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
@@ -1836,7 +1836,7 @@ export default function TopoloniGoatMatchUI({
             ? onCommanderEntersField?.(options)
             : onActivateCommanderAbility?.(options)}
       /> : null}
-      <CardDetailDialog card={selectedCard} player={player} opponent={opponent} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} canPlaySpell={canPlaySpell} canPlayBattleSpell={canPlayBattleSpell} onPlaySpell={onPlaySpell} />
+      <CardDetailDialog card={selectedCard} player={player} opponent={opponent} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} readOnly={isMulliganPhase} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} canPlaySpell={canPlaySpell} canPlayBattleSpell={canPlayBattleSpell} onPlaySpell={onPlaySpell} />
     </section>
   );
 }
