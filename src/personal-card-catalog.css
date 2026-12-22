@@ -515,3 +515,9 @@
 .personal-catalog-view-all:disabled{opacity:.45;cursor:not-allowed}
 .personal-catalog-gallery-heading{flex-wrap:wrap}
 @media(max-width:600px){.personal-catalog-view-all{width:100%;min-height:36px}}
+
+
+/* Show the exact missing numbered cards at a glance. */
+.personal-catalog-missing-numbers{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;margin-top:12px;padding:10px 12px;border:1px solid rgba(188,163,231,.28);border-radius:8px;background:rgba(24,18,42,.35)}
+.personal-catalog-missing-numbers strong{color:#d8c6f4;font-size:.62rem;letter-spacing:.07em;text-transform:uppercase}
+.personal-catalog-missing-numbers span{color:#f0d7a1;font-size:.72rem;font-weight:850;font-variant-numeric:tabular-nums;line-height:1.55;overflow-wrap:anywhere}
