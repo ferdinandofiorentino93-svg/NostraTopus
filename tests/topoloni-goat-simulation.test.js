@@ -469,6 +469,9 @@ test("la pescata di Ivan Nosferatu dopo la distruzione in battaglia controlla su
 
   const attackingTroop = attacker.hand.find(card => card.game_type === "troop");
   assert.ok(attackingTroop);
+  attackingTroop.name = "Truppa attaccante di test";
+  attackingTroop.effect_id = "";
+  attackingTroop.effectId = "";
   attackingTroop.omega = 4;
   state = playTroop(state, attackerId, attackingTroop.instanceId, 0);
 
@@ -482,6 +485,7 @@ test("la pescata di Ivan Nosferatu dopo la distruzione in battaglia controlla su
 
   attacker.graveyard.push(...attacker.deck.splice(0));
   const lastCard = defender.deck.pop();
+  assert.ok(lastCard, "il difensore deve avere una ultima carta da pescare");
   defender.graveyard.push(...defender.deck.splice(0));
   defender.deck.push(lastCard);
 
