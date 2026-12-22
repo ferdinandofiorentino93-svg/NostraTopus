@@ -73,7 +73,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
         <div>
           <p className="eyebrow">STATO DEL PIANO · MONITORAGGIO</p>
           <h2>Consumi Supabase</h2>
-          <p>Misure dirette di database e Storage, con confronto alle quote del piano Free.</p>
+          <p>Misure ufficiali di Egress cached/uncached nel ciclo di fatturazione, insieme a database e Storage.</p>
         </div>
         <button type="button" className="ghost refresh-button" onClick={refresh} disabled={loading}>
           {loading ? "Lettura…" : "↻ Aggiorna"}
@@ -101,7 +101,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
           <div className="supabase-usage-meta">
             <span>Piano: <strong>{data.planName || data.planId || "—"}</strong></span>
             <span>Contatori disponibili: <strong>{data.availableCount ?? metrics.filter((metric) => !metric.error).length}/{metrics.length}</strong></span>
-            <span>Periodo di riferimento: aggiornamento in tempo reale</span>
+            <span>Periodo di riferimento: ciclo di fatturazione corrente</span>
             <span>Aggiornato: {formatDate(data.refreshedAt)}</span>
           </div>
 
@@ -143,10 +143,11 @@ export default function SupabaseUsageMonitor({ supabase }) {
             <span>Oggetti Storage rilevati nel progetto: <strong>{formatQuantity(data.storageObjectCount ?? 0)}</strong></span>
           </div>
           <p className="supabase-usage-note">
-            {data.note || "Database e Storage sono misurati direttamente nel progetto NostraTopus. Le altre metriche non sono disponibili tramite i meter v2 del tuo account."}
+            {data.note || "Egress viene misurato tramite il meter ufficiale Supabase del ciclo di fatturazione corrente."}
           </p>
           <p className="supabase-usage-note">
-            Per Egress, MAU, invocazioni Edge e Realtime usa la pagina ufficiale <a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noreferrer">Supabase → Usage</a>, che riporta i consumi di fatturazione dell'intera organizzazione.
+            I valori Egress di fatturazione sono letti dal meter ufficiale dell'organizzazione e comprendono tutti i servizi Supabase. Il riquadro "Egress totale · NostraTopus" isola invece il solo progetto e confronta cached + uncached con l'obiettivo operativo di 5 GB complessivi.
+            <a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noreferrer"> Apri Supabase → Usage</a>.
           </p>
           {data.activityStats && (
             <details className="supabase-usage-activity">
