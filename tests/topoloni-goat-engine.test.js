@@ -69,6 +69,13 @@ function keepAllMulligans(state) {
   return next;
 }
 
+function withRandom(value, callback) {
+  const original = Math.random;
+  Math.random = () => value;
+  try { return callback(); }
+  finally { Math.random = original; }
+}
+
 test("il Mulligan consente due tentativi per giocatore, massimo due carte ciascuno, prima della pescata", () => {
   let state = createFixture();
   const firstPlayerId = state.startingPlayerId;
@@ -454,4 +461,296 @@ test("una scelta Commander pendente impedisce di giocare altre carte", () => {
     () => playTroop(state, ownerId, pendingCard.instanceId),
     error => error?.code === "RULE_PENDING"
   );
+});
+
+
+test("Lady Furiosa rimescola una carta dalla mano e poi pesca", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const troop = addCard(player, "hand", makeTroop("lady-furiosa", { effect_id: "lady_furiosa_shuffle_draw" }));
+  const recycle = addCard(player, "hand", { id: "lady-recycle", instanceId: "lady-recycle", game_type: "spell" });
+  const before = player.hand.length;
+  state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { handRecycleInstanceId: recycle.instanceId }));
+  const after = playerOf(state, id);
+  assert.ok(after.deck.some(card => card.instanceId === recycle.instanceId) || after.hand.some(card => card.instanceId === recycle.instanceId));
+  assert.equal(after.hand.length, before - 1);
+});
+
+test("Future Bera recupera una Spell dal cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const spell = addCard(player, "graveyard", { id: "future-bera-spell", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("future-bera", { effect_id: "future_bera_recover_spell" }));
+  state = playTroop(state, id, troop.instanceId, null, { graveyardSpellInstanceId: spell.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+  assert.ok(!playerOf(state, id).graveyard.some(card => card.instanceId === spell.instanceId));
+});
+
+test("Iaio AI Master sostituisce l'Evento attivo con quello del cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const active = addCard(player, "hand", makeEvent("old-active-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  state = playEvent(state, id, active.instanceId);
+  const replacement = addCard(playerOf(state, id), "graveyard", makeEvent("iaio-replacement-event", "my_secret_part_2_reveal_negate_attack"));
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("iaio-ai", { effect_id: "iaio_ai_master_replace_event" }));
+  state = playTroop(state, id, troop.instanceId, null, { graveyardEventInstanceId: replacement.instanceId });
+  assert.equal(state.eventZone.card.instanceId, replacement.instanceId);
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === active.instanceId));
+});
+
+test("Ferdi One More Minute rimescola fino a tre carte da entrambi i cimiteri e guadagna 3 Omega", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const own = playerOf(state, id);
+  const enemy = playerOf(state, opponentId);
+  const ownCards = [1,2,3,4].map(n => addCard(own, "graveyard", { id: "ferdi-own-" + n, game_type: "spell" }));
+  const enemyCards = [1,2].map(n => addCard(enemy, "graveyard", { id: "ferdi-enemy-" + n, game_type: "troop" }));
+  const troop = addCard(own, "hand", makeTroop("one-more-minute", { omega: 2, effect_id: "ferdi_one_more_minute_etb_recycle_graveyards_boost_3" }));
+  state = playTroop(state, id, troop.instanceId);
+  const current = playerOf(state, id);
+  const other = playerOf(state, opponentId);
+  assert.equal(current.deck.filter(card => ownCards.slice(0,3).some(item => item.instanceId === card.instanceId)).length, 3);
+  assert.equal(current.graveyard.some(card => card.instanceId === ownCards[3].instanceId), true);
+  assert.equal(other.deck.filter(card => enemyCards.some(item => item.instanceId === card.instanceId)).length, 2);
+  assert.equal(current.troops.find(card => card?.instanceId === troop.instanceId).omega, 5);
+});
+
+test("Ferdi Parigino cerca una carta Marta e mette in cima la carta scelta del mazzo avversario", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  const marta = { ...makeTroop("marta-target"), character_family: "Marta" };
+  player.deck.push(marta);
+  const opponentTop = opponent.deck[3];
+  const troop = addCard(player, "hand", makeTroop("ferdi-parigino", { effect_id: "ferdi_parigino_fetch_marta_opponent_topdeck" }));
+  state = playTroop(state, id, troop.instanceId, null, { opponentTopDeckInstanceId: opponentTop.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === marta.instanceId));
+  assert.equal(playerOf(state, opponentId).deck[0].instanceId, opponentTop.instanceId);
+});
+
+test("Enry God Mode tira un d6 all'ingresso e ottiene il risultato", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("enry-god", { omega: 2, effect_id: "enry_god_mode_d6_enter_coin_attack" }));
+  state = withRandom(0.999999, () => playTroop(state, id, troop.instanceId));
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 6);
+});
+
+test("Enry Boy Scout mette in cima al mazzo un Evento scelto dalla mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = addCard(player, "hand", makeEvent("boy-scout-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  const troop = addCard(player, "hand", makeTroop("boy-scout", { effect_id: "enry_boy_scout_topdeck_event" }));
+  state = playTroop(state, id, troop.instanceId, null, { eventFromHandInstanceId: event.instanceId });
+  assert.equal(playerOf(state, id).deck[0].instanceId, event.instanceId);
+  assert.ok(!playerOf(state, id).hand.some(card => card.instanceId === event.instanceId));
+});
+
+test("Vullo Myers scarta una carta e distrugge un personaggio avversario CMP", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  const discard = addCard(player, "hand", { id: "vullo-myers-discard", game_type: "spell" });
+  const target = makeTroop("vullo-myers-target", { rarity_key: "cmp" });
+  opponent.troops[0] = target;
+  const troop = addCard(player, "hand", makeTroop("vullo-myers", { effect_id: "vullo_myers_discard_destroy_cmp_or_lower" }));
+  state = playTroop(state, id, troop.instanceId, null, { discardInstanceId: discard.instanceId, targetTroopInstanceId: target.instanceId });
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, opponentId).troops[0], null);
+});
+
+test("Mary Holmes rimescola le carte selezionate dalla mano e pesca una carta aggiuntiva", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const recycle = addCard(player, "hand", { id: "mary-recycle", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("mary-holmes", { effect_id: "mary_holmes_shuffle_hand_draw_plus_one" }));
+  const before = player.hand.length;
+  state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { shuffleHandInstanceIds: [recycle.instanceId] }));
+  const after = playerOf(state, id);
+  assert.ok(after.deck.some(card => card.instanceId === recycle.instanceId) || after.hand.some(card => card.instanceId === recycle.instanceId));
+  assert.equal(after.hand.length, before - 1);
+});
+
+test("Indiana Iaio mette in cima una carta dalla mano e fa pescare entrambi", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const selected = addCard(player, "hand", { id: "indiana-top", game_type: "spell" });
+  const ownBefore = player.hand.length;
+  const enemyBefore = playerOf(state, opponentId).hand.length;
+  const troop = addCard(player, "hand", makeTroop("indiana-iaio", { effect_id: "indiana_iaio_topdeck_both_draw" }));
+  state = playTroop(state, id, troop.instanceId, null, { topDeckHandInstanceId: selected.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === selected.instanceId));
+  assert.equal(playerOf(state, id).hand.length, ownBefore);
+  assert.equal(playerOf(state, opponentId).hand.length, enemyBefore + 1);
+});
+
+test("Bera Alien Surgeon recupera un personaggio e mette una carta dalla mano in fondo al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const character = addCard(player, "graveyard", makeTroop("bera-alien-target"));
+  const bottom = addCard(player, "hand", { id: "bera-alien-bottom", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("bera-alien", { effect_id: "bera_alien_surgeon_recover_character_bottom_hand" }));
+  state = playTroop(state, id, troop.instanceId, null, { graveyardCharacterInstanceId: character.instanceId, bottomHandInstanceId: bottom.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === character.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Kuma Dungeon Master assegna il risultato del d6 come Omega", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("kuma-dungeon", { omega: 1, effect_id: "kuma_dungeon_master_d6_enter_omega" }));
+  state = withRandom(0.5, () => playTroop(state, id, troop.instanceId));
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 4);
+});
+
+test("Marchetts Mathemathician pesca una carta quando il d4 mostra 4", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const before = player.hand.length;
+  const troop = addCard(player, "hand", makeTroop("marchetts-math", { omega: 1, effect_id: "marchetts_mathemathician_d4_omega_draw_four" }));
+  state = withRandom(0.999999, () => playTroop(state, id, troop.instanceId));
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 4);
+  assert.equal(playerOf(state, id).hand.length, before);
+});
+
+test("Samu Omega perde due Omega se rivela una Truppa in cima al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const troop = addCard(player, "hand", makeTroop("samu-omega", { omega: 5, effect_id: "samu_omega_reveal_top_penalty" }));
+  state = playTroop(state, id, troop.instanceId);
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 3);
+});
+
+test("Chef a Funghi pesca due carte con d4 1 e mette una carta in fondo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const bottom = addCard(player, "hand", { id: "chef-funghi-bottom", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("chef-funghi", { effect_id: "chef_a_funghi_d4_draw_two_bottom_one" }));
+  const before = player.hand.length;
+  state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { bottomHandInstanceId: bottom.instanceId }));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+  assert.equal(playerOf(state, id).hand.length, before);
+});
+
+test("Giorgia Ballerina rimette un Evento in fondo al mazzo e pesca", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = addCard(player, "graveyard", makeEvent("ballerina-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  const troop = addCard(player, "hand", makeTroop("giorgia-ballerina", { effect_id: "giorgia_ballerina_bottom_event_draw" }));
+  const before = player.hand.length;
+  state = playTroop(state, id, troop.instanceId, null, { graveyardEventInstanceId: event.instanceId });
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, event.instanceId);
+  assert.equal(playerOf(state, id).hand.length, before);
+});
+
+test("Samu Afrikaans recupera Scarta la prigione dal cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const prison = addCard(player, "graveyard", makeEvent("prison-event", "scarta_la_prigione_discard_or_destroy"));
+  prison.name = "Scarta la prigione, altrimenti...";
+  const bottom = addCard(player, "hand", { id: "afrikaans-bottom", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("samu-afrikaans", { effect_id: "samu_afrikaans_recover_prison_event" }));
+  state = playTroop(state, id, troop.instanceId, null, { bottomHandInstanceId: bottom.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === prison.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Pisellone Pit riduce di un Omega tutti i personaggi avversari", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const enemy = makeTroop("pisellone-enemy", { omega: 3 });
+  playerOf(state, opponentId).troops[0] = enemy;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("pisellone-pit", { effect_id: "pisellone_pit_enter_reduce_enemy_omega" }));
+  state = playTroop(state, id, troop.instanceId);
+  assert.equal(playerOf(state, opponentId).troops[0].omega, 2);
+});
+
+test("Ivan Elder Lord riduce l'Omega del personaggio avversario scelto", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const target = makeTroop("elder-lord-target", { omega: 4 });
+  playerOf(state, opponentId).troops[0] = target;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("ivan-elder", { effect_id: "ivan_elder_lord_enter_reduce_enemy_omega" }));
+  state = playTroop(state, id, troop.instanceId, null, { targetTroopInstanceId: target.instanceId });
+  assert.equal(playerOf(state, opponentId).troops[0].omega, 3);
+});
+
+test("Josh fresco di zona distrugge il bersaglio quando esce testa", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const target = makeTroop("josh-fresco-target");
+  playerOf(state, opponentId).troops[0] = target;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("josh-fresco", { effect_id: "josh_fresco_di_zona_coin_destroy_field_card" }));
+  state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { targetTroopInstanceId: target.instanceId }));
+  assert.equal(playerOf(state, opponentId).troops[0], null);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+});
+
+test("Bisio Gang evoca BisiOrezza dalla mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const bisiorezza = addCard(player, "hand", makeTroop("bisiorezza-card", { name: "BisiOrezza" }));
+  const gang = addCard(player, "hand", makeTroop("bisio-gang-enter", { effect_id: "bisio_gang_summon_bisiorezza_bonus" }));
+  state = playTroop(state, id, gang.instanceId);
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === bisiorezza.instanceId));
+});
+
+test("Mary Rabbit mette un personaggio in cima e fa pescare entrambi i giocatori", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const character = { ...makeTroop("mary-rabbit-topdeck"), character_family: "Marta" };
+  player.deck.push(character);
+  const beforeEnemy = playerOf(state, opponentId).hand.length;
+  const troop = addCard(player, "hand", makeTroop("mary-rabbits-enter", { effect_id: "mary_rabbits_before_ko_topdeck_character_draw" }));
+  state = playTroop(state, id, troop.instanceId, null, { deckCharacterInstanceId: character.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === character.instanceId));
+  assert.equal(playerOf(state, opponentId).hand.length, beforeEnemy + 1);
+});
+
+test("Kuma Teddy Bear paga un'Aura, evoca dal cimitero e guadagna +1 Omega temporaneo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 2;
+  const revived = addCard(player, "graveyard", makeTroop("kuma-teddy-revived"));
+  const teddy = addCard(player, "hand", makeTroop("kuma-teddy", { omega: 2, effect_id: "kuma_teddy_bear_pay_aura_summon_grave" }));
+  state = playTroop(state, id, teddy.instanceId, null, { graveyardCharacterInstanceId: revived.instanceId });
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === revived.instanceId));
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === teddy.instanceId).omega, 3);
+});
+
+test("Stefano K con un 6 distrugge uno scudo avversario", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("stefano-k", { omega: 1, effect_id: "stefano_k_d6_enter_destroy_shield_six" }));
+  state = withRandom(0.999999, () => playTroop(state, id, troop.instanceId));
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 6);
+  assert.equal(playerOf(state, opponentId).shields, 2);
 });
