@@ -2204,8 +2204,8 @@ test("Becoming Holmes si arma e cerca una Truppa della stessa famiglia dopo la p
     name: "Ferdi Non Dignitoso", omega: 1, character_family: "Ferdi"
   });
   const enemyDefender = makeTroop("becoming-holmes-enemy-defender", { omega: 6, character_family: "Ivan" });
-  owner.troops[0] = ownAttacker;
-  opponent.troops[0] = enemyDefender;
+  playerOf(state, ownerId).troops[0] = ownAttacker;
+  playerOf(state, opponentId).troops[0] = enemyDefender;
 
   state = beginBattlePhase(state, ownerId);
   state = declareAttack(state, ownerId, 0, {
