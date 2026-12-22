@@ -566,6 +566,22 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "troop" || cardType(candidate) === "commander"),
     [player?.graveyard]
   );
+  const bisiorezzaCandidates = useMemo(() => [
+    ...(player?.hand || [])
+      .filter(candidate => String(candidate.name || "").trim().toLowerCase() === "bisiorezza")
+      .map(card => ({ card, zone: "Mano" })),
+    ...(player?.graveyard || [])
+      .filter(candidate => String(candidate.name || "").trim().toLowerCase() === "bisiorezza")
+      .map(card => ({ card, zone: "Cimitero" }))
+  ], [player?.hand, player?.graveyard]);
+  const bisiorezzaTargetSlotIndexes = useMemo(() => {
+    const freeSlots = [];
+    (player?.troops || []).forEach((troop, index) => {
+      if (!troop) freeSlots.push(index);
+    });
+    // Bisio Gang itself takes the first free slot when it enters the field.
+    return freeSlots.slice(1);
+  }, [player?.troops]);
   const graveyardSpellEventCandidates = useMemo(
     () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "spell" || cardType(candidate) === "event"),
     [player?.graveyard]
@@ -751,7 +767,26 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                 <label><span>Personaggio da recuperare</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
                 <label><span>Carta da mettere in fondo al mazzo</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label>
               </> : null}
-              {cardEffectId === "bisio_gang_summon_bisiorezza_bonus" ? <label><span>BisiOrezza da evocare (opzionale)</span><select value={entryOptions.bisiorezzaInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bisiorezzaInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{[...(player?.hand||[]),...(player?.graveyard||[])].filter(candidate=>String(candidate.name||"").toLowerCase()==="bisiorezza").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "bisio_gang_summon_bisiorezza_bonus" ? <>
+                <p>Quando Bisio Gang entra, puoi evocare BisiOrezza dalla mano o dal cimitero. Bisio Gang occupa il primo slot libero; qui scegli lo slot aggiuntivo per BisiOrezza.</p>
+                {!bisiorezzaCandidates.length ? <small className="topoloni-goat-bisio-space-hint">Non hai BisiOrezza in mano o nel cimitero: Bisio Gang entrerà senza evocare una seconda Truppa.</small>
+                  : !bisiorezzaTargetSlotIndexes.length ? <small className="topoloni-goat-bisio-space-hint">Dopo l'ingresso di Bisio Gang non rimane uno slot libero. Per evocare anche BisiOrezza devi liberare un secondo slot prima di giocare la carta.</small>
+                  : <>
+                    <label className="topoloni-goat-entry-field">
+                      <span>BisiOrezza da evocare (opzionale)</span>
+                      <select value={entryOptions.bisiorezzaInstanceId || ""} onChange={event => setEntryOptions(old => ({ ...old, bisiorezzaInstanceId: event.target.value }))}>
+                        <option value="">Selezione automatica</option>
+                        {bisiorezzaCandidates.map(({ card: candidate, zone }) => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {zone}</option>)}
+                      </select>
+                    </label>
+                    <label className="topoloni-goat-entry-field">
+                      <span>Slot di destinazione per BisiOrezza</span>
+                      <select value={String(entryOptions.bisiorezzaSlotIndex ?? bisiorezzaTargetSlotIndexes[0])} onChange={event => setEntryOptions(old => ({ ...old, bisiorezzaSlotIndex: event.target.value }))}>
+                        {bisiorezzaTargetSlotIndexes.map(index => <option key={index} value={index}>Slot {index + 1}</option>)}
+                      </select>
+                    </label>
+                  </>}
+              </> : null}
               {cardEffectId === "mary_rabbits_before_ko_topdeck_character_draw" ? <label><span>Personaggio da mettere in cima al mazzo (opzionale)</span><select value={entryOptions.deckCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,deckCharacterInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.deck||[]).filter(candidate=>cardType(candidate)==="troop"||cardType(candidate)==="commander").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
               {cardEffectId === "kuma_teddy_bear_pay_aura_summon_grave" ? <label><span>Personaggio da evocare dal cimitero (opzionale · 1 Aura)</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Non attivare il recupero</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
               {cardEffectId === "chef_a_funghi_d4_draw_two_bottom_one" ? <label><span>Carta da mettere in fondo se il dado dà 1 o 4 (opzionale)</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
