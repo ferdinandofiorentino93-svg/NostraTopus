@@ -1992,6 +1992,9 @@ export function resolveTroopDefenseAbility(state, defenderId, troopInstanceId, o
   if (battle.priorityPlayerId !== defenderId || battle.attack?.target?.type !== "troop" || battle.attack.target.playerId !== defenderId) {
     fail("NO_DEFENSE_PRIORITY", "Non hai la priorità per rispondere a questo attacco.");
   }
+  if ((battle.stack || []).length > 0) {
+    fail("DEFENSE_ABILITY_CHAIN_OPEN", "Completa prima la catena di Spell: Giorgia Gothic Doll può annullare l'attacco soltanto quando la catena è vuota.");
+  }
   const defender = getPlayer(next, defenderId);
   const troop = getTroopByInstance(defender, troopInstanceId);
   if (!troop || effectId(troop.card) !== "giorgia_gothic_doll_discard_negate_attack") {
