@@ -1314,6 +1314,23 @@ registerTroopEnterEffect("kuma_teddy_bear_pay_aura_summon_grave", ({ state, play
   summoned.attacksThisTurn = 0;
   summoned.additionalAttacksThisTurn = 0;
   player.troops[player.troops.findIndex(item => !item)] = summoned;
+
+  // A troop revived by Kuma Teddy Bear has entered the field just like a
+  // normally played troop: active Event and entry effects must both apply.
+  applyActiveEventToEnteringTroop(state, playerId, summoned);
+  const summonedEnterEffect = TROOP_ENTER_EFFECTS.get(effectId(summoned));
+  if (summonedEnterEffect) {
+    summonedEnterEffect({
+      state,
+      playerId,
+      card: summoned,
+      entryPayment: entryPayment?.revivedTroopEntryPayment || {},
+      helpers: {
+        grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+          grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+      }
+    });
+  }
   addOmegaMutable(card, 1, "turn");
 });
 
@@ -1436,12 +1453,20 @@ registerTroopActivatedEffect("enry_goat_graveyard_bottom_omega_three", ({ state,
 registerTroopActivatedEffect("the_iacker_opponent_top_three_once_turn", ({ state, playerId, card, options }) => {
   const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
   const top = opponent.deck.slice(0, 3);
-  if (!top.length) return;
-  const ids = Array.isArray(options?.orderedInstanceIds) ? options.orderedInstanceIds.map(String) : [];
-  const reordered = ids.length === top.length && new Set(ids).size === top.length
-    ? ids.map(id => top.find(item => item.instanceId === id)).filter(Boolean)
-    : top;
-  if (reordered.length !== top.length) fail("IACKER_ORDER_INVALID", "L'ordine indicato per le carte avversarie non è valido.");
+  if (!top.length) {
+    fail("IACKER_OPPONENT_DECK_EMPTY", "Il mazzo avversario è vuoto: The Iacker non può riordinare carte.");
+  }
+  const rawIds = Array.isArray(options?.orderedInstanceIds) ? options.orderedInstanceIds : [];
+  // Array.from fills sparse slots too, preventing holes from being mistaken for a valid choice.
+  const ids = Array.from(rawIds, value => String(value ?? "").trim());
+  const validIds = new Set(top.map(item => item.instanceId));
+  if (ids.length !== top.length
+    || ids.some(id => !id)
+    || new Set(ids).size !== top.length
+    || ids.some(id => !validIds.has(id))) {
+    fail("IACKER_ORDER_INVALID", "Devi scegliere una sola volta ciascuna delle " + top.length + " carte attualmente in cima al mazzo avversario.");
+  }
+  const reordered = ids.map(id => top.find(item => item.instanceId === id));
   opponent.deck.splice(0, top.length, ...reordered);
   addLog(state, "The Iacker guarda e riordina le prime " + top.length + " carte del mazzo avversario.", "effect", { phase: "effect", playerId, card, cards: reordered });
 }, { oncePerTurn: true });
@@ -1991,6 +2016,9 @@ export function resolveTroopDefenseAbility(state, defenderId, troopInstanceId, o
   if (next.phase !== "battle_response" || !battle) fail("NO_BATTLE_WINDOW", "Non è aperta una finestra di combattimento.");
   if (battle.priorityPlayerId !== defenderId || battle.attack?.target?.type !== "troop" || battle.attack.target.playerId !== defenderId) {
     fail("NO_DEFENSE_PRIORITY", "Non hai la priorità per rispondere a questo attacco.");
+  }
+  if ((battle.stack || []).length > 0) {
+    fail("DEFENSE_ABILITY_CHAIN_OPEN", "Completa prima la catena di Spell: Giorgia Gothic Doll può annullare l'attacco soltanto quando la catena è vuota.");
   }
   const defender = getPlayer(next, defenderId);
   const troop = getTroopByInstance(defender, troopInstanceId);
@@ -2937,6 +2965,11 @@ function resolveDeclaredAttackMutable(state, attack) {
   } else if (attackerOmega < defenderOmega) {
     moveTroopToGraveyard(attacker, attack.attackerSlot, state);
     addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    const commander = defender.commander;
+    if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
+      drawCardsMutable(state, defender.id, 1, commander.card);
+      addLog(state, "Criminal Dux fa pescare una carta dopo la vittoria in combattimento.", "effect", { phase: "effect", playerId: defender.id, card: commander.card });
+    }
   } else {
     moveTroopToGraveyard(attacker, attack.attackerSlot, state);
     moveTroopToGraveyard(defender, attack.target.slotIndex, state);

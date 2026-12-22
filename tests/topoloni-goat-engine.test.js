@@ -92,6 +92,66 @@ function startSecondTurn(state) {
   return next;
 }
 
+test("una Spell senza effetto registrato viene rifiutata senza consumare carta o Aura", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  player.aura = 3;
+  const invalidSpell = addCard(player, "hand", {
+    id: "becoming-holmes-without-effect",
+    name: "Becoming Holmes",
+    game_type: "spell",
+    rarity_key: "cmp",
+    aura_cost: 2,
+    effect_id: null
+  });
+  const handBefore = player.hand.map(card => card.instanceId);
+  const deckBefore = player.deck.map(card => card.instanceId);
+
+  assert.throws(
+    () => playSpell(state, playerId, invalidSpell.instanceId),
+    error => error?.code === "SPELL_EFFECT_NOT_REGISTERED"
+  );
+
+  assert.deepEqual(playerOf(state, playerId).hand.map(card => card.instanceId), handBefore);
+  assert.deepEqual(playerOf(state, playerId).deck.map(card => card.instanceId), deckBefore);
+  assert.equal(playerOf(state, playerId).aura, 3,
+    "una Spell non implementata non deve consumare Aura");
+});
+
+test("un Evento senza effetto registrato non sostituisce l'Evento già attivo", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  const activeEvent = makeEvent("active-event-preserved", "pit_niente_criminal_cup_no_shield_attacks");
+  state.eventZone = {
+    card: activeEvent,
+    ownerId: playerId,
+    controllerId: playerId,
+    turnEffectUsed: false,
+    turnPlayerId: playerId,
+    turnNumber: state.turnNumber
+  };
+  const invalidEvent = addCard(player, "hand", {
+    id: "non-si-molla-without-effect",
+    name: "Non si molla",
+    game_type: "event",
+    rarity_key: "omega",
+    aura_cost: 0,
+    effect_id: null
+  });
+  const handBefore = player.hand.map(card => card.instanceId);
+
+  assert.throws(
+    () => playEvent(state, playerId, invalidEvent.instanceId),
+    error => error?.code === "EVENT_EFFECT_NOT_REGISTERED"
+  );
+
+  assert.deepEqual(playerOf(state, playerId).hand.map(card => card.instanceId), handBefore);
+  assert.equal(state.eventZone.card.instanceId, activeEvent.instanceId,
+    "l'Evento non valido non deve distruggere né sostituire quello già in gioco");
+});
+
 test("il Mulligan consente due tentativi per giocatore, massimo due carte ciascuno, prima della pescata", () => {
   let state = createFixture();
   const firstPlayerId = state.startingPlayerId;
@@ -767,6 +827,173 @@ test("Mary Rabbit mette un personaggio in cima e fa pescare entrambi i giocatori
   state = playTroop(state, id, troop.instanceId, null, { deckCharacterInstanceId: character.instanceId });
   assert.ok(playerOf(state, id).hand.some(card => card.instanceId === character.instanceId));
   assert.equal(playerOf(state, opponentId).hand.length, beforeEnemy + 1);
+});
+
+test("Kuma Teddy Bear attiva l'effetto all'ingresso della Truppa recuperata", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  player.aura = 2;
+
+  const revivedPit = addCard(player, "graveyard", makeTroop("kuma-teddy-revived-pisellone", {
+    name: "Pisellone Pit",
+    omega: 4,
+    effect_id: "pisellone_pit_enter_reduce_enemy_omega"
+  }));
+  const enemy = makeTroop("kuma-teddy-pit-enemy", { omega: 3 });
+  opponent.troops[0] = enemy;
+  const teddy = addCard(player, "hand", makeTroop("kuma-teddy-with-etb", {
+    omega: 2,
+    effect_id: "kuma_teddy_bear_pay_aura_summon_grave"
+  }));
+
+  state = playTroop(state, id, teddy.instanceId, null, {
+    graveyardCharacterInstanceId: revivedPit.instanceId
+  });
+
+  assert.equal(playerOf(state, opponentId).troops[0].omega, 2,
+    "Pisellone Pit deve applicare il proprio effetto quando viene rianimato da Kuma Teddy Bear");
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === revivedPit.instanceId));
+  assert.equal(playerOf(state, id).aura, 0,
+    "Kuma paga 1 Aura per essere evocata e 1 Aura aggiuntiva per rianimare la Truppa");
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === teddy.instanceId).omega, 3,
+    "Kuma Teddy Bear deve comunque guadagnare il proprio +1 Omega temporaneo");
+});
+
+test("Future Bera recupera la Spell scelta dal cimitero quando entra", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  player.aura = 3;
+
+  const reveal = addCard(player, "hand", makeTroop("future-bera-family-reveal", {
+    rarity_key: "non-dignitosa",
+    character_family: "Bera"
+  }));
+  const spell = addCard(player, "graveyard", {
+    id: "future-bera-spell-target",
+    name: "Spell recuperata",
+    instanceId: "future-bera-spell-target",
+    game_type: "spell",
+    effect_id: "salva_anche_me_chef_recover_character",
+    aura_cost: 1
+  });
+  const futureBera = addCard(player, "hand", makeTroop("future-bera-enter", {
+    name: "Future Bera",
+    rarity_key: "cmp",
+    character_family: "Bera",
+    effect_id: "future_bera_recover_spell",
+    aura_cost: 1
+  }));
+
+  state = playTroop(state, playerId, futureBera.instanceId, null, {
+    revealInstanceId: reveal.instanceId,
+    graveyardSpellInstanceId: spell.instanceId
+  });
+
+  assert.ok(playerOf(state, playerId).troops.some(card => card?.instanceId === futureBera.instanceId));
+  assert.ok(playerOf(state, playerId).hand.some(card => card.instanceId === spell.instanceId),
+    "la Spell selezionata deve tornare in mano");
+  assert.ok(!playerOf(state, playerId).graveyard.some(card => card.instanceId === spell.instanceId));
+  assert.ok(playerOf(state, playerId).hand.some(card => card.instanceId === reveal.instanceId),
+    "la carta rivelata per il requisito CMP non deve essere consumata");
+});
+
+test("Iaio AI Master sostituisce l'Evento attivo con quello scelto dal cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  player.aura = 3;
+
+  const familyOne = addCard(player, "hand", makeTroop("iaio-master-family-one", {
+    rarity_key: "non-dignitosa",
+    character_family: "Iaio"
+  }));
+  const familyTwo = addCard(player, "graveyard", makeTroop("iaio-master-family-two", {
+    rarity_key: "dignitosa",
+    character_family: "Iaio"
+  }));
+  const selectedEvent = addCard(player, "graveyard", makeEvent(
+    "iaio-master-selected-event",
+    "ci_rivedremo_put_bottom_recover_character"
+  ));
+  const previousEvent = makeEvent("iaio-master-previous-event", "pit_niente_criminal_cup_no_shield_attacks");
+  state.eventZone = {
+    card: previousEvent,
+    ownerId: playerId,
+    controllerId: playerId,
+    turnEffectUsed: false,
+    turnPlayerId: playerId,
+    turnNumber: state.turnNumber
+  };
+  const iaio = addCard(player, "hand", makeTroop("iaio-ai-master-enter", {
+    name: "Iaio AI Master",
+    rarity_key: "profetica",
+    character_family: "Iaio",
+    effect_id: "iaio_ai_master_replace_event",
+    aura_cost: 1
+  }));
+
+  state = playTroop(state, playerId, iaio.instanceId, null, {
+    returnInstanceIds: [familyOne.instanceId, familyTwo.instanceId],
+    graveyardEventInstanceId: selectedEvent.instanceId
+  });
+
+  assert.ok(playerOf(state, playerId).troops.some(card => card?.instanceId === iaio.instanceId));
+  assert.equal(state.eventZone.card.instanceId, selectedEvent.instanceId,
+    "l'Evento scelto deve entrare nella Zona Evento");
+  assert.ok(playerOf(state, playerId).graveyard.some(card => card.instanceId === previousEvent.instanceId),
+    "l'Evento precedente deve essere distrutto e mandato al cimitero");
+  assert.ok(!playerOf(state, playerId).graveyard.some(card => card.instanceId === selectedEvent.instanceId));
+  assert.ok(playerOf(state, playerId).deck.some(card => card.instanceId === familyOne.instanceId));
+  assert.ok(playerOf(state, playerId).deck.some(card => card.instanceId === familyTwo.instanceId));
+});
+
+test("Lady Furiosa rimescola la carta scelta dalla mano e pesca una carta", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  player.aura = 3;
+
+  const reveal = addCard(player, "hand", makeTroop("lady-furiosa-family-reveal", {
+    rarity_key: "non-dignitosa",
+    character_family: "Furiosa"
+  }));
+  const recycled = addCard(player, "hand", {
+    id: "lady-furiosa-recycled-spell",
+    instanceId: "lady-furiosa-recycled-spell",
+    name: "Carta da rimescolare",
+    game_type: "spell",
+    effect_id: "salva_anche_me_chef_recover_character",
+    aura_cost: 1
+  });
+  const lady = addCard(player, "hand", makeTroop("lady-furiosa-enter", {
+    name: "Lady Furiosa",
+    rarity_key: "dignitosa",
+    character_family: "Furiosa",
+    effect_id: "lady_furiosa_shuffle_draw",
+    aura_cost: 1
+  }));
+  const handBefore = player.hand.length;
+  const deckBefore = player.deck.length;
+
+  state = withRandom(0, () => playTroop(state, playerId, lady.instanceId, null, {
+    revealInstanceId: reveal.instanceId,
+    handRecycleInstanceId: recycled.instanceId
+  }));
+
+  const resolvedPlayer = playerOf(state, playerId);
+  assert.ok(resolvedPlayer.troops.some(card => card?.instanceId === lady.instanceId));
+  assert.ok(resolvedPlayer.deck.some(card => card.instanceId === recycled.instanceId),
+    "la carta scelta deve essere rimescolata nel mazzo");
+  assert.ok(resolvedPlayer.hand.some(card => card.instanceId === reveal.instanceId),
+    "la carta rivelata per il requisito Dignitosa deve rimanere in mano");
+  assert.equal(resolvedPlayer.hand.length, handBefore - 1,
+    "si gioca Lady Furiosa, si rimescola una carta e se ne pesca una");
+  assert.equal(resolvedPlayer.deck.length, deckBefore,
+    "il rimescolamento aggiunge una carta al mazzo e la pescata ne rimuove una");
 });
 
 test("Kuma Teddy Bear paga un'Aura, evoca dal cimitero e guadagna +1 Omega temporaneo", () => {
@@ -1584,6 +1811,132 @@ test("Enry Goat mette una carta dal cimitero in fondo e guadagna +3 Omega tempor
   assert.equal(playerOf(state, id).troops[0].turnOmegaBase, 2);
 });
 
+test("The Iacker non consuma l'attivazione con scelte incomplete o duplicate", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const troop = makeTroop("the-iacker-invalid-selection", { effect_id: "the_iacker_opponent_top_three_once_turn" });
+  playerOf(state, id).troops[0] = troop;
+  const original = playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId);
+
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [original[0], original[1]] }),
+    error => error?.code === "IACKER_ORDER_INVALID"
+  );
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [original[0], original[0], original[2]] }),
+    error => error?.code === "IACKER_ORDER_INVALID"
+  );
+  const sparse = [];
+  sparse[1] = original[1];
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: sparse }),
+    error => error?.code === "IACKER_ORDER_INVALID"
+  );
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [original[0], original[1], "not-on-top"] }),
+    error => error?.code === "IACKER_ORDER_INVALID"
+  );
+  assert.deepEqual(playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId), original,
+    "input incompleti o duplicati non devono modificare il mazzo avversario");
+  assert.equal(playerOf(state, id).troops[0].effectUseByTurn, undefined,
+    "un tentativo non valido non deve consumare l'uso per turno");
+
+  const reordered = [original[2], original[0], original[1]];
+  state = activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: reordered });
+  assert.deepEqual(playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId), reordered,
+    "dopo una selezione valida l'abilità deve essere ancora disponibile e applicarsi");
+});
+
+test("The Iacker riordina correttamente anche quando all'avversario restano soltanto due carte", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const troop = makeTroop("the-iacker-short-deck", { effect_id: "the_iacker_opponent_top_three_once_turn" });
+  const opponent = playerOf(state, opponentId);
+  opponent.deck = opponent.deck.slice(0, 2);
+  playerOf(state, id).troops[0] = troop;
+  const original = opponent.deck.map(card => card.instanceId);
+  const reordered = [...original].reverse();
+
+  state = activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: reordered });
+  assert.deepEqual(playerOf(state, opponentId).deck.map(card => card.instanceId), reordered);
+  assert.equal(playerOf(state, id).troops[0].effectUseByTurn.the_iacker_opponent_top_three_once_turn, state.turnNumber);
+});
+
+test("The Iacker non consuma l'abilità se il mazzo avversario è vuoto", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const troop = makeTroop("the-iacker-empty-deck", { effect_id: "the_iacker_opponent_top_three_once_turn" });
+  playerOf(state, id).troops[0] = troop;
+  playerOf(state, opponentId).deck = [];
+
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: [] }),
+    error => error?.code === "IACKER_OPPONENT_DECK_EMPTY"
+  );
+  assert.equal(playerOf(state, id).troops[0].effectUseByTurn, undefined);
+});
+
+test("The Iacker si può evocare rivelando un'altra Truppa della famiglia Iaio dalla mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 6;
+  const iaioWoods = addCard(player, "hand", makeTroop("iaio-the-woods-for-iacker", {
+    name: "Iaio The Woods",
+    rarity_key: "non-dignitosa",
+    character_family: "Iaio"
+  }));
+  const iacker = addCard(player, "hand", makeTroop("the-iacker-summon-test", {
+    name: "The Iacker",
+    rarity_key: "dignitosa",
+    character_family: "Iaio",
+    aura_cost: 4,
+    omega: 3,
+    effect_id: "the_iacker_opponent_top_three_once_turn"
+  }));
+
+  state = playTroop(state, id, iacker.instanceId, null, { revealInstanceId: iaioWoods.instanceId });
+
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === iacker.instanceId),
+    "The Iacker deve entrare sul terreno");
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === iaioWoods.instanceId),
+    "Iaio The Woods viene rivelata, non scartata né consumata");
+  assert.equal(playerOf(state, id).aura, 2);
+  assert.ok(state.log.some(entry => entry.type === "card_revealed" && entry.card?.instanceId === iaioWoods.instanceId));
+});
+
+test("The Iacker non si evoca senza rivelare una Truppa della famiglia Iaio", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 6;
+  const wrongFamily = addCard(player, "hand", makeTroop("not-iaio-reveal", {
+    name: "Josh Capoeira",
+    rarity_key: "non-dignitosa",
+    character_family: "Josh"
+  }));
+  const iacker = addCard(player, "hand", makeTroop("the-iacker-invalid-summon", {
+    name: "The Iacker",
+    rarity_key: "dignitosa",
+    character_family: "Iaio",
+    aura_cost: 4,
+    omega: 3,
+    effect_id: "the_iacker_opponent_top_three_once_turn"
+  }));
+  const handBefore = player.hand.map(card => card.instanceId);
+
+  assert.throws(
+    () => playTroop(state, id, iacker.instanceId, null, { revealInstanceId: wrongFamily.instanceId }),
+    error => error?.code === "CHARACTER_REVEAL_REQUIRED"
+  );
+  assert.deepEqual(playerOf(state, id).hand.map(card => card.instanceId), handBefore);
+  assert.equal(playerOf(state, id).aura, 6);
+  assert.equal(playerOf(state, id).troops.filter(Boolean).length, 0);
+});
+
 test("The Iacker riordina le prime tre carte avversarie e non si riattiva nello stesso turno", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
@@ -2059,6 +2412,69 @@ test("Mary Holmes vs scambia l'Omega senza perdere gli effetti temporanei alla f
     "il valore scambiato sul difensore deve restare dopo la battaglia");
 });
 
+test("Giorgia Gothic Doll non può chiudere una catena di Spell ancora aperta", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  const attackerTroop = makeTroop("gothic-open-chain-attacker", { omega: 2 });
+  const gothic = makeTroop("gothic-open-chain-defender", {
+    omega: 3,
+    effect_id: "giorgia_gothic_doll_discard_negate_attack"
+  });
+  attacker.troops[0] = attackerTroop;
+  defender.troops[0] = gothic;
+  attacker.aura = 2;
+
+  const spell = addCard(attacker, "hand", {
+    id: "gothic-open-chain-who-is-she",
+    name: "Who is she?",
+    game_type: "spell",
+    effect_id: "who_is_she_shields_attack_omega",
+    aura_cost: 1
+  });
+  const discard = addCard(defender, "hand", {
+    id: "gothic-open-chain-discard",
+    game_type: "spell",
+    aura_cost: 0
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop",
+    playerId: defenderId,
+    slotIndex: 0
+  });
+  state = passBattlePriority(state, defenderId);
+  state = playBattleSpell(state, attackerId, spell.instanceId);
+
+  assert.equal(state.battle.stack.length, 1);
+  assert.throws(
+    () => resolveTroopDefenseAbility(state, defenderId, gothic.instanceId, {
+      discardInstanceId: discard.instanceId
+    }),
+    error => error?.code === "DEFENSE_ABILITY_CHAIN_OPEN"
+  );
+
+  assert.equal(state.battle.stack.length, 1, "la catena deve restare intatta dopo il rifiuto");
+  assert.equal(state.battle.stack[0].card.instanceId, spell.instanceId);
+  assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === discard.instanceId),
+    "la carta scelta per lo scarto non deve essere consumata");
+  assert.ok(playerOf(state, defenderId).troops.some(card => card?.instanceId === gothic.instanceId),
+    "Giorgia Gothic Doll deve restare sul campo");
+
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.ok(playerOf(state, attackerId).graveyard.some(card => card.instanceId === spell.instanceId),
+    "la Spell deve risolversi e raggiungere il cimitero, non sparire");
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === gothic.instanceId),
+    "dopo la risoluzione della Spell l'attacco deve essere normalmente risolto");
+});
+
 test("Giorgia Gothic Doll annulla Josh Capoeira mantenendo la riduzione permanente dopo il cleanup di battaglia", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const attackerId = state.activePlayerId;
@@ -2206,6 +2622,66 @@ test("una catena di Spell risolve in ordine inverso e combina i trigger di morte
     "una carta viene macinata da Possessione e due vengono pescate dai trigger concatenati");
 });
 
+
+test("Criminal Dux pesca anche quando un personaggio alleato vince in difesa", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  attacker.troops[0] = makeTroop("criminal-dux-defence-attacker", { omega: 2 });
+  defender.troops[0] = makeTroop("criminal-dux-defence-winner", { omega: 5 });
+  defender.commander.zone = "field";
+  defender.commander.card.commander_passive_effect_id = "criminal_dux_winning_combat_draw";
+  const handBefore = defender.hand.length;
+  const deckBefore = defender.deck.length;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop",
+    playerId: defenderId,
+    slotIndex: 0
+  });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(playerOf(state, attackerId).troops[0], null,
+    "la Truppa attaccante deve essere distrutta dalla difesa con Omega superiore");
+  assert.equal(playerOf(state, defenderId).troops[0].instanceId, "criminal-dux-defence-winner");
+  assert.equal(playerOf(state, defenderId).hand.length, handBefore + 1,
+    "Criminal Dux deve pescare anche quando il proprio personaggio vince in difesa");
+  assert.equal(playerOf(state, defenderId).deck.length, deckBefore - 1);
+});
+
+test("Criminal Dux non pesca quando il personaggio alleato perde in difesa", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  attacker.troops[0] = makeTroop("criminal-dux-defence-loser-attacker", { omega: 5 });
+  defender.troops[0] = makeTroop("criminal-dux-defence-loser", { omega: 2 });
+  defender.commander.zone = "field";
+  defender.commander.card.commander_passive_effect_id = "criminal_dux_winning_combat_draw";
+  const handBefore = defender.hand.length;
+  const deckBefore = defender.deck.length;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop",
+    playerId: defenderId,
+    slotIndex: 0
+  });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(playerOf(state, defenderId).troops[0], null);
+  assert.equal(playerOf(state, defenderId).hand.length, handBefore,
+    "il trigger non deve attivarsi quando il personaggio del controllore viene sconfitto");
+  assert.equal(playerOf(state, defenderId).deck.length, deckBefore);
+});
 
 test("Marchett Nazgull può attaccare direttamente gli scudi anche con Truppe avversarie sul campo", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));

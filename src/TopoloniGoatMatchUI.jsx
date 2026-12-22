@@ -1014,6 +1014,13 @@ export default function TopoloniGoatMatchUI({
   onTurnTimeoutRef.current = onTurnTimeout;
   const player = useMemo(() => gameState?.players?.find(item => item.id === playerId) || null, [gameState, playerId]);
   const opponent = useMemo(() => gameState?.players?.find(item => item.id !== playerId) || null, [gameState, playerId]);
+  const iackerTopCards = useMemo(() => (opponent?.deck || []).slice(0, 3), [opponent?.deck]);
+  const iackerStoredIds = Array.isArray(troopActionOptions.orderedInstanceIds) ? troopActionOptions.orderedInstanceIds : [];
+  const iackerOrderedIds = Array.from({ length: iackerTopCards.length }, (_, index) => iackerStoredIds[index] || "");
+  const iackerOrderValid = iackerTopCards.length > 0
+    && iackerOrderedIds.length === iackerTopCards.length
+    && iackerOrderedIds.every(id => Boolean(id) && iackerTopCards.some(card => card.instanceId === id))
+    && new Set(iackerOrderedIds).size === iackerTopCards.length;
   const hand = player?.hand || [];
   const isMulliganPhase = gameState?.phase === "mulligan" && Boolean(gameState?.mulligan);
   const canChooseMulligan = Boolean(isMulliganPhase && gameState.mulligan.playerId === playerId);
@@ -1648,17 +1655,24 @@ export default function TopoloniGoatMatchUI({
                         {isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
                         {isViewer && gameState.phase === "battle_response" && gameState.battle?.attack?.target?.type === "troop" && gameState.battle.attack.target.playerId === fieldPlayer.id && troop.instanceId === fieldPlayer.troops?.[gameState.battle.attack.target.slotIndex]?.instanceId && troop.effect_id === "giorgia_gothic_doll_discard_negate_attack" && gameState.battle.priorityPlayerId === playerId ? <div className="topoloni-goat-event-turn-action">
                           <p>Giorgia Gothic Doll può scartare una carta per negare questo attacco. Il personaggio attaccante perde anche 1 Omega.</p>
+                          {(gameState.battle?.stack || []).length > 0 ? <small>Completa prima la catena di Spell: l'abilità sarà disponibile quando non ci saranno più Spell in risoluzione.</small> : null}
                           <label><span>Carta da scartare</span><select value={defenseDiscardInstanceId} onChange={event=>setDefenseDiscardInstanceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
-                          <button type="button" disabled={!defenseDiscardInstanceId} onClick={()=>{onResolveTroopDefenseAbility?.(troop.instanceId,{discardInstanceId:defenseDiscardInstanceId});setDefenseDiscardInstanceId("");}}>Nega l'attacco</button>
+                          <button type="button" disabled={!defenseDiscardInstanceId || (gameState.battle?.stack || []).length > 0} onClick={()=>{onResolveTroopDefenseAbility?.(troop.instanceId,{discardInstanceId:defenseDiscardInstanceId});setDefenseDiscardInstanceId("");}}>Nega l'attacco</button>
                         </div> : null}
                         {isViewer && isActivePlayer && isMainPhase && troop.effect_id === "enry_goat_graveyard_bottom_omega_three" ? <div className="topoloni-goat-event-turn-action">
                           <label><span>Carta da mettere in fondo al mazzo</span><select value={troopActionOptions.graveyardInstanceId||""} onChange={event=>setTroopActionOptions(old=>({...old,graveyardInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
                           <button type="button" disabled={!troopActionOptions.graveyardInstanceId} onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{graveyardInstanceId:troopActionOptions.graveyardInstanceId});setTroopActionOptions({});}}>Attiva Enry Goat · +3 Omega</button>
                         </div> : null}
                         {isViewer && isActivePlayer && isMainPhase && troop.effect_id === "the_iacker_opponent_top_three_once_turn" ? <div className="topoloni-goat-event-turn-action">
-                          <p>Riordina le prime tre carte del mazzo avversario (dalla cima verso il basso).</p>
-                          {[0,1,2].map(position=><label key={position}><span>Posizione {position+1}</span><select value={(troopActionOptions.orderedInstanceIds||[])[position]||""} onChange={event=>setTroopActionOptions(old=>{const values=[...(old.orderedInstanceIds||[])];values[position]=event.target.value;return {...old,orderedInstanceIds:values};})}><option value="">Scegli carta…</option>{(opponent?.deck||[]).slice(0,3).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>)}
-                          <button type="button" onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{orderedInstanceIds:troopActionOptions.orderedInstanceIds||[]});setTroopActionOptions({});}}>Attiva The Iacker</button>
+                          {troop.effectUseByTurn?.the_iacker_opponent_top_three_once_turn === gameState.turnNumber
+                            ? <p>Hai già utilizzato l'abilità di The Iacker in questo turno.</p>
+                            : <>
+                              {iackerTopCards.length ? <>
+                                <p>Riordina le prime {iackerTopCards.length} carte del mazzo avversario (dalla cima verso il basso). Ogni carta deve essere scelta una sola volta.</p>
+                                {iackerTopCards.map((topCard, position) => <label key={topCard.instanceId}><span>Posizione {position+1}</span><select value={iackerOrderedIds[position]||""} onChange={event=>setTroopActionOptions(old=>{const values=Array.from({length:iackerTopCards.length},(_,index)=>(old.orderedInstanceIds||[])[index]||"");values[position]=event.target.value;return {...old,orderedInstanceIds:values};})}><option value="">Scegli carta…</option>{iackerTopCards.map(optionCard=><option key={optionCard.instanceId} value={optionCard.instanceId} disabled={iackerOrderedIds.some((id,index)=>index!==position&&id===optionCard.instanceId)}>{optionCard.name}</option>)}</select></label>)}
+                              </> : <p>Il mazzo avversario è vuoto: l'abilità non è attivabile.</p>}
+                              <button type="button" disabled={!iackerOrderValid} onClick={()=>{onActivateTroopAbility?.(troop.instanceId,{orderedInstanceIds:iackerOrderedIds});setTroopActionOptions({});}}>Attiva The Iacker</button>
+                            </>}
                         </div> : null}
                       </> : <><b>Slot {index + 1}</b><small>Truppa libero</small></>}
                     </div>
