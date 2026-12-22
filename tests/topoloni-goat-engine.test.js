@@ -2270,6 +2270,66 @@ test("una catena di Spell risolve in ordine inverso e combina i trigger di morte
 });
 
 
+test("Criminal Dux pesca anche quando un personaggio alleato vince in difesa", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  attacker.troops[0] = makeTroop("criminal-dux-defence-attacker", { omega: 2 });
+  defender.troops[0] = makeTroop("criminal-dux-defence-winner", { omega: 5 });
+  defender.commander.zone = "field";
+  defender.commander.card.commander_passive_effect_id = "criminal_dux_winning_combat_draw";
+  const handBefore = defender.hand.length;
+  const deckBefore = defender.deck.length;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop",
+    playerId: defenderId,
+    slotIndex: 0
+  });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(playerOf(state, attackerId).troops[0], null,
+    "la Truppa attaccante deve essere distrutta dalla difesa con Omega superiore");
+  assert.equal(playerOf(state, defenderId).troops[0].instanceId, "criminal-dux-defence-winner");
+  assert.equal(playerOf(state, defenderId).hand.length, handBefore + 1,
+    "Criminal Dux deve pescare anche quando il proprio personaggio vince in difesa");
+  assert.equal(playerOf(state, defenderId).deck.length, deckBefore - 1);
+});
+
+test("Criminal Dux non pesca quando il personaggio alleato perde in difesa", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  attacker.troops[0] = makeTroop("criminal-dux-defence-loser-attacker", { omega: 5 });
+  defender.troops[0] = makeTroop("criminal-dux-defence-loser", { omega: 2 });
+  defender.commander.zone = "field";
+  defender.commander.card.commander_passive_effect_id = "criminal_dux_winning_combat_draw";
+  const handBefore = defender.hand.length;
+  const deckBefore = defender.deck.length;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop",
+    playerId: defenderId,
+    slotIndex: 0
+  });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(playerOf(state, defenderId).troops[0], null);
+  assert.equal(playerOf(state, defenderId).hand.length, handBefore,
+    "il trigger non deve attivarsi quando il personaggio del controllore viene sconfitto");
+  assert.equal(playerOf(state, defenderId).deck.length, deckBefore);
+});
+
 test("Marchett Nazgull può attaccare direttamente gli scudi anche con Truppe avversarie sul campo", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const attackerId = state.activePlayerId;
