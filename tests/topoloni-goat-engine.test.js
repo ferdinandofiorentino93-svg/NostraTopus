@@ -14,6 +14,7 @@ import {
   declareAttack,
   destroyEvent,
   endTurn,
+  expireTurn,
   getEffectiveOmegaValue,
   getTroopAttackAllowance,
   passBattlePriority,
@@ -1635,4 +1636,98 @@ test("Vullo Re dei Giochi evoca Vullo Blatta dalla mano all'inizio del turno", (
   state = endTurn(state, id);
   assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === blatta.instanceId));
   assert.ok(!playerOf(state, id).hand.some(card => card.instanceId === blatta.instanceId));
+});
+
+
+test("Il timer risolve Scarta la prigione scartando la prima carta della mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstPlayerId = state.activePlayerId;
+  const event = addCard(playerOf(state, firstPlayerId), "hand", makeEvent("expire-prison-event", "scarta_la_prigione_discard_or_destroy"));
+  state = playEvent(state, firstPlayerId, event.instanceId);
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+  const timedOutPlayerId = state.activePlayerId;
+  assert.equal(state.pendingRuleResolution.type, "scarta_la_prigione_choice");
+  const player = playerOf(state, timedOutPlayerId);
+  const discarded = player.hand[0];
+  const next = expireTurn(state, timedOutPlayerId);
+  assert.equal(next.pendingRuleResolution, null);
+  assert.ok(playerOf(next, timedOutPlayerId).graveyard.some(card => card.instanceId === discarded.instanceId));
+  assert.notEqual(next.activePlayerId, timedOutPlayerId);
+});
+
+test("Il timer risolve Scarta la prigione distruggendo una Truppa se la mano è vuota", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstPlayerId = state.activePlayerId;
+  const event = addCard(playerOf(state, firstPlayerId), "hand", makeEvent("expire-prison-empty-event", "scarta_la_prigione_discard_or_destroy"));
+  state = playEvent(state, firstPlayerId, event.instanceId);
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+  const timedOutPlayerId = state.activePlayerId;
+  const player = playerOf(state, timedOutPlayerId);
+  const troop = makeTroop("expire-prison-destroyed");
+  player.troops[0] = troop;
+  player.hand = [];
+  const next = expireTurn(state, timedOutPlayerId);
+  assert.equal(next.pendingRuleResolution, null);
+  assert.ok(playerOf(next, timedOutPlayerId).graveyard.some(card => card.instanceId === troop.instanceId));
+  assert.equal(playerOf(next, timedOutPlayerId).troops[0], null);
+  assert.notEqual(next.activePlayerId, timedOutPlayerId);
+});
+
+test("Il timer risolve la scelta pendente di Bera e Kuma e poi chiude il turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponentCard = addCard(playerOf(state, opponentId), "graveyard", makeTroop("expire-bera-opponent-grave"));
+  owner.commander.card.commander_enter_effect_id = "bera_e_kuma_each_player_bottom_grave";
+  owner.aura = 10;
+  state = commanderEntersField(state, ownerId, {});
+  assert.equal(state.pendingRuleResolution.type, "bera_e_kuma_graveyard_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  const next = expireTurn(state, ownerId);
+  assert.equal(next.pendingRuleResolution, null);
+  assert.equal(playerOf(next, opponentId).deck.at(-1).instanceId, opponentCard.instanceId);
+  assert.equal(next.activePlayerId, opponentId);
+});
+
+test("Il timer risolve la scelta pendente di Vullo Trumpo scartando la prima carta", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  const firstHandCard = opponent.hand[0];
+  owner.commander.card.commander_enter_effect_id = "vullo_trumpo_coin_discard_or_destroy";
+  owner.aura = 10;
+  state = withRandom(0, () => commanderEntersField(state, ownerId, {}));
+  assert.equal(state.pendingRuleResolution.type, "vullo_trumpo_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  const next = expireTurn(state, ownerId);
+  assert.equal(next.pendingRuleResolution, null);
+  assert.ok(playerOf(next, opponentId).graveyard.some(card => card.instanceId === firstHandCard.instanceId));
+  assert.equal(next.activePlayerId, opponentId);
+});
+
+test("Il timer risolve un pareggio Omega pendente prima di chiudere il turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("expire-omega-attacker");
+  const defender = makeTroop("expire-omega-defender");
+  playerOf(state, attackerId).troops[0] = attacker;
+  playerOf(state, defenderId).troops[0] = defender;
+  state.pendingRuleResolution = {
+    type: "omega_tie",
+    attackerId,
+    attackerSlot: 0,
+    defenderId,
+    defenderSlot: 0
+  };
+  const next = expireTurn(state, attackerId);
+  assert.equal(next.pendingRuleResolution, null);
+  assert.ok(playerOf(next, attackerId).graveyard.some(card => card.instanceId === attacker.instanceId));
+  assert.ok(playerOf(next, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
+  assert.equal(next.activePlayerId, defenderId);
 });

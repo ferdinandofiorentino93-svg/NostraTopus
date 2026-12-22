@@ -2959,7 +2959,10 @@ export function surrenderGame(state, playerId) {
  */
 export function expireTurn(state, playerId) {
   let next = cloneState(state);
-  ensureActiveGame(next);
+  // Timer expiry is also responsible for applying deterministic fallbacks
+  // to pending choices; unlike ordinary player actions, it must be allowed
+  // to enter while pendingRuleResolution is set.
+  if (next.status !== "active") fail("GAME_OVER", "La partita è già terminata.");
   if (next.activePlayerId !== playerId) {
     fail("NOT_ACTIVE_PLAYER", "Il timer può concludere soltanto il turno del giocatore attivo.");
   }
