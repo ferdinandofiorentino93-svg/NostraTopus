@@ -126,6 +126,26 @@ test("il Mulligan consente due tentativi per giocatore, massimo due carte ciascu
   assert.ok(firstResourceLog < firstDrawLog, "l'Aura deve essere assegnata prima della pescata");
 });
 
+test("rinunciare al primo Mulligan salta il secondo tentativo dello stesso giocatore", () => {
+  const initial = createFixture();
+  const firstPlayerId = initial.mulligan.playerId;
+  const secondPlayerId = initial.players.find((player) => player.id !== firstPlayerId).id;
+  const firstHandBefore = playerOf(initial, firstPlayerId).hand.map((card) => card.instanceId);
+
+  let state = performMulligan(initial, firstPlayerId, []);
+  assert.equal(state.mulligan.playerId, secondPlayerId);
+  assert.equal(state.mulligan.playerIndex, 1);
+  assert.equal(state.mulligan.attempt, 1);
+  assert.deepEqual(playerOf(state, firstPlayerId).hand.map((card) => card.instanceId), firstHandBefore);
+
+  state = performMulligan(state, secondPlayerId, []);
+  assert.equal(state.phase, "main");
+  assert.equal(state.mulligan, null);
+  assert.equal(state.activePlayerId, initial.startingPlayerId);
+  assert.equal(playerOf(state, secondPlayerId).hand.length, 4);
+  assert.equal(playerOf(state, firstPlayerId).hand.length, 5);
+});
+
 test("il primo giocatore non può attaccare durante il primo turno", () => {
   let state = keepAllMulligans(createFixture());
   const firstPlayerId = state.activePlayerId;
