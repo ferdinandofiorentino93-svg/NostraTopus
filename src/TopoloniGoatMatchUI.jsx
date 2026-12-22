@@ -492,7 +492,7 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
   );
 }
 
-function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent, canPlaySpell, canPlayBattleSpell, onPlaySpell, readOnly = false, cardVariants = [], onSelectVariant }) {
+function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent, canPlaySpell, canPlayBattleSpell, onPlaySpell, readOnly = false, cardVariants = [], onSelectVariant, canMulligan = false, isMulliganSelected = false, onToggleMulligan }) {
   const [revealInstanceId, setRevealInstanceId] = useState("");
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
   const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
@@ -672,6 +672,12 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               {omegaVariable ? <div><small>OMEGA</small><strong>?</strong></div> : omega != null ? <div><small>OMEGA</small><strong>{omega}</strong></div> : null}
               {constitution != null ? <div><small>COSTITUZIONE</small><strong>{constitution}</strong></div> : null}
             </div>
+            {canMulligan ? <div className="topoloni-goat-card-action topoloni-goat-mulligan-card-action">
+              <button type="button" aria-pressed={isMulliganSelected} onClick={onToggleMulligan}>
+                {isMulliganSelected ? "Rimuovi dal Mulligan" : "Seleziona per il Mulligan"}
+              </button>
+              <small>{isMulliganSelected ? "Questa carta verrà sostituita quando confermi." : "Puoi sostituire al massimo 2 carte. La scheda resta aperta mentre scegli."}</small>
+            </div> : null}
             <section className="topoloni-goat-card-effect">
               <h3>Effetto della carta</h3>
               {commanderSections ? <div className="topoloni-goat-commander-effect-sections">
@@ -1461,7 +1467,7 @@ export default function TopoloniGoatMatchUI({
               ? "Primo Mulligan: puoi sostituire al massimo 2 carte."
               : "Secondo e ultimo Mulligan: puoi sostituire al massimo 2 carte."}</p>
             <span>{canChooseMulligan
-              ? "Tocca le carte da rimettere nel mazzo, poi conferma."
+              ? "Tocca una carta per leggerne l'effetto; dalla scheda puoi selezionarla per sostituirla."
               : "In attesa che il giocatore attivo completi il proprio Mulligan."}</span>
           </div>
           {canChooseMulligan ? <div className="topoloni-goat-mulligan-actions">
@@ -1707,7 +1713,7 @@ export default function TopoloniGoatMatchUI({
                   {(fieldPlayer.hand || []).map((card,index) => {
                     const src=cardImage(card,imageUrls);
                     const isMulliganSelected=mulliganSelectedIds.includes(card.instanceId);
-                    return <button type="button" className={"topoloni-goat-hand-card" + (canChooseMulligan && isMulliganSelected ? " is-mulligan-selected" : "")} key={card.instanceId || card.cardId || card.id || index} onClick={() => { if (canChooseMulligan) toggleMulliganCard(card); openCard(card); }} aria-pressed={canChooseMulligan ? isMulliganSelected : undefined} aria-label={canChooseMulligan ? ((isMulliganSelected ? "Deseleziona " : "Seleziona per Mulligan ") + (card.name || "carta")) : "Seleziona " + (card.name || "carta")} title={canChooseMulligan ? (isMulliganSelected ? "Escludi dal Mulligan" : "Seleziona per Mulligan") : (card.name || "Apri carta")}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
+                    return <button type="button" className={"topoloni-goat-hand-card" + (canChooseMulligan && isMulliganSelected ? " is-mulligan-selected" : "")} key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-pressed={canChooseMulligan ? isMulliganSelected : undefined} aria-label={"Apri dettagli " + (card.name || "carta")} title={canChooseMulligan ? "Apri la carta per leggerne l'effetto e scegliere se sostituirla" : (card.name || "Apri carta")}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
                   })}
                 </div> : <div className="topoloni-goat-field-hand opponent-hand" aria-label={hiddenHandCount + " carte avversarie coperte"}>
                   {Array.from({length:Math.min(5,hiddenHandCount)},(_,index)=><CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
@@ -1836,7 +1842,7 @@ export default function TopoloniGoatMatchUI({
             ? onCommanderEntersField?.(options)
             : onActivateCommanderAbility?.(options)}
       /> : null}
-      <CardDetailDialog card={selectedCard} player={player} opponent={opponent} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} readOnly={isMulliganPhase} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} canPlaySpell={canPlaySpell} canPlayBattleSpell={canPlayBattleSpell} onPlaySpell={onPlaySpell} />
+      <CardDetailDialog card={selectedCard} player={player} opponent={opponent} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} readOnly={isMulliganPhase} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} canPlaySpell={canPlaySpell} canPlayBattleSpell={canPlayBattleSpell} onPlaySpell={onPlaySpell} canMulligan={Boolean(canChooseMulligan && selectedCard && hand.some(card => card.instanceId === selectedCard.instanceId))} isMulliganSelected={Boolean(selectedCard && mulliganSelectedIds.includes(selectedCard.instanceId))} onToggleMulligan={() => selectedCard && toggleMulliganCard(selectedCard)} />
     </section>
   );
 }
