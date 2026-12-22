@@ -50,8 +50,8 @@ Ogni carta giocabile avrà:
 ## 5. Classificazione delle carte
 
 - Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**, quando il loro campo `game_type` è `troop`.
-- Le 11 carte **Evento** sono: **Goffy's Dynasty** (#39), **Momento Game** (#50), **Pit. Niente Criminal Cup!** (#51), **Ci rivedremo, lo promett** (#52), **Scarta la prigione, altrimenti...** (#53), **Final Battle** (#54), **Lesbian Love** (#56), **Mai far arrabbiare la sposa** (#66), **Ti presto 5 euro** (#79), **Giavengers** (#80) e **My Secret Parte 2** (Omega Outnumbered).
-- Le 12 **Spell** sono: **I Am The Blade** (#41), **My Secret** (#42), **Furiosa è nei guai!** (#48), **You are next, GOAT** (#49), **Who is she?** (#58), **Guardare ma non toccare** (#64), **Salva anche me. Chef** (#78), **Non si molla** (Omega Outnumbered), **L'ascensione** (Omega Outnumbered), **L'inizio della fine** (Omega Outnumbered), **Mary Holmes vs ???** (Omega Outnumbered) e **Possessione** (Omega Outnumbered). **Becoming Holmes** resta esclusa dal pool GOAT finché non sarà definito e implementato il suo effetto.
+- Le 10 carte **Evento** sono: **Goffy's Dynasty** (#39), **Momento Game** (#50), **Pit. Niente Criminal Cup!** (#51), **Ci rivedremo, lo promett** (#52), **Scarta la prigione, altrimenti...** (#53), **Final Battle** (#54), **Mai far arrabbiare la sposa** (#66), **Ti presto 5 euro** (#79), **Giavengers** (#80) e **My Secret Parte 2** (Omega Outnumbered). **Lesbian Love** (#56) è stata riclassificata come Spell.
+- Le 14 **Spell** sono: **I Am The Blade** (#41), **My Secret** (#42), **Furiosa è nei guai!** (#48), **You are next, GOAT** (#49), **Lesbian Love** (#56), **Who is she?** (#58), **Guardare ma non toccare** (#64), **Salva anche me. Chef** (#78), **Non si molla** (Omega Outnumbered), **L'ascensione** (Omega Outnumbered), **L'inizio della fine** (Omega Outnumbered), **Mary Holmes vs ???** (Omega Outnumbered), **Possessione** (Omega Outnumbered) e **Becoming Holmes** (#89). **Lesbian Love** costa 5 Aura e, se controlli esattamente 2 Truppe, distrugge tutte le Truppe avversarie. **Becoming Holmes** costa 2 Aura e prepara un effetto una tantum: alla prossima distruzione di una tua Truppa, aggiunge alla mano una Truppa della stessa famiglia dal mazzo.
 - Le carte Forbidden restano escluse.
 - La categoria di ogni carta è determinata dal `game_type` effettivo del catalogo. Le 10 **Profetiche Outnumbered** restano invece i Commander.
 
@@ -69,10 +69,12 @@ Le condizioni sono controllate dal motore al momento dell'evocazione. Le carte r
 
 ## 6. Spell
 
-- Le Spell sono dodici carte distinte, comprese alcune Omega Outnumbered: non sono Truppe. La rarità Omega non determina da sola il tipo carta.
+- Le Spell sono quattordici carte distinte, comprese alcune Omega Outnumbered: non sono Truppe. La rarità Omega non determina da sola il tipo carta.
 - Per giocarle bisogna pagare il loro costo Aura.
 - Producono effetti specifici, che potranno essere corretti e rifiniti durante la fase di testing.
 - Fuori dalla finestra di combattimento, il giocatore attivo può giocare Spell durante il proprio turno quando vuole, se ha Aura sufficiente.
+- **Lesbian Love** costa 5 Aura. Puoi risolverla soltanto se controlli esattamente 2 Truppe; quando si risolve, tutte le Truppe controllate dall'avversario vengono distrutte.
+- **Becoming Holmes** costa 2 Aura. Quando la giochi, prepara un trigger una tantum: alla prima successiva distruzione di una tua Truppa, aggiungi alla mano una Truppa della stessa famiglia-personaggio dal tuo mazzo. Se il mazzo non contiene una Truppa di quella famiglia, il trigger si consuma senza recuperare carte.
 - **Non si molla** costa 2 Aura e si gioca nella finestra di risposta quando una propria Truppa combatte una Truppa avversaria, sia come attaccante sia come difensore. Dopo il combattimento, se l'avversario distrugge la propria Truppa, il controllore lancia una moneta: con testa viene distrutta anche la Truppa avversaria che ha combattuto; con croce resta in campo. Se le due Truppe hanno Omega pari, vengono distrutte entrambe e la moneta non viene lanciata.
 
 ## 7. Risposte durante il combattimento

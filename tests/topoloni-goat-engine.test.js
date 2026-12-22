@@ -2171,33 +2171,128 @@ test("Bera Demon Slayer recupera una Spell dal mazzo e mette una carta della man
   assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
 });
 
-test("Lesbian Love Lock blocca gli attacchi agli scudi mentre l'Evento è attivo", () => {
-  let state = startSecondTurn(keepAllMulligans(createFixture()));
-  const id = state.activePlayerId;
-  const opponentId = state.players.find(p => p.id !== id).id;
-  const event = addCard(playerOf(state, id), "hand", makeEvent("lesbian-love-event", "lesbian_love_lock_shield_attacks_three_turns"));
-  state = playEvent(state, id, event.instanceId);
-  assert.equal(state.eventZone.turnsRemaining, 3);
-  playerOf(state, id).troops[0] = makeTroop("lesbian-love-attacker");
-  state = beginBattlePhase(state, id);
-  assert.throws(
-    () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }),
-    error => error?.code === "SHIELD_ATTACKS_LOCKED"
-  );
-});
-
-test("Lesbian Love Lock termina dopo tre inizi turno e va nel cimitero del proprietario", () => {
+test("Becoming Holmes si arma e cerca una Truppa della stessa famiglia dopo la prima distruzione successiva", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const ownerId = state.activePlayerId;
-  const opponentId = state.players.find(p => p.id !== ownerId).id;
-  const event = addCard(playerOf(state, ownerId), "hand", makeEvent("lesbian-love-expiry-event", "lesbian_love_lock_shield_attacks_three_turns"));
-  state = playEvent(state, ownerId, event.instanceId);
-  for (const playerId of [ownerId, opponentId, ownerId]) {
-    state = skipBattlePhase(state, playerId);
-    state = endTurn(state, playerId);
-  }
-  assert.equal(state.eventZone, null);
-  assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId));
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  owner.aura = 2;
+
+  const sameFamily = addCard(owner, "deck", makeTroop("becoming-holmes-ferdi-deck", {
+    name: "Ferdi Dignitosa", character_family: "Ferdi"
+  }));
+  const otherFamily = addCard(owner, "deck", makeTroop("becoming-holmes-kuma-deck", {
+    name: "Kuma", character_family: "Kuma"
+  }));
+  const spell = addCard(owner, "hand", {
+    id: "becoming-holmes-spell",
+    name: "Becoming Holmes",
+    game_type: "spell",
+    aura_cost: 2,
+    effect_id: "becoming_holmes_search_same_character_on_troop_destroy"
+  });
+
+  state = playSpell(state, ownerId, spell.instanceId);
+  assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === spell.instanceId),
+    "Becoming Holmes si risolve e va nel cimitero");
+  assert.equal(state.pendingTroopDestroyedSpellEffects.length, 1);
+  assert.ok(playerOf(state, ownerId).deck.some(card => card.instanceId === sameFamily.instanceId),
+    "la ricerca non deve anticipare il momento della distruzione");
+
+  const ownAttacker = makeTroop("becoming-holmes-own-attacker", {
+    name: "Ferdi Non Dignitoso", omega: 1, character_family: "Ferdi"
+  });
+  const enemyDefender = makeTroop("becoming-holmes-enemy-defender", { omega: 6, character_family: "Ivan" });
+  playerOf(state, ownerId).troops[0] = ownAttacker;
+  playerOf(state, opponentId).troops[0] = enemyDefender;
+
+  state = beginBattlePhase(state, ownerId);
+  state = declareAttack(state, ownerId, 0, {
+    type: "troop", playerId: opponentId, slotIndex: 0
+  });
+  state = passBattlePriority(state, opponentId);
+  state = passBattlePriority(state, ownerId);
+
+  assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === ownAttacker.instanceId));
+  assert.ok(playerOf(state, ownerId).hand.some(card => card.instanceId === sameFamily.instanceId),
+    "la Truppa della stessa famiglia deve essere aggiunta alla mano dopo la distruzione");
+  assert.ok(playerOf(state, ownerId).deck.some(card => card.instanceId === otherFamily.instanceId),
+    "la ricerca non deve prendere una carta di una famiglia diversa");
+  assert.equal(state.pendingTroopDestroyedSpellEffects.length, 0,
+    "il trigger viene consumato alla prima distruzione utile");
+});
+
+test("Lesbian Love costa 5 Aura e distrugge tutte le Truppe avversarie se ne controlli esattamente 2", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  owner.aura = 5;
+  owner.troops[0] = makeTroop("lesbian-love-own-one");
+  owner.troops[1] = makeTroop("lesbian-love-own-two");
+  const enemyOne = makeTroop("lesbian-love-enemy-one", { character_family: "Marta" });
+  const enemyTwo = makeTroop("lesbian-love-enemy-two", { character_family: "Marta" });
+  const enemyThree = makeTroop("lesbian-love-enemy-three", { character_family: "Ivan" });
+  opponent.troops = [enemyOne, enemyTwo, enemyThree];
+
+  // Un Becoming Holmes già risolto dal difensore deve reagire anche alle
+  // distruzioni causate da una Spell, non soltanto a quelle in combattimento.
+  const recoveredMarta = addCard(opponent, "deck", makeTroop("lesbian-love-marta-search", {
+    name: "Marta dal mazzo", character_family: "Marta"
+  }));
+  state.pendingTroopDestroyedSpellEffects.push({
+    id: "lesbian-love-pending-becoming-holmes",
+    controllerId: opponentId,
+    sourceCard: { id: "becoming-holmes-source", name: "Becoming Holmes" }
+  });
+  const spell = addCard(owner, "hand", {
+    id: "lesbian-love-spell",
+    name: "Lesbian Love",
+    game_type: "spell",
+    aura_cost: 5,
+    effect_id: "lesbian_love_destroy_enemy_troops_if_exactly_two"
+  });
+
+  state = playSpell(state, ownerId, spell.instanceId);
+
+  assert.equal(playerOf(state, ownerId).aura, 0, "il costo Aura 5 viene pagato");
+  assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === spell.instanceId));
+  assert.deepEqual(playerOf(state, opponentId).troops, [null, null, null],
+    "tutte le Truppe avversarie devono essere distrutte");
+  assert.ok([enemyOne, enemyTwo, enemyThree].every(card =>
+    playerOf(state, opponentId).graveyard.some(item => item.instanceId === card.instanceId)));
+  assert.ok(playerOf(state, opponentId).hand.some(card => card.instanceId === recoveredMarta.instanceId),
+    "la distruzione di massa deve attivare il trigger Becoming Holmes del proprietario delle Truppe distrutte");
+  assert.equal(state.pendingTroopDestroyedSpellEffects.length, 0);
+});
+
+test("Lesbian Love non si risolve se controlli un numero di Truppe diverso da 2 e non consuma Aura", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const enemy = makeTroop("lesbian-love-invalid-enemy");
+  owner.aura = 5;
+  owner.troops[0] = makeTroop("lesbian-love-only-own-troop");
+  playerOf(state, opponentId).troops[0] = enemy;
+  const spell = addCard(owner, "hand", {
+    id: "lesbian-love-invalid-spell",
+    name: "Lesbian Love",
+    game_type: "spell",
+    aura_cost: 5,
+    effect_id: "lesbian_love_destroy_enemy_troops_if_exactly_two"
+  });
+  const handBefore = owner.hand.map(card => card.instanceId);
+
+  assert.throws(
+    () => playSpell(state, ownerId, spell.instanceId),
+    error => error?.code === "LESBIAN_LOVE_REQUIRES_EXACTLY_TWO_TROOPS"
+  );
+  assert.equal(playerOf(state, ownerId).aura, 5);
+  assert.deepEqual(playerOf(state, ownerId).hand.map(card => card.instanceId), handBefore);
+  assert.equal(playerOf(state, opponentId).troops[0].instanceId, enemy.instanceId);
 });
 
 test("Vullo Re dei Giochi evoca Vullo Blatta soltanto all'inizio del proprio turno", () => {

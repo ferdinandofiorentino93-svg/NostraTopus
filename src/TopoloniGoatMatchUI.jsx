@@ -927,7 +927,11 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                   if (result === false || result?.ok === false) setActionError(result?.error || "La Spell non può essere attivata in questa situazione.");
                   else onClose();
                 }}>Gioca Spell nella finestra di risposta · {aura ?? "—"} Aura</button> : null}
-                {!canPlaySpell && !canPlayBattleSpell ? <small>La Spell è disponibile quando sei il giocatore attivo in fase principale, oppure quando hai la priorità durante una risposta all'attacco. È necessario avere Aura sufficiente.</small> : null}
+                {cardEffectId === "lesbian_love_destroy_enemy_troops_if_exactly_two" && (player?.troops || []).filter(Boolean).length !== 2
+                  ? <small>Per giocare Lesbian Love devi controllare esattamente 2 Truppe.</small>
+                  : !canPlaySpell && !canPlayBattleSpell
+                    ? <small>La Spell è disponibile quando sei il giocatore attivo in fase principale, oppure quando hai la priorità durante una risposta all'attacco. È necessario avere Aura sufficiente.</small>
+                    : null}
               </div>
             </section> : null}
 
@@ -1081,6 +1085,8 @@ export default function TopoloniGoatMatchUI({
     && cardType(selectedCard) === "spell"
     && getSpellActivationTiming(selectedCard) === "main"
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
+    && (String(selectedCard.effect_id || "") !== "lesbian_love_destroy_enemy_troops_if_exactly_two"
+      || (player.troops || []).filter(Boolean).length === 2)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
   const battleAttack = gameState?.battle?.attack;
