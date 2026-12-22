@@ -568,10 +568,10 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
   );
   const bisiorezzaCandidates = useMemo(() => [
     ...(player?.hand || [])
-      .filter(candidate => String(candidate.name || "").trim().toLowerCase() === "bisiorezza")
+      .filter(candidate => cardType(candidate) === "troop" && String(candidate.name || "").trim().toLowerCase() === "bisiorezza")
       .map(card => ({ card, zone: "Mano" })),
     ...(player?.graveyard || [])
-      .filter(candidate => String(candidate.name || "").trim().toLowerCase() === "bisiorezza")
+      .filter(candidate => cardType(candidate) === "troop" && String(candidate.name || "").trim().toLowerCase() === "bisiorezza")
       .map(card => ({ card, zone: "Cimitero" }))
   ], [player?.hand, player?.graveyard]);
   const bisiorezzaTargetSlotIndexes = useMemo(() => {
