@@ -73,7 +73,7 @@ Le condizioni sono controllate dal motore al momento dell'evocazione. Le carte r
 - Per giocarle bisogna pagare il loro costo Aura.
 - Producono effetti specifici, che potranno essere corretti e rifiniti durante la fase di testing.
 - Fuori dalla finestra di combattimento, il giocatore attivo può giocare Spell durante il proprio turno quando vuole, se ha Aura sufficiente.
-- **Non si molla** costa 2 Aura e si gioca dal lato difensivo nella finestra di risposta a un attacco contro una propria Truppa. Dopo il combattimento, se la Truppa attaccante distrugge il difensore, il controllore lancia una moneta: con testa viene distrutto anche l'attaccante; con croce sopravvive. Se le due Truppe hanno Omega pari, vengono distrutte entrambe e la moneta non viene lanciata.
+- **Non si molla** costa 2 Aura e si gioca nella finestra di risposta quando una propria Truppa combatte una Truppa avversaria, sia come attaccante sia come difensore. Dopo il combattimento, se l'avversario distrugge la propria Truppa, il controllore lancia una moneta: con testa viene distrutta anche la Truppa avversaria che ha combattuto; con croce resta in campo. Se le due Truppe hanno Omega pari, vengono distrutte entrambe e la moneta non viene lanciata.
 
 ## 7. Risposte durante il combattimento
 
