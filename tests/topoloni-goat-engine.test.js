@@ -625,7 +625,7 @@ test("Marchetts Mathemathician pesca una carta quando il d4 mostra 4", () => {
   const troop = addCard(player, "hand", makeTroop("marchetts-math", { omega: 1, effect_id: "marchetts_mathemathician_d4_omega_draw_four" }));
   state = withRandom(0.999999, () => playTroop(state, id, troop.instanceId));
   assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 4);
-  assert.equal(playerOf(state, id).hand.length, before);
+  assert.equal(playerOf(state, id).hand.length, before + 1);
 });
 
 test("Samu Omega perde due Omega se rivela una Truppa in cima al mazzo", () => {
