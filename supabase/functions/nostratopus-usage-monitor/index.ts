@@ -2,15 +2,19 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nt-usage-scheduler",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Cache-Control": "no-store"
 };
 
 const PROJECT_REF = "fwnayovvcdqrxtlkpevf";
+const ORGANIZATION_SLUG = "iqkkwfwjjokigtrfymxx";
 const MANAGEMENT_API = "https://api.supabase.com";
 const MB = 1_000_000;
 const GB = 1_000_000_000;
+const PROJECT_MONTHLY_TARGET_GB = 5;
+
+type JsonRecord = Record<string, any>;
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -24,31 +28,105 @@ function firstObject<T>(value: T | T[] | null | undefined): T | null {
   return value ?? null;
 }
 
+function safeNumber(value: unknown, fallback = 0): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function toGigabytes(value: unknown, divisor = GB): number {
+  return safeNumber(value, 0) / (divisor > 0 ? divisor : GB);
+}
+
+function getVariantQuantity(usage: JsonRecord, variantName: "cached" | "uncached"): number {
+  const variants = usage?.data?.attributes?.summary?.variants;
+  if (!Array.isArray(variants)) {
+    throw new Error("Supabase non ha restituito la suddivisione cached/uncached del meter Egress.");
+  }
+  const match = variants.find((variant: JsonRecord) => variant?.variant === variantName);
+  return safeNumber(match?.quantity, 0);
+}
+
+function getIncludedQuotaGb(subscription: JsonRecord, variantName: "cached" | "uncached"): number {
+  const rates = subscription?.data?.attributes?.rates;
+  if (!Array.isArray(rates)) return 5;
+  const rate = rates.find((item: JsonRecord) => item?.meter === "egress" && item?.variant === variantName);
+  const included = rate?.included;
+  if (!included || included.quantity === undefined || included.quantity === null) return 5;
+
+  const quantity = safeNumber(included.quantity, 5);
+  const unitName = String(rate?.unit?.name || "").toLowerCase();
+  if (unitName === "gb" || unitName === "gigabyte" || unitName === "gigabytes") return quantity;
+
+  const baseUnits = safeNumber(rate?.unit?.base_units, 1);
+  return quantity * baseUnits / GB;
+}
+
+async function fetchManagementJson(url: string, token: string): Promise<JsonRecord> {
+  const response = await fetch(url, {
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/json"
+    },
+    signal: AbortSignal.timeout(15_000)
+  });
+  const text = await response.text();
+  let payload: JsonRecord = {};
+  try {
+    payload = text ? JSON.parse(text) : {};
+  } catch {
+    payload = { detail: text.slice(0, 400) };
+  }
+  if (!response.ok) {
+    const detail = payload?.message || payload?.description || payload?.error || payload?.detail || "Risposta non valida";
+    throw new Error(`Management API HTTP ${response.status}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
+  }
+  return payload;
+}
+
+async function fetchUsageMeter(token: string, startAt: string, endAt: string, projectRef?: string): Promise<JsonRecord> {
+  const url = new URL(`${MANAGEMENT_API}/v2/organizations/${ORGANIZATION_SLUG}/usage/meters/egress`);
+  url.searchParams.set("start_at", startAt);
+  url.searchParams.set("end_at", endAt);
+  if (projectRef) url.searchParams.set("project_refs", projectRef);
+  return await fetchManagementJson(url.toString(), token);
+}
+
+async function recordSnapshot(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  row: JsonRecord
+): Promise<void> {
+  const response = await fetch(`${supabaseUrl}/rest/v1/nostratopus_egress_monitor_snapshots`, {
+    method: "POST",
+    headers: {
+      "apikey": serviceRoleKey,
+      "Authorization": `Bearer ${serviceRoleKey}`,
+      "Content-Type": "application/json",
+      "Prefer": "return=minimal"
+    },
+    body: JSON.stringify(row),
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 500);
+    throw new Error(`Salvataggio snapshot Egress non riuscito (HTTP ${response.status}): ${detail}`);
+  }
+}
+
 async function getApiActivity(token: string) {
   const endpoints = [
     {
       key: "apiCounts",
-      label: "Conteggi API",
       url: `${MANAGEMENT_API}/v1/projects/${PROJECT_REF}/analytics/endpoints/usage.api-counts`
     },
     {
       key: "apiRequestsCount",
-      label: "Richieste API",
       url: `${MANAGEMENT_API}/v1/projects/${PROJECT_REF}/analytics/endpoints/usage.api-requests-count`
     }
   ];
   const entries = await Promise.all(endpoints.map(async (endpoint) => {
     try {
-      const response = await fetch(endpoint.url, {
-        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/json" }
-      });
-      const text = await response.text();
-      let payload: any = null;
-      try { payload = text ? JSON.parse(text) : null; } catch { payload = text.slice(0, 500); }
-      if (!response.ok) {
-        const detail = payload?.message || payload?.description || payload?.error || payload;
-        throw new Error(`HTTP ${response.status}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
-      }
+      const payload = await fetchManagementJson(endpoint.url, token);
       return [endpoint.key, { available: true, data: payload }];
     } catch (error) {
       return [endpoint.key, {
@@ -60,6 +138,149 @@ async function getApiActivity(token: string) {
   return Object.fromEntries(entries);
 }
 
+async function getDatabaseAndStorageSnapshot(supabaseUrl: string, serviceRoleKey: string) {
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/nostratopus_admin_usage_snapshot`, {
+    method: "POST",
+    headers: {
+      "apikey": serviceRoleKey,
+      "Authorization": `Bearer ${serviceRoleKey}`,
+      "Content-Type": "application/json"
+    },
+    body: "{}",
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 300);
+    throw new Error(`Lettura del riepilogo database/Storage non riuscita (HTTP ${response.status}): ${detail}`);
+  }
+  return await response.json();
+}
+
+async function buildEgressSnapshot(token: string, sampledAt: string) {
+  const subscriptionUrl = `${MANAGEMENT_API}/v2/organizations/${ORGANIZATION_SLUG}/billing/subscription`;
+  const subscription = await fetchManagementJson(subscriptionUrl, token);
+  const cycle = subscription?.data?.attributes?.billing_cycle;
+  const cycleStart = String(cycle?.start || "");
+  const cycleEnd = String(cycle?.end || "");
+  if (!cycleStart || !cycleEnd) throw new Error("La Management API non ha restituito il ciclo di fatturazione.");
+
+  const [organizationUsage, projectUsage, meterCatalog] = await Promise.all([
+    fetchUsageMeter(token, cycleStart, sampledAt),
+    fetchUsageMeter(token, cycleStart, sampledAt, PROJECT_REF),
+    fetchManagementJson(`${MANAGEMENT_API}/v2/public/usage-meter-catalog`, token)
+  ]);
+
+  const catalogMeter = Array.isArray(meterCatalog?.data)
+    ? meterCatalog.data.find((item: JsonRecord) => item?.id === "egress")
+    : null;
+  const displayDivisor = safeNumber(catalogMeter?.attributes?.display_divisor, GB);
+  const displayUnit = String(catalogMeter?.attributes?.display_unit || "GB");
+
+  const organizationUncachedGb = toGigabytes(getVariantQuantity(organizationUsage, "uncached"), displayDivisor);
+  const organizationCachedGb = toGigabytes(getVariantQuantity(organizationUsage, "cached"), displayDivisor);
+  const projectUncachedGb = toGigabytes(getVariantQuantity(projectUsage, "uncached"), displayDivisor);
+  const projectCachedGb = toGigabytes(getVariantQuantity(projectUsage, "cached"), displayDivisor);
+
+  const quotaUncachedGb = getIncludedQuotaGb(subscription, "uncached");
+  const quotaCachedGb = getIncludedQuotaGb(subscription, "cached");
+
+  return {
+    sampledAt,
+    cycleStart,
+    cycleEnd,
+    planName: String(subscription?.data?.attributes?.plan?.name || subscription?.data?.attributes?.plan?.id || "—"),
+    displayUnit,
+    organizationUncachedGb,
+    organizationCachedGb,
+    organizationTotalGb: organizationUncachedGb + organizationCachedGb,
+    projectUncachedGb,
+    projectCachedGb,
+    projectTotalGb: projectUncachedGb + projectCachedGb,
+    quotaUncachedGb,
+    quotaCachedGb,
+    projectTargetTotalGb: PROJECT_MONTHLY_TARGET_GB
+  };
+}
+
+function snapshotErrorRow(sampledAt: string, status: string, errorMessage: string) {
+  return {
+    sampled_at: sampledAt,
+    project_ref: PROJECT_REF,
+    status,
+    error_message: errorMessage.slice(0, 1000),
+    project_target_total_gb: PROJECT_MONTHLY_TARGET_GB
+  };
+}
+
+function toUsageMetrics(snapshot: JsonRecord, databaseUsedMb: number, storageUsedMb: number, objectCount: number) {
+  const metrics = [
+    {
+      key: "database_size",
+      meter: "database_size",
+      displayName: "Database size · NostraTopus",
+      used: databaseUsedMb,
+      quota: 500,
+      percent: databaseUsedMb / 500 * 100,
+      unit: "MB",
+      scope: "project",
+      scopeLabel: "progetto NostraTopus",
+      status: "measured"
+    },
+    {
+      key: "storage_size",
+      meter: "storage_size",
+      displayName: "Storage · NostraTopus (minimo organizzazione)",
+      used: storageUsedMb,
+      quota: 1000,
+      percent: storageUsedMb / 1000 * 100,
+      unit: "MB",
+      scope: "project_lower_bound",
+      scopeLabel: "oggetti del progetto; quota condivisa a livello organizzazione",
+      status: "measured_lower_bound"
+    },
+    {
+      key: "egress_uncached",
+      meter: "egress",
+      displayName: "Egress",
+      variantLabel: "Uncached · organizzazione",
+      used: snapshot.organizationUncachedGb,
+      quota: snapshot.quotaUncachedGb,
+      percent: snapshot.quotaUncachedGb > 0 ? snapshot.organizationUncachedGb / snapshot.quotaUncachedGb * 100 : null,
+      unit: "GB",
+      scope: "organization",
+      scopeLabel: "ciclo di fatturazione · tutti i progetti",
+      status: "measured"
+    },
+    {
+      key: "egress_cached",
+      meter: "egress",
+      displayName: "Egress",
+      variantLabel: "Cached · organizzazione",
+      used: snapshot.organizationCachedGb,
+      quota: snapshot.quotaCachedGb,
+      percent: snapshot.quotaCachedGb > 0 ? snapshot.organizationCachedGb / snapshot.quotaCachedGb * 100 : null,
+      unit: "GB",
+      scope: "organization",
+      scopeLabel: "ciclo di fatturazione · tutti i progetti",
+      status: "measured"
+    },
+    {
+      key: "egress_project_total",
+      meter: "egress",
+      displayName: "Egress totale · NostraTopus",
+      variantLabel: "Obiettivo operativo combinato",
+      used: snapshot.projectTotalGb,
+      quota: snapshot.projectTargetTotalGb,
+      percent: snapshot.projectTargetTotalGb > 0 ? snapshot.projectTotalGb / snapshot.projectTargetTotalGb * 100 : null,
+      unit: "GB",
+      scope: "project",
+      scopeLabel: "uncached + cached · solo progetto NostraTopus",
+      status: "measured"
+    }
+  ];
+  return metrics;
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") {
@@ -69,107 +290,146 @@ Deno.serve(async (request: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const authorization = request.headers.get("Authorization");
+  const authorization = request.headers.get("Authorization") || "";
+  const isInternalCron = Boolean(
+    serviceRoleKey
+    && authorization === `Bearer ${serviceRoleKey}`
+    && request.headers.get("x-nt-usage-scheduler") === "1"
+  );
+
   if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey || !authorization) {
     return jsonResponse({ ok: false, code: "AUTH_CONFIGURATION_ERROR", message: "Configurazione di autenticazione non disponibile." }, 500);
   }
 
   try {
-    const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { "apikey": supabaseAnonKey, "Authorization": authorization }
-    });
-    if (!userResponse.ok) {
-      return jsonResponse({ ok: false, code: "UNAUTHENTICATED", message: "Sessione non valida. Accedi di nuovo." }, 401);
-    }
-    const user = await userResponse.json();
-    if (!user?.id) {
-      return jsonResponse({ ok: false, code: "UNAUTHENTICATED", message: "Utente non riconosciuto." }, 401);
-    }
-
-    const profileUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
-    profileUrl.searchParams.set("id", `eq.${user.id}`);
-    profileUrl.searchParams.set("select", "role");
-    profileUrl.searchParams.set("limit", "1");
-    const profileResponse = await fetch(profileUrl, {
-      headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` }
-    });
-    if (!profileResponse.ok) {
-      return jsonResponse({ ok: false, code: "ADMIN_CHECK_FAILED", message: "Non è stato possibile verificare i permessi amministrativi." }, 500);
-    }
-    const profile = firstObject(await profileResponse.json());
-    if (profile?.role !== "admin") {
-      return jsonResponse({ ok: false, code: "FORBIDDEN", message: "Questa funzione è riservata agli amministratori." }, 403);
-    }
-
-    // Exact current-project database and Storage measurements from Postgres.
-    // The SQL function is SECURITY DEFINER and executable only by service_role.
-    const snapshotResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/nostratopus_admin_usage_snapshot`, {
-      method: "POST",
-      headers: {
-        "apikey": serviceRoleKey,
-        "Authorization": `Bearer ${serviceRoleKey}`,
-        "Content-Type": "application/json"
-      },
-      body: "{}"
-    });
-    if (!snapshotResponse.ok) {
-      const detail = (await snapshotResponse.text()).slice(0, 300);
-      throw new Error(`Lettura del riepilogo database/Storage non riuscita (HTTP ${snapshotResponse.status}): ${detail}`);
-    }
-    const snapshot = await snapshotResponse.json();
-    const databaseUsedMb = Number(snapshot.database_size_bytes || 0) / MB;
-    const storageUsedMb = Number(snapshot.storage_size_bytes || 0) / MB;
-
-    const metrics = [
-      {
-        key: "database_size",
-        meter: "database_size",
-        displayName: "Database size · NostraTopus",
-        used: databaseUsedMb,
-        quota: 500,
-        percent: databaseUsedMb / 500 * 100,
-        unit: "MB",
-        scope: "project",
-        scopeLabel: "progetto NostraTopus",
-        status: "measured"
-      },
-      {
-        key: "storage_size",
-        meter: "storage_size",
-        displayName: "Storage · NostraTopus (minimo organizzazione)",
-        used: storageUsedMb,
-        quota: 1000,
-        percent: storageUsedMb / 1000 * 100,
-        unit: "MB",
-        scope: "project_lower_bound",
-        scopeLabel: "oggetti del progetto NostraTopus; la quota è organizzativa",
-        status: "measured_lower_bound"
+    if (!isInternalCron) {
+      const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { "apikey": supabaseAnonKey, "Authorization": authorization },
+        signal: AbortSignal.timeout(10_000)
+      });
+      if (!userResponse.ok) {
+        return jsonResponse({ ok: false, code: "UNAUTHENTICATED", message: "Sessione non valida. Accedi di nuovo." }, 401);
       }
-    ];
+      const user = await userResponse.json();
+      if (!user?.id) {
+        return jsonResponse({ ok: false, code: "UNAUTHENTICATED", message: "Utente non riconosciuto." }, 401);
+      }
 
-    // The v1 analytics endpoints are documented separately from the v2 usage
-    // meter APIs. If they are not available, show their unavailability without
-    // hiding the two exact Postgres measurements above.
-    let activityStats: Record<string, unknown> | null = null;
+      const profileUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
+      profileUrl.searchParams.set("id", `eq.${user.id}`);
+      profileUrl.searchParams.set("select", "role");
+      profileUrl.searchParams.set("limit", "1");
+      const profileResponse = await fetch(profileUrl, {
+        headers: { "apikey": serviceRoleKey, "Authorization": `Bearer ${serviceRoleKey}` },
+        signal: AbortSignal.timeout(10_000)
+      });
+      if (!profileResponse.ok) {
+        return jsonResponse({ ok: false, code: "ADMIN_CHECK_FAILED", message: "Non è stato possibile verificare i permessi amministrativi." }, 500);
+      }
+      const profile = firstObject(await profileResponse.json());
+      if (profile?.role !== "admin") {
+        return jsonResponse({ ok: false, code: "FORBIDDEN", message: "Questa funzione è riservata agli amministratori." }, 403);
+      }
+    }
+
+    const sampledAt = new Date().toISOString();
     const managementToken = Deno.env.get("NOSTRATOPUS_MANAGEMENT_API_TOKEN");
-    if (managementToken) {
+
+    if (!managementToken) {
+      const message = "Manca il token Management API. Aggiungi NOSTRATOPUS_MANAGEMENT_API_TOKEN nei Secrets della Edge Function con permessi organizations:read e billing_read.";
+      if (isInternalCron) {
+        await recordSnapshot(supabaseUrl, serviceRoleKey, snapshotErrorRow(sampledAt, "management_token_missing", message));
+      }
+      return jsonResponse({ ok: false, code: "MANAGEMENT_TOKEN_MISSING", message }, 200);
+    }
+
+    let egressSnapshot: JsonRecord;
+    try {
+      egressSnapshot = await buildEgressSnapshot(managementToken, sampledAt);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Errore di lettura Egress.";
+      if (isInternalCron) {
+        await recordSnapshot(supabaseUrl, serviceRoleKey, snapshotErrorRow(sampledAt, "api_error", message));
+      }
+      return jsonResponse({
+        ok: false,
+        code: "EGRESS_API_ERROR",
+        message: `Lettura Egress non riuscita: ${message}`
+      }, 200);
+    }
+
+    const snapshotRow = {
+      sampled_at: sampledAt,
+      billing_cycle_start: egressSnapshot.cycleStart,
+      billing_cycle_end: egressSnapshot.cycleEnd,
+      plan_name: egressSnapshot.planName,
+      project_ref: PROJECT_REF,
+      status: "ok",
+      organization_uncached_gb: egressSnapshot.organizationUncachedGb,
+      organization_cached_gb: egressSnapshot.organizationCachedGb,
+      organization_total_gb: egressSnapshot.organizationTotalGb,
+      project_uncached_gb: egressSnapshot.projectUncachedGb,
+      project_cached_gb: egressSnapshot.projectCachedGb,
+      project_total_gb: egressSnapshot.projectTotalGb,
+      quota_uncached_gb: egressSnapshot.quotaUncachedGb,
+      quota_cached_gb: egressSnapshot.quotaCachedGb,
+      project_target_total_gb: PROJECT_MONTHLY_TARGET_GB
+    };
+
+    // Save every scheduled sample. Admin refreshes also create a snapshot for continuity.
+    await recordSnapshot(supabaseUrl, serviceRoleKey, snapshotRow);
+
+    const dbSnapshot = await getDatabaseAndStorageSnapshot(supabaseUrl, serviceRoleKey);
+    const databaseUsedMb = Number(dbSnapshot.database_size_bytes || 0) / MB;
+    const storageUsedMb = Number(dbSnapshot.storage_size_bytes || 0) / MB;
+
+    let activityStats: Record<string, unknown> | null = null;
+    if (!isInternalCron) {
       activityStats = await getApiActivity(managementToken);
     }
 
-    const end = new Date();
-    const start = new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const metrics = toUsageMetrics(
+      egressSnapshot,
+      databaseUsedMb,
+      storageUsedMb,
+      Number(dbSnapshot.storage_object_count || 0)
+    );
+
     return jsonResponse({
       ok: true,
-      planId: "free",
-      planName: "Free",
-      window: { start: start.toISOString(), end: end.toISOString(), days: 30, label: "Ultimi 30 giorni" },
-      cycle: { start: start.toISOString(), end: end.toISOString() },
-      refreshedAt: end.toISOString(),
+      planId: String(egressSnapshot.planName || "").toLowerCase(),
+      planName: egressSnapshot.planName,
+      refreshedAt: sampledAt,
+      cycle: {
+        start: egressSnapshot.cycleStart,
+        end: egressSnapshot.cycleEnd
+      },
+      window: {
+        start: egressSnapshot.cycleStart,
+        end: sampledAt,
+        label: "Ciclo di fatturazione corrente"
+      },
       metrics,
+      egress: {
+        organization: {
+          uncachedGb: egressSnapshot.organizationUncachedGb,
+          cachedGb: egressSnapshot.organizationCachedGb,
+          totalGb: egressSnapshot.organizationTotalGb,
+          uncachedQuotaGb: egressSnapshot.quotaUncachedGb,
+          cachedQuotaGb: egressSnapshot.quotaCachedGb
+        },
+        project: {
+          ref: PROJECT_REF,
+          uncachedGb: egressSnapshot.projectUncachedGb,
+          cachedGb: egressSnapshot.projectCachedGb,
+          totalGb: egressSnapshot.projectTotalGb,
+          targetTotalGb: PROJECT_MONTHLY_TARGET_GB
+        }
+      },
       activityStats,
-      storageObjectCount: Number(snapshot.storage_object_count || 0),
-      storageByBucket: snapshot.storage_by_bucket || [],
-      note: "Database size e Storage sono misurati direttamente nel progetto NostraTopus. La quota database Free è per progetto; la quota Storage è dell'organizzazione, quindi il valore Storage mostrato è un minimo (non include eventuali oggetti negli altri progetti). Egress, MAU, Edge Functions e Realtime non sono ricavati dai meter v2 perché Supabase restituisce 'This endpoint is not available yet'. Per i valori ufficiali di fatturazione usare la pagina Usage dell'organizzazione."
+      storageObjectCount: Number(dbSnapshot.storage_object_count || 0),
+      storageByBucket: dbSnapshot.storage_by_bucket || [],
+      note: "Egress, Cached Egress e Uncached Egress sono letti dal meter ufficiale Management API v2 per il ciclo di fatturazione corrente. Le due quote Free sono indipendenti (5 GB uncached + 5 GB cached); l'obiettivo operativo NostraTopus qui mostrato è più prudente: massimo 5 GB complessivi sul solo progetto. Le quote Supabase sono a livello organizzazione."
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Errore sconosciuto";
@@ -177,7 +437,7 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({
       ok: false,
       code: "USAGE_SNAPSHOT_ERROR",
-      message: `Lettura dei consumi misurabili non riuscita: ${message}`
-    });
+      message: `Lettura dei consumi non riuscita: ${message}`
+    }, 500);
   }
 });
