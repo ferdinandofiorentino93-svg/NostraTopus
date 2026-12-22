@@ -1871,3 +1871,28 @@ test("il motore rifiuta due giocatori con lo stesso ID", () => {
     error => error?.code === "DUPLICATE_PLAYER_ID"
   );
 });
+
+
+test("Criminal Moriarty conserva il bonus permanente agli scudi dopo la scadenza di un bonus temporaneo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const moriarty = makeTroop("moriarty-stacked-bonus", {
+    name: "Criminal Moriarty",
+    omega: 5,
+    effect_id: "criminal_moriarty_shield_omega",
+    turnOmegaBase: 2,
+    turnOmegaBonus: 3
+  });
+  playerOf(state, id).troops[0] = moriarty;
+
+  state = applyDirectDamage(state, opponentId, 1, { playerId: id });
+  assert.equal(playerOf(state, id).troops[0].omega, 6,
+    "la distruzione dello scudo deve aggiungere +1 Omega al valore temporaneo corrente");
+
+  state = skipBattlePhase(state, id);
+  state = endTurn(state, id);
+  assert.equal(playerOf(state, id).troops[0].omega, 3,
+    "alla scadenza del bonus temporaneo deve restare il +1 permanente di Criminal Moriarty");
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBase, undefined);
+});
