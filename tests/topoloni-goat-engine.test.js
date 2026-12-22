@@ -269,6 +269,46 @@ function makeEvent(id, effectId) {
   return { id, cardId: id, instanceId: id, name: id, game_type: "event", effect_id: effectId, aura_cost: 0 };
 }
 
+function prepareNonSiMollaCombat(attackerOmega = 5, defenderOmega = 2) {
+  let state = keepAllMulligans(createFixture());
+  const firstPlayerId = state.activePlayerId;
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("non-si-molla-attacker", { omega: attackerOmega });
+  const defender = makeTroop("non-si-molla-defender", { omega: defenderOmega });
+  playerOf(state, attackerId).troops[0] = attacker;
+  const defendingPlayer = playerOf(state, defenderId);
+  defendingPlayer.troops[0] = defender;
+  defendingPlayer.aura = 4;
+  const spell = addCard(defendingPlayer, "hand", {
+    id: "non-si-molla-spell",
+    name: "Non si molla",
+    game_type: "spell",
+    rarity_key: "omega",
+    aura_cost: 2,
+    effect_id: "non_si_molla_battle_revenge_coin"
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop",
+    playerId: defenderId,
+    slotIndex: 0
+  });
+  state = playBattleSpell(state, defenderId, spell.instanceId, {});
+  return {
+    state,
+    attackerId,
+    defenderId,
+    attackerInstanceId: attacker.instanceId,
+    defenderInstanceId: defender.instanceId,
+    spellInstanceId: spell.instanceId
+  };
+}
+
 test("Stefano Montezuma assegna +1 Omega alle altre Truppe controllate", () => {
   const troop = makeTroop("team-troop", { omega: 3 });
   const commander = { id: "stefano", instanceId: "stefano", name: "Stefano Montezuma", game_type: "commander", omega: 3, commander_passive_effect_id: "stefano_montezuma_team_omega" };
@@ -418,6 +458,87 @@ test("Spell difensiva di risposta nega l'attacco e consuma l'Aura", () => {
   assert.equal(playerOf(state, defenderId).shields, 3);
 });
 
+
+test("Non si molla: con testa distrugge l'attaccante che ha distrutto la Truppa difensiva", () => {
+  const fight = prepareNonSiMollaCombat(5, 2);
+  assert.equal(playerOf(fight.state, fight.defenderId).aura, 2,
+    "la Spell deve consumare esattamente 2 Aura");
+  assert.equal(playerOf(fight.state, fight.defenderId).auraTapped, 2);
+
+  let state = passBattlePriority(fight.state, fight.attackerId);
+  state = withRandom(0, () => passBattlePriority(state, fight.defenderId));
+
+  assert.ok(playerOf(state, fight.defenderId).graveyard.some(card => card.instanceId === fight.defenderInstanceId),
+    "la Truppa difensiva deve essere stata distrutta dal combattimento");
+  assert.ok(playerOf(state, fight.attackerId).graveyard.some(card => card.instanceId === fight.attackerInstanceId),
+    "con testa anche la Truppa attaccante deve essere distrutta");
+  assert.ok(playerOf(state, fight.defenderId).graveyard.some(card => card.instanceId === fight.spellInstanceId),
+    "la Spell risolta deve andare nel cimitero");
+  assert.ok(state.log.some(entry => entry.message.includes("Non si molla lancia una moneta: testa")));
+});
+
+test("Non si molla: con croce la Truppa attaccante sopravvive", () => {
+  const fight = prepareNonSiMollaCombat(5, 2);
+  let state = passBattlePriority(fight.state, fight.attackerId);
+  state = withRandom(0.9, () => passBattlePriority(state, fight.defenderId));
+
+  assert.ok(playerOf(state, fight.defenderId).graveyard.some(card => card.instanceId === fight.defenderInstanceId));
+  assert.ok(playerOf(state, fight.attackerId).troops.some(card => card?.instanceId === fight.attackerInstanceId),
+    "con croce l'attaccante deve restare sul campo");
+  assert.ok(!playerOf(state, fight.attackerId).graveyard.some(card => card.instanceId === fight.attackerInstanceId));
+  assert.ok(state.log.some(entry => entry.message.includes("Non si molla lancia una moneta: croce")));
+});
+
+test("Non si molla non si attiva quando la Truppa difensiva vince il combattimento", () => {
+  const fight = prepareNonSiMollaCombat(2, 5);
+  let state = passBattlePriority(fight.state, fight.attackerId);
+  state = withRandom(0, () => passBattlePriority(state, fight.defenderId));
+
+  assert.ok(playerOf(state, fight.attackerId).graveyard.some(card => card.instanceId === fight.attackerInstanceId));
+  assert.ok(playerOf(state, fight.defenderId).troops.some(card => card?.instanceId === fight.defenderInstanceId));
+  assert.ok(!state.log.some(entry => entry.message.includes("Non si molla lancia una moneta")),
+    "la moneta non deve essere lanciata se la Truppa del giocatore non viene distrutta");
+});
+
+test("Non si molla non si attiva in caso di parità Omega", () => {
+  const fight = prepareNonSiMollaCombat(3, 3);
+  let state = passBattlePriority(fight.state, fight.attackerId);
+  state = withRandom(0, () => passBattlePriority(state, fight.defenderId));
+
+  assert.ok(playerOf(state, fight.attackerId).graveyard.some(card => card.instanceId === fight.attackerInstanceId));
+  assert.ok(playerOf(state, fight.defenderId).graveyard.some(card => card.instanceId === fight.defenderInstanceId));
+  assert.ok(!state.log.some(entry => entry.message.includes("Non si molla lancia una moneta")),
+    "la reazione non si attiva quando le due Truppe vengono distrutte simultaneamente");
+});
+
+test("Non si molla non può essere attivata dal giocatore che sta attaccando", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstPlayerId = state.activePlayerId;
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  attacker.troops[0] = makeTroop("non-si-molla-wrong-side-attacker");
+  const defender = playerOf(state, defenderId);
+  defender.troops[0] = makeTroop("non-si-molla-wrong-side-defender");
+  const spell = addCard(attacker, "hand", {
+    id: "non-si-molla-wrong-side-spell",
+    name: "Non si molla",
+    game_type: "spell",
+    aura_cost: 2,
+    effect_id: "non_si_molla_battle_revenge_coin"
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+
+  assert.throws(
+    () => playBattleSpell(state, attackerId, spell.instanceId, {}),
+    error => error?.code === "SPELL_WRONG_CONTROLLER"
+  );
+  assert.ok(playerOf(state, attackerId).hand.some(card => card.instanceId === spell.instanceId));
+});
 
 test("Stefano BBQ King conta tutti i personaggi nei cimiteri, inclusi i Commander", () => {
   const bbq = makeTroop("bbq-king", { omega: 1, effect_id: "stefano_bbq_king_graveyard_character_count" });
