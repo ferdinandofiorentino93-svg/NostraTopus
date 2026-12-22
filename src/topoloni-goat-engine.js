@@ -70,6 +70,20 @@ function cardType(card) {
   return rarity ? "troop" : "";
 }
 
+// This classification is intentionally scoped to Lesbian Love only.
+// Twelve family cards (4 each from Giorgia, Mary and Furiosa) plus the two
+// standalone cards Gabray Punk Rocker (#19) and Criminal Bombshell (#71).
+const LESBIAN_LOVE_WOMAN_FAMILIES = new Set(["giorgia", "mary", "furiosa"]);
+const LESBIAN_LOVE_WOMAN_CARD_NUMBERS = new Set([19, 71]);
+
+export function isWomanTroop(card) {
+  if (cardType(card) !== "troop") return false;
+  const family = String(card?.character_family ?? card?.characterFamily ?? "").trim().toLowerCase();
+  if (LESBIAN_LOVE_WOMAN_FAMILIES.has(family)) return true;
+  const publicNumber = Number(card?.public_number ?? card?.publicNumber);
+  return Number.isInteger(publicNumber) && LESBIAN_LOVE_WOMAN_CARD_NUMBERS.has(publicNumber);
+}
+
 function auraCost(card) {
   const value = Number(card?.aura_cost ?? card?.auraCost);
   if (!Number.isFinite(value) || value < 0) {
@@ -1752,9 +1766,12 @@ registerSpellEffect("becoming_holmes_search_same_character_on_troop_destroy", ({
 
 registerSpellEffect("lesbian_love_destroy_enemy_troops_if_exactly_two", ({ state, controllerId, card }) => {
   const player = getPlayer(state, controllerId);
-  const controlledTroops = (player.troops || []).filter(Boolean);
-  if (controlledTroops.length !== 2) {
-    fail("LESBIAN_LOVE_REQUIRES_EXACTLY_TWO_TROOPS", "Lesbian Love si può risolvere soltanto se controlli esattamente 2 Truppe.");
+  const controlledWomen = (player.troops || []).filter(isWomanTroop);
+  if (controlledWomen.length !== 2) {
+    fail(
+      "LESBIAN_LOVE_REQUIRES_EXACTLY_TWO_WOMEN",
+      "Lesbian Love si può risolvere soltanto se controlli esattamente 2 Truppe donna."
+    );
   }
 
   const opponent = getPlayer(state, getOtherPlayerId(state, controllerId));
