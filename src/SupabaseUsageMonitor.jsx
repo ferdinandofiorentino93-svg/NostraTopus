@@ -98,6 +98,15 @@ export default function SupabaseUsageMonitor({ supabase }) {
 
       {data?.ok && (
         <>
+      {data?.egressUnavailable && (
+        <p className="supabase-usage-error" role="status">
+          Egress cached/uncached non disponibile tramite la Management API: {data.egressError}
+          <br />
+          I valori database e Storage qui sotto restano misurati normalmente. Il report orario usa separatamente un indicatore parziale dai log gateway.
+        </p>
+      )}
+
+
           <div className="supabase-usage-meta">
             <span>Piano: <strong>{data.planName || data.planId || "—"}</strong></span>
             <span>Contatori disponibili: <strong>{data.availableCount ?? metrics.filter((metric) => !metric.error).length}/{metrics.length}</strong></span>
