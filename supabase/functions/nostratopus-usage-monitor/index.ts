@@ -212,7 +212,7 @@ function snapshotErrorRow(sampledAt: string, status: string, errorMessage: strin
   };
 }
 
-function toUsageMetrics(snapshot: JsonRecord, databaseUsedMb: number, storageUsedMb: number, objectCount: number) {
+function toUsageMetrics(snapshot: JsonRecord, databaseUsedMb: number, storageUsedMb: number) {
   const metrics = [
     {
       key: "database_size",
@@ -391,8 +391,7 @@ Deno.serve(async (request: Request) => {
     const metrics = toUsageMetrics(
       egressSnapshot,
       databaseUsedMb,
-      storageUsedMb,
-      Number(dbSnapshot.storage_object_count || 0)
+      storageUsedMb
     );
 
     return jsonResponse({
