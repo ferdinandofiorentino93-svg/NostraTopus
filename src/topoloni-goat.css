@@ -5955,3 +5955,45 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-li
     display: none !important;
   }
 }
+
+/* TOPOLONI GOAT · mobile board: explicit single-column player order.
+   The desktop grid areas use two columns; they must be re-declared for
+   portrait screens so neither field is pushed into an implicit column.
+   Pending rule choices occupy a compact optional row between Event and
+   the local player's field. */
+@media (max-width: 760px) {
+  body.topoloni-goat-session-active .topoloni-goat-play-area > .topoloni-goat-live-fields {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) 30px auto minmax(0, 1fr) !important;
+    grid-template-areas:
+      "opponent"
+      "event"
+      "pending"
+      "player" !important;
+    grid-auto-flow: row !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-live-field.is-opponent {
+    grid-area: opponent !important;
+    grid-column: 1 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-live-event-zone {
+    grid-area: event !important;
+    grid-column: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-pending-rule {
+    grid-area: pending !important;
+    grid-column: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-live-field.is-player {
+    grid-area: player !important;
+    grid-column: 1 !important;
+  }
+}
