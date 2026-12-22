@@ -13,7 +13,7 @@
 - Ogni mazzo deve contenere **esattamente 20 carte**: **12 Truppe**, **5 Spell** e **3 carte Evento**. Non sono ammesse composizioni con meno di tre Eventi. Le cinque Spell devono essere tutte diverse e i tre Eventi devono essere tutti diversi: è ammessa **una sola copia della stessa Spell** e **una sola copia dello stesso Evento** per mazzo.
 - Ogni giocatore deve inoltre scegliere **1 Commander Profetica Outnumbered**, aggiuntiva rispetto alle carte del mazzo.
 - Tutte le carte, Commander incluso, devono essere presenti nel catalogo personale del giocatore. Non è possibile inserire copie superiori a quelle effettivamente possedute.
-- La rarità Omega identifica le carte Evento, sia numerate sia Outnumbered. Le 12 carte Alternative sono Spell. Le Truppe sono le carte esplicitamente classificate `game_type = troop`; le Forbidden restano escluse.
+- La classificazione operativa dipende dal campo `game_type` del catalogo, non soltanto dalla rarità. Alcune carte Omega sono Spell e alcune carte Alternative sono Eventi. Le Truppe sono le carte esplicitamente classificate `game_type = troop`; le Forbidden restano escluse.
 
 ## 2. Inizio del turno e Aura
 
@@ -50,10 +50,10 @@ Ogni carta giocabile avrà:
 ## 5. Classificazione delle carte
 
 - Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**, quando il loro campo `game_type` è `troop`.
-- Le 12 carte **Evento** sono tutte quelle di rarità Omega, numerate e Outnumbered: **I Am The Blade** (#41), **Final Battle** (#54), **Lesbian Love** (#56), **Mai far arrabbiare la sposa** (#66), **Ti presto 5 euro** (#79), **Giavengers** (#80), **L'ascensione** (Omega Outnumbered), **L'inizio della fine** (Omega Outnumbered), **Mary Holmes vs ???** (Omega Outnumbered), **My secret Parte 2** (Omega Outnumbered), **Non si molla** (Omega Outnumbered) e **Possessione** (Omega Outnumbered).
-- Le 12 carte **Alternative** sono **Spell**: **Goffy's Dynasty** (#39), **My Secret** (#42), **Furiosa è nei guai!** (#48), **You are next, GOAT** (#49), **Momento Game** (#50), **Pit. Niente Criminal Cup!** (#51), **Ci rivedremo, lo promett** (#52), **Scarta la prigione, altrimenti...** (#53), **Who is she?** (#58), **Guardare ma non toccare** (#64), **Salva anche me. Chef** (#78) e **Becoming Holmes** (#89).
+- Le 12 carte **Evento** sono: **Goffy's Dynasty** (#39), **Momento Game** (#50), **Pit. Niente Criminal Cup!** (#51), **Ci rivedremo, lo promett** (#52), **Scarta la prigione, altrimenti...** (#53), **Final Battle** (#54), **Lesbian Love** (#56), **Mai far arrabbiare la sposa** (#66), **Ti presto 5 euro** (#79), **Giavengers** (#80), **My Secret Parte 2** (Omega Outnumbered) e **Non si molla** (Omega Outnumbered).
+- Le 12 **Spell** sono: **I Am The Blade** (#41), **My Secret** (#42), **Furiosa è nei guai!** (#48), **You are next, GOAT** (#49), **Who is she?** (#58), **Guardare ma non toccare** (#64), **Salva anche me. Chef** (#78), **Becoming Holmes** (#89), **L'ascensione** (Omega Outnumbered), **L'inizio della fine** (Omega Outnumbered), **Mary Holmes vs ???** (Omega Outnumbered) e **Possessione** (Omega Outnumbered).
 - Le carte Forbidden restano escluse.
-- Le Omega Outnumbered sono Eventi, non Commander. Le 10 **Profetiche Outnumbered** restano invece i Commander: questa categoria è separata dalla rarità Omega.
+- La categoria di ogni carta è determinata dal `game_type` effettivo del catalogo. Le 10 **Profetiche Outnumbered** restano invece i Commander.
 
 ## 5.1 Keyword di evocazione e famiglie
 
@@ -69,7 +69,7 @@ Le condizioni sono controllate dal motore al momento dell'evocazione. Le carte r
 
 ## 6. Spell
 
-- Le Spell sono le dodici carte Alternative: non sono Truppe.
+- Le Spell sono dodici carte distinte, comprese alcune Omega Outnumbered: non sono Truppe.
 - Per giocarle bisogna pagare il loro costo Aura.
 - Producono effetti specifici, che potranno essere corretti e rifiniti durante la fase di testing.
 - Fuori dalla finestra di combattimento, il giocatore attivo può giocare Spell durante il proprio turno quando vuole, se ha Aura sufficiente.
@@ -122,7 +122,7 @@ Il nucleo JavaScript si trova in `src/topoloni-goat-engine.js`. Espone funzioni 
 
 Le definizioni delle carte passate al motore devono essere normalizzate almeno con questi campi:
 - `id` e `name`;
-- `game_type`: `troop`, `spell`, `event`, `commander` oppure `excluded`. Tutte le carte con rarità `omega`, comprese le Omega Outnumbered, hanno `game_type = event`; le 12 carte Alternative hanno `game_type = spell`. Le 10 Profetiche Outnumbered restano `commander`; le 18 carte Special e Reiner che caga sono `excluded`.
+- `game_type`: `troop`, `spell`, `event`, `commander` oppure `excluded`. La classificazione non si deduce soltanto da rarità o numerazione: alcune Omega Outnumbered sono Spell e alcune carte Alternative sono Eventi. Le 10 Profetiche Outnumbered restano `commander`; le 18 carte Special e Reiner che caga sono `excluded`.
 - `character_family`: una delle 18 famiglie di personaggi, valorizzata soltanto sulle 72 carte del ciclo principale; resta NULL per Special, Commander, Eventi e carte non incluse nelle famiglie.
 - `aura_cost`;
 - `omega`, come valore di combattimento per le Truppe; non va confuso con `rarity_key = omega`, che identifica le carte Evento.

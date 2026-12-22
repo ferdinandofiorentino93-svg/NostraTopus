@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   activateTroopAbility,
+  activateCommanderFieldAbility,
   beginBattlePhase,
   canTroopAttack,
   commanderEntersField,
@@ -13,11 +14,14 @@ import {
   finishBattlePhase,
   getEffectiveOmegaValue,
   getSpellActivationTiming,
+  getTroopAttackAllowance,
   passBattlePriority,
   performMulligan,
   playBattleSpell,
   playEvent,
+  playSpell,
   playTroop,
+  resolveTroopDefenseAbility,
   skipBattlePhase
 } from "../src/topoloni-goat-engine.js";
 
@@ -165,30 +169,80 @@ function assertStateIntegrity(state, label) {
     assert.equal(player.troops.length, 3, label + ": il campo deve avere tre slot");
     assert.ok(Number.isInteger(player.shields) && player.shields >= 0 && player.shields <= 3,
       label + ": numero scudi fuori dai limiti");
-    assert.ok(Number(player.aura) >= 0 && Number(player.auraTapped) >= 0,
-      label + ": Aura negativa");
+    assert.ok(Number.isFinite(Number(player.aura)) && Number(player.aura) >= 0
+      && Number.isFinite(Number(player.auraTapped)) && Number(player.auraTapped) >= 0,
+      label + ": Aura negativa o non numerica");
     assert.ok(Number(player.aura) + Number(player.auraTapped) <= 10,
       label + ": Aura totale oltre il limite di 10");
-    for (const card of player.deck) remember(card, player.id + ".deck");
-    for (const card of player.hand) remember(card, player.id + ".hand");
+    for (const card of player.deck) {
+      assert.ok(["troop", "spell", "event"].includes(card.game_type), label + ": carta non valida nel mazzo");
+      remember(card, player.id + ".deck");
+    }
+    for (const card of player.hand) {
+      assert.ok(["troop", "spell", "event"].includes(card.game_type), label + ": carta non valida in mano");
+      remember(card, player.id + ".hand");
+    }
     for (const card of player.graveyard) remember(card, player.id + ".graveyard");
     for (const card of player.troops) {
-      if (card) assert.equal(card.game_type, "troop", label + ": carta non Truppa sul campo");
+      if (card) {
+        assert.equal(card.game_type, "troop", label + ": carta non Truppa sul campo");
+        const attacks = Number(card.attacksThisTurn) || 0;
+        const extras = Number(card.additionalAttacksThisTurn) || 0;
+        assert.ok(Number.isInteger(attacks) && attacks >= 0, label + ": contatore attacchi non valido");
+        assert.ok(Number.isInteger(extras) && extras >= 0, label + ": contatore attacchi aggiuntivi non valido");
+        assert.ok(attacks <= getTroopAttackAllowance(state, player.id, card),
+          label + ": una Truppa ha superato il numero massimo di attacchi");
+      }
       remember(card, player.id + ".troops");
     }
+    assert.ok(["commander", "field", "graveyard"].includes(player.commander?.zone),
+      label + ": zona Commander non valida");
+    assert.equal(player.commander?.card?.game_type, "commander", label + ": carta Commander non valida");
     if (player.commander?.zone !== "graveyard") remember(player.commander?.card, player.id + ".commander");
   }
+  if (state.eventZone?.card) {
+    assert.equal(state.eventZone.card.game_type, "event", label + ": carta non Evento nella Zona Evento");
+    assert.ok(state.players.some(player => player.id === state.eventZone.controllerId),
+      label + ": controllore Evento assente");
+  }
   remember(state.eventZone?.card, "eventZone");
-  for (const item of state.battle?.stack || []) remember(item.card, "battle.stack");
+  for (const item of state.battle?.stack || []) {
+    assert.equal(item.card.game_type, "spell", label + ": carta non Spell nella catena");
+    assert.ok(state.players.some(player => player.id === item.controllerId),
+      label + ": controllore Spell assente");
+    remember(item.card, "battle.stack");
+  }
+
+  if (state.phase === "battle_response") {
+    assert.ok(state.battle, label + ": finestra di risposta senza combattimento");
+  }
+  if (state.battle) {
+    assert.equal(state.phase, "battle_response", label + ": combattimento presente fuori dalla finestra di risposta");
+    assert.ok(state.players.some(player => player.id === state.battle.priorityPlayerId),
+      label + ": priorità battaglia assegnata a un giocatore inesistente");
+    assert.ok(state.players.some(player => player.id === state.battle.attack.attackerId),
+      label + ": attaccante battaglia assente");
+    assert.ok(Number.isInteger(state.battle.attack.attackerSlot)
+      && state.battle.attack.attackerSlot >= 0 && state.battle.attack.attackerSlot < 3,
+      label + ": slot attaccante battaglia non valido");
+    assert.ok(state.players.some(player => player.id === state.battle.attack.target.playerId),
+      label + ": bersaglio battaglia assente");
+  }
+  if (state.status === "finished") assert.equal(state.phase, "finished", label + ": partita conclusa con fase non conclusa");
 
   assert.equal(seen.size, 42, label + ": il numero totale di carte non coincide (20 per mazzo + 2 Commander)");
   if (state.pendingRuleResolution) {
-    assert.ok([
-      "scarta_la_prigione_choice",
-      "bera_e_kuma_graveyard_choice",
-      "vullo_trumpo_choice",
-      "omega_tie"
-    ].includes(state.pendingRuleResolution.type), label + ": scelta pendente sconosciuta");
+    assert.ok(["scarta_la_prigione_choice", "bera_e_kuma_graveyard_choice", "vullo_trumpo_choice", "omega_tie"]
+      .includes(state.pendingRuleResolution.type), label + ": scelta pendente sconosciuta");
+    if (state.pendingRuleResolution.type === "omega_tie") {
+      assert.ok(state.players.some(player => player.id === state.pendingRuleResolution.attackerId),
+        label + ": attaccante del pareggio Omega assente");
+      assert.ok(state.players.some(player => player.id === state.pendingRuleResolution.defenderId),
+        label + ": difensore del pareggio Omega assente");
+    } else {
+      assert.ok(state.players.some(player => player.id === state.pendingRuleResolution.playerId),
+        label + ": proprietario della scelta pendente assente");
+    }
   }
 }
 
@@ -610,8 +664,142 @@ test("un attacco con costo obbligatorio non pagato lascia intatto lo stato della
   assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn || 0, 0);
 });
 
-test("mille partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
-  for (let seed = 1; seed <= 1000; seed += 1) {
+test("Giorgia Gothic Doll non può annullare un attacco diretto a un'altra Truppa", () => {
+  let state = keepAllMulligans(createSimulationFixture(130001));
+  const firstPlayerId = state.activePlayerId;
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  let attacker = playerOf(state, attackerId);
+  let defender = playerOf(state, defenderId);
+
+  const troopIndex = attacker.hand.findIndex(card => card.game_type === "troop");
+  assert.ok(troopIndex >= 0);
+  const [attackingTroop] = attacker.hand.splice(troopIndex, 1);
+  attackingTroop.effect_id = "";
+  attackingTroop.omega = 5;
+  attacker.troops[0] = attackingTroop;
+
+  const targetIndex = defender.hand.findIndex(card => card.game_type === "troop");
+  const gothicIndex = defender.hand.findIndex((card, index) => index !== targetIndex && card.game_type === "troop");
+  assert.ok(targetIndex >= 0 && gothicIndex >= 0);
+  const [targetTroop] = defender.hand.splice(targetIndex, 1);
+  const [gothic] = defender.hand.splice(defender.hand.findIndex(card => card.game_type === "troop"), 1);
+  targetTroop.effect_id = "";
+  targetTroop.omega = 1;
+  gothic.name = "Giorgia Gothic Doll";
+  gothic.effect_id = "giorgia_gothic_doll_discard_negate_attack";
+  defender.troops[0] = targetTroop;
+  defender.troops[1] = gothic;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop", playerId: defenderId, slotIndex: 0
+  });
+  const discardCard = playerOf(state, defenderId).hand[0];
+  assert.ok(discardCard);
+  const before = JSON.stringify(state);
+
+  assert.throws(
+    () => resolveTroopDefenseAbility(state, defenderId, gothic.instanceId, {
+      discardInstanceId: discardCard.instanceId
+    }),
+    error => error?.code === "DEFENSE_TARGET_MISMATCH"
+  );
+  assert.equal(JSON.stringify(state), before, "il tentativo non valido non deve modificare la battaglia");
+});
+
+test("l'abilità sul campo di Lady Furiosa conclude la partita se il suo mill esaurisce entrambi i mazzi", () => {
+  let state = keepAllMulligans(createSimulationFixture(130002));
+  const playerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== playerId).id;
+  const player = playerOf(state, playerId);
+  const opponent = playerOf(state, opponentId);
+
+  const spellIndex = player.hand.findIndex(card => card.game_type === "spell");
+  assert.ok(spellIndex >= 0);
+  const [spell] = player.hand.splice(spellIndex, 1);
+  player.graveyard.push(spell);
+
+  const lastCard = player.deck.pop();
+  assert.ok(lastCard);
+  player.graveyard.push(...player.deck.splice(0));
+  player.deck.push(lastCard);
+  opponent.graveyard.push(...opponent.deck.splice(0));
+
+  player.commander.zone = "field";
+  player.commander.card.commander_field_activated_effect_id = "lady_furiosa_commander_recover_spell_mill";
+  state = activateCommanderFieldAbility(state, playerId, {
+    graveyardSpellInstanceId: spell.instanceId
+  });
+
+  assert.equal(playerOf(state, playerId).deck.length, 0);
+  assert.equal(playerOf(state, opponentId).deck.length, 0);
+  assert.equal(state.status, "finished");
+  assert.equal(state.finishReason, "deck_exhaustion");
+  assertStateIntegrity(state, "Lady Furiosa Commander mill");
+});
+
+test("una Spell principale che svuota entrambi i mazzi tramite Ivan Nosferatu termina subito la partita", () => {
+  let state = keepAllMulligans(createSimulationFixture(130003));
+  const playerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== playerId).id;
+  let player = playerOf(state, playerId);
+  let opponent = playerOf(state, opponentId);
+
+  const takeFromZones = (owner, predicate, zones = ["hand", "deck", "graveyard"]) => {
+    for (const zone of zones) {
+      const index = owner[zone].findIndex(predicate);
+      if (index >= 0) return owner[zone].splice(index, 1)[0];
+    }
+    assert.fail("Carta di prova non trovata nelle zone: " + owner.id);
+  };
+
+  const spell = takeFromZones(player, card => card.game_type === "troop");
+  spell.name = "L'inizio della fine";
+  spell.game_type = "spell";
+  spell.effect_id = "l_inizio_della_fine_bounce_destroy";
+  spell.aura_cost = 0;
+  player.hand.push(spell);
+
+  const ownTroop = takeFromZones(player, card => card.game_type === "troop");
+  ownTroop.name = "Truppa da riprendere";
+  ownTroop.game_type = "troop";
+  ownTroop.effect_id = "";
+  ownTroop.omega = 3;
+  player.troops[0] = ownTroop;
+
+  const ivan = takeFromZones(opponent, card => card.game_type === "troop");
+  ivan.name = "Ivan Nosferatu";
+  ivan.game_type = "troop";
+  ivan.effect_id = "ivan_nosferatu_draw_on_destroy";
+  ivan.omega = 1;
+  opponent.troops[0] = ivan;
+
+  player.graveyard.push(...player.deck.splice(0));
+  const lastDraw = opponent.deck.pop();
+  assert.ok(lastDraw, "l'avversario deve avere una carta da pescare con Ivan Nosferatu");
+  opponent.graveyard.push(...opponent.deck.splice(0));
+  opponent.deck.push(lastDraw);
+
+  state = playSpell(state, playerId, spell.instanceId, {
+    ownTroopInstanceId: ownTroop.instanceId,
+    enemyTroopInstanceId: ivan.instanceId
+  });
+
+  assert.equal(playerOf(state, playerId).deck.length, 0);
+  assert.equal(playerOf(state, opponentId).deck.length, 0);
+  assert.equal(state.status, "finished",
+    "la risoluzione della Spell deve verificare subito l'esaurimento di entrambi i mazzi");
+  assert.equal(state.phase, "finished");
+  assert.equal(state.finishReason, "deck_exhaustion");
+  assert.equal(state.winnerId, null);
+  assertStateIntegrity(state, "main spell and Ivan Nosferatu deck exhaustion");
+});
+
+test("duemilacinquecento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
+  for (let seed = 1; seed <= 2500; seed += 1) {
     const state = simulateMatch(seed * 7919);
     assert.equal(state.status, "finished");
     assertStateIntegrity(state, "risultato finale seed " + seed);

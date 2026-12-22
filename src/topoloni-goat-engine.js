@@ -1886,6 +1886,7 @@ export function activateCommanderFieldAbility(state, playerId, options = {}) {
   if (registered.oncePerTurn && !markEffectUsed(commander.card, key, next.turnNumber)) fail("COMMANDER_FIELD_ABILITY_ALREADY_USED", "Hai già usato questa abilità in questo turno.");
   registered.handler({ state: next, playerId, card: commander.card, options: options || {} });
   addLog(next, player.name + " attiva l'abilità sul campo di " + commander.card.name + ".", "effect", { phase: "effect", playerId, card: commander.card });
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
@@ -1901,6 +1902,9 @@ export function resolveTroopDefenseAbility(state, defenderId, troopInstanceId, o
   const troop = getTroopByInstance(defender, troopInstanceId);
   if (!troop || effectId(troop.card) !== "giorgia_gothic_doll_discard_negate_attack") {
     fail("DEFENSE_ABILITY_NOT_AVAILABLE", "Questa abilità difensiva non è disponibile per il personaggio bersagliato.");
+  }
+  if (battle.attack.target.slotIndex !== troop.slotIndex) {
+    fail("DEFENSE_TARGET_MISMATCH", "Può usare l'abilità difensiva soltanto la Giorgia Gothic Doll bersagliata dall'attacco.");
   }
   const discardIndex = defender.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
   if (discardIndex < 0) fail("DEFENSE_DISCARD_REQUIRED", "Scegli una carta dalla tua mano da scartare per annullare l'attacco.");
@@ -2458,6 +2462,7 @@ export function playSpell(state, playerId, instanceId, targets = {}) {
   const resolution = executeSpellEffect(next, card, playerId, targets, null);
   if (resolution?.destination === "deck_bottom") getPlayer(next, playerId).deck.push(card);
   else getPlayer(next, playerId).graveyard.push(card);
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
