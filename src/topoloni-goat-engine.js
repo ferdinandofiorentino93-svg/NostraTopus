@@ -382,6 +382,8 @@ function isVulloBlattaCard(card) {
 const SPELL_ACTIVATION_TIMING = new Map([
   ["salva_anche_me_chef_recover_character", "main"],
   ["l_inizio_della_fine_bounce_destroy", "main"],
+  ["becoming_holmes_search_same_character_on_troop_destroy", "main"],
+  ["lesbian_love_destroy_enemy_troops_if_exactly_two", "main"],
   ["you_are_next_goat_roll_extra_attack", "battle_response"],
   ["furiosa_e_nei_guai_negate_attack_reduce_omega", "battle_response"],
   ["guardare_ma_non_toccare_reveal_negate_attack", "battle_response"],
@@ -717,6 +719,47 @@ function removeFromHand(player, index) {
   return player.hand.splice(index, 1)[0];
 }
 
+function resolvePendingTroopDestroyedSpellEffects(state, owner, destroyedTroop) {
+  const pending = Array.isArray(state.pendingTroopDestroyedSpellEffects)
+    ? state.pendingTroopDestroyedSpellEffects
+    : [];
+  const matching = pending.filter(entry => String(entry.controllerId) === String(owner.id));
+  if (!matching.length) {
+    if (!Array.isArray(state.pendingTroopDestroyedSpellEffects)) state.pendingTroopDestroyedSpellEffects = [];
+    return;
+  }
+
+  // Becoming Holmes is a one-shot delayed trigger. Consume it on the first
+  // destruction of one of its controller's Truppe, then perform the search.
+  state.pendingTroopDestroyedSpellEffects = pending.filter(entry => !matching.includes(entry));
+  const family = String(destroyedTroop?.character_family ?? destroyedTroop?.characterFamily ?? "").trim();
+  matching.forEach(trigger => {
+    if (!family) {
+      addLog(state, "Becoming Holmes si attiva, ma la Truppa distrutta non ha una famiglia-personaggio associata.", "warning", {
+        phase: "effect", playerId: owner.id, card: destroyedTroop, sourceCard: trigger.sourceCard || null
+      });
+      return;
+    }
+    const deckIndex = owner.deck.findIndex(candidate =>
+      cardType(candidate) === "troop"
+      && String(candidate.character_family ?? candidate.characterFamily ?? "").trim() === family
+    );
+    if (deckIndex < 0) {
+      addLog(state, "Becoming Holmes si attiva dopo la distruzione di " + (destroyedTroop.name || "una Truppa")
+        + ", ma nel mazzo non c'è una Truppa della famiglia " + family + ".", "warning", {
+        phase: "effect", playerId: owner.id, card: destroyedTroop, sourceCard: trigger.sourceCard || null
+      });
+      return;
+    }
+    const recovered = owner.deck.splice(deckIndex, 1)[0];
+    owner.hand.push(recovered);
+    addLog(state, "Becoming Holmes aggiunge " + (recovered.name || "una Truppa") + " della famiglia " + family
+      + " alla mano dopo la distruzione di " + (destroyedTroop.name || "una Truppa") + ".", "effect", {
+      phase: "effect", playerId: owner.id, card: recovered, sourceCard: trigger.sourceCard || null, cards: [recovered]
+    });
+  });
+}
+
 function moveTroopToGraveyard(player, slotIndex, state = null) {
   const card = player.troops[slotIndex];
   if (!card) return null;
@@ -725,6 +768,7 @@ function moveTroopToGraveyard(player, slotIndex, state = null) {
   if (state) {
     const handler = TROOP_DESTROYED_EFFECTS.get(effectId(card));
     if (handler) handler({ state, playerId: player.id, card });
+    resolvePendingTroopDestroyedSpellEffects(state, player, card);
   }
   return card;
 }
@@ -1692,6 +1736,37 @@ registerSpellEffect("non_si_molla_battle_revenge_coin", ({ state, controllerId, 
   });
 });
 
+registerSpellEffect("becoming_holmes_search_same_character_on_troop_destroy", ({ state, controllerId, card }) => {
+  if (!Array.isArray(state.pendingTroopDestroyedSpellEffects)) state.pendingTroopDestroyedSpellEffects = [];
+  const triggerId = String(controllerId) + ":" + String(card.instanceId || card.id || "becoming-holmes")
+    + ":" + String(state.turnNumber || 0) + ":" + String(state.log.length);
+  state.pendingTroopDestroyedSpellEffects.push({
+    id: triggerId,
+    controllerId,
+    sourceCard: { ...card }
+  });
+  addLog(state, "Becoming Holmes prepara un effetto: alla prossima distruzione di una tua Truppa, aggiungerà alla mano una Truppa della stessa famiglia dal mazzo.", "effect", {
+    phase: "effect", playerId: controllerId, card
+  });
+});
+
+registerSpellEffect("lesbian_love_destroy_enemy_troops_if_exactly_two", ({ state, controllerId, card }) => {
+  const player = getPlayer(state, controllerId);
+  const controlledTroops = (player.troops || []).filter(Boolean);
+  if (controlledTroops.length !== 2) {
+    fail("LESBIAN_LOVE_REQUIRES_EXACTLY_TWO_TROOPS", "Lesbian Love si può risolvere soltanto se controlli esattamente 2 Truppe.");
+  }
+
+  const opponent = getPlayer(state, getOtherPlayerId(state, controllerId));
+  const targetInstanceIds = (opponent.troops || []).filter(Boolean).map(troop => troop.instanceId);
+  const destroyed = targetInstanceIds
+    .map(instanceId => destroyTroopByInstance(state, opponent.id, instanceId, card))
+    .filter(Boolean);
+  addLog(state, "Lesbian Love distrugge tutte le " + destroyed.length + " Truppe controllate dall'avversario.", "effect", {
+    phase: "effect", playerId: controllerId, card, cards: destroyed
+  });
+});
+
 registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId, card, targets }) => {
   const player = getPlayer(state, controllerId);
   const opponent = getPlayer(state, getOtherPlayerId(state, controllerId));
@@ -1735,24 +1810,6 @@ registerEventEffect("mai_far_arrabbiare_la_sposa_three_activations", {
     event.activationCount = (Number(event.activationCount) || 0) + 1;
     addLog(state, target.item.name + " guadagna +3 Omega. Attivazioni: " + event.activationCount + "/3.", "effect", { phase: "effect", playerId, card: target.item, sourceCard: eventCard });
     if (event.activationCount >= 3) destroyEventMutable(state, { playerId, sourceCard: eventCard, reason: "destroyed" });
-  }
-});
-
-registerEventEffect("lesbian_love_lock_shield_attacks_three_turns", {
-  onEnter: ({ state, playerId, eventCard }) => {
-    state.eventZone.turnsRemaining = 3;
-    addLog(state, "Lesbian Love Lock è attivo: gli attacchi agli scudi sono bloccati per i prossimi 3 turni.", "effect", { phase: "effect", playerId, card: eventCard });
-  },
-  onTurnStart: ({ state, playerId, eventCard }) => {
-    const event = state.eventZone;
-    event.turnsRemaining = Math.max(0, Number(event.turnsRemaining ?? 3) - 1);
-    addLog(state, "Lesbian Love: restano " + event.turnsRemaining + " turni di protezione degli scudi.", "effect", { phase: "effect", playerId, card: eventCard });
-    if (event.turnsRemaining === 0) {
-      state.players.forEach(player => {
-        if (player.graveyard.length) player.deck.push(player.graveyard.shift());
-      });
-      destroyEventMutable(state, { playerId, sourceCard: eventCard, reason: "destroyed" });
-    }
   }
 });
 
@@ -2455,6 +2512,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     eventZone: null,
     battle: null,
     pendingRuleResolution: null,
+    pendingTroopDestroyedSpellEffects: [],
     winnerId: null,
     finishReason: null,
     log: []
@@ -2869,8 +2927,7 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
   const canBypassTroopShield = effectId(attackingCard) === "marchett_nazgull_direct_shields";
   if (target.type === "player") {
     const activeEventId = effectId(next.eventZone?.card);
-    if (activeEventId === "pit_niente_criminal_cup_no_shield_attacks"
-      || (activeEventId === "lesbian_love_lock_shield_attacks_three_turns" && Number(next.eventZone?.turnsRemaining) > 0)) {
+    if (activeEventId === "pit_niente_criminal_cup_no_shield_attacks") {
       fail("SHIELD_ATTACKS_LOCKED", "L'Evento in gioco impedisce di attaccare gli scudi.");
     }
     if (defender.troops.some(Boolean) && !canBypassTroopShield) {
