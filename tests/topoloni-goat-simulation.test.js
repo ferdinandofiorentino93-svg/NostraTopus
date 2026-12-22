@@ -581,8 +581,37 @@ test("le Spell non ancora risolte restano nel cimitero se la partita termina dur
   assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === guardare.instanceId));
 });
 
-test("cinquecento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
-  for (let seed = 1; seed <= 500; seed += 1) {
+test("un attacco con costo obbligatorio non pagato lascia intatto lo stato della partita", () => {
+  let state = keepAllMulligans(createSimulationFixture(120046));
+  const firstPlayerId = state.activePlayerId;
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+
+  const attackerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  attacker.aura = 10;
+  attacker.auraTapped = 0;
+  const troopIndex = attacker.hand.findIndex(card => card.game_type === "troop");
+  assert.ok(troopIndex >= 0);
+  const [joshOsi] = attacker.hand.splice(troopIndex, 1);
+  joshOsi.name = "Josh Osi";
+  joshOsi.effect_id = "josh_osi_graveyard_omega_and_attack_cost";
+  attacker.troops[0] = joshOsi;
+
+  state = beginBattlePhase(state, attackerId);
+  const before = JSON.stringify(state);
+  assert.throws(
+    () => declareAttack(state, attackerId, 0, { type: "player", playerId: opponentId }),
+    error => error?.code === "JOSH_OSI_ATTACK_COST"
+  );
+  assert.equal(JSON.stringify(state), before,
+    "un tentativo non valido non deve consumare attacchi, carte o risorse nello stato originale");
+  assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn || 0, 0);
+});
+
+test("mille partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
+  for (let seed = 1; seed <= 1000; seed += 1) {
     const state = simulateMatch(seed * 7919);
     assert.equal(state.status, "finished");
     assertStateIntegrity(state, "risultato finale seed " + seed);
