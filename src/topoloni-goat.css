@@ -5997,3 +5997,331 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-li
     grid-column: 1 !important;
   }
 }
+
+/* TOPOLONI GOAT · restore the reference board proportions on phones.
+   Keep the full-width vertical table, but reserve enough room for complete
+   hand thumbnails and anchor Commander actions inside the battle row. */
+@media (max-width: 760px) {
+  body.topoloni-goat-session-active .content.dashboard-content {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-page.is-board-view {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 3px !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-start {
+    display: flex !important;
+    flex: 0 0 22px !important;
+    width: 100% !important;
+    height: 22px !important;
+    min-height: 22px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-tools {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto 25px minmax(0, 1fr) 38px !important;
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-header {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 3px 7px !important;
+    gap: 3px 6px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-turn-progress {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    flex: initial !important;
+    width: 100% !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    margin: 0 !important;
+    padding: 0 2px !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-board-layout {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 1px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-layout > .topoloni-goat-play-area {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-play-area > .topoloni-goat-live-fields {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) 32px auto minmax(0, 1fr) !important;
+    grid-template-areas:
+      "opponent"
+      "event"
+      "pending"
+      "player" !important;
+    grid-auto-flow: row !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 1px !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-live-field {
+    display: grid !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-live-field.is-opponent {
+    grid-area: opponent !important;
+    grid-column: 1 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-live-event-zone {
+    grid-area: event !important;
+    grid-column: 1 !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    margin: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-pending-rule {
+    grid-area: pending !important;
+    grid-column: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-fields > .topoloni-goat-live-field.is-player {
+    grid-area: player !important;
+    grid-column: 1 !important;
+  }
+
+  /* Grid areas are ordered head / battle / resources / hand. */
+  body.topoloni-goat-session-active .topoloni-goat-live-field {
+    grid-template-rows: 15px minmax(0, 1fr) 30px 62px !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 2px !important;
+    gap: 2px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-field > header {
+    height: 15px !important;
+    min-height: 15px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-field > .topoloni-goat-live-outer-zones {
+    height: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    gap: 2px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-field > .topoloni-goat-field-hand {
+    display: flex !important;
+    grid-area: hand !important;
+    justify-self: center !important;
+    width: max-content !important;
+    max-width: 96% !important;
+    height: 62px !important;
+    min-height: 62px !important;
+    max-height: 62px !important;
+    margin: 0 auto !important;
+    padding: 1px 5px !important;
+    overflow: visible !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card {
+    flex: 0 0 clamp(39px, 10.5vw, 47px) !important;
+    width: clamp(39px, 10.5vw, 47px) !important;
+    min-width: clamp(39px, 10.5vw, 47px) !important;
+    height: clamp(53px, 14vw, 62px) !important;
+    max-height: 60px !important;
+    margin-left: -11px !important;
+    aspect-ratio: 5 / 7 !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card:first-child {
+    margin-left: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    object-position: center !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card {
+    flex: 0 0 clamp(26px, 7vw, 31px) !important;
+    width: clamp(26px, 7vw, 31px) !important;
+    min-width: clamp(26px, 7vw, 31px) !important;
+    height: clamp(36px, 9vw, 40px) !important;
+    max-height: 40px !important;
+    margin-left: -8px !important;
+    aspect-ratio: 5 / 7 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card:first-child {
+    margin-left: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-actions-bottom {
+    grid-column: 1 !important;
+    grid-row: 4 !important;
+    display: flex !important;
+    flex: initial !important;
+    width: 100% !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    margin: 0 !important;
+    padding: 1px 3px 2px !important;
+    gap: 4px !important;
+    overflow: visible !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-actions-bottom button {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 3px 2px !important;
+    font-size: clamp(.46rem, 1.8vw, .55rem) !important;
+    line-height: 1.05 !important;
+    white-space: normal !important;
+  }
+
+  /* Durante il Mulligan il pannello usa una riga dedicata sopra i due campi. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools.is-mulligan-phase {
+    grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools.is-mulligan-phase > .topoloni-goat-turn-progress {
+    display: none !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools.is-mulligan-phase > .topoloni-goat-mulligan-panel {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 6px 8px !important;
+    gap: 8px !important;
+    overflow: visible !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools.is-mulligan-phase > .topoloni-goat-board-layout {
+    grid-row: 3 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools.is-mulligan-phase > .topoloni-goat-live-actions-bottom {
+    display: none !important;
+  }
+
+  /* Keep the Commander controls inside the battle row, above resources and hand. */
+  body.topoloni-goat-session-active .topoloni-goat-live-field.is-player .topoloni-goat-commander-corner-actions {
+    right: 6px !important;
+    bottom: 100px !important;
+    width: clamp(66px, 18vw, 82px) !important;
+    max-width: 22% !important;
+    z-index: 35 !important;
+  }
+}
