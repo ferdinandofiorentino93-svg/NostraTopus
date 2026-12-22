@@ -6,6 +6,7 @@ import {
   activateEventTurnEffect,
   activateCommanderAbility,
   activateCommanderFieldAbility,
+  activateTroopAbility,
   applyDirectDamage,
   beginBattlePhase,
   createGameState,
@@ -415,7 +416,7 @@ test("COD Stefano guadagna +2 Omega soltanto con un Evento attivo", () => {
 
 test("Vullo Re dei Giochi riceve +1 Omega quando Vullo Blatta è sul terreno", () => {
   const re = makeTroop("vullo-re", { omega: 5, effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
-  const blatta = makeTroop("vullo-blatta", { effect_id: "vullo_blatta_marker" });
+  const blatta = makeTroop("vullo-blatta", { name: "Vullo Blatta" });
   const state = { players: [
     { id: "p1", troops: [re, blatta], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
     { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
@@ -1520,4 +1521,118 @@ test("El Pharaon Ramon assegna +1 Omega agli altri personaggi quando entra in ca
   assert.equal(playerOf(state, id).commander.zone, "field");
   assert.equal(playerOf(state, id).troops[0].omega, 3);
   assert.equal(playerOf(state, id).aura, 4);
+});
+
+
+test("Lara Croft Furiosa recupera una Spell dal cimitero e mette una carta in fondo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const target = addCard(playerOf(state, id), "graveyard", { id: "lara-croft-spell", game_type: "spell" });
+  const bottom = addCard(playerOf(state, id), "hand", { id: "lara-croft-bottom", game_type: "spell" });
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("lara-croft", { effect_id: "lara_croft_furiosa_recover_spell_event" }));
+  state = playTroop(state, id, troop.instanceId, null, {
+    graveyardCardInstanceId: target.instanceId,
+    bottomHandInstanceId: bottom.instanceId
+  });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Ferdi Cinema Lovers registra la rivelazione della mano avversaria", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const opponentHandCount = playerOf(state, opponentId).hand.length;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("ferdi-cinema", { effect_id: "ferdi_cinema_lovers_reveal_opponent_hand" }));
+  state = playTroop(state, id, troop.instanceId);
+  const reveal = state.log.find(entry => entry.message.includes("rivela la propria mano grazie a Ferdi Cinema Lovers"));
+  assert.ok(reveal);
+  assert.equal(reveal.cards.length, opponentHandCount);
+});
+
+test("Enry Goat mette una carta dal cimitero in fondo e guadagna +3 Omega temporaneo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const recycled = addCard(player, "graveyard", { id: "enry-goat-recycled", game_type: "spell" });
+  const troop = makeTroop("enry-goat", { omega: 2, effect_id: "enry_goat_graveyard_bottom_omega_three" });
+  player.troops[0] = troop;
+  state = activateTroopAbility(state, id, troop.instanceId, { graveyardInstanceId: recycled.instanceId });
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, recycled.instanceId);
+  assert.equal(playerOf(state, id).troops[0].omega, 5);
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBase, 2);
+});
+
+test("The Iacker riordina le prime tre carte avversarie e non si riattiva nello stesso turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const troop = makeTroop("the-iacker", { effect_id: "the_iacker_opponent_top_three_once_turn" });
+  playerOf(state, id).troops[0] = troop;
+  const original = playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId);
+  const reordered = [...original].reverse();
+  state = activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: reordered });
+  assert.deepEqual(playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId), reordered);
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: original }),
+    error => error?.code === "TROOP_ABILITY_ALREADY_USED"
+  );
+});
+
+test("Bera Demon Slayer recupera una Spell dal mazzo e mette una carta della mano in fondo quando attacca", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const player = playerOf(state, id);
+  const spell = { id: "bera-demon-deck-spell", instanceId: "bera-demon-deck-spell", game_type: "spell" };
+  player.deck.unshift(spell);
+  const bottom = addCard(player, "hand", { id: "bera-demon-bottom", game_type: "spell" });
+  player.troops[0] = makeTroop("bera-demon-slayer", { effect_id: "bera_demon_slayer_attack_fetch_spell_bottom_hand" });
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId }, {
+    deckSpellInstanceId: spell.instanceId,
+    bottomHandInstanceId: bottom.instanceId
+  });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Lesbian Love Lock blocca gli attacchi agli scudi mentre l'Evento è attivo", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const event = addCard(playerOf(state, id), "hand", makeEvent("lesbian-love-event", "lesbian_love_lock_shield_attacks_three_turns"));
+  state = playEvent(state, id, event.instanceId);
+  assert.equal(state.eventZone.turnsRemaining, 3);
+  playerOf(state, id).troops[0] = makeTroop("lesbian-love-attacker");
+  state = beginBattlePhase(state, id);
+  assert.throws(
+    () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }),
+    error => error?.code === "SHIELD_ATTACKS_LOCKED"
+  );
+});
+
+test("Lesbian Love Lock termina dopo tre inizi turno e va nel cimitero del proprietario", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== ownerId).id;
+  const event = addCard(playerOf(state, ownerId), "hand", makeEvent("lesbian-love-expiry-event", "lesbian_love_lock_shield_attacks_three_turns"));
+  state = playEvent(state, ownerId, event.instanceId);
+  for (const playerId of [ownerId, opponentId, ownerId]) {
+    state = skipBattlePhase(state, playerId);
+    state = endTurn(state, playerId);
+  }
+  assert.equal(state.eventZone, null);
+  assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId));
+});
+
+test("Vullo Re dei Giochi evoca Vullo Blatta dalla mano all'inizio del turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const blatta = addCard(playerOf(state, id), "hand", makeTroop("vullo-blatta-start-turn", { name: "Vullo Blatta" }));
+  playerOf(state, id).troops[0] = makeTroop("vullo-re-start-turn", { effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
+  state = skipBattlePhase(state, id);
+  state = endTurn(state, id);
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === blatta.instanceId));
+  assert.ok(!playerOf(state, id).hand.some(card => card.instanceId === blatta.instanceId));
 });

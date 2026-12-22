@@ -184,10 +184,12 @@ function effectiveOmegaValue(state, playerId, card) {
       || (player.graveyard || []).some(item => String(item.character_family || "") === "Giorgia"));
     if (giorgiaPresent) value += 4;
   }
-  if (id === "vullo_re_dei_giochi_summon_vullo_blatta") {
-    if (owner?.troops?.some(item => item && item.effect_id === "vullo_blatta_marker")) value += 1;
-    else if (owner?.troops?.some(item => item && item.public_number === 90)) value += 1;
-  }
+  if (id === "vullo_re_dei_giochi_summon_vullo_blatta"
+    && owner?.troops?.some(item => item && (
+      item.effect_id === "vullo_blatta_marker"
+      || Number(item.public_number) === 90
+      || String(item.name || "").trim().toLowerCase() === "vullo blatta"
+    ))) value += 1;
   if (id === "bisio_gang_summon_bisiorezza_bonus"
     && owner?.troops?.some(item => item && String(item.name || "").trim().toLowerCase() === "bisiorezza")) value += 1;
   if (id === "mary_rabbit_opponent_field_difference_omega" && owner && opponent) {
