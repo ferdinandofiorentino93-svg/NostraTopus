@@ -120,13 +120,13 @@ export default function TopoloniGoatPage(){
  const[matchState,setMatchState]=useState(()=>restoredMatchSnapshot?.matchState||null),[matchDeckId,setMatchDeckId]=useState(()=>restoredMatchSnapshot?.matchDeckId||""),[opponentDeckId,setOpponentDeckId]=useState(()=>restoredMatchSnapshot?.opponentDeckId||""),[viewerPlayerId,setViewerPlayerId]=useState(()=>restoredMatchSnapshot?.viewerPlayerId??null);
  const [matchSessionId,setMatchSessionId]=useState(0);
 
- const isMatchActive=Boolean(matchState);
+ const isMatchImmersive=view==="board" && matchState?.status==="active";
  useEffect(()=>{
   if(typeof document==="undefined")return undefined;
   const className="topoloni-goat-session-active";
-  document.body.classList.toggle(className,isMatchActive);
+  document.body.classList.toggle(className,isMatchImmersive);
   return ()=>document.body.classList.remove(className);
- },[isMatchActive]);
+ },[isMatchImmersive]);
 
  useEffect(()=>{
   if(restoredMatchSnapshot?.matchState){
