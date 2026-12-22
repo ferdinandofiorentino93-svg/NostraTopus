@@ -508,8 +508,81 @@ test("la pescata di Ivan Nosferatu dopo la distruzione in battaglia controlla su
   assertStateIntegrity(state, "Ivan Nosferatu deck exhaustion");
 });
 
-test("cento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
-  for (let seed = 1; seed <= 100; seed += 1) {
+test("le Spell non ancora risolte restano nel cimitero se la partita termina durante la catena", () => {
+  let state = keepAllMulligans(createSimulationFixture(120045));
+  const firstPlayerId = state.activePlayerId;
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  let attacker = playerOf(state, attackerId);
+  let defender = playerOf(state, defenderId);
+  attacker.aura = 10;
+  defender.aura = 10;
+  attacker.auraTapped = 0;
+  defender.auraTapped = 0;
+
+  const takeEffectToHand = (player, id) => {
+    for (const zone of ["hand", "deck", "graveyard"]) {
+      const index = player[zone].findIndex(card => card.effect_id === id);
+      if (index >= 0) {
+        const [card] = player[zone].splice(index, 1);
+        player.hand.push(card);
+        return card;
+      }
+    }
+    assert.fail("Effetto carta non disponibile: " + id);
+  };
+
+  const attackerTroopIndex = attacker.hand.findIndex(card => card.game_type === "troop");
+  assert.ok(attackerTroopIndex >= 0);
+  const [attackingTroop] = attacker.hand.splice(attackerTroopIndex, 1);
+  attackingTroop.name = "Attaccante test";
+  attackingTroop.effect_id = "";
+  attackingTroop.omega = 5;
+  attacker.troops[0] = attackingTroop;
+
+  const defenderTroopIndex = defender.hand.findIndex(card => card.game_type === "troop");
+  assert.ok(defenderTroopIndex >= 0);
+  const [ivan] = defender.hand.splice(defenderTroopIndex, 1);
+  ivan.name = "Ivan Nosferatu";
+  ivan.effect_id = "ivan_nosferatu_draw_on_destroy";
+  ivan.omega = 1;
+  defender.troops[0] = ivan;
+
+  const blade = takeEffectToHand(attacker, "i_am_the_blade_destroy_defender_draw");
+  const furiosa = takeEffectToHand(defender, "furiosa_e_nei_guai_negate_attack_reduce_omega");
+  const guardare = takeEffectToHand(defender, "guardare_ma_non_toccare_reveal_negate_attack");
+
+  attacker.graveyard.push(...attacker.deck.splice(0));
+  const lastCard = defender.deck.shift();
+  assert.ok(lastCard);
+  defender.graveyard.push(...defender.deck.splice(0));
+  defender.deck.push(lastCard);
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop", playerId: defenderId, slotIndex: 0
+  });
+  state = playBattleSpell(state, defenderId, furiosa.instanceId);
+  state = playBattleSpell(state, attackerId, blade.instanceId);
+  state = playBattleSpell(state, defenderId, guardare.instanceId);
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+
+  assert.equal(state.status, "finished");
+  assert.equal(state.finishReason, "deck_exhaustion");
+  assert.equal(playerOf(state, defenderId).deck.length, 0);
+  assertStateIntegrity(state, "spell stack after deck exhaustion");
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === furiosa.instanceId),
+    "la Spell non risolta deve essere comunque collocata in una zona valida");
+  assert.ok(playerOf(state, attackerId).graveyard.some(card => card.instanceId === blade.instanceId));
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === guardare.instanceId));
+});
+
+test("cinquecento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
+  for (let seed = 1; seed <= 500; seed += 1) {
     const state = simulateMatch(seed * 7919);
     assert.equal(state.status, "finished");
     assertStateIntegrity(state, "risultato finale seed " + seed);
