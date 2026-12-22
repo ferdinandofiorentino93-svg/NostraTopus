@@ -3,8 +3,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const BUCKET = "collectible-cards";
 const CACHE_TABLE = "collectible_asset_signed_url_cache";
-const SIGNED_URL_TTL_SECONDS = 60 * 60;
-const MARKET_SIGNED_URL_TTL_SECONDS = 10 * 60;
+const SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
+const MARKET_SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
 const REFRESH_BEFORE_MS = 5 * 60 * 1000;
 const MAX_PATHS = 300;
 
