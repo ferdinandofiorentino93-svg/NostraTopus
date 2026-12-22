@@ -996,6 +996,7 @@ export default function TopoloniGoatMatchUI({
   onSkipBattlePhase,
   onFinishBattlePhase,
   onSurrender,
+  onResultAnimationComplete,
   onTurnTimeout
 }) {
   const [selectedCard, setSelectedCard] = useState(null);
@@ -1195,8 +1196,9 @@ export default function TopoloniGoatMatchUI({
       presentationTimerRef.current = null;
       presentationTimerKeyRef.current = null;
       presentationNextTimerRef.current = null;
-      setPresentationQueue([]);
-      setActivePresentation(null);
+      const finalEntry = log.slice().reverse().find(entry => entry.type === "result" || entry.phase === "result");
+      setPresentationQueue(finalEntry ? [{...finalEntry, _presentationKey:String(finalEntry.id||"final-result")}] : []);
+      if(activePresentation?.type!=="result" && activePresentation?.phase!=="result")setActivePresentation(null);
       return;
     }
 
@@ -1239,17 +1241,15 @@ export default function TopoloniGoatMatchUI({
 
       if (presentationTimerRef.current) window.clearTimeout(presentationTimerRef.current);
       presentationTimerKeyRef.current = presentationKey;
+      const isFinalResult = nextPresentation.type === "result" || nextPresentation.phase === "result";
       presentationTimerRef.current = window.setTimeout(() => {
-        // A timeout may only dismiss the notice that created it. This prevents
-        // a delayed callback from an older notice from affecting the next one.
         if (presentationTimerKeyRef.current === presentationKey) {
           presentationTimerRef.current = null;
           presentationTimerKeyRef.current = null;
         }
-        setActivePresentation(current =>
-          current?._presentationKey === presentationKey ? null : current
-        );
-      }, 30000);
+        setActivePresentation(current => current?._presentationKey === presentationKey ? null : current);
+        if (isFinalResult) onResultAnimationComplete?.();
+      }, isFinalResult ? 3000 : 30000);
     }, 0);
     presentationNextTimerRef.current = nextTimer;
     return () => {
