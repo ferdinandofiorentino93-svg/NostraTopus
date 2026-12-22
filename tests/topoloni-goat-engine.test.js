@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   activateEventAbility,
   activateEventTurnEffect,
+  activateCommanderAbility,
+  activateCommanderFieldAbility,
   applyDirectDamage,
   beginBattlePhase,
   createGameState,
@@ -1310,4 +1312,212 @@ test("Giavengers recupera una carta dal cimitero e ne scarta una dalla mano una 
     () => activateEventTurnEffect(state, id, recovered.instanceId, recovered.instanceId),
     error => error?.code === "EVENT_TURN_ACTION_NOT_AVAILABLE"
   );
+});
+
+
+test("El Pharaon recupera 1 Aura riciclando una carta e limita l'abilità a una volta per turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const target = addCard(player, "graveyard", { id: "pharaon-recycle", game_type: "spell" });
+  player.commander.card.commander_activated_effect_id = "el_pharaon_recycle_grave_gain_aura";
+  const auraBefore = player.aura;
+  state = activateCommanderAbility(state, id, { graveyardInstanceId: target.instanceId });
+  assert.equal(playerOf(state, id).aura, auraBefore + 1);
+  assert.ok(playerOf(state, id).deck.some(card => card.instanceId === target.instanceId));
+  assert.throws(
+    () => activateCommanderAbility(state, id, { graveyardInstanceId: target.instanceId }),
+    error => error?.code === "COMMANDER_ABILITY_ALREADY_USED"
+  );
+});
+
+test("Bera e Kuma mette fino a due carte in fondo e pesca lo stesso numero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const first = addCard(player, "hand", { id: "bera-kuma-hand-1", game_type: "spell" });
+  const second = addCard(player, "hand", { id: "bera-kuma-hand-2", game_type: "spell" });
+  const before = player.hand.length;
+  player.commander.card.commander_activated_effect_id = "bera_e_kuma_bottom_up_to_two_draw_same";
+  state = activateCommanderAbility(state, id, { handInstanceIds: [first.instanceId, second.instanceId] });
+  assert.equal(playerOf(state, id).hand.length, before);
+  assert.ok(playerOf(state, id).deck.includes(playerOf(state, id).deck.find(card => card.instanceId === first.instanceId)));
+  assert.ok(playerOf(state, id).deck.some(card => card.instanceId === first.instanceId));
+  assert.ok(playerOf(state, id).deck.some(card => card.instanceId === second.instanceId));
+});
+
+test("Criminal Dux scarta una carta e assegna +1 Omega temporaneo ai personaggi idonei", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const discard = addCard(player, "hand", { id: "dux-ability-discard", game_type: "spell" });
+  const dignitosa = makeTroop("dux-dignitosa", { rarity_key: "dignitosa", omega: 2 });
+  const nonDignitosa = makeTroop("dux-non-dignitosa", { rarity_key: "non-dignitosa", omega: 3 });
+  const cmp = makeTroop("dux-cmp", { rarity_key: "cmp", omega: 4 });
+  player.troops[0] = dignitosa;
+  player.troops[1] = nonDignitosa;
+  player.troops[2] = cmp;
+  player.commander.card.commander_activated_effect_id = "criminal_dux_discard_team_buff";
+  state = activateCommanderAbility(state, id, { discardInstanceId: discard.instanceId });
+  assert.equal(playerOf(state, id).troops[0].omega, 3);
+  assert.equal(playerOf(state, id).troops[1].omega, 4);
+  assert.equal(playerOf(state, id).troops[2].omega, 4);
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+});
+
+test("Stefano Montezuma paga 1 Aura, pesca e mette una carta in fondo al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 1;
+  const bottom = addCard(player, "hand", { id: "montezuma-bottom", game_type: "spell" });
+  player.commander.card.commander_activated_effect_id = "stefano_montezuma_pay_aura_draw_bottom";
+  state = activateCommanderAbility(state, id, { bottomHandInstanceId: bottom.instanceId });
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.equal(playerOf(state, id).auraTapped, 1);
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Vullo Trumpo paga 1 Aura e manda la prima carta avversaria al cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).aura = 1;
+  const top = playerOf(state, opponentId).deck[0];
+  playerOf(state, id).commander.card.commander_activated_effect_id = "vullo_trumpo_pay_aura_mill_opponent";
+  state = activateCommanderAbility(state, id, {});
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === top.instanceId));
+});
+
+test("Lady Furiosa Commander scarta una carta e, senza scarto avversario, manda due carte al cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  const discard = addCard(player, "hand", { id: "lady-commander-discard", game_type: "spell" });
+  const milled = opponent.deck.slice(0, 2).map(card => card.instanceId);
+  player.commander.card.commander_activated_effect_id = "lady_furiosa_commander_discard_pressure";
+  state = activateCommanderAbility(state, id, { discardInstanceId: discard.instanceId });
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+  assert.ok(milled.every(instanceId => playerOf(state, opponentId).graveyard.some(card => card.instanceId === instanceId)));
+});
+
+test("Iaio e Bisio mette le carte selezionate in fondo e potenzia tutti i personaggi", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const selected = addCard(player, "hand", { id: "iaio-bisio-selected", game_type: "spell" });
+  const first = makeTroop("iaio-bisio-field-1", { omega: 2 });
+  const second = makeTroop("iaio-bisio-field-2", { omega: 4 });
+  player.troops[0] = first;
+  player.troops[1] = second;
+  player.commander.card.commander_activated_effect_id = "iaio_e_bisio_hand_bottom_team_omega";
+  state = activateCommanderAbility(state, id, { handInstanceIds: [selected.instanceId] });
+  assert.equal(playerOf(state, id).troops[0].omega, 3);
+  assert.equal(playerOf(state, id).troops[1].omega, 5);
+  assert.ok(playerOf(state, id).deck.some(card => card.instanceId === selected.instanceId));
+});
+
+test("Giorgia D'Arco sceglie una carta tra due e mette l'altra in fondo, una volta per turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const first = player.deck[0];
+  const second = player.deck[1];
+  player.commander.card.commander_activated_effect_id = "giorgia_darco_replace_draw_two";
+  state = activateCommanderAbility(state, id, { firstTopInstanceId: first.instanceId, secondTopInstanceId: second.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === first.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, second.instanceId);
+  assert.throws(
+    () => activateCommanderAbility(state, id, { firstTopInstanceId: playerOf(state, id).deck[0].instanceId, secondTopInstanceId: playerOf(state, id).deck[1].instanceId }),
+    error => error?.code === "COMMANDER_ABILITY_ALREADY_USED"
+  );
+});
+
+test("Ivan Kira programma la distruzione alla fine del suo prossimo turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const target = makeTroop("ivan-kira-delayed-target");
+  playerOf(state, opponentId).troops[0] = target;
+  playerOf(state, id).aura = 2;
+  playerOf(state, id).commander.card.commander_activated_effect_id = "ivan_kira_pay_two_delayed_destroy";
+  state = activateCommanderAbility(state, id, { targetTroopInstanceId: target.instanceId });
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.equal(state.delayedDestruction.length, 1);
+  assert.equal(state.delayedDestruction[0].dueTurnNumber, state.turnNumber + 2);
+  state = skipBattlePhase(state, id);
+  state = endTurn(state, id);
+  state = skipBattlePhase(state, state.activePlayerId);
+  state = endTurn(state, state.activePlayerId);
+  assert.ok(playerOf(state, opponentId).troops.some(card => card?.instanceId === target.instanceId));
+  state = skipBattlePhase(state, state.activePlayerId);
+  state = endTurn(state, state.activePlayerId);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+});
+
+test("Re Stregone pesca l'Evento rivelato e mette una carta in fondo, una volta per turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = makeEvent("re-stregone-revealed-event", "pit_niente_criminal_cup_no_shield_attacks");
+  player.deck.unshift(event);
+  const bottom = addCard(player, "hand", { id: "re-stregone-bottom", game_type: "spell" });
+  player.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
+  state = activateCommanderAbility(state, id, { revealedInstanceId: event.instanceId, bottomHandInstanceId: bottom.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === event.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+  assert.throws(
+    () => activateCommanderAbility(state, id, { revealedInstanceId: event.instanceId, bottomHandInstanceId: event.instanceId }),
+    error => error?.code === "COMMANDER_ABILITY_ALREADY_USED"
+  );
+});
+
+test("Giorgia D'Arco sul campo distrugge l'Evento e guadagna +1 Omega", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = addCard(player, "hand", makeEvent("giorgia-darco-active-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  state = playEvent(state, id, event.instanceId);
+  const commander = playerOf(state, id).commander;
+  commander.zone = "field";
+  commander.card.commander_field_activated_effect_id = "giorgia_darco_destroy_event_gain_omega";
+  commander.card.omega = 4;
+  state = activateCommanderFieldAbility(state, id, {});
+  assert.equal(state.eventZone, null);
+  assert.equal(playerOf(state, id).commander.card.omega, 5);
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === event.instanceId));
+});
+
+test("Lady Furiosa Commander sul campo recupera una Spell e manda la cima del mazzo al cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const spell = addCard(player, "graveyard", { id: "lady-field-spell", game_type: "spell" });
+  const milled = player.deck[0];
+  player.commander.zone = "field";
+  player.commander.card.commander_field_activated_effect_id = "lady_furiosa_commander_recover_spell_mill";
+  state = activateCommanderFieldAbility(state, id, { graveyardSpellInstanceId: spell.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === milled.instanceId));
+  assert.throws(
+    () => activateCommanderFieldAbility(state, id, { graveyardSpellInstanceId: spell.instanceId }),
+    error => error?.code === "COMMANDER_FIELD_ABILITY_ALREADY_USED"
+  );
+});
+
+test("El Pharaon Ramon assegna +1 Omega agli altri personaggi quando entra in campo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const troop = makeTroop("pharaon-team-troop", { omega: 2 });
+  player.troops[0] = troop;
+  player.aura = 10;
+  player.commander.card.commander_enter_effect_id = "el_pharaon_team_omega_on_enter";
+  state = commanderEntersField(state, id, {});
+  assert.equal(playerOf(state, id).commander.zone, "field");
+  assert.equal(playerOf(state, id).troops[0].omega, 3);
+  assert.equal(playerOf(state, id).aura, 4);
 });
