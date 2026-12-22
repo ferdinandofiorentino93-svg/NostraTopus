@@ -2068,7 +2068,7 @@ function App() {
         )}
         {!loading && tab === "topoloni-goat" && (profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") && (
           <Suspense fallback={<PageLoadingFallback />}>
-            <TopoloniGoatPage />
+            <TopoloniGoatPage session={session} />
           </Suspense>
         )}
         {!loading && tab === "cards" && (
