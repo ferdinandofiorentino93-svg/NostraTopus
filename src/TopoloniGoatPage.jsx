@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./topoloni-goat.css";
@@ -30,6 +30,40 @@ import {
  expireTurn as engineExpireTurn,
  surrenderGame as engineSurrenderGame
 } from "./topoloni-goat-engine.js";
+
+class TopoloniGoatMatchErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("Errore nel rendering della plancia Topoloni GOAT:", error, info?.componentStack || "");
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    const message = String(this.state.error?.message || this.state.error || "Errore non identificato.");
+    return (
+      <section className="topoloni-goat-match-crash" role="alert">
+        <p className="topoloni-goat-eyebrow">ERRORE NELLA PLANCIA</p>
+        <h3>La partita non è riuscita ad aprirsi</h3>
+        <p>Il Deck Building e i mazzi salvati sono ancora disponibili. Puoi interrompere questa sessione e tornare alla schermata dei mazzi.</p>
+        <details>
+          <summary>Dettagli tecnici</summary>
+          <pre>{message}</pre>
+        </details>
+        <button type="button" className="topoloni-goat-delete-match" onClick={this.props.onReset}>
+          INTERROMPI PARTITA E TORNA AI MAZZI
+        </button>
+      </section>
+    );
+  }
+}
 
 const TEST_CARD_LIMIT = 4;
 
@@ -418,20 +452,22 @@ export default function TopoloniGoatPage(){
     String(deck.commander_card_id||"")
    ]).filter(Boolean))];
    const matchCatalog=[...cards];
+   const extraMatchCards=[];
    const catalogById=new Map(matchCatalog.map(card=>[String(card.id),card]));
    const missingCatalogIds=requiredCardIds.filter(id=>!catalogById.has(id));
 
-   // I mazzi salvati in Modalità Testing possono contenere carte virtuali.
-   // Dopo un ricaricamento la pagina torna alla collezione reale: recuperiamo
-   // le definizioni mancanti solo per la partita locale e solo per gli account autorizzati.
+   // Nei mazzi Testing recupera esclusivamente le carte mancanti, non l'intero
+   // catalogo: evitare di firmare/precaricare centinaia di immagini all'avvio.
    if(missingCatalogIds.length&&testingAllowed){
     const{data:availableCards,error:catalogError}=await supabase.rpc("get_topoloni_goat_available_cards");
     if(catalogError)throw catalogError;
-    (availableCards||[]).forEach(card=>{
-     if(!catalogById.has(String(card.id))){
-      catalogById.set(String(card.id),card);
-      matchCatalog.push(card);
-     }
+    const availableById=new Map((availableCards||[]).map(card=>[String(card.id),card]));
+    missingCatalogIds.forEach(id=>{
+     const card=availableById.get(id);
+     if(!card)return;
+     catalogById.set(id,card);
+     matchCatalog.push(card);
+     extraMatchCards.push(card);
     });
    }
 
@@ -467,8 +503,13 @@ export default function TopoloniGoatPage(){
     return [...counts].filter(([,quantity])=>quantity>0).map(([card_id,quantity])=>({card_id,quantity}));
    };
 
-   // Include cards fetched only for local Testing decks in the image preload.
-   void preloadGoatImages(matchCatalog,loadGeneration.current);
+   // Il catalogo normale è già precaricato quando si apre il Deck Building.
+   // In partita carica soltanto le poche carte mancanti dei mazzi Testing.
+   if(extraMatchCards.length){
+    void preloadGoatImages(extraMatchCards,loadGeneration.current).catch(error=>{
+     console.warn("Precaricamento immagini aggiuntive della partita non riuscito:",error?.message||error);
+    });
+   }
    const cardsById=Object.fromEntries(matchCatalog.map(c=>[c.id,{
     ...c,game_type:cardType(c),public_number:c.public_number,rarity_key:c.rarity_key,
     aura_cost:c.aura_cost,omega:c.omega,effect_id:c.effect_id,
@@ -739,7 +780,7 @@ export default function TopoloniGoatPage(){
     </div>
     <div className="topoloni-goat-board-caption">Magia · 3 slot Truppa · Commander</div>
    </section>
-  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}{matchState&&<TopoloniGoatMatchUI key={matchSessionId} gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onMulligan={handleMulligan} onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onResolveBeraKumaGraveyardChoice={handleResolveBeraKumaGraveyardChoice} onResolveVulloTrumpoChoice={handleResolveVulloTrumpoChoice} onCommanderEntersField={handleCommanderEntersField} onResolveTroopDefenseAbility={handleResolveTroopDefenseAbility} onEndTurn={handleEndTurn} onTurnTimeout={handleTurnTimeout} onSurrender={handleSurrender} onAttack={handleAttack} onPassPriority={handlePassPriority} onBeginBattlePhase={handleBeginBattlePhase} onSkipBattlePhase={handleSkipBattlePhase} onFinishBattlePhase={handleFinishBattlePhase} />}</section>:<TopoloniGoatRulebook />}
+  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}{matchState&&<TopoloniGoatMatchErrorBoundary onReset={handleDeleteSavedMatch}><TopoloniGoatMatchUI key={matchSessionId} gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onMulligan={handleMulligan} onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onResolveBeraKumaGraveyardChoice={handleResolveBeraKumaGraveyardChoice} onResolveVulloTrumpoChoice={handleResolveVulloTrumpoChoice} onCommanderEntersField={handleCommanderEntersField} onResolveTroopDefenseAbility={handleResolveTroopDefenseAbility} onEndTurn={handleEndTurn} onTurnTimeout={handleTurnTimeout} onSurrender={handleSurrender} onAttack={handleAttack} onPassPriority={handlePassPriority} onBeginBattlePhase={handleBeginBattlePhase} onSkipBattlePhase={handleSkipBattlePhase} onFinishBattlePhase={handleFinishBattlePhase} /></TopoloniGoatMatchErrorBoundary>}</section>:<TopoloniGoatRulebook />}
   {detailCard&&<TopoloniGoatCardDetailDialog card={detailCard} imageUrls={images} onClose={()=>{setDetailCard(null);setDetailVariants([]);}} cardVariants={detailVariants} onSelectVariant={selectDetailVariant}/>}
  </section>;
 }
