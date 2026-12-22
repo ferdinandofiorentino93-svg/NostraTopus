@@ -848,3 +848,12 @@ test("duemilacinquecento partite simulate con catene di Spell e trigger casuali 
     assertStateIntegrity(state, "risultato finale seed " + seed);
   }
 });
+
+
+test("altre duemilacinquecento partite simulate mantengono coerenti zone, priorità e conteggio delle carte", () => {
+  for (let seed = 2501; seed <= 5000; seed += 1) {
+    const state = simulateMatch(seed * 7919);
+    assert.equal(state.status, "finished");
+    assertStateIntegrity(state, "stress round 5 seed " + seed);
+  }
+});
