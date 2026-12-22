@@ -1018,6 +1018,9 @@ export default function TopoloniGoatMatchUI({
   const canChooseMulligan = Boolean(isMulliganPhase && gameState.mulligan.playerId === playerId);
   const mulliganAttempt = Number(gameState?.mulligan?.attempt) || 1;
   const mulliganMaxCards = Math.min(2, hand.length);
+  const mulliganPlayerNumber = Math.max(1,
+    (gameState?.players || []).findIndex(item => item.id === gameState?.mulligan?.playerId) + 1
+  );
   const selectedAttackerCard = selectedAttackerSlot == null ? null : player?.troops?.[selectedAttackerSlot] || null;
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
@@ -1367,7 +1370,7 @@ export default function TopoloniGoatMatchUI({
   }
 
   return (
-    <section className={"topoloni-goat-match-tools" + (isResolvingSequence ? " is-replaying" : "")}>
+    <section className={"topoloni-goat-match-tools" + (isResolvingSequence ? " is-replaying" : "") + (isMulliganPhase ? " is-mulligan-phase" : "")}>
       {gameState ? <>
         <header className="topoloni-goat-live-header">
           <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>{isMulliganPhase ? "Preparazione · " : "Turno " + gameState.turnNumber + " · "}{gameState.players?.find(item => item.id === (isMulliganPhase ? gameState.mulligan.playerId : gameState.activePlayerId))?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
@@ -1380,7 +1383,7 @@ export default function TopoloniGoatMatchUI({
 
         {isMulliganPhase ? <section className="topoloni-goat-mulligan-panel" aria-live="polite">
           <div className="topoloni-goat-mulligan-copy">
-            <small>PREPARAZIONE PARTITA · {gameState.mulligan.playerIndex === 0 ? "PRIMO GIOCATORE" : "SECONDO GIOCATORE"}</small>
+            <small>PREPARAZIONE PARTITA · GIOCATORE {mulliganPlayerNumber}</small>
             <strong>Mulligan {mulliganAttempt} di 2</strong>
             <p>{mulliganAttempt === 1
               ? "Primo Mulligan: puoi sostituire al massimo 2 carte."
