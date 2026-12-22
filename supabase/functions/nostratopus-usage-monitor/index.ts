@@ -157,17 +157,34 @@ async function getDatabaseAndStorageSnapshot(supabaseUrl: string, serviceRoleKey
 }
 
 async function buildEgressSnapshot(token: string, sampledAt: string) {
-  const subscriptionUrl = `${MANAGEMENT_API}/v2/organizations/${ORGANIZATION_SLUG}/billing/subscription`;
-  const subscription = await fetchManagementJson(subscriptionUrl, token);
-  const cycle = subscription?.data?.attributes?.billing_cycle;
-  const cycleStart = String(cycle?.start || "");
-  const cycleEnd = String(cycle?.end || "");
-  if (!cycleStart || !cycleEnd) throw new Error("La Management API non ha restituito il ciclo di fatturazione.");
+  let subscription: JsonRecord | null = null;
+  let cycleStart = "";
+  let cycleEnd = "";
+  let cycleSource: "billing_cycle" | "calendar_month_fallback" = "billing_cycle";
+
+  const subscriptionUrl = MANAGEMENT_API + "/v2/organizations/" + ORGANIZATION_SLUG + "/billing/subscription";
+  try {
+    subscription = await fetchManagementJson(subscriptionUrl, token);
+    const cycle = subscription?.data?.attributes?.billing_cycle;
+    cycleStart = String(cycle?.start || "");
+    cycleEnd = String(cycle?.end || "");
+    if (!cycleStart || !cycleEnd) throw new Error("La Management API non ha restituito il ciclo di fatturazione.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes("This endpoint is not available yet")) throw error;
+    // This subscription endpoint is not enabled for every organization yet.
+    // Keep official meter readings, but label this period as UTC calendar month.
+    const now = new Date(sampledAt);
+    cycleStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+    cycleEnd = sampledAt;
+    cycleSource = "calendar_month_fallback";
+    subscription = null;
+  }
 
   const [organizationUsage, projectUsage, meterCatalog] = await Promise.all([
     fetchUsageMeter(token, cycleStart, sampledAt),
     fetchUsageMeter(token, cycleStart, sampledAt, PROJECT_REF),
-    fetchManagementJson(`${MANAGEMENT_API}/v2/public/usage-meter-catalog`, token)
+    fetchManagementJson(MANAGEMENT_API + "/v2/public/usage-meter-catalog", token)
   ]);
 
   const catalogMeter = Array.isArray(meterCatalog?.data)
@@ -175,20 +192,19 @@ async function buildEgressSnapshot(token: string, sampledAt: string) {
     : null;
   const displayDivisor = safeNumber(catalogMeter?.attributes?.display_divisor, GB);
   const displayUnit = String(catalogMeter?.attributes?.display_unit || "GB");
-
   const organizationUncachedGb = toGigabytes(getVariantQuantity(organizationUsage, "uncached"), displayDivisor);
   const organizationCachedGb = toGigabytes(getVariantQuantity(organizationUsage, "cached"), displayDivisor);
   const projectUncachedGb = toGigabytes(getVariantQuantity(projectUsage, "uncached"), displayDivisor);
   const projectCachedGb = toGigabytes(getVariantQuantity(projectUsage, "cached"), displayDivisor);
-
-  const quotaUncachedGb = getIncludedQuotaGb(subscription, "uncached");
-  const quotaCachedGb = getIncludedQuotaGb(subscription, "cached");
+  const quotaUncachedGb = subscription ? getIncludedQuotaGb(subscription, "uncached") : 5;
+  const quotaCachedGb = subscription ? getIncludedQuotaGb(subscription, "cached") : 5;
 
   return {
     sampledAt,
     cycleStart,
     cycleEnd,
-    planName: String(subscription?.data?.attributes?.plan?.name || subscription?.data?.attributes?.plan?.id || "—"),
+    cycleSource,
+    planName: String(subscription?.data?.attributes?.plan?.name || subscription?.data?.attributes?.plan?.id || "Free · fallback calendario"),
     displayUnit,
     organizationUncachedGb,
     organizationCachedGb,
@@ -201,7 +217,6 @@ async function buildEgressSnapshot(token: string, sampledAt: string) {
     projectTargetTotalGb: PROJECT_MONTHLY_TARGET_GB
   };
 }
-
 function snapshotErrorRow(sampledAt: string, status: string, errorMessage: string) {
   return {
     sampled_at: sampledAt,
@@ -401,12 +416,13 @@ Deno.serve(async (request: Request) => {
       refreshedAt: sampledAt,
       cycle: {
         start: egressSnapshot.cycleStart,
-        end: egressSnapshot.cycleEnd
+        end: egressSnapshot.cycleEnd,
+        source: egressSnapshot.cycleSource
       },
       window: {
         start: egressSnapshot.cycleStart,
         end: sampledAt,
-        label: "Ciclo di fatturazione corrente"
+        label: egressSnapshot.cycleSource === "billing_cycle" ? "Ciclo di fatturazione corrente" : "Mese di calendario UTC (ripiego: API ciclo non disponibile)"
       },
       metrics,
       egress: {
@@ -428,7 +444,7 @@ Deno.serve(async (request: Request) => {
       activityStats,
       storageObjectCount: Number(dbSnapshot.storage_object_count || 0),
       storageByBucket: dbSnapshot.storage_by_bucket || [],
-      note: "Egress, Cached Egress e Uncached Egress sono letti dal meter ufficiale Management API v2 per il ciclo di fatturazione corrente. Le due quote Free sono indipendenti (5 GB uncached + 5 GB cached); l'obiettivo operativo NostraTopus qui mostrato è più prudente: massimo 5 GB complessivi sul solo progetto. Le quote Supabase sono a livello organizzazione."
+      note: egressSnapshot.cycleSource === "billing_cycle" ? "Egress, Cached Egress e Uncached Egress sono letti dal meter ufficiale Management API v2 per il ciclo di fatturazione corrente. Le due quote Free sono indipendenti (5 GB uncached + 5 GB cached); l'obiettivo operativo NostraTopus è massimo 5 GB complessivi sul solo progetto. Le quote Supabase sono a livello organizzazione." : "Egress è misurato dal meter ufficiale Supabase, ma l'endpoint del ciclo di fatturazione non è disponibile per questa organizzazione. Il periodo mostrato è quindi il mese di calendario UTC corrente, non il ciclo di fatturazione ufficiale. Quote Free assunte: 5 GB uncached + 5 GB cached a livello organizzazione; obiettivo NostraTopus: 5 GB complessivi sul progetto."
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Errore sconosciuto";
