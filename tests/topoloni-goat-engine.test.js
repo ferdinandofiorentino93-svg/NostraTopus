@@ -1627,15 +1627,80 @@ test("Lesbian Love Lock termina dopo tre inizi turno e va nel cimitero del propr
   assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId));
 });
 
-test("Vullo Re dei Giochi evoca Vullo Blatta dalla mano all'inizio del turno", () => {
+test("Vullo Re dei Giochi evoca Vullo Blatta soltanto all'inizio del proprio turno", () => {
   let state = keepAllMulligans(createFixture());
-  const id = state.activePlayerId;
-  const blatta = addCard(playerOf(state, id), "hand", makeTroop("vullo-blatta-start-turn", { name: "Vullo Blatta" }));
-  playerOf(state, id).troops[0] = makeTroop("vullo-re-start-turn", { effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
-  state = skipBattlePhase(state, id);
-  state = endTurn(state, id);
-  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === blatta.instanceId));
-  assert.ok(!playerOf(state, id).hand.some(card => card.instanceId === blatta.instanceId));
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const blatta = addCard(playerOf(state, ownerId), "hand", makeTroop("vullo-blatta-start-turn", { name: "Vullo Blatta" }));
+  playerOf(state, ownerId).troops[0] = makeTroop("vullo-re-start-turn", { effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
+
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  assert.ok(!playerOf(state, ownerId).troops.some(card => card?.instanceId === blatta.instanceId),
+    "l'effetto non deve attivarsi all'inizio del turno avversario");
+  assert.ok(playerOf(state, ownerId).hand.some(card => card.instanceId === blatta.instanceId));
+
+  state = skipBattlePhase(state, opponentId);
+  state = endTurn(state, opponentId);
+  assert.ok(playerOf(state, ownerId).troops.some(card => card?.instanceId === blatta.instanceId));
+  assert.ok(!playerOf(state, ownerId).hand.some(card => card.instanceId === blatta.instanceId));
+});
+
+test("Vullo Re riconosce il marcatore Vullo Blatta in mano e ne applica il bonus Omega", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const re = makeTroop("vullo-re-marker-hand", {
+    omega: 4,
+    effect_id: "vullo_re_dei_giochi_summon_vullo_blatta"
+  });
+  const marker = addCard(playerOf(state, ownerId), "hand", makeTroop("vullo-marker-hand", {
+    name: "Segnalino speciale",
+    effect_id: "vullo_blatta_marker",
+    omega: 1
+  }));
+  playerOf(state, ownerId).troops[0] = re;
+
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  state = skipBattlePhase(state, opponentId);
+  state = endTurn(state, opponentId);
+
+  const owner = playerOf(state, ownerId);
+  assert.ok(owner.troops.some(card => card?.instanceId === marker.instanceId),
+    "il marcatore deve essere riconosciuto anche senza nome o numero pubblico");
+  assert.equal(getEffectiveOmegaValue(state, ownerId, owner.troops[0]), 5);
+});
+
+test("Vullo Re non evoca una seconda Blatta se il marcatore è già sul campo", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const marker = makeTroop("vullo-marker-field", {
+    name: "Segnalino speciale",
+    effect_id: "vullo_blatta_marker"
+  });
+  const duplicate = addCard(playerOf(state, ownerId), "hand", makeTroop("vullo-named-duplicate", {
+    name: "Vullo Blatta"
+  }));
+  playerOf(state, ownerId).troops[0] = makeTroop("vullo-re-no-duplicate", {
+    effect_id: "vullo_re_dei_giochi_summon_vullo_blatta"
+  });
+  playerOf(state, ownerId).troops[1] = marker;
+
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  state = skipBattlePhase(state, opponentId);
+  state = endTurn(state, opponentId);
+
+  const owner = playerOf(state, ownerId);
+  assert.equal(owner.troops.filter(card => card && (
+    card.effect_id === "vullo_blatta_marker"
+    || Number(card.public_number) === 90
+    || String(card.name || "").trim().toLowerCase() === "vullo blatta"
+  )).length, 1,
+  "un marcatore già sul campo deve impedire una seconda evocazione");
+  assert.ok(owner.hand.some(card => card.instanceId === duplicate.instanceId));
 });
 
 
@@ -2119,4 +2184,137 @@ test("una catena di Spell risolve in ordine inverso e combina i trigger di morte
     "il difensore lancia una Spell e poi pesca una carta per Ivan Nosferatu e una per I Am The Blade");
   assert.equal(resolvedDefender.deck.length, defenderDeckBefore - 3,
     "una carta viene macinata da Possessione e due vengono pescate dai trigger concatenati");
+});
+
+
+test("Marchett Nazgull può attaccare direttamente gli scudi anche con Truppe avversarie sul campo", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const nazgull = makeTroop("marchett-nazgull-direct-test", {
+    omega: 5,
+    effect_id: "marchett_nazgull_direct_shields"
+  });
+  const blocker = makeTroop("marchett-nazgull-blocker", { omega: 2 });
+  playerOf(state, attackerId).troops[0] = nazgull;
+  playerOf(state, defenderId).troops[0] = blocker;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "player",
+    playerId: defenderId
+  });
+
+  assert.equal(state.phase, "battle_response");
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(playerOf(state, defenderId).shields, 2,
+    "Marchett Nazgull deve poter colpire uno scudo nonostante la presenza di un difensore");
+  assert.equal(playerOf(state, defenderId).troops[0].instanceId, blocker.instanceId,
+    "l'attacco diretto non deve distruggere o rimuovere la Truppa avversaria");
+  assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn, 1);
+});
+
+test("una Truppa normale non può aggirare la protezione degli scudi e il tentativo non consuma l'attacco", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("ordinary-direct-attacker", { omega: 5 });
+  playerOf(state, attackerId).troops[0] = attacker;
+  playerOf(state, defenderId).troops[0] = makeTroop("ordinary-direct-blocker");
+
+  state = beginBattlePhase(state, attackerId);
+  assert.throws(
+    () => declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId }),
+    error => error?.code === "SHIELDS_PROTECTED_BY_TROOPS"
+  );
+  assert.equal(Number(playerOf(state, attackerId).troops[0].attacksThisTurn || 0), 0);
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+});
+
+test("l'Evento che protegge gli scudi blocca anche Marchett Nazgull", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const player = playerOf(state, attackerId);
+  const event = addCard(player, "hand", makeEvent(
+    "marchett-nazgull-shield-lock-event",
+    "pit_niente_criminal_cup_no_shield_attacks"
+  ));
+  player.troops[0] = makeTroop("marchett-nazgull-event-locked", {
+    effect_id: "marchett_nazgull_direct_shields"
+  });
+  playerOf(state, defenderId).troops[0] = makeTroop("marchett-nazgull-event-blocker");
+  state = playEvent(state, attackerId, event.instanceId);
+  state = beginBattlePhase(state, attackerId);
+
+  assert.throws(
+    () => declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId }),
+    error => error?.code === "SHIELD_ATTACKS_LOCKED"
+  );
+  assert.equal(playerOf(state, defenderId).shields, 3);
+  assert.equal(Number(playerOf(state, attackerId).troops[0].attacksThisTurn || 0), 0);
+});
+
+test("Call Me Pit potenzia permanentemente tutte le Truppe alleate quando dichiara un attacco", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("call-me-pit-attacker", {
+    omega: 2,
+    effect_id: "call_me_pit_team_omega_on_attack"
+  });
+  const allyOne = makeTroop("call-me-pit-ally-one", { omega: 3 });
+  const allyTwo = makeTroop("call-me-pit-ally-two", { omega: 4 });
+  const defender = makeTroop("call-me-pit-defender", { omega: 1 });
+  playerOf(state, attackerId).troops = [attacker, allyOne, allyTwo];
+  playerOf(state, defenderId).troops[0] = defender;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop",
+    playerId: defenderId,
+    slotIndex: 0
+  });
+
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 3);
+  assert.equal(playerOf(state, attackerId).troops[1].omega, 4);
+  assert.equal(playerOf(state, attackerId).troops[2].omega, 5);
+  assert.equal(playerOf(state, defenderId).troops[0].omega, 1,
+    "il bonus deve riguardare soltanto le Truppe del controllore di Call Me Pit");
+
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 3,
+    "il bonus non deve essere rimosso dal cleanup della battaglia");
+  assert.equal(playerOf(state, attackerId).troops[1].omega, 4);
+  assert.equal(playerOf(state, attackerId).troops[2].omega, 5);
+  assert.equal(playerOf(state, defenderId).troops[0], null);
+});
+
+
+test("Vullo Re non scambia un Evento chiamato Vullo Blatta per la Truppa da evocare", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const fakeBlatta = addCard(playerOf(state, ownerId), "hand", makeEvent(
+    "vullo-blatta-fake-event",
+    "pit_niente_criminal_cup_no_shield_attacks"
+  ));
+  fakeBlatta.name = "Vullo Blatta";
+  playerOf(state, ownerId).troops[0] = makeTroop("vullo-re-no-fake-summon", {
+    effect_id: "vullo_re_dei_giochi_summon_vullo_blatta"
+  });
+
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  state = skipBattlePhase(state, opponentId);
+  state = endTurn(state, opponentId);
+
+  const owner = playerOf(state, ownerId);
+  assert.ok(owner.hand.some(card => card.instanceId === fakeBlatta.instanceId),
+    "un Evento con lo stesso nome non deve essere consumato come se fosse Vullo Blatta");
+  assert.equal(owner.troops.some(card => card?.instanceId === fakeBlatta.instanceId), false);
 });
