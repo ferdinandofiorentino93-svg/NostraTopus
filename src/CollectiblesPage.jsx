@@ -384,12 +384,57 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       applyImageUrls(fallbackUrlByPath);
     }
 
+    // One bounded retry with freshly signed URLs. A warm local/shared cache can
+    // contain a URL that no longer works at the CDN even while its expiry is valid.
     const unavailable = cards.filter((card) =>
       !mediumUrlByPath[getMediumImagePath(card.storage_path)]
       && !fallbackUrlByPath[card.storage_path]
     );
     if (unavailable.length) {
-      console.warn("Illustrazioni temporaneamente non disponibili durante lo sbusto:", unavailable.map((card) => card.storage_path));
+      const retryPaths = [...new Set(unavailable.flatMap((card) => [
+        getMediumImagePath(card.storage_path),
+        card.storage_path
+      ]).filter(Boolean))];
+      try {
+        const retryUrls = await getSignedImageUrls(retryPaths, {
+          forceRefreshPaths: retryPaths
+        });
+        applyImageUrls(retryUrls);
+        const stillUnavailable = unavailable.filter((card) =>
+          !retryUrls[getMediumImagePath(card.storage_path)]
+          && !retryUrls[card.storage_path]
+        );
+        if (stillUnavailable.length) {
+          console.warn(
+            "Illustrazioni ancora non disponibili dopo il rinnovo degli URL:",
+            stillUnavailable.map((card) => card.storage_path)
+          );
+        }
+      } catch (retryError) {
+        console.warn("Nuovo tentativo di caricamento immagini non riuscito:", retryError);
+      }
+    }
+  }
+
+  async function refreshPackCardImage(card) {
+    const storagePath = card?.storage_path;
+    if (!storagePath || !supabase) return "";
+    const candidatePaths = [getMediumImagePath(storagePath), storagePath].filter(Boolean);
+    try {
+      const urls = await getSignedImageUrls(candidatePaths, {
+        forceRefreshPaths: candidatePaths
+      });
+      const freshUrl = urls[getMediumImagePath(storagePath)] || urls[storagePath] || "";
+      if (freshUrl) {
+        setPackCards((current) => current.map((item) =>
+          String(item.id) === String(card.id) ? { ...item, imageUrl: freshUrl } : item
+        ));
+        setFullCardImageUrls((current) => ({ ...current, [storagePath]: freshUrl }));
+      }
+      return freshUrl;
+    } catch (error) {
+      console.warn("Rinnovo immagine carta non riuscito:", error);
+      return "";
     }
   }
 
@@ -1055,12 +1100,24 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                         className="collectible-single-card-image"
                         src={currentCard.imageUrl}
                         alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
+                        onError={(event) => {
+                          if (event.currentTarget.dataset.ntRetry === "1") return;
+                          event.currentTarget.dataset.ntRetry = "1";
+                          void refreshPackCardImage(currentCard);
+                        }}
                       />
                     ) : (
                       <div className="collectible-card-art-unavailable" role="status">
                         <span>✦</span>
                         <strong>{currentCard.name}</strong>
-                        <small>Illustrazione in caricamento o temporaneamente non disponibile. Puoi proseguire: la carta resta nel tuo album.</small>
+                        <small>Illustrazione non disponibile al momento. La carta resta nel tuo album.</small>
+                        <button
+                          type="button"
+                          className="collectible-card-view-button"
+                          onClick={() => void refreshPackCardImage(currentCard)}
+                        >
+                          Riprova immagine
+                        </button>
                       </div>
                     )}
                   </article>
@@ -1100,12 +1157,24 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       className="collectible-single-card-image"
                       src={fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl}
                       alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
+                      onError={(event) => {
+                        if (event.currentTarget.dataset.ntRetry === "1") return;
+                        event.currentTarget.dataset.ntRetry = "1";
+                        void refreshPackCardImage(currentCard);
+                      }}
                     />
                   ) : (
                     <div className="collectible-card-art-unavailable" role="status">
                       <span>✦</span>
                       <strong>{currentCard.name}</strong>
-                      <small>Illustrazione in caricamento o temporaneamente non disponibile. La carta resta nella tua collezione.</small>
+                      <small>Illustrazione non disponibile al momento. La carta resta nella tua collezione.</small>
+                      <button
+                        type="button"
+                        className="collectible-card-view-button"
+                        onClick={() => void refreshPackCardImage(currentCard)}
+                      >
+                        Riprova immagine
+                      </button>
                     </div>
                   )}
                 </article>
