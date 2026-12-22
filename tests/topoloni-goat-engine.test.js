@@ -2407,5 +2407,10 @@ test("l'attacco all'ultimo scudo completa la partita e risolve i trigger di scud
   assert.equal(state.winnerId, attackerId);
   assert.equal(playerOf(state, attackerId).troops[1].omega, 4,
     "il trigger di Criminal Moriarty deve essere risolto prima della chiusura della partita");
-  assert.ok(state.log.some(entry => /restano 0 scudi/.test(entry.message || "")));
+  const shieldHitLog = state.log.find(entry => /restano 0 scudi/.test(entry.message || ""));
+  assert.ok(shieldHitLog);
+  assert.equal(shieldHitLog.card?.instanceId, attacker.instanceId,
+    "il resoconto del colpo agli scudi deve conservare la carta attaccante");
+  assert.deepEqual(shieldHitLog.target, { type: "player", playerId: defenderId },
+    "il resoconto deve identificare esplicitamente gli scudi del difensore");
 });
