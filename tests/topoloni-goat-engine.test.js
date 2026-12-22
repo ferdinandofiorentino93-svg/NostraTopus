@@ -2107,18 +2107,18 @@ test("Giorgia Gothic Doll non può chiudere una catena di Spell ancora aperta", 
 
   assert.equal(state.battle.stack.length, 1, "la catena deve restare intatta dopo il rifiuto");
   assert.equal(state.battle.stack[0].card.instanceId, spell.instanceId);
-  assert.ok(defender.hand.some(card => card.instanceId === discard.instanceId),
+  assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === discard.instanceId),
     "la carta scelta per lo scarto non deve essere consumata");
-  assert.ok(defender.troops.some(card => card?.instanceId === gothic.instanceId),
+  assert.ok(playerOf(state, defenderId).troops.some(card => card?.instanceId === gothic.instanceId),
     "Giorgia Gothic Doll deve restare sul campo");
 
   state = passBattlePriority(state, defenderId);
   state = passBattlePriority(state, attackerId);
   assert.equal(state.phase, "battle");
   assert.equal(state.battle, null);
-  assert.ok(attacker.graveyard.some(card => card.instanceId === spell.instanceId),
+  assert.ok(playerOf(state, attackerId).graveyard.some(card => card.instanceId === spell.instanceId),
     "la Spell deve risolversi e raggiungere il cimitero, non sparire");
-  assert.ok(defender.graveyard.some(card => card.instanceId === gothic.instanceId),
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === gothic.instanceId),
     "dopo la risoluzione della Spell l'attacco deve essere normalmente risolto");
 });
 
