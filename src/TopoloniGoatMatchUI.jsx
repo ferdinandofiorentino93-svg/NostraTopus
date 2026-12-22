@@ -1207,7 +1207,11 @@ export default function TopoloniGoatMatchUI({
       || (entry.type === "effect" && (cardType(entry.card) === "event" || cardType(entry.sourceCard) === "event"))
     );
     if (recapEntries.length) {
-      setPresentationQueue(current => [...current, ...recapEntries]);
+      // Keep one concise recap per engine update. A single battle can emit
+      // several internal log rows (attack declared, reactions, final result);
+      // queueing every row made the popup appear not to close because another
+      // notice immediately replaced it.
+      setPresentationQueue([recapEntries[recapEntries.length - 1]]);
     }
   }, [gameState, log]);
 
@@ -1319,9 +1323,9 @@ export default function TopoloniGoatMatchUI({
     setActivePresentation(current =>
       current?._presentationKey === presentationKey ? null : current
     );
-    if (presentationKey) {
-      setPresentationQueue(current => current.filter(item => item._presentationKey !== presentationKey));
-    }
+    // The close button means "close the recap", not "advance to the next
+    // internal log row". All underlying details remain available in the chronicle.
+    setPresentationQueue([]);
   }
 
   useEffect(() => () => {
