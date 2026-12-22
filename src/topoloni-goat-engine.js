@@ -133,27 +133,45 @@ function addOmegaMutable(card, amount, duration = null) {
   const delta = Number(amount);
   if (!Number.isFinite(delta)) return;
   const current = omegaValue(card);
+
   if (duration === "turn" || duration === "battle") {
-    const key = duration === "battle" ? "battleOmegaBase" : "turnOmegaBase";
-    if (card[key] == null) card[key] = current;
-    card.omega = Math.max(0, current + delta);
-    card[duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus"] =
-      (Number(card[duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus"]) || 0) + delta;
-  } else {
-    card.omega = Math.max(0, current + delta);
-    // Keep temporary-effect baselines in sync with permanent Omega changes.
-    if (card.turnOmegaBase != null) {
-      card.turnOmegaBase = Math.max(0, Number(card.turnOmegaBase) + delta);
-    }
-    if (card.battleOmegaBase != null) {
-      card.battleOmegaBase = Math.max(0, Number(card.battleOmegaBase) + delta);
-    }
+    // Each duration has its own bonus, but both share the same underlying
+    // Omega value. This prevents a battle bonus from being captured inside a
+    // turn bonus (or vice versa) when the two effects overlap.
+    const existingBase = card.turnOmegaBase ?? card.battleOmegaBase;
+    const base = existingBase == null ? current : Math.max(0, Number(existingBase) || 0);
+    const baseKey = duration === "battle" ? "battleOmegaBase" : "turnOmegaBase";
+    const bonusKey = duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus";
+    card[baseKey] = base;
+    card[bonusKey] = (Number(card[bonusKey]) || 0) + delta;
+    card.omega = Math.max(0, base
+      + (Number(card.turnOmegaBonus) || 0)
+      + (Number(card.battleOmegaBonus) || 0));
+    return;
   }
+
+  // Permanent changes update the shared baseline while temporary bonuses are
+  // active, then recalculate the visible Omega from all remaining modifiers.
+  const turnActive = card.turnOmegaBase != null;
+  const battleActive = card.battleOmegaBase != null;
+  if (!turnActive && !battleActive) {
+    card.omega = Math.max(0, current + delta);
+    return;
+  }
+
+  const baseline = Math.max(0, Number(turnActive ? card.turnOmegaBase : card.battleOmegaBase) + delta);
+  if (turnActive) card.turnOmegaBase = baseline;
+  if (battleActive) card.battleOmegaBase = baseline;
+  card.omega = Math.max(0, baseline
+    + (Number(card.turnOmegaBonus) || 0)
+    + (Number(card.battleOmegaBonus) || 0));
 }
 
 function cleanupTemporaryOmega(state, duration) {
   const baseKey = duration === "battle" ? "battleOmegaBase" : "turnOmegaBase";
   const bonusKey = duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus";
+  const otherBaseKey = duration === "battle" ? "turnOmegaBase" : "battleOmegaBase";
+  const otherBonusKey = duration === "battle" ? "turnOmegaBonus" : "battleOmegaBonus";
   state.players.forEach(player => {
     // A card can leave the field before the temporary bonus expires.
     const cards = new Set([
@@ -161,10 +179,17 @@ function cleanupTemporaryOmega(state, duration) {
       ...(player.graveyard || []), player.commander?.card
     ].filter(Boolean));
     cards.forEach(card => {
-      if (card[baseKey] == null) return;
-      card.omega = card[baseKey];
+      if (card[baseKey] == null || card[bonusKey] == null) return;
+      const base = Math.max(0, Number(card[baseKey]) || 0);
       delete card[baseKey];
       delete card[bonusKey];
+
+      if (card[otherBaseKey] != null) {
+        card[otherBaseKey] = base;
+        card.omega = Math.max(0, base + (Number(card[otherBonusKey]) || 0));
+      } else {
+        card.omega = base;
+      }
     });
   });
 }
@@ -692,16 +717,27 @@ function getOwnedCardCounts(player) {
     fail("OWNED_COLLECTION_REQUIRED", `Per ${player.name || player.id} è necessario fornire il catalogo personale delle carte possedute.`);
   }
   const counts = new Map();
+  const addCount = (id, rawQuantity) => {
+    const key = String(id ?? "").trim();
+    const quantity = Number(rawQuantity);
+    if (!key || !Number.isSafeInteger(quantity) || quantity <= 0) return;
+    const total = (counts.get(key) || 0) + quantity;
+    if (Number.isSafeInteger(total)) counts.set(key, total);
+  };
+
   if (Array.isArray(collection)) {
     collection.forEach((item) => {
-      const id = String(item.card_id ?? item.cardId ?? item.id ?? "");
-      const quantity = Number(item.quantity ?? item.count ?? 1);
-      if (id && Number.isInteger(quantity) && quantity > 0) counts.set(id, (counts.get(id) || 0) + quantity);
+      const id = item.card_id ?? item.cardId ?? item.id ?? "";
+      addCount(id, item.quantity ?? item.count ?? 1);
     });
   } else if (collection instanceof Map) {
-    collection.forEach((quantity, id) => counts.set(String(id), Number(quantity)));
+    collection.forEach((quantity, id) => {
+      addCount(id, typeof quantity === "object" && quantity !== null ? quantity.quantity : quantity);
+    });
   } else if (typeof collection === "object") {
-    Object.entries(collection).forEach(([id, quantity]) => counts.set(String(id), Number(typeof quantity === "object" ? quantity.quantity : quantity)));
+    Object.entries(collection).forEach(([id, quantity]) => {
+      addCount(id, typeof quantity === "object" && quantity !== null ? quantity.quantity : quantity);
+    });
   }
   return counts;
 }
@@ -2207,6 +2243,13 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
   if (!Array.isArray(players) || players.length !== 2) {
     fail("TWO_PLAYERS_REQUIRED", "Topoloni Goat si gioca in due: servono esattamente due giocatori.");
   }
+  const normalizedPlayerIds = players.map(player => String(player?.id ?? "").trim());
+  if (normalizedPlayerIds.some(id => !id)) {
+    fail("PLAYER_ID_REQUIRED", "Ogni giocatore deve avere un ID.");
+  }
+  if (new Set(normalizedPlayerIds).size !== normalizedPlayerIds.length) {
+    fail("DUPLICATE_PLAYER_ID", "I due giocatori devono avere ID distinti.");
+  }
 
   const prepared = players.map((player) => {
     if (!player?.id) fail("PLAYER_ID_REQUIRED", "Ogni giocatore deve avere un ID.");
@@ -2495,6 +2538,7 @@ export function activateEventAbility(state, playerId, options = {}) {
     }
   });
   event.turnEffectUsed = true;
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
