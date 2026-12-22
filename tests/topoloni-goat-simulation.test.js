@@ -798,6 +798,49 @@ test("una Spell principale che svuota entrambi i mazzi tramite Ivan Nosferatu te
   assertStateIntegrity(state, "main spell and Ivan Nosferatu deck exhaustion");
 });
 
+test("una Spell restituita in fondo al mazzo non provoca una falsa fine partita", () => {
+  let state = keepAllMulligans(createSimulationFixture(130004));
+  const playerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== playerId).id;
+  const player = playerOf(state, playerId);
+  const opponent = playerOf(state, opponentId);
+
+  const takeFromZones = (owner, predicate) => {
+    for (const zone of ["hand", "deck", "graveyard"]) {
+      const index = owner[zone].findIndex(predicate);
+      if (index >= 0) return owner[zone].splice(index, 1)[0];
+    }
+    assert.fail("Carta di prova non trovata nelle zone di " + owner.id);
+  };
+
+  const spell = takeFromZones(player, card => card.game_type === "spell");
+  spell.name = "Salva anche me, Chef";
+  spell.effect_id = "salva_anche_me_chef_recover_character";
+  spell.aura_cost = 0;
+  player.hand.push(spell);
+
+  const recoveredCharacter = takeFromZones(player, card => card.game_type === "troop");
+  player.graveyard.push(recoveredCharacter);
+  player.graveyard.push(...player.deck.splice(0));
+  opponent.graveyard.push(...opponent.deck.splice(0));
+
+  state = playSpell(state, playerId, spell.instanceId, {
+    graveyardInstanceId: recoveredCharacter.instanceId
+  });
+
+  const afterPlayer = playerOf(state, playerId);
+  assert.equal(state.status, "active",
+    "il controllo di esaurimento deve avvenire dopo il ritorno della Spell nel mazzo");
+  assert.equal(state.phase, "main");
+  assert.equal(state.finishReason, null);
+  assert.equal(afterPlayer.deck.length, 1);
+  assert.ok(afterPlayer.deck.some(card => card.instanceId === spell.instanceId),
+    "la Spell deve essere rimessa in fondo al mazzo");
+  assert.ok(afterPlayer.hand.some(card => card.instanceId === recoveredCharacter.instanceId),
+    "il personaggio recuperato deve arrivare in mano");
+  assertStateIntegrity(state, "Spell restituita al mazzo dopo la risoluzione");
+});
+
 test("duemilacinquecento partite simulate con catene di Spell e trigger casuali mantengono lo stato coerente", () => {
   for (let seed = 1; seed <= 2500; seed += 1) {
     const state = simulateMatch(seed * 7919);
