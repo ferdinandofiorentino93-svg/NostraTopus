@@ -1102,7 +1102,6 @@ export default function TopoloniGoatMatchUI({
   const activeEventId = String(activeEvent?.card?.effect_id || "");
   const isGiAvengersActive = activeEventId === "giavengers_family_omega_graveyard_cycle";
   const allFieldTroops = (gameState?.players || []).flatMap(owner => (owner.troops || []).filter(Boolean).map(card => ({ ...card, ownerId: owner.id })));
-  const canUseEventAbility = Boolean(isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution && !isResolvingSequence && activeEvent?.turnPlayerId === playerId && activeEvent?.turnNumber === gameState?.turnNumber);
   const eventTargetTroops = allFieldTroops;
   // Manual event powers are available only to the event controller during
   // their own main phase; the activation button stays visible whenever relevant.
