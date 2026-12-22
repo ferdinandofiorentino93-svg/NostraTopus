@@ -211,8 +211,8 @@ export default function TopoloniGoatPage(){
   };
   async function preloadGoatImages(sourceCards,generation){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
-   // Gallery and deck-builder tiles only display compact artwork. Larger files
-   // are requested only after the user opens a card's detail view.
+   // Gallery and deck-builder tiles use thumbnails; medium/original files stay on-demand.
+   // This keeps large catalog batches compact without changing card layout or game rules.
    for(let offset=0;offset<sourcePaths.length;offset+=48){
     if(generation!==loadGeneration.current)return;
     const sourceBatch=sourcePaths.slice(offset,offset+48);
