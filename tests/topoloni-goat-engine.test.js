@@ -3330,3 +3330,15 @@ test("il secondo giocatore inizia il suo primo turno con 3 Aura e poi guadagna 2
   assert.equal(playerOf(state, secondPlayerId).aura, 5);
   assert.equal(playerOf(state, secondPlayerId).turnsStarted, 2);
 });
+
+
+test("il bonus iniziale del secondo giocatore è corretto anche nei salvataggi precedenti senza contatore turni", () => {
+  let state = keepAllMulligans(createFixture());
+  const secondPlayerId = state.players.find(player => player.id !== state.startingPlayerId).id;
+  delete playerOf(state, secondPlayerId).turnsStarted;
+
+  state = startSecondTurn(state);
+  assert.equal(state.activePlayerId, secondPlayerId);
+  assert.equal(playerOf(state, secondPlayerId).aura, 3);
+  assert.equal(playerOf(state, secondPlayerId).turnsStarted, 1);
+});
