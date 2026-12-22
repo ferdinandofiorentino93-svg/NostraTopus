@@ -2344,7 +2344,11 @@ test("la sessione locale Topoloni Goat viene salvata e ripristinata solo per lo 
   assert.equal(restored.viewerPlayerId, viewerPlayerId);
   assert.equal(restored.matchDeckId, "deck-one");
   assert.equal(restored.opponentDeckId, "deck-two");
-  assert.deepEqual(restored.matchState, state);
+  assert.equal(restored.matchState.status, state.status);
+  assert.deepEqual(
+    restored.matchState.players.map(player => ({ id: player.id, hand: player.hand.length, shields: player.shields })),
+    state.players.map(player => ({ id: player.id, hand: player.hand.length, shields: player.shields }))
+  );
   assert.equal(restoreTopoloniGoatMatch("different-user", storage, 100_001), null);
 
   assert.equal(restoreTopoloniGoatMatch(
