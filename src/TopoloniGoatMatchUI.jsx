@@ -1108,7 +1108,6 @@ export default function TopoloniGoatMatchUI({
   const canUseEventAbility = Boolean(
     isActivePlayer && isMainPhase && !gameState?.pendingRuleResolution
     && !isResolvingSequence && activeEvent?.card
-    && activeEvent?.controllerId === playerId
     && activeEvent?.turnPlayerId === playerId
     && activeEvent?.turnNumber === gameState?.turnNumber
   );
@@ -1596,7 +1595,7 @@ export default function TopoloniGoatMatchUI({
                   {canUseEventAbility ? <button type="button" disabled={!eventActionReady} onClick={()=>{
                     const result = onActivateEventAbility?.(eventActionOptions);
                     if (result?.ok !== false) setEventActionOptions({});
-                  }}>Attiva effetto Evento</button> : <small>Disponibile al controllore dell'Evento durante la propria fase principale.</small>}
+                  }}>Attiva effetto Evento</button> : <small>Disponibile al giocatore attivo durante la propria fase principale.</small>}
                 </div> : null}
               </div>
             : <small>Nessun Evento attualmente in gioco</small>}
