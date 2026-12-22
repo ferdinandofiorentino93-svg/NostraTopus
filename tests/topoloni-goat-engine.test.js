@@ -2318,3 +2318,94 @@ test("Vullo Re non scambia un Evento chiamato Vullo Blatta per la Truppa da evoc
     "un Evento con lo stesso nome non deve essere consumato come se fosse Vullo Blatta");
   assert.equal(owner.troops.some(card => card?.instanceId === fakeBlatta.instanceId), false);
 });
+
+test("Bisio Gang evoca BisiOrezza nello slot scelto e attiva il bonus Omega", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const playerId = state.activePlayerId;
+  const owner = playerOf(state, playerId);
+  const bisio = makeTroop("bisio-gang-enter-slot-test", {
+    name: "Bisio Gang",
+    effect_id: "bisio_gang_summon_bisiorezza_bonus",
+    omega: 3
+  });
+  const handBisiorezza = makeTroop("bisiorezza-hand-test", { name: "BisiOrezza" });
+  const graveyardBisiorezza = makeTroop("bisiorezza-graveyard-test", { name: "BisiOrezza" });
+  addCard(owner, "hand", bisio);
+  addCard(owner, "hand", handBisiorezza);
+  addCard(owner, "graveyard", graveyardBisiorezza);
+  owner.troops = [makeTroop("bisio-existing-troop"), null, null];
+
+  state = playTroop(state, playerId, bisio.instanceId, null, {
+    bisiorezzaInstanceId: graveyardBisiorezza.instanceId,
+    bisiorezzaSlotIndex: 2
+  });
+
+  const resolvedOwner = playerOf(state, playerId);
+  assert.equal(resolvedOwner.troops[1].instanceId, bisio.instanceId,
+    "Bisio Gang deve occupare il primo slot libero");
+  assert.equal(resolvedOwner.troops[2].instanceId, graveyardBisiorezza.instanceId,
+    "BisiOrezza deve raggiungere lo slot scelto, anche se proviene dal cimitero");
+  assert.ok(resolvedOwner.hand.some(card => card.instanceId === handBisiorezza.instanceId),
+    "la BisiOrezza non selezionata deve restare in mano");
+  assert.equal(resolvedOwner.graveyard.some(card => card.instanceId === graveyardBisiorezza.instanceId), false);
+  assert.equal(getEffectiveOmegaValue(state, playerId, resolvedOwner.troops[1]), 4,
+    "Bisio Gang deve guadagnare +1 Omega quando BisiOrezza è sul terreno");
+});
+
+test("Bisio Gang non consuma BisiOrezza se non rimane uno slot libero dopo il suo ingresso", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const playerId = state.activePlayerId;
+  const owner = playerOf(state, playerId);
+  const bisio = makeTroop("bisio-gang-no-extra-slot-test", {
+    name: "Bisio Gang",
+    effect_id: "bisio_gang_summon_bisiorezza_bonus"
+  });
+  const bisiorezza = makeTroop("bisiorezza-no-extra-slot-test", { name: "BisiOrezza" });
+  addCard(owner, "hand", bisio);
+  addCard(owner, "hand", bisiorezza);
+  owner.troops = [makeTroop("occupied-slot-one"), makeTroop("occupied-slot-two"), null];
+
+  state = playTroop(state, playerId, bisio.instanceId, null, {
+    bisiorezzaInstanceId: bisiorezza.instanceId,
+    bisiorezzaSlotIndex: 2
+  });
+
+  const resolvedOwner = playerOf(state, playerId);
+  assert.ok(resolvedOwner.troops.some(card => card?.instanceId === bisio.instanceId),
+    "Bisio Gang deve comunque entrare nello slot libero");
+  assert.ok(resolvedOwner.hand.some(card => card.instanceId === bisiorezza.instanceId),
+    "BisiOrezza non deve essere rimossa dalla mano se manca spazio");
+  assert.ok(state.log.some(entry => /non resta uno slot libero per evocare BisiOrezza/i.test(entry.message || "")),
+    "la cronaca deve spiegare perché la seconda Truppa non è stata evocata");
+});
+
+test("l'attacco all'ultimo scudo completa la partita e risolve i trigger di scudo", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("last-shield-attacker", { omega: 5 });
+  const moriarty = makeTroop("last-shield-moriarty", {
+    name: "Criminal Moriarty",
+    effect_id: "criminal_moriarty_shield_omega",
+    omega: 3
+  });
+  playerOf(state, attackerId).troops = [attacker, moriarty, null];
+  playerOf(state, defenderId).shields = 1;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, {
+    type: "player",
+    playerId: defenderId
+  });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(playerOf(state, defenderId).shields, 0);
+  assert.equal(state.status, "finished");
+  assert.equal(state.phase, "finished");
+  assert.equal(state.finishReason, "shields");
+  assert.equal(state.winnerId, attackerId);
+  assert.equal(playerOf(state, attackerId).troops[1].omega, 4,
+    "il trigger di Criminal Moriarty deve essere risolto prima della chiusura della partita");
+  assert.ok(state.log.some(entry => /restano 0 scudi/.test(entry.message || "")));
+});
