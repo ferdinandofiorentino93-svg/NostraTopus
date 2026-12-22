@@ -9,7 +9,7 @@ const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number
 const img=(p,urls)=>p&&urls?.[p]?urls[p]:"";
 // Le griglie del catalogo non scaricano illustrazioni: le immagini si aprono solo nel visualizzatore.
 const displayImg=()=>"";
-const PERSONAL_CATALOG_SNAPSHOT_PREFIX = "nostratopus:personal-card-catalog:v1:";
+const PERSONAL_CATALOG_SNAPSHOT_PREFIX = "nostratopus:personal-card-catalog:v2:";
 
 function readPersonalCatalogSnapshot(userId) {
  try {
@@ -73,7 +73,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     setNotice("Modalità offline · collezione locale aggiornata al "+new Date(snapshot.savedAt||Date.now()).toLocaleString("it-IT"));
    } else try{
     const[a,b,auctions,tradeListings,tradeOffers,outnumberedCatalog]=await Promise.all([
-     supabase.from("collectible_cards").select("id,name,public_number,rarity_key,storage_path").order("public_number"),
+     supabase.rpc("get_personal_collectible_catalog"),
      supabase.from("user_collectible_cards").select("card_id,quantity").eq("user_id",userId),
      supabase.from("collectible_auctions").select("card_id").eq("seller_id",userId).eq("status","active"),
      supabase.from("collectible_trade_listings").select("card_id").eq("owner_id",userId).eq("status","active"),
@@ -88,9 +88,9 @@ export default function PersonalCardCatalog({onWalletUpdate}){
     (tradeListings.data||[]).forEach(row=>addReservation(row.card_id));
     (tradeOffers.data||[]).forEach(row=>addReservation(row.offered_card_id));
 
-    // The RPC reveals metadata for every Profetica/Omega outnumbered card,
-    // but returns an image path only when the signed-in player owns it.
-    // Direct RLS-visible rows take precedence and preserve owned card assets.
+    // The catalog RPCs expose only the metadata needed to complete the album.
+    // All numbered cards reveal their number and rarity; names and image paths
+    // are returned only for cards owned by the signed-in player.
     const cardsById=new Map((outnumberedCatalog.data||[]).map(card=>[card.id,card]));
     (a.data||[]).forEach(card=>cardsById.set(card.id,card));
     allCards=[...cardsById.values()];
@@ -175,6 +175,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
 
  useEffect(()=>{if(viewerIndex===null)return;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const handleKeyDown=event=>{if(event.key==="Escape")setViewerIndex(null);else if(event.key==="ArrowRight")setViewerIndex(current=>current===null?null:(current+1)%viewerCards.length);else if(event.key==="ArrowLeft")setViewerIndex(current=>current===null?null:(current-1+viewerCards.length)%viewerCards.length);};window.addEventListener("keydown",handleKeyDown);return()=>{document.body.style.overflow=oldOverflow;window.removeEventListener("keydown",handleKeyDown);};},[viewerIndex,viewerCards.length]);
  const slots=Array.from({length:TOTAL},(_,i)=>{const n=i+1,c=byNum.get(n)||null,q=c?owned.get(c.id)||0:0;return{n,c,q,status:q>0?"owned":"missing"};});
+ const missingNumberSummary=slots.filter(({status})=>status==="missing").map(({n})=>String(n).padStart(2,"0")).join(" · ");
  const visibleSlots=slots.filter(({status,c})=>(catalogFilter==="all"||(catalogFilter==="owned"&&status==="owned")||(catalogFilter==="missing"&&status==="missing"))&&(rarityFilter==="all"||c?.rarity_key===rarityFilter));
  const ownedCount=nums.filter(c=>(owned.get(c.id)||0)>0).length,totalCopies=copies.reduce((s,x)=>s+(Number(x.quantity)||0),0);
  const ownedOutnumberedCount=outnumberedCards.filter(card=>(owned.get(card.id)||0)>0).length;
@@ -201,7 +202,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  async function burn(c){const n=Number(qty[c.id]??c.dups);if(busy)return;if(!supabase){setError("Connessione al catalogo non disponibile.");return;}if(!Number.isInteger(n)||n<1||n>c.dups){setError("Quantità doppioni non valida.");return;}setBusy(true);setError("");setNotice("");try{const{data,error:e}=await supabase.rpc("burn_collectible_duplicates",{p_card_id:c.id,p_quantity:n});if(e)throw e;if(!data||data.card_id!==c.id||!Number.isInteger(Number(data.remaining_quantity))||!Number.isFinite(Number(data.aura_earned)))throw new Error("Il server non ha confermato la conversione. Aggiorna il catalogo prima di riprovare.");await load();await onWalletUpdate?.();setNotice(`Convertiti ${n} doppion${n===1?"e":"i"} di ${c.name}: +${data.aura_earned} Punti Aura. Saldo e collezione aggiornati.`);}catch(e){const message=e?.message||e?.details||"Conversione non riuscita. Riprova.";if(message.includes("doppioni non impegnati")){await load();setError("Una o più copie sono state nel frattempo riservate in un’asta o in uno scambio. L’album è stato aggiornato: puoi bruciare soltanto i doppioni ancora liberi.");}else{setError(message);}}finally{setBusy(false);}}
  return <section className="dashboard-section personal-card-catalog">
  <div className="section-title-row personal-card-catalog-heading"><div><p className="section-kicker">BEFORE THE K.O. · ALBUM PERSONALE</p><h2>Il mio catalogo</h2><p className="section-hint">Le 90 posizioni numerate e le carte outnumbered hanno sezioni separate. Le immagini restano nascoste finché non apri la modalità visualizzazione.</p></div><button className="personal-catalog-refresh" onClick={load} disabled={loading||busy}>{loading?"Aggiornamento…":"Aggiorna catalogo"}</button></div>
- <div className="personal-catalog-progress"><div className="personal-catalog-progress-copy"><div><small>AVANZAMENTO ALBUM</small><strong>{ownedCount} <em>/ {TOTAL}</em></strong></div><span>{Math.round(TOTAL?ownedCount/TOTAL*100:0)}%</span></div><div className="personal-catalog-progress-track"><span style={{width:(TOTAL?ownedCount/TOTAL*100:0)+"%"}}/></div><div className="personal-catalog-quick-stats"><span><strong>{Math.max(0,TOTAL-ownedCount)}</strong><small>mancanti su 90</small></span><span><strong>{totalCopies}</strong><small>copie totali</small></span><span><strong>{ownedCardsWithImage}</strong><small>carte possedute con immagine</small></span></div><small className="personal-catalog-protection-note">Indegna, Omega, Forbidden e Special sono protette dalla conversione in Aura.</small></div>
+ <div className="personal-catalog-progress"><div className="personal-catalog-progress-copy"><div><small>AVANZAMENTO ALBUM</small><strong>{ownedCount} <em>/ {TOTAL}</em></strong></div><span>{Math.round(TOTAL?ownedCount/TOTAL*100:0)}%</span></div><div className="personal-catalog-progress-track"><span style={{width:(TOTAL?ownedCount/TOTAL*100:0)+"%"}}/></div><div className="personal-catalog-quick-stats"><span><strong>{Math.max(0,TOTAL-ownedCount)}</strong><small>mancanti su 90</small></span><span><strong>{totalCopies}</strong><small>copie totali</small></span><span><strong>{ownedCardsWithImage}</strong><small>carte possedute con immagine</small></span></div><div className="personal-catalog-missing-numbers" aria-live="polite"><strong>Numeri mancanti</strong><span>{missingNumberSummary||"Collezione completa"}</span></div><small className="personal-catalog-protection-note">Indegna, Omega, Forbidden e Special sono protette dalla conversione in Aura.</small></div>
  {error&&<div className="personal-catalog-error" role="alert">{error}</div>}{notice&&<div className="personal-catalog-success" role="status">{notice}</div>}
  {loading?<div className="loading-panel">Caricamento album…</div>:<>
  <div className="personal-catalog-gallery-heading"><div><p className="section-kicker">LA TUA RACCOLTA</p><h3>Le carte</h3></div><span>{rarityFilter!=="all"?`${LABEL[rarityFilter]} · ${visibleSlots.length+visibleOutnumberedCards.length} ${catalogFilter==="owned"?"possedute":catalogFilter==="missing"?"mancanti":"carte"}`:catalogFilter==="owned"?`${catalogOwnedTotal} possedute`:catalogFilter==="missing"?`${catalogMissingTotal} da trovare`:`${catalogTotal} carte catalogate`}</span><button type="button" className="personal-catalog-view-all" onClick={()=>setViewerIndex(0)} disabled={viewerCards.length===0}>Visualizza carte possedute</button></div>
