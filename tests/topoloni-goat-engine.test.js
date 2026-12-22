@@ -474,7 +474,7 @@ test("Lady Furiosa rimescola una carta dalla mano e poi pesca", () => {
   state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { handRecycleInstanceId: recycle.instanceId }));
   const after = playerOf(state, id);
   assert.ok(after.deck.some(card => card.instanceId === recycle.instanceId) || after.hand.some(card => card.instanceId === recycle.instanceId));
-  assert.equal(after.hand.length, before);
+  assert.equal(after.hand.length, before - 1);
 });
 
 test("Future Bera recupera una Spell dal cimitero", () => {
@@ -579,7 +579,7 @@ test("Mary Holmes rimescola le carte selezionate dalla mano e pesca una carta ag
   state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { shuffleHandInstanceIds: [recycle.instanceId] }));
   const after = playerOf(state, id);
   assert.ok(after.deck.some(card => card.instanceId === recycle.instanceId) || after.hand.some(card => card.instanceId === recycle.instanceId));
-  assert.equal(after.hand.length, before - 1);
+  assert.equal(after.hand.length, before);
 });
 
 test("Indiana Iaio mette in cima una carta dalla mano e fa pescare entrambi", () => {
