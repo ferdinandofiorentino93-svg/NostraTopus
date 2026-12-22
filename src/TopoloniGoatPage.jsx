@@ -33,6 +33,55 @@ import {
 
 const TEST_CARD_LIMIT = 4;
 
+const LOCAL_MATCH_STORAGE_KEY = "nostratopus:topoloni-goat:local-match:v1";
+const LOCAL_MATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+function readSavedLocalMatch() {
+  if (typeof window === "undefined") return null;
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(LOCAL_MATCH_STORAGE_KEY) || "null");
+    const state = saved?.matchState;
+    const savedAt = Number(saved?.savedAt);
+    const valid = saved?.version === 1
+      && state
+      && Array.isArray(state.players)
+      && state.players.length === 2
+      && ["active", "finished"].includes(state.status)
+      && saved.viewerPlayerId != null
+      && state.players.some(player => player.id === saved.viewerPlayerId)
+      && Number.isFinite(savedAt)
+      && savedAt <= Date.now() + 5 * 60 * 1000
+      && Date.now() - savedAt <= LOCAL_MATCH_MAX_AGE_MS;
+    if (valid) return saved;
+    window.localStorage.removeItem(LOCAL_MATCH_STORAGE_KEY);
+  } catch (error) {
+    try { window.localStorage.removeItem(LOCAL_MATCH_STORAGE_KEY); } catch {}
+    console.warn("Salvataggio della partita locale non leggibile:", error?.message || error);
+  }
+  return null;
+}
+
+function persistSavedLocalMatch(matchState, viewerPlayerId, matchDeckId, opponentDeckId) {
+  if (typeof window === "undefined" || !matchState) return;
+  try {
+    window.localStorage.setItem(LOCAL_MATCH_STORAGE_KEY, JSON.stringify({
+      version: 1,
+      savedAt: Date.now(),
+      matchState,
+      viewerPlayerId,
+      matchDeckId,
+      opponentDeckId
+    }));
+  } catch (error) {
+    console.warn("Impossibile salvare automaticamente la partita locale:", error?.message || error);
+  }
+}
+
+function clearSavedLocalMatch() {
+  if (typeof window === "undefined") return;
+  try { window.localStorage.removeItem(LOCAL_MATCH_STORAGE_KEY); } catch {}
+}
+
 const MAX_CARDS = 20;
 const REQUIRED_TROOPS = 12;
 const REQUIRED_SPELLS = 5;
@@ -66,8 +115,9 @@ const FAMILY_RARITIES = [
 ];
 
 export default function TopoloniGoatPage(){
- const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
- const[matchState,setMatchState]=useState(null),[matchDeckId,setMatchDeckId]=useState(""),[opponentDeckId,setOpponentDeckId]=useState(""),[viewerPlayerId,setViewerPlayerId]=useState(null);
+ const [restoredMatchSnapshot] = useState(readSavedLocalMatch);
+ const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState(()=>restoredMatchSnapshot?.matchState?"board":"decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
+ const[matchState,setMatchState]=useState(()=>restoredMatchSnapshot?.matchState||null),[matchDeckId,setMatchDeckId]=useState(()=>restoredMatchSnapshot?.matchDeckId||""),[opponentDeckId,setOpponentDeckId]=useState(()=>restoredMatchSnapshot?.opponentDeckId||""),[viewerPlayerId,setViewerPlayerId]=useState(()=>restoredMatchSnapshot?.viewerPlayerId??null);
  const [matchSessionId,setMatchSessionId]=useState(0);
 
  const isMatchActive=Boolean(matchState);
@@ -77,6 +127,18 @@ export default function TopoloniGoatPage(){
   document.body.classList.toggle(className,isMatchActive);
   return ()=>document.body.classList.remove(className);
  },[isMatchActive]);
+ useEffect(()=>{
+  if(restoredMatchSnapshot?.matchState){
+   setNotice("Partita locale ripristinata automaticamente: puoi continuare dal punto in cui si era interrotta.");
+  }
+ },[restoredMatchSnapshot]);
+ useEffect(()=>{
+  if(!matchState){
+   clearSavedLocalMatch();
+   return;
+  }
+  persistSavedLocalMatch(matchState,viewerPlayerId,matchDeckId,opponentDeckId);
+ },[matchState,viewerPlayerId,matchDeckId,opponentDeckId]);
  const[testingMode,setTestingMode]=useState(false),[testingAllowed,setTestingAllowed]=useState(false),[detailCard,setDetailCard]=useState(null),[detailVariants,setDetailVariants]=useState([]);
  const loadGeneration=useRef(0);
  const count=useMemo(()=>Object.values(draft).reduce((s,n)=>s+Number(n||0),0),[draft]);
@@ -423,6 +485,7 @@ export default function TopoloniGoatPage(){
     players:[makePlayer(firstDeck,"local-player-1","Giocatore 1 · "+firstDeck.name),makePlayer(secondDeck,"local-player-2","Giocatore 2 · "+secondDeck.name)],
     cardsById
    });
+   persistSavedLocalMatch(next,next.activePlayerId,firstDeck.id,secondDeck.id);
    setMatchState(next);setMatchSessionId(current=>current+1);setViewerPlayerId(next.activePlayerId);setError("");
    setNotice(virtualCardIds.size
     ? "Partita locale avviata in modalità test: "+virtualCardIds.size+" carte non possedute sono disponibili come copie virtuali solo per questa sessione."
@@ -433,8 +496,10 @@ export default function TopoloniGoatPage(){
   if(!matchState)return {ok:false,error:"La partita non è attiva."};
   try{
    const next=action(matchState);
+   const nextViewerPlayerId=resolveViewer?resolveViewer(next):(next.battle?.priorityPlayerId||next.activePlayerId);
+   persistSavedLocalMatch(next,nextViewerPlayerId,matchDeckId,opponentDeckId);
    setMatchState(next);
-   setViewerPlayerId(resolveViewer?resolveViewer(next):(next.battle?.priorityPlayerId||next.activePlayerId));
+   setViewerPlayerId(nextViewerPlayerId);
    setError("");
    return {ok:true};
   }catch(e){
@@ -601,7 +666,7 @@ export default function TopoloniGoatPage(){
    <label>MAZZO · GIOCATORE 1<select value={matchDeckId} onChange={e=>setMatchDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
    <label>MAZZO · GIOCATORE 2<select value={opponentDeckId} onChange={e=>setOpponentDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
    <button type="button" className="topoloni-goat-primary" disabled={!decks.length} onClick={startLocalMatch}>{matchState?"Riavvia partita locale":"Avvia partita locale"}</button>
-   {matchState?<button type="button" className="topoloni-goat-secondary" onClick={()=>{setMatchState(null);setViewerPlayerId(null);setNotice("Sessione locale chiusa.");}}>Chiudi sessione</button>:null}
+   {matchState?<button type="button" className="topoloni-goat-secondary" onClick={()=>{clearSavedLocalMatch();setMatchState(null);setViewerPlayerId(null);setNotice("Sessione locale chiusa.");}}>Chiudi sessione</button>:null}
    <p>Modalità di test a due giocatori sullo stesso dispositivo. Ogni volta che cambia la priorità, la schermata passa alla mano del giocatore che deve agire. Non è ancora una partita online tra account diversi.</p>
   </div>
   {!matchState && <div className="topoloni-goat-board">
