@@ -217,17 +217,21 @@ function CardBack({ className = "" }) {
   );
 }
 
+const AUTOMATIC_DRAW_COMMANDER_EFFECTS = new Set([
+  "giorgia_darco_replace_draw_two",
+  "re_stregone_reveal_event_extra_draw"
+]);
+
 const ONCE_PER_TURN_COMMANDER_EFFECTS = new Set([
   "el_pharaon_recycle_grave_gain_aura",
-  "giorgia_darco_replace_draw_two",
   "ivan_kira_pay_two_delayed_destroy",
-  "re_stregone_reveal_event_extra_draw",
   "giorgia_darco_destroy_event_gain_omega",
   "lady_furiosa_commander_recover_spell_mill"
 ]);
 
 function commanderAbilityCanActivate(effectId, kind, player, opponent, gameState) {
-  if (!effectId || !player || !opponent || !gameState || gameState.pendingRuleResolution) return false;
+  if (!effectId || !player || !opponent || !gameState || gameState.pendingRuleResolution
+    || AUTOMATIC_DRAW_COMMANDER_EFFECTS.has(effectId)) return false;
   const ownCharacters = [
     ...(player.troops || []).filter(Boolean),
     ...(player.commander?.zone === "field" && player.commander.card ? [player.commander.card] : [])
@@ -970,6 +974,8 @@ export default function TopoloniGoatMatchUI({
   onActivateTroopAbility,
   onResolveScartaLaPrigioneChoice,
   onResolveBeraKumaGraveyardChoice,
+  onResolveGiorgiaDarcoDrawChoice,
+  onResolveReStregoneDrawChoice,
   onResolveVulloTrumpoChoice,
   onCommanderEntersField,
   onResolveTroopDefenseAbility,
@@ -1002,6 +1008,8 @@ export default function TopoloniGoatMatchUI({
   const [prigioneDiscardChoiceId, setPrigioneDiscardChoiceId] = useState("");
   const [prigioneDestroyChoiceId, setPrigioneDestroyChoiceId] = useState("");
   const [beraKumaGraveyardChoiceId, setBeraKumaGraveyardChoiceId] = useState("");
+  const [giorgiaDrawChoiceId, setGiorgiaDrawChoiceId] = useState("");
+  const [sburrazioBottomChoiceId, setSburrazioBottomChoiceId] = useState("");
   const [vulloTrumpoDiscardChoiceId, setVulloTrumpoDiscardChoiceId] = useState("");
   const [vulloTrumpoDestroyChoiceId, setVulloTrumpoDestroyChoiceId] = useState("");
   const [commanderActionOptions, setCommanderActionOptions] = useState({});
@@ -1609,6 +1617,25 @@ export default function TopoloniGoatMatchUI({
             <button type="button" disabled={!vulloTrumpoDestroyChoiceId} onClick={()=>{onResolveVulloTrumpoChoice?.({type:"destroy",instanceId:vulloTrumpoDestroyChoiceId});setVulloTrumpoDestroyChoiceId("");}}>Distruggi Truppa</button>
           </> : null}
         </section> : null}
+
+        {gameState.pendingRuleResolution?.type === "giorgia_darco_draw_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
+          <strong>Giorgia D'Arco · pescata obbligatoria</strong>
+          <p>Hai rivelato le prime due carte del mazzo. Scegli quale aggiungere alla mano; l'altra verrà messa in fondo.</p>
+          <label><span>Carta da aggiungere alla mano</span><select value={giorgiaDrawChoiceId} onChange={event=>setGiorgiaDrawChoiceId(event.target.value)}>
+            <option value="">Scegli una delle due carte…</option>
+            {(gameState.pendingRuleResolution.revealedInstanceIds || []).map(instanceId => (player?.deck || []).find(card => card.instanceId === instanceId)).filter(Boolean).map(card => <option key={card.instanceId} value={card.instanceId}>{card.name || "Carta senza nome"}</option>)}
+          </select></label>
+          <button type="button" disabled={!giorgiaDrawChoiceId} onClick={()=>{onResolveGiorgiaDarcoDrawChoice?.(giorgiaDrawChoiceId);setGiorgiaDrawChoiceId("");}}>Conferma pescata</button>
+        </section> : null}
+        {gameState.pendingRuleResolution?.type === "re_stregone_draw_bottom_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
+          <strong>Re Stregone Sburrazio · effetto obbligatorio</strong>
+          <p>Hai rivelato un Evento.{(gameState.pendingRuleResolution.extraDrawnInstanceIds || []).length ? " Hai pescato automaticamente un'altra carta." : " Il mazzo era vuoto e non hai potuto pescare un'altra carta."} Scegli una carta dalla mano da mettere in fondo al mazzo.</p>
+          <label><span>Carta da mettere in fondo</span><select value={sburrazioBottomChoiceId} onChange={event=>setSburrazioBottomChoiceId(event.target.value)}>
+            <option value="">Scegli dalla mano…</option>
+            {(player?.hand || []).map(card => <option key={card.instanceId} value={card.instanceId}>{card.name || "Carta senza nome"}</option>)}
+          </select></label>
+          <button type="button" disabled={!sburrazioBottomChoiceId} onClick={()=>{onResolveReStregoneDrawChoice?.(sburrazioBottomChoiceId);setSburrazioBottomChoiceId("");}}>Metti in fondo al mazzo</button>
+        </section> : null}
                 </> : null}
               <article className={"topoloni-goat-live-field " + (isViewer ? "is-player " : "is-opponent ") + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")}>
                 <header>
@@ -1716,8 +1743,8 @@ export default function TopoloniGoatMatchUI({
                   </div>
                 </div>
                 {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander?.zone === "commander" ? <div className="topoloni-goat-commander-corner-actions">
-                  {commanderAbilityId ? <button type="button" className="topoloni-goat-commander-activate" disabled={!commanderEffectReady} title={commanderEffectReady ? "Attiva l'abilità del Commander fuori dal campo" : "L'abilità sarà disponibile quando saranno soddisfatte le sue condizioni"} onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Abilità Commander</button> : null}
-                  <button type="button" className="topoloni-goat-commander-deploy" disabled={Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} onClick={() => {
+                  {commanderAbilityId && !AUTOMATIC_DRAW_COMMANDER_EFFECTS.has(commanderAbilityId) ? <button type="button" className="topoloni-goat-commander-activate" disabled={!commanderEffectReady} title={commanderEffectReady ? "Attiva l'abilità del Commander fuori dal campo" : "L'abilità sarà disponibile quando saranno soddisfatte le sue condizioni"} onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Abilità Commander</button> : null}
+                  <button type="button" className="topoloni-goat-commander-deploy" disabled={Boolean(gameState.pendingRuleResolution) || Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} onClick={() => {
                     const enterId = String(fieldPlayer.commander.card.commander_enter_effect_id || "");
                     if (["bera_e_kuma_each_player_bottom_grave","re_stregone_discard_destroy_event","vullo_trumpo_coin_discard_or_destroy"].includes(enterId)) {
                       setCommanderAbilityDialog({ kind: "enter", effectId: enterId, card: fieldPlayer.commander.card });
