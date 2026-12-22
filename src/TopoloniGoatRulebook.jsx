@@ -45,8 +45,8 @@ const sections = [
     title: "Classificazione delle carte",
     body: [
       "Le Truppe ammesse sono le carte Non Dignitose, Dignitose CMP e Profetiche, esclusi i tipi carta classificati come Spell o Evento.",
-      "Le 12 carte Evento sono tutte quelle di rarità Omega, numerate e Outnumbered: I Am The Blade (#41), Final Battle (#54), Lesbian Love (#56), Mai far arrabbiare la sposa (#66), Ti presto 5 euro (#79), Giavengers (#80), L'ascensione (Omega Outnumbered), L'inizio della fine (Omega Outnumbered), Mary Holmes vs ??? (Omega Outnumbered), My secret Parte 2 (Omega Outnumbered), Non si molla (Omega Outnumbered) e Possessione (Omega Outnumbered). Le Omega Outnumbered sono Eventi, non Commander.",
-      "Le 12 carte Alternative sono Spell: Goffy's Dynasty (#39), My Secret (#42), Furiosa è nei guai! (#48), You are next, GOAT (#49), Momento Game (#50), Pit. Niente Criminal Cup! (#51), Ci rivedremo, lo promett (#52), Scarta la prigione, altrimenti... (#53), Who is she? (#58), Guardare ma non toccare (#64), Salva anche me. Chef (#78) e Becoming Holmes (#89). Le Spell non sono Truppe.",
+      "Le 12 carte Evento sono: Goffy's Dynasty (#39), Momento Game (#50), Pit. Niente Criminal Cup! (#51), Ci rivedremo, lo promett (#52), Scarta la prigione, altrimenti... (#53), Final Battle (#54), Lesbian Love (#56), Mai far arrabbiare la sposa (#66), Ti presto 5 euro (#79), Giavengers (#80), My Secret Parte 2 (Omega Outnumbered) e Non si molla (Omega Outnumbered). La categoria dipende dal game_type del catalogo e non soltanto dalla rarità.",
+      "Le 12 Spell sono: I Am The Blade (#41), My Secret (#42), Furiosa è nei guai! (#48), You are next, GOAT (#49), Who is she? (#58), Guardare ma non toccare (#64), Salva anche me. Chef (#78), Becoming Holmes (#89), L'ascensione (Omega Outnumbered), L'inizio della fine (Omega Outnumbered), Mary Holmes vs ??? (Omega Outnumbered) e Possessione (Omega Outnumbered). Le Spell non sono Truppe: alcune sono di rarità Omega e alcune sono Alternative.",
       "Le carte Forbidden restano escluse. Sono ammesse come Commander esclusivamente le 10 Profetiche Outnumbered; le Omega Outnumbered sono invece Eventi."
     ]
   },
