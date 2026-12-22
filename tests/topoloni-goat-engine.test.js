@@ -2,13 +2,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  activateEventAbility,
+  activateEventTurnEffect,
+  activateCommanderAbility,
+  activateCommanderFieldAbility,
+  activateTroopAbility,
+  applyDirectDamage,
   beginBattlePhase,
   createGameState,
+  commanderEntersField,
   declareAttack,
+  destroyEvent,
   endTurn,
+  expireTurn,
+  getEffectiveOmegaValue,
+  getTroopAttackAllowance,
   passBattlePriority,
   performMulligan,
+  playBattleSpell,
+  playEvent,
+  playSpell,
   playTroop,
+  resolveBeraKumaGraveyardChoice,
+  resolveScartaLaPrigioneChoice,
+  resolveTroopDefenseAbility,
+  resolveVulloTrumpoChoice,
   skipBattlePhase
 } from "../src/topoloni-goat-engine.js";
 
@@ -58,6 +76,19 @@ function playerOf(state, id) {
 function keepAllMulligans(state) {
   let next = state;
   while (next.phase === "mulligan") next = performMulligan(next, next.mulligan.playerId, []);
+  return next;
+}
+
+function withRandom(value, callback) {
+  const original = Math.random;
+  Math.random = () => value;
+  try { return callback(); }
+  finally { Math.random = original; }
+}
+
+function startSecondTurn(state) {
+  let next = skipBattlePhase(state, state.activePlayerId);
+  next = endTurn(next, next.activePlayerId);
   return next;
 }
 
@@ -144,4 +175,1563 @@ test("l'Aura spesa viene stappata e poi incrementata all'inizio del turno succes
   assert.equal(state.turnNumber, 3);
   assert.equal(playerOf(state, firstPlayerId).aura, 4);
   assert.equal(playerOf(state, firstPlayerId).auraTapped, 0);
+});
+
+function addCard(player, zone, card) {
+  const value = { ...card, instanceId: card.instanceId || `test:${player.id}:${card.id}` };
+  player[zone].push(value);
+  return value;
+}
+function makeTroop(id, overrides = {}) {
+  return { id, cardId: id, instanceId: id, name: id, game_type: "troop", rarity_key: "non-dignitosa", aura_cost: 1, omega: 3, ...overrides };
+}
+function makeEvent(id, effectId) {
+  return { id, cardId: id, instanceId: id, name: id, game_type: "event", effect_id: effectId, aura_cost: 0 };
+}
+
+test("Stefano Montezuma assegna +1 Omega alle altre Truppe controllate", () => {
+  const troop = makeTroop("team-troop", { omega: 3 });
+  const commander = { id: "stefano", instanceId: "stefano", name: "Stefano Montezuma", game_type: "commander", omega: 3, commander_passive_effect_id: "stefano_montezuma_team_omega" };
+  const state = { players: [
+    { id: "p1", troops: [troop], commander: { zone: "field", card: commander }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", troop), 4);
+  assert.equal(getEffectiveOmegaValue(state, "p1", commander), 3);
+  state.players[0].commander.zone = "commander";
+  assert.equal(getEffectiveOmegaValue(state, "p1", troop), 3, "il bonus è attivo soltanto quando Stefano Montezuma è sul campo");
+});
+
+test("Bisio Gang riceve +1 Omega mentre BisiOrezza è in campo", () => {
+  const bisio = makeTroop("bisio-gang", { omega: 3, effect_id: "bisio_gang_summon_bisiorezza_bonus" });
+  const bisiorezza = makeTroop("bisiorezza", { name: "BisiOrezza", omega: 2 });
+  const owner = { id: "p1", troops: [bisio, bisiorezza], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] };
+  const other = { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] };
+  const state = { players: [owner, other], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", bisio), 4);
+  owner.troops[1] = null;
+  assert.equal(getEffectiveOmegaValue(state, "p1", bisio), 3);
+});
+
+test("i bonus Omega di turno scadono anche quando la carta è tornata in mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const active = playerOf(state, state.activePlayerId);
+  const bounced = addCard(active, "hand", makeTroop("bounced-temp", { omega: 7, turnOmegaBase: 4, turnOmegaBonus: 3 }));
+  state = skipBattlePhase(state, state.activePlayerId);
+  state = endTurn(state, state.activePlayerId);
+  const cleaned = playerOf(state, active.id).hand.find(card => card.instanceId === bounced.instanceId);
+  assert.equal(cleaned.omega, 4);
+  assert.equal(cleaned.turnOmegaBase, undefined);
+  assert.equal(cleaned.turnOmegaBonus, undefined);
+});
+
+test("Giorgia Gothic Doll annulla l'attacco ma lascia la fase battaglia aperta", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstId = state.activePlayerId;
+  state = skipBattlePhase(state, firstId);
+  state = endTurn(state, firstId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("attacker", { omega: 5 });
+  const doll = makeTroop("gothic-doll", { effect_id: "giorgia_gothic_doll_discard_negate_attack", omega: 4 });
+  const defender = playerOf(state, defenderId);
+  playerOf(state, attackerId).troops[0] = attacker;
+  defender.troops[0] = doll;
+  const discard = addCard(defender, "hand", { id: "discard", name: "Scarto", game_type: "spell" });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = resolveTroopDefenseAbility(state, defenderId, doll.instanceId, { discardInstanceId: discard.instanceId });
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 4);
+  assert.equal(playerOf(state, defenderId).troops[0].instanceId, doll.instanceId);
+});
+
+test("Gabray Punk Rocker non blocca l'evocazione se manca un Evento nel cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const activeId = state.activePlayerId;
+  const gabray = addCard(playerOf(state, activeId), "hand", makeTroop("gabray", { effect_id: "gabray_punk_rocker_recover_event_bottom_hand" }));
+  state = playTroop(state, activeId, gabray.instanceId, null, {});
+  assert.equal(playerOf(state, activeId).troops.some(card => card?.instanceId === gabray.instanceId), true);
+  assert.equal(state.log.some(entry => entry.message.includes("non ci sono Eventi")), true);
+});
+
+test("Bera e Kuma richiede una scelta separata ai due giocatori", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  owner.commander.card.commander_enter_effect_id = "bera_e_kuma_each_player_bottom_grave";
+  owner.aura = 10;
+  const ownGrave = makeTroop("own-grave");
+  const enemyGrave = makeTroop("enemy-grave");
+  owner.graveyard.push(ownGrave);
+  opponent.graveyard.push(enemyGrave);
+  assert.throws(() => commanderEntersField(state, ownerId, {}), error => error?.code === "BERA_KUMA_OWN_GRAVEYARD_CHOICE_REQUIRED");
+  state = commanderEntersField(state, ownerId, { graveyardInstanceId: ownGrave.instanceId });
+  assert.equal(state.pendingRuleResolution.type, "bera_e_kuma_graveyard_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  assert.equal(playerOf(state, ownerId).deck.at(-1).instanceId, ownGrave.instanceId);
+  state = resolveBeraKumaGraveyardChoice(state, opponentId, enemyGrave.instanceId);
+  assert.equal(state.pendingRuleResolution, null);
+  assert.equal(playerOf(state, opponentId).deck.at(-1).instanceId, enemyGrave.instanceId);
+});
+
+test("Vullo Trumpo lascia scegliere all'avversario scarto o distruzione", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  owner.commander.card.commander_enter_effect_id = "vullo_trumpo_coin_discard_or_destroy";
+  owner.aura = 10;
+  const discard = addCard(opponent, "hand", { id: "vullo-discard", name: "Scarto", game_type: "spell" });
+  const oldRandom = Math.random;
+  try { Math.random = () => 0; state = commanderEntersField(state, ownerId, {}); }
+  finally { Math.random = oldRandom; }
+  assert.equal(state.pendingRuleResolution.type, "vullo_trumpo_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  state = resolveVulloTrumpoChoice(state, opponentId, { type: "discard", instanceId: discard.instanceId });
+  assert.equal(state.pendingRuleResolution, null);
+  assert.equal(playerOf(state, opponentId).graveyard.some(card => card.instanceId === discard.instanceId), true);
+});
+
+test("Re Stregone scarta la carta selezionata e distrugge l'Evento attivo", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const owner = playerOf(state, ownerId);
+  owner.aura = 10;
+  owner.commander.card.commander_enter_effect_id = "re_stregone_discard_destroy_event";
+  const event = addCard(owner, "hand", makeEvent("event-active", "pit_niente_criminal_cup_no_shield_attacks"));
+  const discard = addCard(owner, "hand", { id: "re-stregone-cost", name: "Carta da scartare", game_type: "spell" });
+  state = playEvent(state, ownerId, event.instanceId);
+  state = commanderEntersField(state, ownerId, { discardInstanceId: discard.instanceId });
+  assert.equal(state.eventZone, null);
+  assert.equal(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId), true);
+  assert.equal(playerOf(state, ownerId).graveyard.some(card => card.instanceId === discard.instanceId), true);
+});
+
+test("Spell difensiva di risposta nega l'attacco e consuma l'Aura", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstId = state.activePlayerId;
+  state = skipBattlePhase(state, firstId);
+  state = endTurn(state, firstId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("spell-target", { omega: 5 });
+  const defender = playerOf(state, defenderId);
+  defender.aura = 6;
+  const spell = addCard(defender, "hand", {
+    id: "furiosa-response", name: "Furiosa è nei guai!", game_type: "spell",
+    effect_id: "furiosa_e_nei_guai_negate_attack_reduce_omega", aura_cost: 3
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  state = playBattleSpell(state, defenderId, spell.instanceId, {});
+  assert.equal(playerOf(state, defenderId).aura, 3);
+  assert.equal(playerOf(state, defenderId).auraTapped, 3);
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, defenderId).shields, 3);
+});
+
+
+test("Stefano BBQ King conta tutti i personaggi nei cimiteri, inclusi i Commander", () => {
+  const bbq = makeTroop("bbq-king", { omega: 1, effect_id: "stefano_bbq_king_graveyard_character_count" });
+  const ownGraveTroop = makeTroop("bbq-own-grave");
+  const enemyGraveCommander = { id: "bbq-enemy-commander", instanceId: "bbq-enemy-commander", game_type: "commander" };
+  const spell = { id: "bbq-spell", instanceId: "bbq-spell", game_type: "spell" };
+  const state = { players: [
+    { id: "p1", troops: [bbq], commander: { zone: "commander", card: {} }, graveyard: [ownGraveTroop, spell], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [enemyGraveCommander], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", bbq), 3);
+});
+
+test("la passiva di Ivan Kira si attiva soltanto quando il Commander è sul campo", () => {
+  const commander = {
+    id: "ivan-kira", instanceId: "ivan-kira", game_type: "commander", omega: 3,
+    commander_passive_effect_id: "ivan_kira_graveyard_omega"
+  };
+  const opponentGrave = [makeTroop("ivan-grave-1"), makeTroop("ivan-grave-2")];
+  const state = { players: [
+    { id: "p1", troops: [], commander: { zone: "commander", card: commander }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: opponentGrave, hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", commander), 3);
+  state.players[0].commander.zone = "field";
+  assert.equal(getEffectiveOmegaValue(state, "p1", commander), 5);
+});
+
+test("Mary Rabbit calcola correttamente la differenza dei personaggi sul terreno", () => {
+  const mary = makeTroop("mary-rabbit", { omega: 2, effect_id: "mary_rabbit_opponent_field_difference_omega" });
+  const ownCommander = { id: "own-commander", instanceId: "own-commander", game_type: "commander" };
+  const state = { players: [
+    { id: "p1", troops: [mary], commander: { zone: "commander", card: ownCommander }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [makeTroop("opp-1"), makeTroop("opp-2"), makeTroop("opp-3")], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", mary), 4);
+  state.players[0].commander.zone = "field";
+  assert.equal(getEffectiveOmegaValue(state, "p1", mary), 3, "il Commander sul campo riduce la differenza di un personaggio");
+});
+
+test("Older Bisio conta le altre versioni Bisio sul terreno e nei cimiteri", () => {
+  const older = makeTroop("older-bisio", { omega: 3, effect_id: "older_bisio_family_field_grave_omega", character_family: "Bisio" });
+  const allyBisio = makeTroop("ally-bisio", { character_family: "Bisio" });
+  const enemyMarta = makeTroop("enemy-marta", { character_family: "Marta" });
+  const graveBisio = makeTroop("grave-bisio", { character_family: "Bisio" });
+  const state = { players: [
+    { id: "p1", troops: [older, allyBisio], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [enemyMarta], commander: { zone: "commander", card: {} }, graveyard: [graveBisio], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", older), 5);
+});
+
+test("Ivan Giorgia guadagna +4 Omega se Giorgia è sul terreno o in un cimitero", () => {
+  const ivan = makeTroop("ivan-giorgia", { omega: 2, effect_id: "ivan_giorgia_family_condition_omega" });
+  const giorgia = makeTroop("giorgia-grave", { character_family: "Giorgia" });
+  const state = { players: [
+    { id: "p1", troops: [ivan], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [giorgia], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", ivan), 6);
+  state.players[1].graveyard = [];
+  assert.equal(getEffectiveOmegaValue(state, "p1", ivan), 2);
+  state.players[1].troops[0] = giorgia;
+  assert.equal(getEffectiveOmegaValue(state, "p1", ivan), 6);
+});
+
+test("COD Stefano guadagna +2 Omega soltanto con un Evento attivo", () => {
+  const cod = makeTroop("cod-stefano", { omega: 3, effect_id: "cod_stefano_event_zone_omega" });
+  const state = { players: [
+    { id: "p1", troops: [cod], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", cod), 3);
+  state.eventZone = { card: makeEvent("active-event", "pit_niente_criminal_cup_no_shield_attacks"), controllerId: "p2" };
+  assert.equal(getEffectiveOmegaValue(state, "p1", cod), 5);
+});
+
+test("Vullo Re dei Giochi riceve +1 Omega quando Vullo Blatta è sul terreno", () => {
+  const re = makeTroop("vullo-re", { omega: 5, effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
+  const blatta = makeTroop("vullo-blatta", { name: "Vullo Blatta" });
+  const state = { players: [
+    { id: "p1", troops: [re, blatta], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getEffectiveOmegaValue(state, "p1", re), 6);
+  state.players[0].troops[1] = null;
+  assert.equal(getEffectiveOmegaValue(state, "p1", re), 5);
+});
+
+test("Gli Intelligenti ha tre attacchi per turno", () => {
+  const intelligent = makeTroop("gli-intelligenti", { effect_id: "gli_intelligenti_three_attacks", attacksThisTurn: 0 });
+  const state = { players: [
+    { id: "p1", troops: [intelligent], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] },
+    { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [], hand: [], deck: [] }
+  ], eventZone: null };
+  assert.equal(getTroopAttackAllowance(state, "p1", intelligent), 3);
+  intelligent.attacksThisTurn = 2;
+  assert.equal(getTroopAttackAllowance(state, "p1", intelligent), 3);
+});
+
+test("Criminal Dux pesca dopo la vittoria in combattimento quando è sul campo", () => {
+  let state = keepAllMulligans(createFixture());
+  state = skipBattlePhase(state, state.activePlayerId);
+  state = endTurn(state, state.activePlayerId);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("dux-attacker", { omega: 5 });
+  const defender = makeTroop("dux-defender", { omega: 1 });
+  playerOf(state, attackerId).troops[0] = attacker;
+  playerOf(state, defenderId).troops[0] = defender;
+  playerOf(state, attackerId).commander.zone = "field";
+  playerOf(state, attackerId).commander.card.commander_passive_effect_id = "criminal_dux_winning_combat_draw";
+  const handBefore = playerOf(state, attackerId).hand.length;
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.equal(playerOf(state, defenderId).troops[0], null);
+  assert.equal(playerOf(state, attackerId).hand.length, handBefore + 1);
+});
+
+test("una scelta Commander pendente impedisce di giocare altre carte", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  owner.commander.card.commander_enter_effect_id = "bera_e_kuma_each_player_bottom_grave";
+  owner.aura = 10;
+  const ownGrave = makeTroop("pending-own-grave");
+  const enemyGrave = makeTroop("pending-enemy-grave");
+  owner.graveyard.push(ownGrave);
+  playerOf(state, opponentId).graveyard.push(enemyGrave);
+  state = commanderEntersField(state, ownerId, { graveyardInstanceId: ownGrave.instanceId });
+  const pendingCard = addCard(playerOf(state, ownerId), "hand", makeTroop("pending-card"));
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  assert.throws(
+    () => playTroop(state, ownerId, pendingCard.instanceId),
+    error => error?.code === "RULE_PENDING"
+  );
+});
+
+
+test("Lady Furiosa rimescola una carta dalla mano e poi pesca", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const troop = addCard(player, "hand", makeTroop("lady-furiosa", { effect_id: "lady_furiosa_shuffle_draw" }));
+  const recycle = addCard(player, "hand", { id: "lady-recycle", instanceId: "lady-recycle", game_type: "spell" });
+  const before = player.hand.length;
+  state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { handRecycleInstanceId: recycle.instanceId }));
+  const after = playerOf(state, id);
+  assert.ok(after.deck.some(card => card.instanceId === recycle.instanceId) || after.hand.some(card => card.instanceId === recycle.instanceId));
+  assert.equal(after.hand.length, before - 1);
+});
+
+test("Future Bera recupera una Spell dal cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const spell = addCard(player, "graveyard", { id: "future-bera-spell", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("future-bera", { effect_id: "future_bera_recover_spell" }));
+  state = playTroop(state, id, troop.instanceId, null, { graveyardSpellInstanceId: spell.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+  assert.ok(!playerOf(state, id).graveyard.some(card => card.instanceId === spell.instanceId));
+});
+
+test("Iaio AI Master sostituisce l'Evento attivo con quello del cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const active = addCard(player, "hand", makeEvent("old-active-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  state = playEvent(state, id, active.instanceId);
+  const replacement = addCard(playerOf(state, id), "graveyard", makeEvent("iaio-replacement-event", "my_secret_part_2_reveal_negate_attack"));
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("iaio-ai", { effect_id: "iaio_ai_master_replace_event" }));
+  state = playTroop(state, id, troop.instanceId, null, { graveyardEventInstanceId: replacement.instanceId });
+  assert.equal(state.eventZone.card.instanceId, replacement.instanceId);
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === active.instanceId));
+});
+
+test("Ferdi One More Minute rimescola fino a tre carte da entrambi i cimiteri e guadagna 3 Omega", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const own = playerOf(state, id);
+  const enemy = playerOf(state, opponentId);
+  const ownCards = [1,2,3,4].map(n => addCard(own, "graveyard", { id: "ferdi-own-" + n, game_type: "spell" }));
+  const enemyCards = [1,2].map(n => addCard(enemy, "graveyard", { id: "ferdi-enemy-" + n, game_type: "troop" }));
+  const troop = addCard(own, "hand", makeTroop("one-more-minute", { omega: 2, effect_id: "ferdi_one_more_minute_etb_recycle_graveyards_boost_3" }));
+  state = playTroop(state, id, troop.instanceId);
+  const current = playerOf(state, id);
+  const other = playerOf(state, opponentId);
+  assert.equal(current.deck.filter(card => ownCards.slice(0,3).some(item => item.instanceId === card.instanceId)).length, 3);
+  assert.equal(current.graveyard.some(card => card.instanceId === ownCards[3].instanceId), true);
+  assert.equal(other.deck.filter(card => enemyCards.some(item => item.instanceId === card.instanceId)).length, 2);
+  assert.equal(current.troops.find(card => card?.instanceId === troop.instanceId).omega, 5);
+});
+
+test("Ferdi Parigino cerca una carta Marta e mette in cima la carta scelta del mazzo avversario", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  const marta = { ...makeTroop("marta-target"), character_family: "Marta" };
+  player.deck.push(marta);
+  const opponentTop = opponent.deck[3];
+  const troop = addCard(player, "hand", makeTroop("ferdi-parigino", { effect_id: "ferdi_parigino_fetch_marta_opponent_topdeck" }));
+  state = playTroop(state, id, troop.instanceId, null, { opponentTopDeckInstanceId: opponentTop.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === marta.instanceId));
+  assert.equal(playerOf(state, opponentId).deck[0].instanceId, opponentTop.instanceId);
+});
+
+test("Enry God Mode tira un d6 all'ingresso e ottiene il risultato", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("enry-god", { omega: 2, effect_id: "enry_god_mode_d6_enter_coin_attack" }));
+  state = withRandom(0.999999, () => playTroop(state, id, troop.instanceId));
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 6);
+});
+
+test("Enry Boy Scout mette in cima al mazzo un Evento scelto dalla mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = addCard(player, "hand", makeEvent("boy-scout-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  const troop = addCard(player, "hand", makeTroop("boy-scout", { effect_id: "enry_boy_scout_topdeck_event" }));
+  state = playTroop(state, id, troop.instanceId, null, { eventFromHandInstanceId: event.instanceId });
+  assert.equal(playerOf(state, id).deck[0].instanceId, event.instanceId);
+  assert.ok(!playerOf(state, id).hand.some(card => card.instanceId === event.instanceId));
+});
+
+test("Vullo Myers scarta una carta e distrugge un personaggio avversario CMP", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  const discard = addCard(player, "hand", { id: "vullo-myers-discard", game_type: "spell" });
+  const target = makeTroop("vullo-myers-target", { rarity_key: "cmp" });
+  opponent.troops[0] = target;
+  const troop = addCard(player, "hand", makeTroop("vullo-myers", { effect_id: "vullo_myers_discard_destroy_cmp_or_lower" }));
+  state = playTroop(state, id, troop.instanceId, null, { discardInstanceId: discard.instanceId, targetTroopInstanceId: target.instanceId });
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, opponentId).troops[0], null);
+});
+
+test("Mary Holmes rimescola le carte selezionate dalla mano e pesca una carta aggiuntiva", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const recycle = addCard(player, "hand", { id: "mary-recycle", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("mary-holmes", { effect_id: "mary_holmes_shuffle_hand_draw_plus_one" }));
+  const before = player.hand.length;
+  state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { shuffleHandInstanceIds: [recycle.instanceId] }));
+  const after = playerOf(state, id);
+  assert.ok(after.deck.some(card => card.instanceId === recycle.instanceId) || after.hand.some(card => card.instanceId === recycle.instanceId));
+  assert.equal(after.hand.length, before);
+});
+
+test("Indiana Iaio mette in cima una carta dalla mano e fa pescare entrambi", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const selected = addCard(player, "hand", { id: "indiana-top", game_type: "spell" });
+  const ownBefore = player.hand.length;
+  const enemyBefore = playerOf(state, opponentId).hand.length;
+  const troop = addCard(player, "hand", makeTroop("indiana-iaio", { effect_id: "indiana_iaio_topdeck_both_draw" }));
+  state = playTroop(state, id, troop.instanceId, null, { topDeckHandInstanceId: selected.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === selected.instanceId));
+  assert.equal(playerOf(state, id).hand.length, ownBefore);
+  assert.equal(playerOf(state, opponentId).hand.length, enemyBefore + 1);
+});
+
+test("Bera Alien Surgeon recupera un personaggio e mette una carta dalla mano in fondo al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const character = addCard(player, "graveyard", makeTroop("bera-alien-target"));
+  const bottom = addCard(player, "hand", { id: "bera-alien-bottom", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("bera-alien", { effect_id: "bera_alien_surgeon_recover_character_bottom_hand" }));
+  state = playTroop(state, id, troop.instanceId, null, { graveyardCharacterInstanceId: character.instanceId, bottomHandInstanceId: bottom.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === character.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Kuma Dungeon Master assegna il risultato del d6 come Omega", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("kuma-dungeon", { omega: 1, effect_id: "kuma_dungeon_master_d6_enter_omega" }));
+  state = withRandom(0.5, () => playTroop(state, id, troop.instanceId));
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 4);
+});
+
+test("Marchetts Mathemathician pesca una carta quando il d4 mostra 4", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const before = player.hand.length;
+  const troop = addCard(player, "hand", makeTroop("marchetts-math", { omega: 1, effect_id: "marchetts_mathemathician_d4_omega_draw_four" }));
+  state = withRandom(0.999999, () => playTroop(state, id, troop.instanceId));
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 4);
+  assert.equal(playerOf(state, id).hand.length, before + 1);
+});
+
+test("Samu Omega perde due Omega se rivela una Truppa in cima al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.deck[0] = makeTroop("samu-omega-revealed-troop");
+  const troop = addCard(player, "hand", makeTroop("samu-omega", { omega: 5, effect_id: "samu_omega_reveal_top_penalty" }));
+  state = playTroop(state, id, troop.instanceId);
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 3);
+});
+
+test("Chef a Funghi pesca due carte con d4 1 e mette una carta in fondo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const bottom = addCard(player, "hand", { id: "chef-funghi-bottom", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("chef-funghi", { effect_id: "chef_a_funghi_d4_draw_two_bottom_one" }));
+  const before = player.hand.length;
+  state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { bottomHandInstanceId: bottom.instanceId }));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+  assert.equal(playerOf(state, id).hand.length, before);
+});
+
+test("Giorgia Ballerina rimette un Evento in fondo al mazzo e pesca", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = addCard(player, "graveyard", makeEvent("ballerina-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  const troop = addCard(player, "hand", makeTroop("giorgia-ballerina", { effect_id: "giorgia_ballerina_bottom_event_draw" }));
+  const before = player.hand.length;
+  state = playTroop(state, id, troop.instanceId, null, { graveyardEventInstanceId: event.instanceId });
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, event.instanceId);
+  assert.equal(playerOf(state, id).hand.length, before);
+});
+
+test("Samu Afrikaans recupera Scarta la prigione dal cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const prison = addCard(player, "graveyard", makeEvent("prison-event", "scarta_la_prigione_discard_or_destroy"));
+  prison.name = "Scarta la prigione, altrimenti...";
+  const bottom = addCard(player, "hand", { id: "afrikaans-bottom", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("samu-afrikaans", { effect_id: "samu_afrikaans_recover_prison_event" }));
+  state = playTroop(state, id, troop.instanceId, null, { bottomHandInstanceId: bottom.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === prison.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Pisellone Pit riduce di un Omega tutti i personaggi avversari", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const enemy = makeTroop("pisellone-enemy", { omega: 3 });
+  playerOf(state, opponentId).troops[0] = enemy;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("pisellone-pit", { effect_id: "pisellone_pit_enter_reduce_enemy_omega" }));
+  state = playTroop(state, id, troop.instanceId);
+  assert.equal(playerOf(state, opponentId).troops[0].omega, 2);
+});
+
+test("Ivan Elder Lord riduce l'Omega del personaggio avversario scelto", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const target = makeTroop("elder-lord-target", { omega: 4 });
+  playerOf(state, opponentId).troops[0] = target;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("ivan-elder", { effect_id: "ivan_elder_lord_enter_reduce_enemy_omega" }));
+  state = playTroop(state, id, troop.instanceId, null, { targetTroopInstanceId: target.instanceId });
+  assert.equal(playerOf(state, opponentId).troops[0].omega, 3);
+});
+
+test("Josh fresco di zona distrugge il bersaglio quando esce testa", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const target = makeTroop("josh-fresco-target");
+  playerOf(state, opponentId).troops[0] = target;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("josh-fresco", { effect_id: "josh_fresco_di_zona_coin_destroy_field_card" }));
+  state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { targetTroopInstanceId: target.instanceId }));
+  assert.equal(playerOf(state, opponentId).troops[0], null);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+});
+
+test("Bisio Gang evoca BisiOrezza dalla mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const bisiorezza = addCard(player, "hand", makeTroop("bisiorezza-card", { name: "BisiOrezza" }));
+  const gang = addCard(player, "hand", makeTroop("bisio-gang-enter", { effect_id: "bisio_gang_summon_bisiorezza_bonus" }));
+  state = playTroop(state, id, gang.instanceId);
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === bisiorezza.instanceId));
+});
+
+test("Mary Rabbit mette un personaggio in cima e fa pescare entrambi i giocatori", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const character = { ...makeTroop("mary-rabbit-topdeck"), character_family: "Marta" };
+  player.deck.push(character);
+  const beforeEnemy = playerOf(state, opponentId).hand.length;
+  const troop = addCard(player, "hand", makeTroop("mary-rabbits-enter", { effect_id: "mary_rabbits_before_ko_topdeck_character_draw" }));
+  state = playTroop(state, id, troop.instanceId, null, { deckCharacterInstanceId: character.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === character.instanceId));
+  assert.equal(playerOf(state, opponentId).hand.length, beforeEnemy + 1);
+});
+
+test("Kuma Teddy Bear paga un'Aura, evoca dal cimitero e guadagna +1 Omega temporaneo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 2;
+  const revived = addCard(player, "graveyard", makeTroop("kuma-teddy-revived"));
+  const teddy = addCard(player, "hand", makeTroop("kuma-teddy", { omega: 2, effect_id: "kuma_teddy_bear_pay_aura_summon_grave" }));
+  state = playTroop(state, id, teddy.instanceId, null, { graveyardCharacterInstanceId: revived.instanceId });
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === revived.instanceId));
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === teddy.instanceId).omega, 3);
+});
+
+test("Stefano K con un 6 distrugge uno scudo avversario", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("stefano-k", { omega: 1, effect_id: "stefano_k_d6_enter_destroy_shield_six" }));
+  state = withRandom(0.999999, () => playTroop(state, id, troop.instanceId));
+  assert.equal(playerOf(state, id).troops.find(card => card?.instanceId === troop.instanceId).omega, 6);
+  assert.equal(playerOf(state, opponentId).shields, 2);
+});
+
+
+test("Kuma Prince Charming recupera una Spell dal cimitero quando attacca", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const spell = addCard(player, "graveyard", { id: "kuma-attack-spell", game_type: "spell" });
+  player.troops[0] = makeTroop("kuma-prince", { effect_id: "kuma_prince_charming_recover_spell_attack" });
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "player", playerId: state.players.find(p => p.id !== id).id });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+});
+
+test("Enry God Mode guadagna +3 Omega quando la moneta dà testa durante l'attacco", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).troops[0] = makeTroop("enry-god-attack", { omega: 2, effect_id: "enry_god_mode_d6_enter_coin_attack" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(playerOf(state, id).troops[0].omega, 5);
+});
+
+test("Marchett Tekken King guadagna Omega temporaneo in base al d4", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).troops[0] = makeTroop("marchett-tekken", { omega: 2, effect_id: "marchett_tekken_king_d4_attack_omega" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.25, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(playerOf(state, id).troops[0].omega, 4);
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBase, 2);
+});
+
+test("Criminal Bombshell distrugge il bersaglio e ottiene un attacco aggiuntivo con testa", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const target = makeTroop("bombshell-target", { omega: 5 });
+  playerOf(state, opponentId).troops[0] = target;
+  playerOf(state, id).troops[0] = makeTroop("criminal-bombshell", { effect_id: "criminal_bombshell_coin_destroy_attack_extra" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0, () => declareAttack(state, id, 0, { type: "troop", playerId: opponentId, slotIndex: 0 }));
+  assert.equal(playerOf(state, opponentId).troops[0], null);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, id).troops[0].additionalAttacksThisTurn, 1);
+});
+
+test("PitSuka guadagna 1 Aura quando il d4 mostra 4 durante l'attacco", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const player = playerOf(state, id);
+  player.aura = 0;
+  player.auraTapped = 0;
+  player.troops[0] = makeTroop("pitsuka", { effect_id: "pitsuka_d4_attack_gain_aura" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.999999, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(playerOf(state, id).aura, 1);
+});
+
+test("Bisio Bankai guadagna Omega in base alle Spell nei due cimiteri", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  addCard(playerOf(state, id), "graveyard", { id: "bankai-spell-1", game_type: "spell" });
+  addCard(playerOf(state, opponentId), "graveyard", { id: "bankai-spell-2", game_type: "spell" });
+  addCard(playerOf(state, opponentId), "graveyard", { id: "bankai-spell-3", game_type: "spell" });
+  playerOf(state, id).troops[0] = makeTroop("bisio-bankai", { omega: 2, effect_id: "bisio_bankai_spells_graveyards_attack_omega" });
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId });
+  assert.equal(playerOf(state, id).troops[0].omega, 5);
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBonus, 3);
+});
+
+test("Josh Osi deve pagare l'attacco scartando una carta o mandando la cima del mazzo al cimitero", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const player = playerOf(state, id);
+  const discard = addCard(player, "hand", { id: "josh-osi-cost", game_type: "spell" });
+  player.troops[0] = makeTroop("josh-osi", { effect_id: "josh_osi_graveyard_omega_and_attack_cost" });
+  state = beginBattlePhase(state, id);
+  assert.throws(
+    () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }),
+    error => error?.code === "JOSH_OSI_ATTACK_COST"
+  );
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId }, { discardInstanceId: discard.instanceId });
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+});
+
+test("Josh Capoeira ottiene Omega fino alla fine della battaglia e poi torna al valore base", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).troops[0] = makeTroop("josh-capoeira", { omega: 2, effect_id: "josh_capoeira_d6_combat_omega" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.5, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(playerOf(state, id).troops[0].omega, 6);
+  assert.equal(playerOf(state, id).troops[0].battleOmegaBase, 2);
+  state = passBattlePriority(state, opponentId);
+  state = passBattlePriority(state, id);
+  assert.equal(playerOf(state, id).troops[0].omega, 2);
+  assert.equal(playerOf(state, id).troops[0].battleOmegaBase, undefined);
+});
+
+test("Samu Giovediddi annulla l'attacco quando la moneta dà croce", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).troops[0] = makeTroop("samu-giovediddi", { effect_id: "samu_giovediddi_coin_cancel_attack" });
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.99, () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }));
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, id).troops[0].attacksThisTurn, 1);
+});
+
+test("Giorgia Queen guadagna Omega pari agli scudi del proprio controllore quando viene attaccata", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  const queen = makeTroop("giorgia-queen", { omega: 2, effect_id: "giorgia_queen_attacked_shield_omega" });
+  playerOf(state, defenderId).troops[0] = queen;
+  playerOf(state, defenderId).shields = 2;
+  playerOf(state, attackerId).troops[0] = makeTroop("queen-attacker", { omega: 5 });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  assert.equal(playerOf(state, defenderId).troops[0].omega, 4);
+});
+
+test("Criminal Pumped riduce di 1 Omega l'attaccante quando la moneta dà testa", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("pumped-attacker", { omega: 5 });
+  playerOf(state, defenderId).troops[0] = makeTroop("criminal-pumped", { effect_id: "criminal_pumped_coin_defender_reduce_attacker" });
+  state = beginBattlePhase(state, attackerId);
+  state = withRandom(0, () => declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 }));
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 4);
+});
+
+test("Lady Furiosa e Bat Down torna in mano quando viene distrutto uno scudo", () => {
+  let state = keepAllMulligans(createFixture());
+  const targetId = state.activePlayerId;
+  const sourceId = state.players.find(p => p.id !== targetId).id;
+  const lady = addCard(playerOf(state, targetId), "graveyard", makeTroop("lady-bat-down", { effect_id: "lady_furiosa_bat_down_return_from_grave_on_shield" }));
+  state = applyDirectDamage(state, targetId, 1, { playerId: sourceId });
+  assert.equal(playerOf(state, targetId).shields, 2);
+  assert.ok(playerOf(state, targetId).hand.some(card => card.instanceId === lady.instanceId));
+  assert.ok(!playerOf(state, targetId).graveyard.some(card => card.instanceId === lady.instanceId));
+});
+
+test("Criminal Moriarty guadagna 1 Omega per ogni scudo distrutto", () => {
+  let state = keepAllMulligans(createFixture());
+  const targetId = state.activePlayerId;
+  const sourceId = state.players.find(p => p.id !== targetId).id;
+  const moriarty = makeTroop("criminal-moriarty", { omega: 2, effect_id: "criminal_moriarty_shield_omega" });
+  playerOf(state, targetId).troops[0] = moriarty;
+  state = applyDirectDamage(state, targetId, 1, { playerId: sourceId });
+  assert.equal(playerOf(state, targetId).troops[0].omega, 3);
+});
+
+test("Ivan Nosferatu fa pescare il controllore quando viene distrutto in combattimento", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("nosferatu-attacker", { omega: 6 });
+  const nosferatu = makeTroop("ivan-nosferatu", { omega: 1, effect_id: "ivan_nosferatu_draw_on_destroy" });
+  playerOf(state, defenderId).troops[0] = nosferatu;
+  const handBefore = playerOf(state, defenderId).hand.length;
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === nosferatu.instanceId));
+  assert.equal(playerOf(state, defenderId).hand.length, handBefore + 1);
+});
+
+test("Chef Watson recupera una Spell e guadagna +1 Omega a fine turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const spell = addCard(player, "graveyard", { id: "chef-watson-spell", game_type: "spell" });
+  const chef = makeTroop("chef-watson", { omega: 3, effect_id: "chef_watson_end_turn_recover_spell_omega" });
+  player.troops[0] = chef;
+  state = skipBattlePhase(state, id);
+  state = endTurn(state, id);
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+  assert.equal(playerOf(state, id).troops[0].omega, 4);
+});
+
+
+test("Salva anche me, Chef recupera un personaggio e mette la Spell in fondo al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const target = addCard(player, "graveyard", makeTroop("salva-chef-target"));
+  const spell = addCard(player, "hand", { id: "salva-chef-spell", game_type: "spell", effect_id: "salva_anche_me_chef_recover_character", aura_cost: 1 });
+  state = playSpell(state, id, spell.instanceId, { graveyardInstanceId: target.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, spell.instanceId);
+});
+
+test("L'inizio della fine riporta in mano una Truppa e distrugge quella avversaria", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const own = makeTroop("inizio-own");
+  const enemy = makeTroop("inizio-enemy");
+  playerOf(state, id).troops[0] = own;
+  playerOf(state, opponentId).troops[0] = enemy;
+  const spell = addCard(playerOf(state, id), "hand", {
+    id: "inizio-fine-spell", game_type: "spell",
+    effect_id: "l_inizio_della_fine_bounce_destroy", aura_cost: 1
+  });
+  state = playSpell(state, id, spell.instanceId, {
+    ownTroopInstanceId: own.instanceId,
+    enemyTroopInstanceId: enemy.instanceId
+  });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === own.instanceId));
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === enemy.instanceId));
+});
+
+test("You are next, GOAT assegna un attacco aggiuntivo con un risultato almeno 3", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const attacker = makeTroop("you-are-next-attacker");
+  playerOf(state, id).troops[0] = attacker;
+  const spell = addCard(playerOf(state, id), "hand", {
+    id: "you-are-next-spell", game_type: "spell",
+    effect_id: "you_are_next_goat_roll_extra_attack", aura_cost: 1
+  });
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId });
+  state = passBattlePriority(state, opponentId);
+  state = playBattleSpell(state, id, spell.instanceId, {});
+  state = passBattlePriority(state, opponentId);
+  state = withRandom(0.5, () => passBattlePriority(state, id));
+  assert.equal(playerOf(state, id).troops[0].additionalAttacksThisTurn, 1);
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === spell.instanceId));
+});
+
+test("Who is she? assegna all'attaccante Omega pari agli scudi del controllore", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const attacker = makeTroop("who-is-she-attacker", { omega: 2 });
+  playerOf(state, id).troops[0] = attacker;
+  playerOf(state, id).shields = 2;
+  const spell = addCard(playerOf(state, id), "hand", {
+    id: "who-is-she-spell", game_type: "spell",
+    effect_id: "who_is_she_shields_attack_omega", aura_cost: 1
+  });
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId });
+  state = passBattlePriority(state, opponentId);
+  state = playBattleSpell(state, id, spell.instanceId, {});
+  state = passBattlePriority(state, opponentId);
+  state = passBattlePriority(state, id);
+  assert.equal(playerOf(state, id).troops[0].omega, 4);
+});
+
+test("Guardare ma non toccare rivela la mano e annulla l'attacco", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("guardare-attacker", { omega: 4 });
+  const spell = addCard(playerOf(state, defenderId), "hand", {
+    id: "guardare-spell", game_type: "spell",
+    effect_id: "guardare_ma_non_toccare_reveal_negate_attack", aura_cost: 1
+  });
+  const shields = playerOf(state, defenderId).shields;
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  state = playBattleSpell(state, defenderId, spell.instanceId, {});
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, defenderId).shields, shields);
+});
+
+test("My Secret rivela un personaggio e riduce di 3 Omega l'attaccante", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("my-secret-attacker", { omega: 5 });
+  const revealed = addCard(playerOf(state, defenderId), "hand", makeTroop("my-secret-revealed-character"));
+  const spell = addCard(playerOf(state, defenderId), "hand", {
+    id: "my-secret-spell", game_type: "spell",
+    effect_id: "my_secret_reveal_character_reduce_attacker_omega", aura_cost: 1
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  state = playBattleSpell(state, defenderId, spell.instanceId, { revealCharacterInstanceId: revealed.instanceId });
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 2);
+});
+
+test("I Am The Blade distrugge il difensore e fa pescare il giocatore difensore", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  const defender = makeTroop("blade-defender", { omega: 6 });
+  playerOf(state, attackerId).troops[0] = makeTroop("blade-attacker", { omega: 2 });
+  playerOf(state, defenderId).troops[0] = defender;
+  const handBefore = playerOf(state, defenderId).hand.length;
+  const spell = addCard(playerOf(state, attackerId), "hand", {
+    id: "blade-spell", game_type: "spell",
+    effect_id: "i_am_the_blade_destroy_defender_draw", aura_cost: 1
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = playBattleSpell(state, attackerId, spell.instanceId, {});
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
+  assert.equal(playerOf(state, defenderId).hand.length, handBefore + 1);
+});
+
+test("L'Ascensione rimescola i bersagli dal cimitero e assegna il bonus Omega", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  const attacker = makeTroop("ascensione-attacker", { omega: 2 });
+  playerOf(state, attackerId).troops[0] = attacker;
+  playerOf(state, defenderId).troops[0] = makeTroop("ascensione-defender", { omega: 3 });
+  const graveCards = [1,2].map(n => addCard(playerOf(state, attackerId), "graveyard", { id: "ascensione-grave-" + n, game_type: "spell" }));
+  const spell = addCard(playerOf(state, attackerId), "hand", {
+    id: "ascensione-spell", game_type: "spell",
+    effect_id: "l_ascensione_graveyard_shuffle_combat_omega", aura_cost: 1
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = playBattleSpell(state, attackerId, spell.instanceId, { graveyardInstanceIds: graveCards.map(card => card.instanceId) });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.ok(graveCards.every(card => playerOf(state, attackerId).deck.some(item => item.instanceId === card.instanceId)));
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 4);
+});
+
+test("Mary Holmes vs ??? scambia i valori Omega prima del combattimento", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  playerOf(state, attackerId).troops[0] = makeTroop("mary-vs-attacker", { omega: 2 });
+  const defender = makeTroop("mary-vs-defender", { omega: 5 });
+  playerOf(state, defenderId).troops[0] = defender;
+  const spell = addCard(playerOf(state, attackerId), "hand", {
+    id: "mary-vs-spell", game_type: "spell",
+    effect_id: "mary_holmes_vs_swap_combat_omega", aura_cost: 1
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = playBattleSpell(state, attackerId, spell.instanceId, {});
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 5);
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
+});
+
+test("Possessione manda carte al cimitero e riduce l'Omega dell'attaccante", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(p => p.id !== attackerId).id;
+  const attacker = makeTroop("possessione-attacker", { omega: 5 });
+  playerOf(state, attackerId).troops[0] = attacker;
+  const before = playerOf(state, defenderId).graveyard.length;
+  const spell = addCard(playerOf(state, defenderId), "hand", {
+    id: "possessione-spell", game_type: "spell",
+    effect_id: "possessione_mill_reduce_enemy_omega", aura_cost: 1
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  state = playBattleSpell(state, defenderId, spell.instanceId, { millCount: 2 });
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 3);
+  assert.equal(playerOf(state, defenderId).graveyard.length, before + 3, 'due carte macinate più la Spell risolta');
+});
+
+test("Ti presto 5 euro potenzia le Truppe CMP e fa pescare all'inizio del turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const controllerId = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== controllerId).id;
+  const dignitosa = makeTroop("ti-presto-dignitosa", { omega: 2, rarity_key: "dignitosa" });
+  playerOf(state, controllerId).troops[0] = dignitosa;
+  const event = addCard(playerOf(state, controllerId), "hand", makeEvent("ti-presto-event", "ti_presto_5_euro_draw_and_dignitosa_cmp_bonus"));
+  state = playEvent(state, controllerId, event.instanceId);
+  assert.equal(getEffectiveOmegaValue(state, controllerId, dignitosa), 3);
+  const opponentBefore = playerOf(state, opponentId).hand.length;
+  state = skipBattlePhase(state, controllerId);
+  state = endTurn(state, controllerId);
+  assert.equal(playerOf(state, opponentId).hand.length, opponentBefore + 2);
+});
+
+test("Mai far arrabbiare la sposa consente tre attivazioni e poi si autodistrugge", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const target = makeTroop("sposa-target", { omega: 1 });
+  playerOf(state, id).troops[0] = target;
+  const event = addCard(playerOf(state, id), "hand", makeEvent("sposa-event", "mai_far_arrabbiare_la_sposa_three_activations"));
+  state = playEvent(state, id, event.instanceId);
+  for (let n=1;n<=3;n+=1) {
+    const discard = addCard(playerOf(state, id), "hand", { id: "sposa-discard-" + n, game_type: "spell" });
+    state = activateEventAbility(state, id, { discardInstanceId: discard.instanceId, targetTroopInstanceId: target.instanceId });
+  }
+  assert.equal(playerOf(state, id).troops[0].omega, 10);
+  assert.equal(state.eventZone, null);
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === event.instanceId));
+});
+
+test("Final Battle recupera una Profetica e mette una carta in fondo al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const prophecy = { id: "final-battle-prophecy", instanceId: "final-battle-prophecy", game_type: "troop", rarity_key: "profetica" };
+  playerOf(state, id).deck.push(prophecy);
+  const bottom = addCard(playerOf(state, id), "hand", { id: "final-battle-bottom", game_type: "spell" });
+  const event = addCard(playerOf(state, id), "hand", makeEvent("final-battle-event", "final_battle_search_prophetic_then_bottom"));
+  state = playEvent(state, id, event.instanceId);
+  state = activateEventAbility(state, id, { deckCardInstanceId: prophecy.instanceId, bottomHandInstanceId: bottom.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === prophecy.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Scarta la prigione apre una scelta obbligatoria all'inizio del turno avversario", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== ownerId).id;
+  const event = addCard(playerOf(state, ownerId), "hand", makeEvent("prigione-event", "scarta_la_prigione_discard_or_destroy"));
+  const discard = addCard(playerOf(state, opponentId), "hand", { id: "prigione-discard", game_type: "spell" });
+  state = playEvent(state, ownerId, event.instanceId);
+  state = skipBattlePhase(state, ownerId);
+  state = endTurn(state, ownerId);
+  assert.equal(state.pendingRuleResolution.type, "scarta_la_prigione_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  state = resolveScartaLaPrigioneChoice(state, opponentId, { type: "discard", instanceId: discard.instanceId });
+  assert.equal(state.pendingRuleResolution, null);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === discard.instanceId));
+});
+
+test("Ci rivedremo recupera un personaggio pagando una carta dalla mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const target = addCard(playerOf(state, id), "graveyard", makeTroop("ci-rivedremo-target"));
+  const bottom = addCard(playerOf(state, id), "hand", { id: "ci-rivedremo-bottom", game_type: "spell" });
+  const event = addCard(playerOf(state, id), "hand", makeEvent("ci-rivedremo-event", "ci_rivedremo_put_bottom_recover_character"));
+  state = playEvent(state, id, event.instanceId);
+  state = activateEventAbility(state, id, { bottomHandInstanceId: bottom.instanceId, graveyardCharacterInstanceId: target.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Momento Game spende Aura e concede un attacco aggiuntivo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const troop = makeTroop("momento-game-target");
+  playerOf(state, id).troops[0] = troop;
+  playerOf(state, id).aura = 1;
+  const event = addCard(playerOf(state, id), "hand", makeEvent("momento-game-event", "momento_game_spend_aura_extra_attack"));
+  state = playEvent(state, id, event.instanceId);
+  state = activateEventAbility(state, id, { troopInstanceId: troop.instanceId });
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.equal(playerOf(state, id).auraTapped, 1);
+  assert.equal(playerOf(state, id).troops[0].additionalAttacksThisTurn, 1);
+});
+
+test("Pit Niente Criminal Cup impedisce di attaccare gli scudi", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const event = addCard(playerOf(state, id), "hand", makeEvent("pit-cup-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  state = playEvent(state, id, event.instanceId);
+  playerOf(state, id).troops[0] = makeTroop("pit-cup-attacker");
+  state = beginBattlePhase(state, id);
+  assert.throws(
+    () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }),
+    error => error?.code === "SHIELD_ATTACKS_LOCKED"
+  );
+});
+
+test("Goffis Dynasty rimescola una carta dal cimitero avversario nel suo mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const target = addCard(playerOf(state, opponentId), "graveyard", { id: "goffis-target", game_type: "spell" });
+  const event = addCard(playerOf(state, id), "hand", makeEvent("goffis-event", "goffis_dynasty_family_bonus_recycle_opponent_grave"));
+  state = playEvent(state, id, event.instanceId);
+  state = withRandom(0, () => activateEventAbility(state, id, { opponentGraveyardInstanceId: target.instanceId }));
+  assert.ok(playerOf(state, opponentId).deck.some(card => card.instanceId === target.instanceId));
+  assert.ok(!playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+});
+
+test("My Secret Parte 2 annulla gli attacchi dell'avversario", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const controllerId = state.activePlayerId;
+  const attackerId = state.players.find(p => p.id !== controllerId).id;
+  const event = addCard(playerOf(state, controllerId), "hand", makeEvent("my-secret-part2-event", "my_secret_part_2_reveal_negate_attack"));
+  state = playEvent(state, controllerId, event.instanceId);
+  state = skipBattlePhase(state, controllerId);
+  state = endTurn(state, controllerId);
+  playerOf(state, attackerId).troops[0] = makeTroop("my-secret-part2-attacker");
+  const controllerShields = playerOf(state, controllerId).shields;
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: controllerId });
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, controllerId).shields, controllerShields);
+});
+
+test("Giavengers applica e rimuove il bonus famiglia Mary quando l'Evento viene sostituito", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const mary = makeTroop("giavengers-mary", { omega: 2, character_family: "Mary" });
+  playerOf(state, id).troops[0] = mary;
+  const event = addCard(playerOf(state, id), "hand", makeEvent("giavengers-event", "giavengers_family_omega_graveyard_cycle"));
+  state = playEvent(state, id, event.instanceId);
+  assert.equal(playerOf(state, id).troops[0].omega, 3);
+  const replacement = addCard(playerOf(state, id), "hand", makeEvent("giavengers-replacement", "pit_niente_criminal_cup_no_shield_attacks"));
+  state = playEvent(state, id, replacement.instanceId);
+  assert.equal(playerOf(state, id).troops[0].omega, 2);
+});
+
+test("Giavengers recupera una carta dal cimitero e ne scarta una dalla mano una volta per turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const recovered = addCard(playerOf(state, id), "graveyard", { id: "giavengers-recovered", game_type: "spell" });
+  const discard = addCard(playerOf(state, id), "hand", { id: "giavengers-discard", game_type: "spell" });
+  const event = addCard(playerOf(state, id), "hand", makeEvent("giavengers-action-event", "giavengers_family_omega_graveyard_cycle"));
+  state = playEvent(state, id, event.instanceId);
+  state = activateEventTurnEffect(state, id, recovered.instanceId, discard.instanceId);
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === recovered.instanceId));
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+  assert.throws(
+    () => activateEventTurnEffect(state, id, recovered.instanceId, recovered.instanceId),
+    error => error?.code === "EVENT_TURN_ACTION_NOT_AVAILABLE"
+  );
+});
+
+
+test("El Pharaon recupera 1 Aura riciclando una carta e limita l'abilità a una volta per turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const target = addCard(player, "graveyard", { id: "pharaon-recycle", game_type: "spell" });
+  player.commander.card.commander_activated_effect_id = "el_pharaon_recycle_grave_gain_aura";
+  const auraBefore = player.aura;
+  state = activateCommanderAbility(state, id, { graveyardInstanceId: target.instanceId });
+  assert.equal(playerOf(state, id).aura, auraBefore + 1);
+  assert.ok(playerOf(state, id).deck.some(card => card.instanceId === target.instanceId));
+  assert.throws(
+    () => activateCommanderAbility(state, id, { graveyardInstanceId: target.instanceId }),
+    error => error?.code === "COMMANDER_ABILITY_ALREADY_USED"
+  );
+});
+
+test("Bera e Kuma mette fino a due carte in fondo e pesca lo stesso numero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const first = addCard(player, "hand", { id: "bera-kuma-hand-1", game_type: "spell" });
+  const second = addCard(player, "hand", { id: "bera-kuma-hand-2", game_type: "spell" });
+  const before = player.hand.length;
+  player.commander.card.commander_activated_effect_id = "bera_e_kuma_bottom_up_to_two_draw_same";
+  state = activateCommanderAbility(state, id, { handInstanceIds: [first.instanceId, second.instanceId] });
+  assert.equal(playerOf(state, id).hand.length, before);
+  assert.ok(playerOf(state, id).deck.includes(playerOf(state, id).deck.find(card => card.instanceId === first.instanceId)));
+  assert.ok(playerOf(state, id).deck.some(card => card.instanceId === first.instanceId));
+  assert.ok(playerOf(state, id).deck.some(card => card.instanceId === second.instanceId));
+});
+
+test("Criminal Dux scarta una carta e assegna +1 Omega temporaneo ai personaggi idonei", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const discard = addCard(player, "hand", { id: "dux-ability-discard", game_type: "spell" });
+  const dignitosa = makeTroop("dux-dignitosa", { rarity_key: "dignitosa", omega: 2 });
+  const nonDignitosa = makeTroop("dux-non-dignitosa", { rarity_key: "non-dignitosa", omega: 3 });
+  const cmp = makeTroop("dux-cmp", { rarity_key: "cmp", omega: 4 });
+  player.troops[0] = dignitosa;
+  player.troops[1] = nonDignitosa;
+  player.troops[2] = cmp;
+  player.commander.card.commander_activated_effect_id = "criminal_dux_discard_team_buff";
+  state = activateCommanderAbility(state, id, { discardInstanceId: discard.instanceId });
+  assert.equal(playerOf(state, id).troops[0].omega, 3);
+  assert.equal(playerOf(state, id).troops[1].omega, 4);
+  assert.equal(playerOf(state, id).troops[2].omega, 4);
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+});
+
+test("Stefano Montezuma paga 1 Aura, pesca e mette una carta in fondo al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 1;
+  const bottom = addCard(player, "hand", { id: "montezuma-bottom", game_type: "spell" });
+  player.commander.card.commander_activated_effect_id = "stefano_montezuma_pay_aura_draw_bottom";
+  state = activateCommanderAbility(state, id, { bottomHandInstanceId: bottom.instanceId });
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.equal(playerOf(state, id).auraTapped, 1);
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Vullo Trumpo paga 1 Aura e manda la prima carta avversaria al cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  playerOf(state, id).aura = 1;
+  const top = playerOf(state, opponentId).deck[0];
+  playerOf(state, id).commander.card.commander_activated_effect_id = "vullo_trumpo_pay_aura_mill_opponent";
+  state = activateCommanderAbility(state, id, {});
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === top.instanceId));
+});
+
+test("Lady Furiosa Commander scarta una carta e, senza scarto avversario, manda due carte al cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  const discard = addCard(player, "hand", { id: "lady-commander-discard", game_type: "spell" });
+  const milled = opponent.deck.slice(0, 2).map(card => card.instanceId);
+  player.commander.card.commander_activated_effect_id = "lady_furiosa_commander_discard_pressure";
+  state = activateCommanderAbility(state, id, { discardInstanceId: discard.instanceId });
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+  assert.ok(milled.every(instanceId => playerOf(state, opponentId).graveyard.some(card => card.instanceId === instanceId)));
+});
+
+test("Iaio e Bisio mette le carte selezionate in fondo e potenzia tutti i personaggi", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const selected = addCard(player, "hand", { id: "iaio-bisio-selected", game_type: "spell" });
+  const first = makeTroop("iaio-bisio-field-1", { omega: 2 });
+  const second = makeTroop("iaio-bisio-field-2", { omega: 4 });
+  player.troops[0] = first;
+  player.troops[1] = second;
+  player.commander.card.commander_activated_effect_id = "iaio_e_bisio_hand_bottom_team_omega";
+  state = activateCommanderAbility(state, id, { handInstanceIds: [selected.instanceId] });
+  assert.equal(playerOf(state, id).troops[0].omega, 3);
+  assert.equal(playerOf(state, id).troops[1].omega, 5);
+  assert.ok(playerOf(state, id).deck.some(card => card.instanceId === selected.instanceId));
+});
+
+test("Giorgia D'Arco sceglie una carta tra due e mette l'altra in fondo, una volta per turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const first = player.deck[0];
+  const second = player.deck[1];
+  player.commander.card.commander_activated_effect_id = "giorgia_darco_replace_draw_two";
+  state = activateCommanderAbility(state, id, { firstTopInstanceId: first.instanceId, secondTopInstanceId: second.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === first.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, second.instanceId);
+  assert.throws(
+    () => activateCommanderAbility(state, id, { firstTopInstanceId: playerOf(state, id).deck[0].instanceId, secondTopInstanceId: playerOf(state, id).deck[1].instanceId }),
+    error => error?.code === "COMMANDER_ABILITY_ALREADY_USED"
+  );
+});
+
+test("Ivan Kira programma la distruzione alla fine del suo prossimo turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const target = makeTroop("ivan-kira-delayed-target");
+  playerOf(state, opponentId).troops[0] = target;
+  playerOf(state, id).aura = 2;
+  playerOf(state, id).commander.card.commander_activated_effect_id = "ivan_kira_pay_two_delayed_destroy";
+  state = activateCommanderAbility(state, id, { targetTroopInstanceId: target.instanceId });
+  assert.equal(playerOf(state, id).aura, 0);
+  assert.equal(state.delayedDestruction.length, 1);
+  assert.equal(state.delayedDestruction[0].dueTurnNumber, state.turnNumber + 2);
+  state = skipBattlePhase(state, id);
+  state = endTurn(state, id);
+  state = skipBattlePhase(state, state.activePlayerId);
+  state = endTurn(state, state.activePlayerId);
+  assert.ok(playerOf(state, opponentId).troops.some(card => card?.instanceId === target.instanceId));
+  state = skipBattlePhase(state, state.activePlayerId);
+  state = endTurn(state, state.activePlayerId);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
+});
+
+test("Re Stregone pesca l'Evento rivelato e mette una carta in fondo, una volta per turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = makeEvent("re-stregone-revealed-event", "pit_niente_criminal_cup_no_shield_attacks");
+  player.deck.unshift(event);
+  const bottom = addCard(player, "hand", { id: "re-stregone-bottom", game_type: "spell" });
+  player.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
+  state = activateCommanderAbility(state, id, { revealedInstanceId: event.instanceId, bottomHandInstanceId: bottom.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === event.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+  assert.throws(
+    () => activateCommanderAbility(state, id, { revealedInstanceId: event.instanceId, bottomHandInstanceId: event.instanceId }),
+    error => error?.code === "COMMANDER_ABILITY_ALREADY_USED"
+  );
+});
+
+test("Giorgia D'Arco sul campo distrugge l'Evento e guadagna +1 Omega", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = addCard(player, "hand", makeEvent("giorgia-darco-active-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  state = playEvent(state, id, event.instanceId);
+  const commander = playerOf(state, id).commander;
+  commander.zone = "field";
+  commander.card.commander_field_activated_effect_id = "giorgia_darco_destroy_event_gain_omega";
+  commander.card.omega = 4;
+  state = activateCommanderFieldAbility(state, id, {});
+  assert.equal(state.eventZone, null);
+  assert.equal(playerOf(state, id).commander.card.omega, 5);
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === event.instanceId));
+});
+
+test("Lady Furiosa Commander sul campo recupera una Spell e manda la cima del mazzo al cimitero", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const spell = addCard(player, "graveyard", { id: "lady-field-spell", game_type: "spell" });
+  const milled = player.deck[0];
+  player.commander.zone = "field";
+  player.commander.card.commander_field_activated_effect_id = "lady_furiosa_commander_recover_spell_mill";
+  state = activateCommanderFieldAbility(state, id, { graveyardSpellInstanceId: spell.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === milled.instanceId));
+  assert.throws(
+    () => activateCommanderFieldAbility(state, id, { graveyardSpellInstanceId: spell.instanceId }),
+    error => error?.code === "COMMANDER_FIELD_ABILITY_ALREADY_USED"
+  );
+});
+
+test("El Pharaon Ramon assegna +1 Omega agli altri personaggi quando entra in campo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const troop = makeTroop("pharaon-team-troop", { omega: 2 });
+  player.troops[0] = troop;
+  player.aura = 10;
+  player.commander.card.commander_enter_effect_id = "el_pharaon_team_omega_on_enter";
+  state = commanderEntersField(state, id, {});
+  assert.equal(playerOf(state, id).commander.zone, "field");
+  assert.equal(playerOf(state, id).troops[0].omega, 3);
+  assert.equal(playerOf(state, id).aura, 4);
+});
+
+
+test("Lara Croft Furiosa recupera una Spell dal cimitero e mette una carta in fondo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const target = addCard(playerOf(state, id), "graveyard", { id: "lara-croft-spell", game_type: "spell" });
+  const bottom = addCard(playerOf(state, id), "hand", { id: "lara-croft-bottom", game_type: "spell" });
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("lara-croft", { effect_id: "lara_croft_furiosa_recover_spell_event" }));
+  state = playTroop(state, id, troop.instanceId, null, {
+    graveyardCardInstanceId: target.instanceId,
+    bottomHandInstanceId: bottom.instanceId
+  });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Ferdi Cinema Lovers registra la rivelazione della mano avversaria", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const opponentHandCount = playerOf(state, opponentId).hand.length;
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("ferdi-cinema", { effect_id: "ferdi_cinema_lovers_reveal_opponent_hand" }));
+  state = playTroop(state, id, troop.instanceId);
+  const reveal = state.log.find(entry => entry.message.includes("rivela la propria mano grazie a Ferdi Cinema Lovers"));
+  assert.ok(reveal);
+  assert.equal(reveal.cards.length, opponentHandCount);
+});
+
+test("Enry Goat mette una carta dal cimitero in fondo e guadagna +3 Omega temporaneo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const recycled = addCard(player, "graveyard", { id: "enry-goat-recycled", game_type: "spell" });
+  const troop = makeTroop("enry-goat", { omega: 2, effect_id: "enry_goat_graveyard_bottom_omega_three" });
+  player.troops[0] = troop;
+  state = activateTroopAbility(state, id, troop.instanceId, { graveyardInstanceId: recycled.instanceId });
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, recycled.instanceId);
+  assert.equal(playerOf(state, id).troops[0].omega, 5);
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBase, 2);
+});
+
+test("The Iacker riordina le prime tre carte avversarie e non si riattiva nello stesso turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const troop = makeTroop("the-iacker", { effect_id: "the_iacker_opponent_top_three_once_turn" });
+  playerOf(state, id).troops[0] = troop;
+  const original = playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId);
+  const reordered = [...original].reverse();
+  state = activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: reordered });
+  assert.deepEqual(playerOf(state, opponentId).deck.slice(0, 3).map(card => card.instanceId), reordered);
+  assert.throws(
+    () => activateTroopAbility(state, id, troop.instanceId, { orderedInstanceIds: original }),
+    error => error?.code === "TROOP_ABILITY_ALREADY_USED"
+  );
+});
+
+test("Bera Demon Slayer recupera una Spell dal mazzo e mette una carta della mano in fondo quando attacca", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const player = playerOf(state, id);
+  const spell = { id: "bera-demon-deck-spell", instanceId: "bera-demon-deck-spell", game_type: "spell" };
+  player.deck.unshift(spell);
+  const bottom = addCard(player, "hand", { id: "bera-demon-bottom", game_type: "spell" });
+  player.troops[0] = makeTroop("bera-demon-slayer", { effect_id: "bera_demon_slayer_attack_fetch_spell_bottom_hand" });
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId }, {
+    deckSpellInstanceId: spell.instanceId,
+    bottomHandInstanceId: bottom.instanceId
+  });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === spell.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Lesbian Love Lock blocca gli attacchi agli scudi mentre l'Evento è attivo", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const event = addCard(playerOf(state, id), "hand", makeEvent("lesbian-love-event", "lesbian_love_lock_shield_attacks_three_turns"));
+  state = playEvent(state, id, event.instanceId);
+  assert.equal(state.eventZone.turnsRemaining, 3);
+  playerOf(state, id).troops[0] = makeTroop("lesbian-love-attacker");
+  state = beginBattlePhase(state, id);
+  assert.throws(
+    () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }),
+    error => error?.code === "SHIELD_ATTACKS_LOCKED"
+  );
+});
+
+test("Lesbian Love Lock termina dopo tre inizi turno e va nel cimitero del proprietario", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== ownerId).id;
+  const event = addCard(playerOf(state, ownerId), "hand", makeEvent("lesbian-love-expiry-event", "lesbian_love_lock_shield_attacks_three_turns"));
+  state = playEvent(state, ownerId, event.instanceId);
+  for (const playerId of [ownerId, opponentId, ownerId]) {
+    state = skipBattlePhase(state, playerId);
+    state = endTurn(state, playerId);
+  }
+  assert.equal(state.eventZone, null);
+  assert.ok(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId));
+});
+
+test("Vullo Re dei Giochi evoca Vullo Blatta dalla mano all'inizio del turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const blatta = addCard(playerOf(state, id), "hand", makeTroop("vullo-blatta-start-turn", { name: "Vullo Blatta" }));
+  playerOf(state, id).troops[0] = makeTroop("vullo-re-start-turn", { effect_id: "vullo_re_dei_giochi_summon_vullo_blatta" });
+  state = skipBattlePhase(state, id);
+  state = endTurn(state, id);
+  assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === blatta.instanceId));
+  assert.ok(!playerOf(state, id).hand.some(card => card.instanceId === blatta.instanceId));
+});
+
+
+test("Il timer risolve Scarta la prigione scartando la prima carta della mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstPlayerId = state.activePlayerId;
+  const event = addCard(playerOf(state, firstPlayerId), "hand", makeEvent("expire-prison-event", "scarta_la_prigione_discard_or_destroy"));
+  state = playEvent(state, firstPlayerId, event.instanceId);
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+  const timedOutPlayerId = state.activePlayerId;
+  assert.equal(state.pendingRuleResolution.type, "scarta_la_prigione_choice");
+  const player = playerOf(state, timedOutPlayerId);
+  const discarded = player.hand[0];
+  const next = expireTurn(state, timedOutPlayerId);
+  assert.equal(next.pendingRuleResolution?.type, "scarta_la_prigione_choice");
+  assert.equal(next.pendingRuleResolution.playerId, next.activePlayerId);
+  assert.notEqual(next.pendingRuleResolution.playerId, timedOutPlayerId);
+  assert.ok(playerOf(next, timedOutPlayerId).graveyard.some(card => card.instanceId === discarded.instanceId));
+  assert.notEqual(next.activePlayerId, timedOutPlayerId);
+});
+
+test("Il timer risolve Scarta la prigione distruggendo una Truppa se la mano è vuota", () => {
+  let state = keepAllMulligans(createFixture());
+  const firstPlayerId = state.activePlayerId;
+  const event = addCard(playerOf(state, firstPlayerId), "hand", makeEvent("expire-prison-empty-event", "scarta_la_prigione_discard_or_destroy"));
+  state = playEvent(state, firstPlayerId, event.instanceId);
+  state = skipBattlePhase(state, firstPlayerId);
+  state = endTurn(state, firstPlayerId);
+  const timedOutPlayerId = state.activePlayerId;
+  const player = playerOf(state, timedOutPlayerId);
+  const troop = makeTroop("expire-prison-destroyed");
+  player.troops[0] = troop;
+  player.hand = [];
+  const next = expireTurn(state, timedOutPlayerId);
+  assert.equal(next.pendingRuleResolution?.type, "scarta_la_prigione_choice");
+  assert.equal(next.pendingRuleResolution.playerId, next.activePlayerId);
+  assert.notEqual(next.pendingRuleResolution.playerId, timedOutPlayerId);
+  assert.ok(playerOf(next, timedOutPlayerId).graveyard.some(card => card.instanceId === troop.instanceId));
+  assert.equal(playerOf(next, timedOutPlayerId).troops[0], null);
+  assert.notEqual(next.activePlayerId, timedOutPlayerId);
+});
+
+test("Il timer risolve la scelta pendente di Bera e Kuma e poi chiude il turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponentCard = addCard(playerOf(state, opponentId), "graveyard", makeTroop("expire-bera-opponent-grave"));
+  owner.commander.card.commander_enter_effect_id = "bera_e_kuma_each_player_bottom_grave";
+  owner.aura = 10;
+  state = commanderEntersField(state, ownerId, {});
+  assert.equal(state.pendingRuleResolution.type, "bera_e_kuma_graveyard_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  const next = expireTurn(state, ownerId);
+  assert.equal(next.pendingRuleResolution, null);
+  assert.equal(playerOf(next, opponentId).deck.at(-1).instanceId, opponentCard.instanceId);
+  assert.equal(next.activePlayerId, opponentId);
+});
+
+test("Il timer risolve la scelta pendente di Vullo Trumpo scartando la prima carta", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  const firstHandCard = opponent.hand[0];
+  owner.commander.card.commander_enter_effect_id = "vullo_trumpo_coin_discard_or_destroy";
+  owner.aura = 10;
+  state = withRandom(0, () => commanderEntersField(state, ownerId, {}));
+  assert.equal(state.pendingRuleResolution.type, "vullo_trumpo_choice");
+  assert.equal(state.pendingRuleResolution.playerId, opponentId);
+  const next = expireTurn(state, ownerId);
+  assert.equal(next.pendingRuleResolution, null);
+  assert.ok(playerOf(next, opponentId).graveyard.some(card => card.instanceId === firstHandCard.instanceId));
+  assert.equal(next.activePlayerId, opponentId);
+});
+
+test("Il timer risolve un pareggio Omega pendente prima di chiudere il turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("expire-omega-attacker");
+  const defender = makeTroop("expire-omega-defender");
+  playerOf(state, attackerId).troops[0] = attacker;
+  playerOf(state, defenderId).troops[0] = defender;
+  state.pendingRuleResolution = {
+    type: "omega_tie",
+    attackerId,
+    attackerSlot: 0,
+    defenderId,
+    defenderSlot: 0
+  };
+  const next = expireTurn(state, attackerId);
+  assert.equal(next.pendingRuleResolution, null);
+  assert.ok(playerOf(next, attackerId).graveyard.some(card => card.instanceId === attacker.instanceId));
+  assert.ok(playerOf(next, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
+  assert.equal(next.activePlayerId, defenderId);
 });
