@@ -1973,3 +1973,45 @@ test("Mary Holmes vs scambia l'Omega senza perdere gli effetti temporanei alla f
   assert.equal(playerOf(state, defenderId).troops[0].omega, 6,
     "il valore scambiato sul difensore deve restare dopo la battaglia");
 });
+
+test("Giorgia Gothic Doll annulla Josh Capoeira mantenendo la riduzione permanente dopo il cleanup di battaglia", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+
+  const josh = makeTroop("josh-capoeira-vs-gothic", {
+    omega: 2,
+    effect_id: "josh_capoeira_d6_combat_omega"
+  });
+  const gothic = makeTroop("giorgia-gothic-vs-josh", {
+    omega: 3,
+    effect_id: "giorgia_gothic_doll_discard_negate_attack"
+  });
+  attacker.troops[0] = josh;
+  defender.troops[0] = gothic;
+  const discard = addCard(defender, "hand", {
+    id: "gothic-defense-discard",
+    game_type: "spell"
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = withRandom(0.5, () => declareAttack(state, attackerId, 0, {
+    type: "troop", playerId: defenderId, slotIndex: 0
+  }));
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 6);
+  assert.equal(state.phase, "battle_response");
+
+  state = resolveTroopDefenseAbility(state, defenderId, gothic.instanceId, {
+    discardInstanceId: discard.instanceId
+  });
+  const survivingJosh = playerOf(state, attackerId).troops[0];
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(survivingJosh.omega, 1,
+    "la riduzione di 1 Omega di Giorgia deve restare dopo la rimozione del bonus +4 di Josh Capoeira");
+  assert.equal(survivingJosh.battleOmegaBase, undefined);
+  assert.equal(survivingJosh.battleOmegaBonus, undefined);
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === discard.instanceId));
+});
