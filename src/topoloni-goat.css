@@ -5002,3 +5002,290 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
     white-space: normal !important;
   }
 }
+
+/* TOPOLONI GOAT · FINAL MOBILE VIEWPORT ALLOCATION
+   The previous immersive selector kept .dashboard-content as display:block
+   with a 100dvh child. That prevented the page from participating in the
+   app-shell flex column, leaving unused space below the action rail.
+   Restore the complete flex chain; the battlefield receives the free row. */
+@media (max-width: 760px) {
+  html:has(body.topoloni-goat-session-active),
+  body.topoloni-goat-session-active,
+  body.topoloni-goat-session-active #root {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .app-shell {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  /* Higher specificity intentionally overrides the older :has(...){display:block}. */
+  body.topoloni-goat-session-active .app-shell:has(.topoloni-goat-page.is-match-immersive) > .dashboard-content,
+  body.topoloni-goat-session-active .app-shell:has(.topoloni-goat-page.is-match-immersive) > main.dashboard-content {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-page.is-match-immersive {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-page.is-match-immersive > .topoloni-goat-board-wrap.has-active-match {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 2px !important;
+    gap: 2px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-start {
+    display: flex !important;
+    flex: 0 0 30px !important;
+    width: 100% !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-wrap.has-active-match > .topoloni-goat-match-start > .topoloni-goat-secondary {
+    width: 100% !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 2px 8px !important;
+  }
+
+  /* Compact the match summary while keeping the complete turn and phase text. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 2px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-header {
+    display: grid !important;
+    flex: 0 0 auto !important;
+    grid-template-columns: minmax(0, 1fr) clamp(96px, 25vw, 108px) !important;
+    grid-template-rows: auto !important;
+    grid-template-areas: "title clock" !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 3px 6px !important;
+    gap: 2px 5px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-header > div:first-child {
+    grid-area: title !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-header > div:first-child > p {
+    margin: 0 0 1px !important;
+    font-size: .43rem !important;
+    line-height: 1 !important;
+    letter-spacing: .1em !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-header h3 {
+    margin: 0 0 1px !important;
+    font-size: clamp(.65rem, 3.05vw, .76rem) !important;
+    line-height: 1.04 !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-live-header > div:first-child > span {
+    display: block !important;
+    font-size: .49rem !important;
+    line-height: 1.02 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-header > .topoloni-goat-turn-clock {
+    grid-area: clock !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 4px 5px !important;
+    gap: 2px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-clock > div:first-child {
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: space-between !important;
+    gap: 3px !important;
+    min-width: 0 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-clock small {
+    font-size: clamp(.34rem, 1.4vw, .4rem) !important;
+    letter-spacing: .06em !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-clock strong {
+    font-size: clamp(.95rem, 3.8vw, 1.08rem) !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-turn-progress {
+    display: grid !important;
+    flex: 0 0 34px !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 1px 2px !important;
+    gap: 2px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-progress > span {
+    min-height: 32px !important;
+    height: 32px !important;
+    padding: 1px 2px !important;
+    gap: 2px !important;
+    font-size: clamp(.4rem, 1.65vw, .49rem) !important;
+    line-height: 1 !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-turn-progress > span i {
+    flex-basis: 15px !important;
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  /* The board is now the sole growing row between phases and the action rail. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-board-layout {
+    display: block !important;
+    position: relative !important;
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 1px !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-board-layout > .topoloni-goat-play-area {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-play-area > .topoloni-goat-live-fields {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+
+  /* Preserve the original interactive bottom controls and their touch size. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-actions-bottom {
+    display: flex !important;
+    flex: 0 0 46px !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    width: 100% !important;
+    height: 46px !important;
+    min-width: 0 !important;
+    min-height: 46px !important;
+    margin: 0 !important;
+    padding: 2px 3px max(3px, env(safe-area-inset-bottom)) !important;
+    gap: 5px !important;
+  }
+
+  body.topoloni-goat-session-active .topoloni-goat-match-tools > .topoloni-goat-live-actions-bottom button {
+    display: block !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 40px !important;
+    height: 40px !important;
+    margin: 0 !important;
+    padding: 4px 3px !important;
+    font-size: clamp(.46rem, 1.85vw, .56rem) !important;
+    line-height: 1.05 !important;
+    white-space: normal !important;
+  }
+
+  /* Mulligan remains fully operable under the same flex viewport chain. */
+  body.topoloni-goat-session-active .topoloni-goat-match-tools.is-mulligan-phase > .topoloni-goat-live-header {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "title" !important;
+  }
+}
