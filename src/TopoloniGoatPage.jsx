@@ -211,35 +211,43 @@ export default function TopoloniGoatPage(){
   };
   async function preloadGoatImages(sourceCards,generation){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
-   // Gallery and deck-builder tiles use thumbnails; medium/original files stay on-demand.
-   // This keeps large catalog batches compact without changing card layout or game rules.
-   for(let offset=0;offset<sourcePaths.length;offset+=48){
-    if(generation!==loadGeneration.current)return;
-    const sourceBatch=sourcePaths.slice(offset,offset+48);
-    const compactPaths=sourceBatch.map(getGoatThumbnailPath);
-    const fallbackPaths=sourceBatch.map(getThumbnailPath);
-    const variantPaths=[...new Set([...compactPaths,...fallbackPaths])];
-    const compactUrls=await getSharedImageUrls(variantPaths,{accessScope:"private"});
-    if(generation!==loadGeneration.current)return;
-    const urls={...compactUrls};
-    const missingPaths=variantPaths.filter(path=>!urls[path]);
-    const signedFallbacks=missingPaths.length
-     ? await getSignedImageUrls(missingPaths,{accessScope:"private"})
-     : {};
-    if(generation!==loadGeneration.current)return;
-    Object.assign(urls,signedFallbacks);
-    const nextImages={};
-    sourceBatch.forEach((path,index)=>{
-     const compactPath=compactPaths[index];
-     const fallbackPath=fallbackPaths[index];
-     const compactUrl=urls[compactPath]||"";
-     const fallbackUrl=urls[fallbackPath]||"";
-     if(compactUrl)nextImages[compactPath]=compactUrl;
-     if(fallbackUrl)nextImages[fallbackPath]=fallbackUrl;
-     nextImages[path]=compactUrl||fallbackUrl;
-    });
-    if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
-   }
+   const compactPaths=sourcePaths.map(getGoatThumbnailPath);
+   // Fetch the dedicated GOAT thumbnails first. The regular thumbnail variant
+   // is requested only for cards whose dedicated variant is not present.
+   const compactUrls=await getSharedImageUrls(compactPaths,{accessScope:"private"});
+   if(generation!==loadGeneration.current)return;
+   const missingIndexes=sourcePaths
+    .map((path,index)=>compactUrls[compactPaths[index]]? -1 : index)
+    .filter(index=>index>=0);
+   const fallbackPaths=missingIndexes.map(index=>getThumbnailPath(sourcePaths[index]));
+   const fallbackUrls=fallbackPaths.length
+    ? await getSharedImageUrls(fallbackPaths,{accessScope:"private"})
+    : {};
+   if(generation!==loadGeneration.current)return;
+   const missingFallbackIndexes=missingIndexes.filter((index)=>!fallbackUrls[getThumbnailPath(sourcePaths[index])]);
+   const originalPaths=missingFallbackIndexes.map(index=>sourcePaths[index]);
+   const originalUrls=originalPaths.length
+    ? await getSharedImageUrls(originalPaths,{accessScope:"private"})
+    : {};
+   if(generation!==loadGeneration.current)return;
+   const missingOriginalPaths=originalPaths.filter(path=>!originalUrls[path]);
+   const signedFallbacks=missingOriginalPaths.length
+    ? await getSignedImageUrls(missingOriginalPaths,{accessScope:"private"})
+    : {};
+   if(generation!==loadGeneration.current)return;
+   const nextImages={};
+   sourcePaths.forEach((path,index)=>{
+    const compactPath=compactPaths[index];
+    const fallbackPath=getThumbnailPath(path);
+    const compactUrl=compactUrls[compactPath]||"";
+    const fallbackUrl=fallbackUrls[fallbackPath]||"";
+    const originalUrl=originalUrls[path]||signedFallbacks[path]||"";
+    if(compactUrl)nextImages[compactPath]=compactUrl;
+    if(fallbackUrl)nextImages[fallbackPath]=fallbackUrl;
+    if(originalUrl)nextImages["original/"+path]=originalUrl;
+    nextImages[path]=compactUrl||fallbackUrl||originalUrl;
+   });
+   if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
   }
  const load=useCallback(async(testMode=testingMode)=>{
   const generation=++loadGeneration.current;
