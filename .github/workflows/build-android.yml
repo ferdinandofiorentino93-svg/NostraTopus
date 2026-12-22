@@ -71,6 +71,20 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Isolate preview package from the installed production app
+        shell: bash
+        run: |
+          cat >> android/app/build.gradle <<'EOF'
+
+          android {
+              buildTypes {
+                  debug {
+                      applicationIdSuffix ".preview"
+                  }
+              }
+          }
+          EOF
+
       - name: Sync Capacitor plugins and web assets
         run: npx cap sync android
 
@@ -79,12 +93,12 @@ jobs:
         run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
 
       - name: Prepare APK artifact
-        run: mkdir -p artifacts && cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/NostraTopus-debug.apk
+        run: mkdir -p artifacts && cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/NostraTopus-preview-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NostraTopus-Android-debug
-          path: artifacts/NostraTopus-debug.apk
+          name: NostraTopus-Android-preview
+          path: artifacts/NostraTopus-preview-debug.apk
           if-no-files-found: error
           retention-days: 14
