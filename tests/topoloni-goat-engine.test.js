@@ -1864,3 +1864,32 @@ test("Criminal Moriarty conserva il bonus permanente agli scudi dopo la scadenza
     "alla scadenza del bonus temporaneo deve restare il +1 permanente di Criminal Moriarty");
   assert.equal(playerOf(state, id).troops[0].turnOmegaBase, undefined);
 });
+
+
+test("My Secret Parte 2 rimuove i bonus fino a fine battaglia quando annulla l'attacco", () => {
+  let state = keepAllMulligans(createFixture());
+  const controllerId = state.activePlayerId;
+  const attackerId = state.players.find(player => player.id !== controllerId).id;
+  const event = addCard(playerOf(state, controllerId), "hand",
+    makeEvent("my-secret-temp-buff-event", "my_secret_part_2_reveal_negate_attack"));
+  state = playEvent(state, controllerId, event.instanceId);
+  state = skipBattlePhase(state, controllerId);
+  state = endTurn(state, controllerId);
+
+  const attacker = makeTroop("my-secret-capoeira", {
+    omega: 2,
+    effect_id: "josh_capoeira_d6_combat_omega"
+  });
+  playerOf(state, attackerId).troops[0] = attacker;
+  state = beginBattlePhase(state, attackerId);
+  state = withRandom(0.5, () => declareAttack(state, attackerId, 0, {
+    type: "player", playerId: controllerId
+  }));
+
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 2,
+    "un attacco annullato non deve lasciare attivi i bonus fino a fine battaglia");
+  assert.equal(playerOf(state, attackerId).troops[0].battleOmegaBase, undefined);
+  assert.equal(playerOf(state, attackerId).troops[0].battleOmegaBonus, undefined);
+});
