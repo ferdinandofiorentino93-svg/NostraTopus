@@ -857,3 +857,12 @@ test("altre duemilacinquecento partite simulate mantengono coerenti zone, priori
     assertStateIntegrity(state, "stress round 5 seed " + seed);
   }
 });
+
+
+test("altre duemilacinquecento partite simulate mantengono coerenti i turni e le evocazioni a inizio turno", () => {
+  for (let seed = 5001; seed <= 7500; seed += 1) {
+    const state = simulateMatch(seed * 7919);
+    assert.equal(state.status, "finished");
+    assertStateIntegrity(state, "stress round 6 seed " + seed);
+  }
+});
