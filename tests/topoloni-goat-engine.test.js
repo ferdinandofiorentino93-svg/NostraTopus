@@ -1151,7 +1151,7 @@ test("Possessione manda carte al cimitero e riduce l'Omega dell'attaccante", () 
   state = passBattlePriority(state, attackerId);
   state = passBattlePriority(state, defenderId);
   assert.equal(playerOf(state, attackerId).troops[0].omega, 3);
-  assert.equal(playerOf(state, defenderId).graveyard.length, before + 2);
+  assert.equal(playerOf(state, defenderId).graveyard.length, before + 3, 'due carte macinate più la Spell risolta');
 });
 
 test("Ti presto 5 euro potenzia le Truppe CMP e fa pescare all'inizio del turno", () => {
