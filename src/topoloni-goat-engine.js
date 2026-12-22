@@ -1786,16 +1786,24 @@ registerCommanderActivatedEffect("iaio_e_bisio_hand_bottom_team_omega", ({ state
 
 registerCommanderActivatedEffect("giorgia_darco_replace_draw_two", ({ state, playerId, card, options }) => {
   const player = getPlayer(state, playerId);
-  const firstIndex = player.deck.findIndex(item => item.instanceId === String(options?.firstTopInstanceId || ""));
-  const secondIndex = player.deck.findIndex(item => item.instanceId === String(options?.secondTopInstanceId || ""));
-  if (firstIndex < 0 || secondIndex < 0 || firstIndex === secondIndex) fail("GIOGIA_DARCO_CHOOSE_TWO", "Scegli due carte diverse dalle prime carte del mazzo.");
-  const first = player.deck[firstIndex];
-  const second = player.deck[secondIndex];
+  const firstId = String(options?.firstTopInstanceId || "");
+  const secondId = String(options?.secondTopInstanceId || "");
+  const top = player.deck.slice(0, 2);
+  if (top.length !== 2
+    || !firstId
+    || !secondId
+    || firstId === secondId
+    || !top.some(item => item.instanceId === firstId)
+    || !top.some(item => item.instanceId === secondId)) {
+    fail("GIOGIA_DARCO_CHOOSE_TWO", "Scegli due carte diverse tra le prime due del mazzo.");
+  }
+  const first = top.find(item => item.instanceId === firstId);
+  const second = top.find(item => item.instanceId === secondId);
   const sorted = [first, second];
-  player.deck = player.deck.filter(item => item !== first && item !== second);
+  player.deck.splice(0, 2);
   player.hand.push(first);
   player.deck.push(second);
-  addLog(state, "Giorgia D'Arco rivela due carte: una va in mano, l'altra in fondo al mazzo.", "effect", { phase: "effect", playerId, card, cards: sorted });
+  addLog(state, "Giorgia D'Arco rivela le prime due carte: una va in mano, l'altra in fondo al mazzo.", "effect", { phase: "effect", playerId, card, cards: sorted });
 }, { oncePerTurn: true });
 
 registerCommanderActivatedEffect("ivan_kira_pay_two_delayed_destroy", ({ state, playerId, card, options }) => {
@@ -1814,8 +1822,10 @@ registerCommanderActivatedEffect("ivan_kira_pay_two_delayed_destroy", ({ state, 
 registerCommanderActivatedEffect("re_stregone_reveal_event_extra_draw", ({ state, playerId, card, options }) => {
   const player = getPlayer(state, playerId);
   const id = String(options?.revealedInstanceId || "");
-  const revealed = player.deck.find(item => item.instanceId === id);
-  if (!revealed || cardType(revealed) !== "event") return;
+  const revealed = player.deck[0] || null;
+  if (!revealed || revealed.instanceId !== id || cardType(revealed) !== "event") {
+    fail("RE_STREGONE_EVENT_REQUIRED", "Puoi rivelare e pescare soltanto un Evento che si trova in cima al tuo mazzo.");
+  }
   drawCardsMutable(state, playerId, 1, card);
   if (!bottomDeckCard(player, options?.bottomHandInstanceId) && player.hand.length) player.deck.push(player.hand.shift());
 }, { oncePerTurn: true });
