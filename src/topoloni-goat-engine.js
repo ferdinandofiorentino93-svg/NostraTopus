@@ -2462,6 +2462,7 @@ export function playSpell(state, playerId, instanceId, targets = {}) {
   const resolution = executeSpellEffect(next, card, playerId, targets, null);
   if (resolution?.destination === "deck_bottom") getPlayer(next, playerId).deck.push(card);
   else getPlayer(next, playerId).graveyard.push(card);
+  finishWhenBothDecksEmptyMutable(next);
   return next;
 }
 
