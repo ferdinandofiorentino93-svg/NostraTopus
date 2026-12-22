@@ -68,7 +68,7 @@ const FAMILY_RARITIES = [
 
 export default function TopoloniGoatPage({session=null}={}){
  const [initialMatchRecovery] = useState(() => restoreTopoloniGoatMatch(session?.user?.id));
- const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(initialMatchRecovery ? "Partita locale recuperata." : ""),[error,setError]=useState(""),[images,setImages]=useState({});
+ const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState(initialMatchRecovery ? "board" : "decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(initialMatchRecovery ? "Partita locale recuperata." : ""),[error,setError]=useState(""),[images,setImages]=useState({});
  const[matchState,setMatchState]=useState(()=>initialMatchRecovery?.matchState||null),[matchDeckId,setMatchDeckId]=useState(()=>initialMatchRecovery?.matchDeckId||""),[opponentDeckId,setOpponentDeckId]=useState(()=>initialMatchRecovery?.opponentDeckId||""),[viewerPlayerId,setViewerPlayerId]=useState(()=>initialMatchRecovery?.viewerPlayerId||null);
  const [matchSessionId,setMatchSessionId]=useState(0);
 
