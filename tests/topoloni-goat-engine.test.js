@@ -1735,3 +1735,139 @@ test("Il timer risolve un pareggio Omega pendente prima di chiudere il turno", (
   assert.ok(playerOf(next, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
   assert.equal(next.activePlayerId, defenderId);
 });
+
+
+function createDeckValidationInput() {
+  const cardsById = {};
+  const deck = [];
+  const ownedCards = {};
+  for (let index = 1; index <= 12; index += 1) {
+    const id = "validation-troop-" + index;
+    cardsById[id] = { id, name: id, game_type: "troop", rarity_key: "non-dignitosa", aura_cost: 1, omega: 2 };
+    deck.push({ card_id: id, quantity: 1 });
+    ownedCards[id] = 1;
+  }
+  for (let index = 1; index <= 5; index += 1) {
+    const id = "validation-spell-" + index;
+    cardsById[id] = { id, name: id, game_type: "spell", aura_cost: 1 };
+    deck.push({ card_id: id, quantity: 1 });
+    ownedCards[id] = 1;
+  }
+  for (let index = 1; index <= 3; index += 1) {
+    const id = "validation-event-" + index;
+    cardsById[id] = { id, name: id, game_type: "event", aura_cost: 0 };
+    deck.push({ card_id: id, quantity: 1 });
+    ownedCards[id] = 1;
+  }
+  cardsById.commander = { id: "commander", name: "Commander", game_type: "commander", aura_cost: 1 };
+  ownedCards.commander = 1;
+  const players = ["p1", "p2"].map(id => ({
+    id, name: id, deck: deck.map(item => ({ ...item })),
+    ownedCards: { ...ownedCards }, commander: "commander"
+  }));
+  return { players, cardsById, random: () => 0 };
+}
+
+test("Final Battle verifica l'esaurimento dopo aver recuperato l'ultima carta del mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+
+  const prophecy = player.deck.pop();
+  assert.ok(prophecy);
+  prophecy.game_type = "troop";
+  prophecy.rarity_key = "profetica";
+  player.graveyard.push(...player.deck.splice(0));
+  player.deck.push(prophecy);
+  opponent.graveyard.push(...opponent.deck.splice(0));
+
+  const bottom = addCard(player, "hand", { id: "final-battle-bottom-last", game_type: "spell" });
+  const event = addCard(player, "hand", makeEvent("final-battle-last-deck", "final_battle_search_prophetic_then_bottom"));
+  state = playEvent(state, id, event.instanceId);
+  state = activateEventAbility(state, id, {
+    deckCardInstanceId: prophecy.instanceId,
+    bottomHandInstanceId: bottom.instanceId
+  });
+
+  assert.equal(playerOf(state, id).deck.length, 0);
+  assert.equal(playerOf(state, opponentId).deck.length, 0);
+  assert.equal(state.status, "finished",
+    "l'attivazione di Final Battle che svuota entrambi i mazzi deve concludere la partita");
+  assert.equal(state.phase, "finished");
+  assert.equal(state.finishReason, "deck_exhaustion");
+  assert.equal(state.winnerId, null);
+});
+
+test("i bonus Omega di battaglia e di turno si sommano e scadono indipendentemente", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const attacker = makeTroop("stacked-duration-attacker", {
+    omega: 2,
+    effect_id: "josh_capoeira_d6_combat_omega"
+  });
+  playerOf(state, id).troops[0] = attacker;
+  playerOf(state, id).shields = 3;
+  playerOf(state, id).aura = Math.max(1, playerOf(state, id).aura);
+  const spell = addCard(playerOf(state, id), "hand", {
+    id: "stacked-duration-who-is-she",
+    game_type: "spell",
+    effect_id: "who_is_she_shields_attack_omega",
+    aura_cost: 1
+  });
+
+  state = beginBattlePhase(state, id);
+  state = withRandom(0.5, () => declareAttack(state, id, 0, {
+    type: "player", playerId: opponentId
+  }));
+  assert.equal(playerOf(state, id).troops[0].omega, 6,
+    "Josh Capoeira ottiene +4 Omega temporaneo fino alla fine della battaglia");
+
+  state = passBattlePriority(state, opponentId);
+  state = playBattleSpell(state, id, spell.instanceId, {});
+  state = passBattlePriority(state, opponentId);
+  state = passBattlePriority(state, id);
+
+  assert.equal(playerOf(state, id).troops[0].omega, 5,
+    "dopo la battaglia deve restare soltanto il bonus +3 di Who is she?");
+  state = expireTurn(state, id);
+  assert.equal(playerOf(state, id).troops[0].omega, 2,
+    "alla fine del turno devono essere rimossi anche i bonus residui");
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBase, undefined);
+  assert.equal(playerOf(state, id).troops[0].battleOmegaBase, undefined);
+});
+
+test("una quantità posseduta non numerica non abilita l'inserimento di una carta nel mazzo", () => {
+  for (const useMap of [false, true]) {
+    const input = createDeckValidationInput();
+    const counts = { ...input.players[0].ownedCards, "validation-troop-1": Number.NaN };
+    input.players[0].ownedCards = useMap ? new Map(Object.entries(counts)) : counts;
+    assert.throws(
+      () => createGameState(input),
+      error => error?.code === "CARD_NOT_OWNED"
+    );
+  }
+});
+
+test("una quantità Commander non numerica non supera il controllo di proprietà", () => {
+  for (const useMap of [false, true]) {
+    const input = createDeckValidationInput();
+    const counts = { ...input.players[0].ownedCards, commander: Number.NaN };
+    input.players[0].ownedCards = useMap ? new Map(Object.entries(counts)) : counts;
+    assert.throws(
+      () => createGameState(input),
+      error => error?.code === "COMMANDER_NOT_OWNED"
+    );
+  }
+});
+
+test("il motore rifiuta due giocatori con lo stesso ID", () => {
+  const input = createDeckValidationInput();
+  input.players[1].id = input.players[0].id;
+  assert.throws(
+    () => createGameState(input),
+    error => error?.code === "DUPLICATE_PLAYER_ID"
+  );
+});
