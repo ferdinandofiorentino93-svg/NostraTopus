@@ -703,8 +703,13 @@ export default function CardCatalogAdmin() {
     if (!["q10", "q50"].includes(targetQuality)) return;
 
     const targetLabel = targetQuality.toUpperCase();
-    const pendingCards = cards.filter((card) =>
-      card.storage_path && !(targetQuality === "q10" ? card.hasGameImageQ10 : card.hasGameImageQ50)
+    const cardsWithSources = cards.filter((card) => card.storage_path);
+    if (!cardsWithSources.length) {
+      setImageOptimizationError("Non ci sono immagini di carte caricate da trasformare.");
+      return;
+    }
+    const pendingCards = cardsWithSources.filter((card) =>
+      !(targetQuality === "q10" ? card.hasGameImageQ10 : card.hasGameImageQ50)
     );
 
     imageOptimizationStopRef.current = false;
@@ -1255,10 +1260,10 @@ export default function CardCatalogAdmin() {
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
             {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
             <div className="game-image-quality-actions">
-              <button type="button" className="primary small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading} onClick={() => optimizeCardImages("q10")}>
+              <button type="button" className="primary small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={() => optimizeCardImages("q10")}>
                 {imageOptimizationBusy ? "Preparazione…" : "Attiva Q10"}
               </button>
-              <button type="button" className="ghost small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading} onClick={() => optimizeCardImages("q50")}>
+              <button type="button" className="ghost small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={() => optimizeCardImages("q50")}>
                 Ripristina Q50
               </button>
               {imageOptimizationBusy && (
