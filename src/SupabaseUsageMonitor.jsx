@@ -61,15 +61,18 @@ function LocalClientTrafficPanel({ supabase }) {
     setLoading(true);
     setError("");
     try {
-      const end = new Date();
-      const start = new Date(end.getTime() - rangeMs);
+      // The archive stores whole-hour buckets. Query aligned boundaries so
+      // every bucket in the selected window is included exactly once.
+      const endMs = Math.floor(Date.now() / 3_600_000) * 3_600_000 + 3_600_000;
+      const end = new Date(endMs);
+      const start = new Date(endMs - rangeMs);
       const { data, error: queryError } = await supabase.rpc(
         "nostratopus_admin_client_traffic_summary",
         { p_start: start.toISOString(), p_end: end.toISOString() }
       );
       if (queryError) throw queryError;
       setRows(Array.isArray(data) ? data : []);
-      setRefreshedAt(end);
+      setRefreshedAt(new Date());
     } catch (caught) {
       setError(caught?.message || "Non è stato possibile leggere il contatore condiviso.");
     } finally {
@@ -211,7 +214,7 @@ function LocalClientTrafficPanel({ supabase }) {
       {byService.length ? (
         <div className="nt-egress-table-wrap">
           <table className="nt-egress-table">
-            <thead><tr><th>Servizio</th><th>Download</th><th>Upload</th><th>Richieste</th></tr></thead>
+            <thead><tr><th>Servizio</th><th>Download</th><th>Upload</th><th>Eventi</th></tr></thead>
             <tbody>
               {byService.map((item) => (
                 <tr key={item.service}>
@@ -227,7 +230,7 @@ function LocalClientTrafficPanel({ supabase }) {
       ) : null}
 
       <details className="nt-egress-hourly">
-        <summary>Dettaglio orario · ultime 24 ore dell'intervallo</summary>
+        <summary>Dettaglio orario · ultime 24 fasce</summary>
         {byHour.length ? (
           <div className="nt-egress-hour-list">
             {byHour.map((hour) => (
