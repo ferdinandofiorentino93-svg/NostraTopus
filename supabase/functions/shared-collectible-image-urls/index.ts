@@ -42,6 +42,7 @@ function isAlwaysSharedAssetPath(path: string): boolean {
 }
 
 function getOriginalCardPath(path: string): string {
+  if (path.startsWith("game-q4/")) return path.slice("game-q4/".length);
   if (path.startsWith("game-q10/")) return path.slice("game-q10/".length);
   if (path.startsWith("game/")) return path.slice("game/".length);
   if (path.startsWith("medium/")) return path.slice("medium/".length);
