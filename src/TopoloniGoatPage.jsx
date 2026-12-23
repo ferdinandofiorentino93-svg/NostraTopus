@@ -166,7 +166,6 @@ export default function TopoloniGoatPage(){
  const [restoredMatchSnapshot] = useState(readSavedLocalMatch);
  const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
  const[matchState,setMatchState]=useState(()=>restoredMatchSnapshot?.matchState||null),[matchDeckId,setMatchDeckId]=useState(()=>restoredMatchSnapshot?.matchDeckId||""),[opponentDeckId,setOpponentDeckId]=useState(()=>restoredMatchSnapshot?.opponentDeckId||""),[viewerPlayerId,setViewerPlayerId]=useState(()=>restoredMatchSnapshot?.viewerPlayerId??null);
- const [gameImageQuality,setGameImageQuality]=useState("q4");
  const [matchSessionId,setMatchSessionId]=useState(0);
  const [multiplayerMatch,setMultiplayerMatch]=useState(null);
  const [multiplayerStarting,setMultiplayerStarting]=useState(false);
@@ -239,20 +238,17 @@ export default function TopoloniGoatPage(){
   const generation=++loadGeneration.current;
   setLoading(true);setError("");
   try{
-   const[a,b,permission,gallery,commanders,imageSettingsResult]=await Promise.all([
+   const[a,b,permission,gallery,commanders]=await Promise.all([
     supabase.rpc(testMode?"get_topoloni_goat_available_cards":"get_topoloni_goat_owned_cards"),
     supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),
     supabase.rpc("can_use_topoloni_goat_testing"),
     supabase.rpc("get_topoloni_goat_character_details"),
-    supabase.rpc("get_topoloni_goat_commander_details"),
-    supabase.from("collectible_pack_settings").select("game_image_quality").eq("id",1).maybeSingle()
+    supabase.rpc("get_topoloni_goat_commander_details")
    ]);
    if(generation!==loadGeneration.current)return;
    if(a.error)throw a.error;if(b.error)throw b.error;if(permission.error)throw permission.error;if(gallery.error)throw gallery.error;if(commanders.error)throw commanders.error;
    setTestingAllowed(Boolean(permission.data));
    const nextCards=a.data||[];
-   const nextGameImageQuality="q4";
-   setGameImageQuality(nextGameImageQuality);
    const nextCharacters=gallery.data||[];
    const nextCommanders=commanders.data||[];
    const nextDecks=b.data||[];
@@ -263,7 +259,7 @@ export default function TopoloniGoatPage(){
    setMatchDeckId(current=>current||nextDecks[0]?.id||"");
    setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
    // Page content is ready now; image URLs are signed progressively in the background.
-   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation,nextGameImageQuality);
+   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation);
   }catch(e){
    if(generation===loadGeneration.current)setError(e.message||"Errore caricamento carte e mazzi.");
   }finally{
@@ -552,7 +548,7 @@ export default function TopoloniGoatPage(){
    // Il catalogo normale è già precaricato quando si apre il Deck Building.
    // In partita carica soltanto le poche carte mancanti dei mazzi Testing.
    if(extraMatchCards.length){
-    void preloadGoatImages(extraMatchCards,loadGeneration.current,gameImageQuality).catch(error=>{
+    void preloadGoatImages(extraMatchCards,loadGeneration.current).catch(error=>{
      console.warn("Precaricamento immagini aggiuntive della partita non riuscito:",error?.message||error);
     });
    }
@@ -647,7 +643,7 @@ export default function TopoloniGoatPage(){
    setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:startResult.game_state,version:Number(startResult.version)||1}:previous);
    setNotice("Partita multiplayer avviata. Il lancio della moneta ha assegnato il primo turno.");
    const cardsForImages=requiredCardIds.map(id=>catalogById.get(id)).filter(Boolean);
-   if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current,gameImageQuality);
+   if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current);
   }catch(error){setError(error?.message||"Impossibile avviare la partita multiplayer.");}
   finally{setMultiplayerStarting(false);}
  }
