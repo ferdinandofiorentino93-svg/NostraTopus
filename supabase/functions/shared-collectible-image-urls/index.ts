@@ -63,53 +63,121 @@ type RlsAuthorizationResult = {
   signedUrls: Map<string, AuthorizedUserImage>;
 };
 
+// Reuse successful exact-path RLS proofs briefly within a warm Edge isolate.
+// The cache is scoped to the SHA-256 of the caller JWT, never shared across users,
+// and kept short so ownership/authorization changes are reflected quickly.
+const RLS_AUTH_CACHE_TTL_MS = 8_000;
+const RLS_AUTH_CACHE_MAX_ENTRIES = 2_500;
+const rlsAuthorizationCache = new Map<
+  string,
+  { expiresAt: number; value: AuthorizedUserImage | null }
+>();
+const rlsAuthorizationPending = new Map<string, Promise<AuthorizedUserImage | null>>();
+
 async function getRlsAuthorizedPaths(
   userClient: any,
-  requestedPaths: string[]
+  requestedPaths: string[],
+  authScopeKey: string
 ): Promise<RlsAuthorizationResult> {
-  if (requestedPaths.length === 0) {
-    return { paths: new Set<string>(), signedUrls: new Map<string, AuthorizedUserImage>() };
-  }
-
-  // Admins already have an explicit Storage policy for every object in this
-  // bucket. Resolve that privilege once instead of evaluating Storage RLS.
-  const { data: isAdmin, error: adminError } = await userClient.rpc("is_admin");
-  if (!adminError && isAdmin === true) {
-    return { paths: new Set<string>(requestedPaths), signedUrls: new Map<string, AuthorizedUserImage>() };
-  }
-  if (adminError) {
-    console.warn("Could not verify admin image access; falling back to Storage RLS:", adminError.message);
-  }
-
-  // The RLS-authorized URLs are already valid bearer URLs. Reuse these exact
-  // URLs for delivery and cache them instead of signing the same paths again
-  // with the service role. This removes a second Storage API round-trip for
-  // every private image batch while preserving the caller's RLS check.
-  const { data, error } = await userClient.storage
-    .from(BUCKET)
-    .createSignedUrls(requestedPaths, SIGNED_URL_TTL_SECONDS);
-
-  if (error) {
-    console.warn("Storage RLS exact-path authorization failed:", error.message);
-    return { paths: new Set<string>(), signedUrls: new Map<string, AuthorizedUserImage>() };
-  }
-
   const authorizedPaths = new Set<string>();
   const signedUrls = new Map<string, AuthorizedUserImage>();
-  const expiresAt = new Date(Date.now() + (SIGNED_URL_TTL_SECONDS - 60) * 1000).toISOString();
-  (Array.isArray(data) ? data : []).forEach((item: any) => {
-    if (
-      typeof item?.path === "string" &&
-      requestedPaths.includes(item.path) &&
-      typeof item?.signedUrl === "string" &&
-      item.signedUrl.length > 0 &&
-      !item?.error
-    ) {
-      authorizedPaths.add(item.path);
-      signedUrls.set(item.path, { signedUrl: item.signedUrl, expiresAt });
+  if (requestedPaths.length === 0) return { paths: authorizedPaths, signedUrls };
+
+  const pendingResults: Promise<void>[] = [];
+  const pathsToAuthorize: string[] = [];
+  const now = Date.now();
+
+  const addAuthorizedPath = (path: string, value: AuthorizedUserImage | null) => {
+    if (!value) return;
+    authorizedPaths.add(path);
+    signedUrls.set(path, value);
+  };
+
+  requestedPaths.forEach((path) => {
+    const key = `${authScopeKey}:${path}`;
+    const cached = rlsAuthorizationCache.get(key);
+    if (cached && cached.expiresAt > now) {
+      // Refresh insertion order so the bounded map behaves as an LRU cache.
+      rlsAuthorizationCache.delete(key);
+      rlsAuthorizationCache.set(key, cached);
+      addAuthorizedPath(path, cached.value);
+      return;
     }
+    if (cached) rlsAuthorizationCache.delete(key);
+
+    const pending = rlsAuthorizationPending.get(key);
+    if (pending) {
+      pendingResults.push(pending.then((value) => addAuthorizedPath(path, value)));
+      return;
+    }
+    pathsToAuthorize.push(path);
   });
 
+  if (pathsToAuthorize.length > 0) {
+    // One Storage RLS request authorizes all missing paths in this batch.
+    // Storage's policy already grants admins the permitted access, so there is
+    // no need for a separate is_admin() RPC before this request.
+    const batchPromise = (async () => {
+      const { data, error } = await userClient.storage
+        .from(BUCKET)
+        .createSignedUrls(pathsToAuthorize, SIGNED_URL_TTL_SECONDS);
+
+      if (error) throw error;
+
+      const valueByPath = new Map<string, AuthorizedUserImage | null>();
+      const expiresAt = new Date(Date.now() + (SIGNED_URL_TTL_SECONDS - 60) * 1000).toISOString();
+
+      (Array.isArray(data) ? data : []).forEach((item: any, index: number) => {
+        const path = item?.path || pathsToAuthorize[index];
+        if (
+          typeof path === "string" &&
+          pathsToAuthorize.includes(path) &&
+          typeof item?.signedUrl === "string" &&
+          item.signedUrl.length > 0 &&
+          !item?.error
+        ) {
+          valueByPath.set(path, { signedUrl: item.signedUrl, expiresAt });
+        }
+      });
+
+      const cacheExpiry = Date.now() + RLS_AUTH_CACHE_TTL_MS;
+      pathsToAuthorize.forEach((path) => {
+        const key = `${authScopeKey}:${path}`;
+        rlsAuthorizationCache.set(key, {
+          expiresAt: cacheExpiry,
+          value: valueByPath.get(path) || null
+        });
+      });
+
+      while (rlsAuthorizationCache.size > RLS_AUTH_CACHE_MAX_ENTRIES) {
+        const oldestKey = rlsAuthorizationCache.keys().next().value;
+        if (!oldestKey) break;
+        rlsAuthorizationCache.delete(oldestKey);
+      }
+
+      return valueByPath;
+    })().catch((error) => {
+      console.warn("Storage RLS exact-path authorization failed:", error?.message || error);
+      // Do not cache failures: a timeout must be retryable after the backend recovers.
+      return new Map<string, AuthorizedUserImage | null>();
+    });
+
+    pathsToAuthorize.forEach((path) => {
+      const key = `${authScopeKey}:${path}`;
+      let pathPromise: Promise<AuthorizedUserImage | null>;
+      pathPromise = batchPromise
+        .then((valueByPath) => valueByPath.get(path) || null)
+        .finally(() => {
+          if (rlsAuthorizationPending.get(key) === pathPromise) {
+            rlsAuthorizationPending.delete(key);
+          }
+        });
+      rlsAuthorizationPending.set(key, pathPromise);
+      pendingResults.push(pathPromise.then((value) => addAuthorizedPath(path, value)));
+    });
+  }
+
+  await Promise.all(pendingResults);
   return { paths: authorizedPaths, signedUrls };
 }
 
@@ -262,13 +330,13 @@ Deno.serve(async (request: Request) => {
     if (accessScope === "market") {
       marketPaths = await getCurrentlyListedImagePaths(serviceClient, paths);
     } else if (accessScope === "private") {
-      const authorization = await getRlsAuthorizedPaths(userClient, paths);
+      const authorization = await getRlsAuthorizedPaths(userClient, paths, authScopeKey);
       authorizedUserPaths = authorization.paths;
       authorizedUserSignedUrls = authorization.signedUrls;
     } else {
       const [listedPaths, authorization] = await Promise.all([
         getCurrentlyListedImagePaths(serviceClient, paths),
-        getRlsAuthorizedPaths(userClient, paths)
+        getRlsAuthorizedPaths(userClient, paths, authScopeKey)
       ]);
       marketPaths = listedPaths;
       authorizedUserPaths = authorization.paths;
