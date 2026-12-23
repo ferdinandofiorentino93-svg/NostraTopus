@@ -388,7 +388,7 @@ async function handlePublicImageRequest(request, onMeasured) {
 
 async function handlePrivateImageRequest(request, userId, onMeasured) {
   const key = getPrivateImageCacheKey(request.url, userId);
-  if (!key) return fetch(request);
+  if (!key) return handlePublicImageRequest(request, onMeasured);
 
   const cache = await caches.open(PRIVATE_IMAGE_CACHE);
   let cached = await cache.match(key);
