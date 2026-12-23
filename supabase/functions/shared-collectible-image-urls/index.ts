@@ -57,33 +57,46 @@ function getOriginalCardPath(path: string): string {
  * every object in each requested folder. Signed URLs are only used as proof
  * of access here; the shared cache is checked after authorization.
  */
+type AuthorizedUserImage = { signedUrl: string; expiresAt: string };
+type RlsAuthorizationResult = {
+  paths: Set<string>;
+  signedUrls: Map<string, AuthorizedUserImage>;
+};
+
 async function getRlsAuthorizedPaths(
   userClient: any,
   requestedPaths: string[]
-): Promise<Set<string>> {
-  if (requestedPaths.length === 0) return new Set<string>();
+): Promise<RlsAuthorizationResult> {
+  if (requestedPaths.length === 0) {
+    return { paths: new Set<string>(), signedUrls: new Map<string, AuthorizedUserImage>() };
+  }
 
   // Admins already have an explicit Storage policy for every object in this
-  // bucket. Resolve that privilege once instead of evaluating the full Storage
-  // RLS policy separately for hundreds of thumbnail paths.
+  // bucket. Resolve that privilege once instead of evaluating Storage RLS.
   const { data: isAdmin, error: adminError } = await userClient.rpc("is_admin");
   if (!adminError && isAdmin === true) {
-    return new Set<string>(requestedPaths);
+    return { paths: new Set<string>(requestedPaths), signedUrls: new Map<string, AuthorizedUserImage>() };
   }
   if (adminError) {
     console.warn("Could not verify admin image access; falling back to Storage RLS:", adminError.message);
   }
 
+  // The RLS-authorized URLs are already valid bearer URLs. Reuse these exact
+  // URLs for delivery and cache them instead of signing the same paths again
+  // with the service role. This removes a second Storage API round-trip for
+  // every private image batch while preserving the caller's RLS check.
   const { data, error } = await userClient.storage
     .from(BUCKET)
-    .createSignedUrls(requestedPaths, 60);
+    .createSignedUrls(requestedPaths, SIGNED_URL_TTL_SECONDS);
 
   if (error) {
     console.warn("Storage RLS exact-path authorization failed:", error.message);
-    return new Set<string>();
+    return { paths: new Set<string>(), signedUrls: new Map<string, AuthorizedUserImage>() };
   }
 
   const authorizedPaths = new Set<string>();
+  const signedUrls = new Map<string, AuthorizedUserImage>();
+  const expiresAt = new Date(Date.now() + (SIGNED_URL_TTL_SECONDS - 60) * 1000).toISOString();
   (Array.isArray(data) ? data : []).forEach((item: any) => {
     if (
       typeof item?.path === "string" &&
@@ -93,10 +106,11 @@ async function getRlsAuthorizedPaths(
       !item?.error
     ) {
       authorizedPaths.add(item.path);
+      signedUrls.set(item.path, { signedUrl: item.signedUrl, expiresAt });
     }
   });
 
-  return authorizedPaths;
+  return { paths: authorizedPaths, signedUrls };
 }
 
 /**
@@ -244,15 +258,21 @@ Deno.serve(async (request: Request) => {
     // through the caller's Storage RLS policies before a URL can be returned.
     let marketPaths = new Set<string>();
     let authorizedUserPaths = new Set<string>();
+    let authorizedUserSignedUrls = new Map<string, AuthorizedUserImage>();
     if (accessScope === "market") {
       marketPaths = await getCurrentlyListedImagePaths(serviceClient, paths);
     } else if (accessScope === "private") {
-      authorizedUserPaths = await getRlsAuthorizedPaths(userClient, paths);
+      const authorization = await getRlsAuthorizedPaths(userClient, paths);
+      authorizedUserPaths = authorization.paths;
+      authorizedUserSignedUrls = authorization.signedUrls;
     } else {
-      [marketPaths, authorizedUserPaths] = await Promise.all([
+      const [listedPaths, authorization] = await Promise.all([
         getCurrentlyListedImagePaths(serviceClient, paths),
         getRlsAuthorizedPaths(userClient, paths)
       ]);
+      marketPaths = listedPaths;
+      authorizedUserPaths = authorization.paths;
+      authorizedUserSignedUrls = authorization.signedUrls;
     }
 
     timings.authorization_ms = Math.round(performance.now() - stageStartedAt);
@@ -346,7 +366,25 @@ Deno.serve(async (request: Request) => {
       } else if (marketPaths.has(path)) {
         marketPathsToSign.push(path);
       } else {
-        sharedPathsToSign.push(path);
+        const alreadyAuthorizedUrl = authorizedUserSignedUrls.get(path);
+        if (alreadyAuthorizedUrl) {
+          output.push({
+            path,
+            signedUrl: alreadyAuthorizedUrl.signedUrl,
+            expiresAt: alreadyAuthorizedUrl.expiresAt
+          });
+          if (!cacheReadError) {
+            rowsToUpsert.push({
+              asset_path: path,
+              cache_scope: sharedCacheScope,
+              signed_url: alreadyAuthorizedUrl.signedUrl,
+              expires_at: alreadyAuthorizedUrl.expiresAt,
+              updated_at: new Date(now).toISOString()
+            });
+          }
+        } else {
+          sharedPathsToSign.push(path);
+        }
       }
     }
 
