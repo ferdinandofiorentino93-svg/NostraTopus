@@ -66,7 +66,8 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+
+          VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL }}
 
       - name: Generate Android project
         run: npx cap add android
