@@ -20,22 +20,7 @@ function getSupabaseOrigin(env) {
     return configured.origin === EXPECTED_SUPABASE_ORIGIN && configured.pathname === "/" ? configured.origin : "";
   } catch { return ""; }
 }
-function recordUsage(env, ctx, metric) {
-  if (!env.EGRESS_STORE) return;
-  try {
-    const id = env.EGRESS_STORE.idFromName("nostratopus-production");
-    const stub = env.EGRESS_STORE.get(id);
-    ctx.waitUntil(stub.fetch("https://egress-store.internal/record", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(metric)
-    }).catch(() => undefined));
-  } catch {
-    // Metrics are best-effort and must never break image delivery.
-  }
-}
-
-function wrapOrigin(response, ttl, headOnly, env, ctx) {
+function wrapOrigin(response, ttl, headOnly) {
   const headers = new Headers(response.headers);
   headers.delete("Set-Cookie");
   headers.set("Access-Control-Allow-Origin", "*");
@@ -51,54 +36,16 @@ function wrapOrigin(response, ttl, headOnly, env, ctx) {
   } else {
     headers.set("Cache-Control", "no-store");
   }
-  const cacheStatus = String(response.headers.get("cf-cache-status") || "").toUpperCase();
-  const cacheClass = cacheStatus === "HIT"
-    ? "cached"
-    : ["MISS", "DYNAMIC", "BYPASS", "EXPIRED", "STALE", "REVALIDATED"].includes(cacheStatus)
-      ? "uncached"
-      : "unknown";
-  const bodyReader = !headOnly && response.body ? response.body.getReader() : null;
-  let bodyBytes = 0;
-  let finalized = false;
-  const finalize = () => {
-    if (finalized) return;
-    finalized = true;
-    recordUsage(env, ctx, {
-      service: "storage",
-      cacheClass,
-      status: response.status,
-      bytes: bodyBytes
-    });
-  };
-  if (!bodyReader) {
-    finalize();
-    return new Response(null, { status: response.status, statusText: response.statusText, headers });
-  }
-  const body = new ReadableStream({
-    async pull(controller) {
-      try {
-        const { done, value } = await bodyReader.read();
-        if (done) {
-          controller.close();
-          finalize();
-          return;
-        }
-        bodyBytes += value.byteLength;
-        controller.enqueue(value);
-      } catch (error) {
-        controller.error(error);
-        finalize();
-      }
-    },
-    async cancel(reason) {
-      try { await bodyReader.cancel(reason); } finally { finalize(); }
-    }
+
+  return new Response(headOnly ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
   });
-  return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/healthz" && request.method === "GET") {
       return noStore(JSON.stringify({ ok: true, service: "nostratopus-image-cache", cache: "workers-cache-tiered" }), 200,
@@ -133,6 +80,6 @@ export default {
     const isFullImage = upstream.status === 200 &&
       (upstream.headers.get("Content-Type") || "").toLowerCase().startsWith("image/");
     const safeTtl = cacheTtl > 0 && isFullImage && !upstream.headers.has("Set-Cookie") ? cacheTtl : 0;
-    return wrapOrigin(upstream, safeTtl, request.method === "HEAD", env, ctx);
+    return wrapOrigin(upstream, safeTtl, request.method === "HEAD");
   }
 };
