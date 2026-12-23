@@ -197,7 +197,7 @@ async function listGameImageVariantPaths(sourcePaths, quality) {
 
   const prefix = quality === "q10" ? "game-q10" : "game";
   const folders = [...new Set(sourcePaths.filter(Boolean).map((path) => {
-    const normalizedPath = path.replace(/^\\/+/, "");
+    const normalizedPath = path;
     const lastSlash = normalizedPath.lastIndexOf("/");
     return lastSlash >= 0 ? normalizedPath.slice(0, lastSlash) : "";
   }))];
@@ -1302,7 +1302,9 @@ export default function CardCatalogAdmin() {
           <p>Qualità attualmente attiva: <strong>{gameImageQuality.toUpperCase()}</strong>. Le due versioni restano separate: puoi passare a Q10 e tornare a Q50 senza toccare originali o immagini dei cataloghi.</p>
           <div className="card-pack-admin-form">
             <p className="card-pack-selected-file">
-              Q50 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ50).length}/{cards.filter((card) => card.storage_path).length} · Q10 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ10).length}/{cards.filter((card) => card.storage_path).length} · larghezza max 768 px.
+              {loading
+                ? "Verifica dell'archivio immagini di gioco in corso…"
+                : <>Q50 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ50).length}/{cards.filter((card) => card.storage_path).length} · Q10 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ10).length}/{cards.filter((card) => card.storage_path).length} · larghezza max 768 px.</>}
             </p>
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
