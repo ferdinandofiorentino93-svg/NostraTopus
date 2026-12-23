@@ -450,7 +450,12 @@ export default function CardCatalogAdmin() {
         getGameImagePath(path, "q50"),
         getGameImagePath(path, "q10")
       ]))];
-      const imageUrls = await getSignedImageUrls(imagePaths);
+      const imageUrls = {};
+      // Keep each signed-URL request below the Edge Function's 300-path limit.
+      for (let offset = 0; offset < imagePaths.length; offset += 250) {
+        const batchUrls = await getSignedImageUrls(imagePaths.slice(offset, offset + 250));
+        Object.assign(imageUrls, batchUrls);
+      }
       const cardsWithUrls = loadedCards.map((card) => {
         const thumbnailUrl = imageUrls[getThumbnailPath(card.storage_path)] || "";
         const goatThumbnailUrl = imageUrls[getGoatThumbnailPath(card.storage_path)] || "";
