@@ -143,7 +143,8 @@ async function createWebpMedium(sourceBlob, maxDimension = 1024, quality = 0.84)
 }
 
 async function createWebpGameImage(sourceBlob, maxWidth = 768, quality = 0.5) {
-  return createWebpRendition(sourceBlob, maxWidth, quality, "la versione di gioco Q50", "width", false);
+  const qualityLabel = `Q${Math.round(quality * 100)}`;
+  return createWebpRendition(sourceBlob, maxWidth, quality, `la versione di gioco ${qualityLabel}`, "width", false);
 }
 
 function getAlphaFrameBounds(image, columns, rows, alphaThreshold = 16) {
@@ -207,6 +208,7 @@ export default function CardCatalogAdmin() {
   const [imageOptimizationMessage, setImageOptimizationMessage] = useState("");
   const [imageOptimizationError, setImageOptimizationError] = useState("");
   const imageOptimizationStopRef = useRef(false);
+  const [gameImageQuality, setGameImageQuality] = useState("q50");
   const [thumbnailGenerationBusy, setThumbnailGenerationBusy] = useState(false);
   const [thumbnailGenerationProgress, setThumbnailGenerationProgress] = useState("");
   const [thumbnailGenerationMessage, setThumbnailGenerationMessage] = useState("");
@@ -259,13 +261,14 @@ export default function CardCatalogAdmin() {
     setPackLoading(true);
     const { data, error: settingsError } = await supabase
       .from("collectible_pack_settings")
-      .select("storage_path")
+      .select("storage_path,game_image_quality")
       .eq("id", 1)
       .maybeSingle();
     if (settingsError) {
       setPackError(settingsError.message || "Non è stato possibile leggere l'immagine della bustina.");
     } else {
       const path = data?.storage_path || "";
+      setGameImageQuality(data?.game_image_quality === "q10" ? "q10" : "q50");
       setPackImagePath(path);
       setPackImageUrl(path ? await signedImageUrl(path) : fallbackPackImage);
       setPackError("");
@@ -441,12 +444,23 @@ export default function CardCatalogAdmin() {
       );
       const loadedCards = cardsResult.data || [];
       const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
-      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [getThumbnailPath(path), getGoatThumbnailPath(path), getGameImagePath(path)]))];
-      const imageUrls = await getSignedImageUrls(imagePaths);
+      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [
+        getThumbnailPath(path),
+        getGoatThumbnailPath(path),
+        getGameImagePath(path, "q50"),
+        getGameImagePath(path, "q10")
+      ]))];
+      const imageUrls = {};
+      // Keep each signed-URL request below the Edge Function's 300-path limit.
+      for (let offset = 0; offset < imagePaths.length; offset += 250) {
+        const batchUrls = await getSignedImageUrls(imagePaths.slice(offset, offset + 250));
+        Object.assign(imageUrls, batchUrls);
+      }
       const cardsWithUrls = loadedCards.map((card) => {
         const thumbnailUrl = imageUrls[getThumbnailPath(card.storage_path)] || "";
         const goatThumbnailUrl = imageUrls[getGoatThumbnailPath(card.storage_path)] || "";
-        const gameImageUrl = imageUrls[getGameImagePath(card.storage_path)] || "";
+        const gameQ50Url = imageUrls[getGameImagePath(card.storage_path, "q50")] || "";
+        const gameQ10Url = imageUrls[getGameImagePath(card.storage_path, "q10")] || "";
         return {
           ...card,
           internal_id: identifierByCardId.get(card.id) || "",
@@ -455,7 +469,9 @@ export default function CardCatalogAdmin() {
           hasMediumImage: false,
           hasThumbnailImage: Boolean(thumbnailUrl),
           hasGoatThumbnailImage: Boolean(goatThumbnailUrl),
-          hasGameImage: Boolean(gameImageUrl)
+          hasGameImage: Boolean(gameQ50Url),
+          hasGameImageQ50: Boolean(gameQ50Url),
+          hasGameImageQ10: Boolean(gameQ10Url)
         };
       });
       setCards(cardsWithUrls);
@@ -603,7 +619,10 @@ export default function CardCatalogAdmin() {
         const renditionJobs = [
           [getThumbnailPath(uploaded.path), createWebpThumbnail],
           [getMediumImagePath(uploaded.path), createWebpMedium],
-          [getGameImagePath(uploaded.path), createWebpGameImage]
+          [getGameImagePath(uploaded.path, "q50"), createWebpGameImage],
+          ...(gameImageQuality === "q10"
+            ? [[getGameImagePath(uploaded.path, "q10"), (source) => createWebpGameImage(source, 768, 0.1)]]
+            : [])
         ];
         for (const [renditionPath, createRendition] of renditionJobs) {
           try {
@@ -679,25 +698,48 @@ export default function CardCatalogAdmin() {
     }
   }
 
-  async function optimizeCardImages() {
+  async function optimizeCardImages(targetQuality = "q10") {
     if (!supabase || imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading) return;
+    if (!["q10", "q50"].includes(targetQuality)) return;
 
-    const pendingCards = cards.filter((card) => card.storage_path && !card.hasGameImage);
+    const targetLabel = targetQuality.toUpperCase();
+    const cardsWithSources = cards.filter((card) => card.storage_path);
+    if (!cardsWithSources.length) {
+      setImageOptimizationError("Non ci sono immagini di carte caricate da trasformare.");
+      return;
+    }
+    const pendingCards = cardsWithSources.filter((card) =>
+      !(targetQuality === "q10" ? card.hasGameImageQ10 : card.hasGameImageQ50)
+    );
+
+    imageOptimizationStopRef.current = false;
+    setImageOptimizationError("");
+    setImageOptimizationMessage("");
+
     if (!pendingCards.length) {
-      setImageOptimizationMessage("Tutte le immagini Q50 per sbusto e Topoloni Goat sono già presenti.");
-      setImageOptimizationError("");
+      try {
+        const { data, error: settingError } = await supabase
+          .from("collectible_pack_settings")
+          .update({ game_image_quality: targetQuality, updated_at: new Date().toISOString() })
+          .eq("id", 1)
+          .select("id")
+          .maybeSingle();
+        if (settingError) throw settingError;
+        if (!data) throw new Error("Non è stato possibile aggiornare la qualità attiva.");
+        setGameImageQuality(targetQuality);
+        setImageOptimizationMessage(`Qualità ${targetLabel} attivata per sbusto e Topoloni Goat. Nessuna immagine da generare.`);
+      } catch (settingError) {
+        setImageOptimizationError(settingError?.message || "Non è stato possibile cambiare la qualità delle immagini.");
+      }
       return;
     }
 
     const confirmed = window.confirm(
-      "Vuoi generare immagini Q50 per " + pendingCards.length + " carte?\n\nVerranno create copie WebP con larghezza massima di 768 px e qualità 50%, salvate in game/. Il processo scarica prima la versione medium/ già pronta e usa l'originale soltanto se medium/ manca.\n\nQueste copie saranno usate dallo sbusto e da Topoloni Goat. Le immagini dei cataloghi (thumbs/ e medium/), i percorsi nel database, gli originali e i backup non verranno modificati.\n\nConsiglio di usare il Wi-Fi e lasciare aperta questa schermata."
+      `Vuoi preparare ${pendingCards.length} immagini ${targetLabel} per sbusto e Topoloni Goat?\n\nVerranno create copie WebP con larghezza massima di 768 px e qualità ${targetQuality === "q10" ? "10%" : "50%"}, nella cartella ${targetQuality === "q10" ? "game-q10/" : "game/"}. Il processo scarica prima la versione medium/ e usa l'originale soltanto se medium/ manca.\n\nLa qualità attiva cambierà solo quando tutte le immagini saranno state create e verificate. Gli originali, Q50/Q10 già esistenti, le miniature e le versioni medie resteranno intatti.\n\nConsiglio di usare il Wi-Fi e lasciare aperta questa schermata.`
     );
     if (!confirmed) return;
 
-    imageOptimizationStopRef.current = false;
     setImageOptimizationBusy(true);
-    setImageOptimizationError("");
-    setImageOptimizationMessage("");
     let optimizedCount = 0;
     let failedCount = 0;
     let inputBytes = 0;
@@ -711,10 +753,10 @@ export default function CardCatalogAdmin() {
         if (imageOptimizationStopRef.current) break;
 
         const card = pendingCards[index];
-        const gamePath = getGameImagePath(card.storage_path);
+        const gamePath = getGameImagePath(card.storage_path, targetQuality);
         let uploadedPath = "";
 
-        setImageOptimizationProgress("Immagine Q50 " + (index + 1) + " di " + pendingCards.length + ": " + card.name);
+        setImageOptimizationProgress(`Immagine ${targetLabel} ${index + 1} di ${pendingCards.length}: ${card.name}`);
 
         try {
           let sourceBlob = null;
@@ -732,35 +774,52 @@ export default function CardCatalogAdmin() {
             originalSourceCount += 1;
           }
 
-          const converted = await createWebpGameImage(sourceBlob);
-          if (!converted.blob) throw new Error("Non è stato possibile generare la variante Q50.");
+          const converted = await createWebpGameImage(
+            sourceBlob,
+            768,
+            targetQuality === "q10" ? 0.1 : 0.5
+          );
+          if (!converted.blob) throw new Error(`Non è stato possibile generare la variante ${targetLabel}.`);
 
           const { error: uploadError } = await supabase.storage.from(BUCKET).upload(
             gamePath,
             converted.blob,
             { cacheControl: "31536000", contentType: "image/webp", upsert: false }
           );
-          if (uploadError) throw uploadError;
-          uploadedPath = gamePath;
-
-          const { data: storedBlob, error: verifyError } = await supabase.storage
-            .from(BUCKET)
-            .download(gamePath);
-          if (verifyError || !storedBlob) {
-            throw verifyError || new Error("Non è stato possibile verificare l'immagine Q50 caricata.");
+          if (uploadError) {
+            // A valid previous rendition is safe to reuse; never overwrite it.
+            const { data: existingBlob, error: existingError } = await supabase.storage.from(BUCKET).download(gamePath);
+            if (existingError || !existingBlob) throw uploadError;
+            const existingBitmap = await createImageBitmap(existingBlob);
+            const existingValid = existingBitmap.width === converted.width && existingBitmap.height === converted.height;
+            existingBitmap.close?.();
+            if (!existingValid) throw uploadError;
+            outputBytes += existingBlob.size;
+          } else {
+            uploadedPath = gamePath;
+            const { data: storedBlob, error: verifyError } = await supabase.storage
+              .from(BUCKET)
+              .download(gamePath);
+            if (verifyError || !storedBlob) {
+              throw verifyError || new Error(`Non è stato possibile verificare l'immagine ${targetLabel} caricata.`);
+            }
+            const storedBitmap = await createImageBitmap(storedBlob);
+            const validDimensions = storedBitmap.width === converted.width && storedBitmap.height === converted.height;
+            storedBitmap.close?.();
+            if (!validDimensions) throw new Error(`Le dimensioni della variante ${targetLabel} non sono valide.`);
+            outputBytes += converted.blob.size;
           }
-          const storedBitmap = await createImageBitmap(storedBlob);
-          const validDimensions = storedBitmap.width === converted.width
-            && storedBitmap.height === converted.height;
-          storedBitmap.close?.();
-          if (!validDimensions) throw new Error("Le dimensioni della variante Q50 non sono valide.");
 
           uploadedPath = "";
           optimizedCount += 1;
           inputBytes += sourceBlob.size;
-          outputBytes += converted.blob.size;
           setCards((current) => current.map((item) => item.id === card.id
-            ? { ...item, hasGameImage: true }
+            ? {
+                ...item,
+                ...(targetQuality === "q10"
+                  ? { hasGameImageQ10: true }
+                  : { hasGameImageQ50: true, hasGameImage: true })
+              }
             : item));
         } catch (optimizationError) {
           if (uploadedPath) {
@@ -773,21 +832,34 @@ export default function CardCatalogAdmin() {
         await new Promise((resolve) => window.setTimeout(resolve, 0));
       }
 
-      await loadCards();
-      const savedMb = (Math.max(0, inputBytes - outputBytes) / 1024 / 1024).toFixed(2);
-      const reduction = inputBytes ? Math.round((inputBytes - outputBytes) / inputBytes * 100) : 0;
       const wasStopped = imageOptimizationStopRef.current;
+      if (!wasStopped && failedCount === 0) {
+        const { data, error: settingError } = await supabase
+          .from("collectible_pack_settings")
+          .update({ game_image_quality: targetQuality, updated_at: new Date().toISOString() })
+          .eq("id", 1)
+          .select("id")
+          .maybeSingle();
+        if (settingError) throw settingError;
+        if (!data) throw new Error("Le immagini sono pronte, ma non è stato possibile aggiornare la qualità attiva.");
+        setGameImageQuality(targetQuality);
+      }
+
+      await loadCards();
+      const reduction = inputBytes ? Math.round((inputBytes - outputBytes) / inputBytes * 100) : 0;
+      const savedMb = (Math.max(0, inputBytes - outputBytes) / 1024 / 1024).toFixed(2);
       setImageOptimizationMessage(
-        "Operazione " + (wasStopped ? "interrotta" : "completata") + ": " +
-        optimizedCount + " immagini Q50 create, " + failedCount + " errori. Riduzione misurata: " +
-        reduction + "% (" + savedMb + " MB) rispetto alle sorgenti scaricate; " +
-        mediumSourceCount + " sorgenti medium/ e " + originalSourceCount + " originali. Cataloghi, originali e backup sono rimasti invariati."
+        wasStopped
+          ? `Operazione interrotta: ${optimizedCount} immagini ${targetLabel} create. La qualità attiva non è stata modificata.`
+          : failedCount
+            ? `Preparazione ${targetLabel} incompleta: ${optimizedCount} immagini create, ${failedCount} errori. Resta attiva la qualità precedente; puoi riprovare.`
+            : `Completato: ${optimizedCount} immagini ${targetLabel} create e verificate. ${targetLabel} è ora attiva per sbusto e Topoloni Goat. Riduzione misurata: ${reduction}% (${savedMb} MB) rispetto alle sorgenti scaricate; ${mediumSourceCount} sorgenti medium/ e ${originalSourceCount} originali.`
       );
       if (failures.length) {
-        setImageOptimizationError("Alcune immagini Q50 non sono state create: " + failures.slice(0, 3).join(" · "));
+        setImageOptimizationError(`Alcune immagini ${targetLabel} non sono state create: ${failures.slice(0, 3).join(" · ")}`);
       }
     } catch (optimizationError) {
-      setImageOptimizationError(optimizationError?.message || "Generazione immagini Q50 non riuscita.");
+      setImageOptimizationError(optimizationError?.message || `Generazione immagini ${targetLabel} non riuscita.`);
     } finally {
       setImageOptimizationProgress("");
       setImageOptimizationBusy(false);
@@ -1177,24 +1249,31 @@ export default function CardCatalogAdmin() {
 
       <section className="card-pack-admin">
         <div className="card-pack-admin-copy">
-          <span className="card-catalog-step">OTTIMIZZAZIONE IMMAGINI DI GIOCO</span>
-          <h3>Prepara le immagini per sbusto e Topoloni Goat</h3>
-          <p>Crea una copia WebP dedicata al gioco, con larghezza massima di 768 px e qualità 50 (Q50). I cataloghi continuano a usare le varianti attuali; originali e backup non vengono sovrascritti.</p>
+          <span className="card-catalog-step">IMMAGINI PER SBUSTO E TOPOLONI GOAT</span>
+          <h3>Qualità delle immagini di gioco</h3>
+          <p>Qualità attualmente attiva: <strong>{gameImageQuality.toUpperCase()}</strong>. Le due versioni restano separate: puoi passare a Q10 e tornare a Q50 senza toccare originali o immagini dei cataloghi.</p>
           <div className="card-pack-admin-form">
             <p className="card-pack-selected-file">
-              {cards.filter((card) => card.storage_path && !card.hasGameImage).length} immagini Q50 mancanti · una alla volta · larghezza massima 768 px · WebP qualità 50%.
+              Q50 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ50).length}/{cards.filter((card) => card.storage_path).length} · Q10 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ10).length}/{cards.filter((card) => card.storage_path).length} · larghezza max 768 px.
             </p>
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
             {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
-            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path && !card.hasGameImage)} onClick={optimizeCardImages}>
-              {imageOptimizationBusy ? "Generazione Q50 in corso…" : "Genera immagini di gioco Q50 · 768 px"}
-            </button>
-            {imageOptimizationBusy && (
-              <button type="button" className="ghost small-btn" onClick={() => { imageOptimizationStopRef.current = true; }}>
-                Interrompi dopo l'immagine corrente
+            <div className="game-image-quality-actions">
+              <button type="button" className="primary small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={() => optimizeCardImages("q10")}>
+                {imageOptimizationBusy ? "Preparazione…" : "Attiva Q10"}
               </button>
-            )}
+              <button type="button" className="ghost small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={() => optimizeCardImages("q50")}>
+                Ripristina Q50
+              </button>
+              {imageOptimizationBusy && (
+                <button type="button" className="ghost small-btn" onClick={() => { imageOptimizationStopRef.current = true; }}>
+                  Interrompi dopo l'immagine corrente
+                </button>
+              )}
+            </div>
+            <details className="card-catalog-extra-tools">
+              <summary>Altre ottimizzazioni del catalogo</summary>
             <hr />
             <p className="card-pack-selected-file">
               Crea miniature WebP per le griglie del catalogo. Le immagini a schermo intero continueranno a usare gli originali.
@@ -1225,7 +1304,7 @@ export default function CardCatalogAdmin() {
                 Interrompi dopo la miniatura corrente
               </button>
             )}
-                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px per i cataloghi e i relativi dettagli. Sbusto e Topoloni Goat preferiscono la variante di gioco dedicata Q50 da 768 px; gli originali restano disponibili per il ripristino.</p>
+                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px per i cataloghi e i relativi dettagli. Sbusto e Topoloni Goat usano la qualità selezionata sopra; le sorgenti restano disponibili per il ripristino.</p>
             {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
             {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
             {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}
@@ -1237,6 +1316,7 @@ export default function CardCatalogAdmin() {
                 Interrompi dopo la versione corrente
               </button>
             )}
+            </details>
           </div>
         </div>
         <div className="card-pack-admin-preview">

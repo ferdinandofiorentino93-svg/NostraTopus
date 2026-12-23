@@ -166,6 +166,7 @@ export default function TopoloniGoatPage(){
  const [restoredMatchSnapshot] = useState(readSavedLocalMatch);
  const[cards,setCards]=useState([]),[characterGallery,setCharacterGallery]=useState([]),[commanderGallery,setCommanderGallery]=useState([]),[decks,setDecks]=useState([]),[draft,setDraft]=useState({}),[commanderId,setCommanderId]=useState(""),[name,setName]=useState("Nuovo mazzo"),[editId,setEditId]=useState(null),[view,setView]=useState("decks"),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[images,setImages]=useState({});
  const[matchState,setMatchState]=useState(()=>restoredMatchSnapshot?.matchState||null),[matchDeckId,setMatchDeckId]=useState(()=>restoredMatchSnapshot?.matchDeckId||""),[opponentDeckId,setOpponentDeckId]=useState(()=>restoredMatchSnapshot?.opponentDeckId||""),[viewerPlayerId,setViewerPlayerId]=useState(()=>restoredMatchSnapshot?.viewerPlayerId??null);
+ const [gameImageQuality,setGameImageQuality]=useState("q50");
  const [matchSessionId,setMatchSessionId]=useState(0);
  const [multiplayerMatch,setMultiplayerMatch]=useState(null);
  const [multiplayerStarting,setMultiplayerStarting]=useState(false);
@@ -217,9 +218,9 @@ export default function TopoloniGoatPage(){
    const candidate=String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||card?.thumbnail_path||card?.thumbnailPath||card?.art_storage_path||card?.artStoragePath||card?.art_path||card?.artPath||card?.artwork_path||card?.artworkPath||card?.asset_path||card?.assetPath||(!isDirectUrl(imageField)&&typeof imageField==="string"?imageField:"")||"").trim();
    return candidate&&!isDirectUrl(candidate)?candidate:"";
   };
-  async function preloadGoatImages(sourceCards,generation){
+  async function preloadGoatImages(sourceCards,generation,quality="q50"){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
-   const gamePaths=sourcePaths.map(getGameImagePath);
+   const gamePaths=sourcePaths.map(path=>getGameImagePath(path,quality));
    const compactPaths=sourcePaths.map(getGoatThumbnailPath);
    const gameUrls=await getSharedImageUrls(gamePaths,{accessScope:"private"});
    if(generation!==loadGeneration.current)return;
@@ -265,17 +266,20 @@ export default function TopoloniGoatPage(){
   const generation=++loadGeneration.current;
   setLoading(true);setError("");
   try{
-   const[a,b,permission,gallery,commanders]=await Promise.all([
+   const[a,b,permission,gallery,commanders,imageSettingsResult]=await Promise.all([
     supabase.rpc(testMode?"get_topoloni_goat_available_cards":"get_topoloni_goat_owned_cards"),
     supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),
     supabase.rpc("can_use_topoloni_goat_testing"),
     supabase.rpc("get_topoloni_goat_character_details"),
-    supabase.rpc("get_topoloni_goat_commander_details")
+    supabase.rpc("get_topoloni_goat_commander_details"),
+    supabase.from("collectible_pack_settings").select("game_image_quality").eq("id",1).maybeSingle()
    ]);
    if(generation!==loadGeneration.current)return;
    if(a.error)throw a.error;if(b.error)throw b.error;if(permission.error)throw permission.error;if(gallery.error)throw gallery.error;if(commanders.error)throw commanders.error;
    setTestingAllowed(Boolean(permission.data));
    const nextCards=a.data||[];
+   const nextGameImageQuality=imageSettingsResult?.data?.game_image_quality==="q10"?"q10":"q50";
+   setGameImageQuality(nextGameImageQuality);
    const nextCharacters=gallery.data||[];
    const nextCommanders=commanders.data||[];
    const nextDecks=b.data||[];
@@ -286,7 +290,7 @@ export default function TopoloniGoatPage(){
    setMatchDeckId(current=>current||nextDecks[0]?.id||"");
    setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
    // Page content is ready now; image URLs are signed progressively in the background.
-   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation);
+   void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation,nextGameImageQuality);
   }catch(e){
    if(generation===loadGeneration.current)setError(e.message||"Errore caricamento carte e mazzi.");
   }finally{
@@ -361,7 +365,7 @@ export default function TopoloniGoatPage(){
  async function loadDetailImage(card){
   const path=getCardStoragePath(card);
   if(!path)return;
-  const gamePath=getGameImagePath(path);
+  const gamePath=getGameImagePath(path,gameImageQuality);
   const mediumPath=getMediumImagePath(path);
   if(images[gamePath]||images[mediumPath]||images["original/"+path])return;
   try{
@@ -456,7 +460,7 @@ export default function TopoloniGoatPage(){
  }
  function renderCardRows(list){
   return <div className="topoloni-goat-owned-list topoloni-goat-category-list">{list.map(c=>{
-   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getGameImagePath(c.storage_path)]||images[getGoatThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
+   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getGameImagePath(c.storage_path,gameImageQuality)]||images[getGoatThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
    const type=cardType(c),maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0));
    const categoryCount=type==="troop"?composition.troops:type==="spell"?composition.spells:composition.events;
    const categoryCap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;
@@ -575,7 +579,7 @@ export default function TopoloniGoatPage(){
    // Il catalogo normale è già precaricato quando si apre il Deck Building.
    // In partita carica soltanto le poche carte mancanti dei mazzi Testing.
    if(extraMatchCards.length){
-    void preloadGoatImages(extraMatchCards,loadGeneration.current).catch(error=>{
+    void preloadGoatImages(extraMatchCards,loadGeneration.current,gameImageQuality).catch(error=>{
      console.warn("Precaricamento immagini aggiuntive della partita non riuscito:",error?.message||error);
     });
    }
@@ -670,7 +674,7 @@ export default function TopoloniGoatPage(){
    setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:startResult.game_state,version:Number(startResult.version)||1}:previous);
    setNotice("Partita multiplayer avviata. Il lancio della moneta ha assegnato il primo turno.");
    const cardsForImages=requiredCardIds.map(id=>catalogById.get(id)).filter(Boolean);
-   if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current);
+   if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current,gameImageQuality);
   }catch(error){setError(error?.message||"Impossibile avviare la partita multiplayer.");}
   finally{setMultiplayerStarting(false);}
  }
@@ -881,7 +885,7 @@ export default function TopoloniGoatPage(){
      <div className="topoloni-goat-character-grid">{commanderRoster.map(option=>{
       const owned=Boolean(option.ownedCard&&Number(option.ownedCard.quantity)>0);
       const isSelected=commanderId===option.id;
-      const src=option.storage_path?(images[getGameImagePath(option.storage_path)]||images[getGoatThumbnailPath(option.storage_path)]||images[option.storage_path]):"";
+      const src=option.storage_path?(images[getGameImagePath(option.storage_path,gameImageQuality)]||images[getGoatThumbnailPath(option.storage_path)]||images[option.storage_path]):"";
       return <div className={`topoloni-goat-character-slot ${owned?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={option.id}>
        <button type="button" className="topoloni-goat-character-select" aria-pressed={isSelected} title={owned?`Commander posseduto · ${option.ownedCard.quantity} copia/e`:"Commander non posseduto"} onClick={()=>openCardDetails(option,commanderRoster)}>
         <span className="topoloni-goat-character-art">{src?<img src={src} alt={option.name} loading="lazy" decoding="async"/>:<span className="topoloni-goat-character-placeholder">?</span>}
@@ -907,7 +911,7 @@ export default function TopoloniGoatPage(){
       const canAdd=group.complete&&group.selectedCopies<maxSelectable;
       const isSelected=group.selectedCopies>0;
       const preview=group.profeticaPreview;
-      const src=preview?.storage_path?(images[getGameImagePath(preview.storage_path)]||images[getGoatThumbnailPath(preview.storage_path)]||images[preview.storage_path]):"";
+      const src=preview?.storage_path?(images[getGameImagePath(preview.storage_path,gameImageQuality)]||images[getGoatThumbnailPath(preview.storage_path)]||images[preview.storage_path]):"";
       const tooltip=group.complete?group.availableCopies>0?`Quartetto completo · ${group.availableCopies} copia/e disponibili`:"Quartetto completo, ma copie già impegnate":`Bloccato · completa il quartetto per sbloccare ${group.family}`;
       return <div className={`topoloni-goat-character-slot ${group.complete?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={group.family}>
        <button type="button" className="topoloni-goat-character-select" title={tooltip} onClick={()=>openCardDetails(preview||group.orderedCards.find(Boolean),[...(preview?[preview]:[]),...group.orderedCards.filter(Boolean)])}>

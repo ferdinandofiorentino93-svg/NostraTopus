@@ -207,3 +207,27 @@
   }
 }
 .card-catalog-unnumbered-note{padding:10px;border:1px dashed #b77c97;color:#e4a5b8;font-size:.65rem;font-weight:850}
+
+
+.game-image-quality-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.card-catalog-extra-tools {
+  margin-top: 14px;
+}
+
+.card-catalog-extra-tools > summary {
+  cursor: pointer;
+  color: #c8d4ea;
+  font-size: .82rem;
+  font-weight: 700;
+  padding: 8px 0;
+}
+
+.card-catalog-extra-tools[open] > summary {
+  margin-bottom: 10px;
+}
