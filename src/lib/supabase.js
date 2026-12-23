@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { configureClientTrafficCounter, createTrafficCountingFetch } from "./clientTrafficCounter";
 
 // The publishable key is public by design; row access remains protected by RLS.
 // Keep VITE_SUPABASE_URL set to the canonical Supabase origin because private
@@ -15,9 +16,15 @@ export const isSupabaseConfigured = Boolean(apiUrl && publishableKey);
 export const supabase = isSupabaseConfigured
   ? createClient(apiUrl, publishableKey, {
       global: {
+        fetch: createTrafficCountingFetch(fetch),
         headers: {
           "X-NostraTopus-Client": "web"
         }
       }
     })
   : null;
+
+
+// The counter is local to this app and writes small cumulative batches to the
+// existing Supabase database. Its own telemetry requests are excluded.
+configureClientTrafficCounter(supabase);
