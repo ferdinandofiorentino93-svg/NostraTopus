@@ -235,7 +235,7 @@ export default function CardCatalogAdmin() {
   const [imageOptimizationMessage, setImageOptimizationMessage] = useState("");
   const [imageOptimizationError, setImageOptimizationError] = useState("");
   const imageOptimizationStopRef = useRef(false);
-  const [gameImageQuality, setGameImageQuality] = useState("q50");
+  const [gameImageQuality, setGameImageQuality] = useState("q4");
   const [thumbnailGenerationBusy, setThumbnailGenerationBusy] = useState(false);
   const [thumbnailGenerationProgress, setThumbnailGenerationProgress] = useState("");
   const [thumbnailGenerationMessage, setThumbnailGenerationMessage] = useState("");
@@ -295,7 +295,7 @@ export default function CardCatalogAdmin() {
       setPackError(settingsError.message || "Non è stato possibile leggere l'immagine della bustina.");
     } else {
       const path = data?.storage_path || "";
-      setGameImageQuality(data?.game_image_quality === "q4" ? "q4" : data?.game_image_quality === "q10" ? "q10" : "q50");
+      setGameImageQuality("q4");
       setPackImagePath(path);
       setPackImageUrl(path ? await signedImageUrl(path) : fallbackPackImage);
       setPackError("");
@@ -513,10 +513,7 @@ export default function CardCatalogAdmin() {
       setCards(cardsWithVariants);
       setLoading(false);
 
-      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [
-        getThumbnailPath(path),
-        getGoatThumbnailPath(path)
-      ]).filter(Boolean))];
+      const imagePaths = [...new Set(sourcePaths.map((path) => getGameImagePath(path, "q4")).filter(Boolean))];
       const imageUrls = {};
       for (let offset = 0; offset < imagePaths.length; offset += 250) {
         const batchUrls = await getSignedImageUrls(imagePaths.slice(offset, offset + 250));
@@ -524,14 +521,15 @@ export default function CardCatalogAdmin() {
       }
 
       setCards((current) => current.map((card) => {
-        const thumbnailUrl = imageUrls[getThumbnailPath(card.storage_path)] || "";
-        const goatThumbnailUrl = imageUrls[getGoatThumbnailPath(card.storage_path)] || "";
+        const q4Url = imageUrls[getGameImagePath(card.storage_path, "q4")] || "";
         return {
           ...card,
-          imageUrl: thumbnailUrl,
-          thumbnailUrl,
-          hasThumbnailImage: Boolean(thumbnailUrl),
-          hasGoatThumbnailImage: Boolean(goatThumbnailUrl)
+          imageUrl: q4Url,
+          thumbnailUrl: q4Url,
+          hasThumbnailImage: Boolean(q4Url),
+          hasGoatThumbnailImage: Boolean(q4Url),
+          hasGameImage: Boolean(q4Url),
+          hasGameImageQ4: Boolean(q4Url)
         };
       }));
     }
@@ -551,10 +549,10 @@ export default function CardCatalogAdmin() {
     let imageUrl = card.imageUrl || card.thumbnailUrl || "";
     if (card.storage_path) {
       try {
-        const mediumUrl = await getSignedImageUrl(getMediumImagePath(card.storage_path));
-        if (mediumUrl) imageUrl = mediumUrl;
+        const q4Url = await getSignedImageUrl(getGameImagePath(card.storage_path, "q4"));
+        if (q4Url) imageUrl = q4Url;
       } catch (error) {
-        console.warn("Versione media non disponibile; uso la miniatura:", error?.message || error);
+        console.warn("Versione Q4 non disponibile per la carta:", error?.message || error);
       }
     }
     setCards((current) => current.map((item) => item.id === card.id
@@ -676,15 +674,7 @@ export default function CardCatalogAdmin() {
         // Keep Q10 available as a rollback target whenever Q4 is active.
         // Rendition failures must never block saving the original card image.
         const renditionJobs = [
-          [getThumbnailPath(uploaded.path), createWebpThumbnail],
-          [getMediumImagePath(uploaded.path), createWebpMedium],
-          [getGameImagePath(uploaded.path, "q50"), createWebpGameImage],
-          ...(gameImageQuality !== "q50"
-            ? [[getGameImagePath(uploaded.path, "q10"), (source) => createWebpGameImage(source, 768, 0.1)]]
-            : []),
-          ...(gameImageQuality === "q4"
-            ? [[getGameImagePath(uploaded.path, "q4"), (source) => createWebpGameImage(source, 768, 0.04)]]
-            : [])
+          [getGameImagePath(uploaded.path, "q4"), (source) => createWebpGameImage(source, 768, 0.04)]
         ];
         for (const [renditionPath, createRendition] of renditionJobs) {
           try {
@@ -760,22 +750,20 @@ export default function CardCatalogAdmin() {
     }
   }
 
-  async function optimizeCardImages(targetQuality = "q10") {
+  async function optimizeCardImages(targetQuality = "q4") {
     if (!supabase || imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading) return;
-    if (!["q4", "q10", "q50"].includes(targetQuality)) return;
+    if (targetQuality !== "q4") return;
 
-    const targetLabel = targetQuality.toUpperCase();
-    const targetPercent = targetQuality === "q4" ? "4%" : targetQuality === "q10" ? "10%" : "50%";
-    const targetFolder = targetQuality === "q4" ? "game-q4/" : targetQuality === "q10" ? "game-q10/" : "game/";
+    const targetLabel = "Q4";
+    const targetPercent = "4%";
+    const targetFolder = "game-q4/";
     const cardsWithSources = cards.filter((card) => card.storage_path);
     if (!cardsWithSources.length) {
       setImageOptimizationError("Non ci sono immagini di carte caricate da trasformare.");
       return;
     }
     const pendingCards = cardsWithSources.filter((card) => {
-      const hasVariant = targetQuality === "q4"
-        ? card.hasGameImageQ4
-        : targetQuality === "q10" ? card.hasGameImageQ10 : card.hasGameImageQ50;
+      const hasVariant = card.hasGameImageQ4;
       return !hasVariant;
     });
 
@@ -844,7 +832,7 @@ export default function CardCatalogAdmin() {
           const converted = await createWebpGameImage(
             sourceBlob,
             768,
-            targetQuality === "q4" ? 0.04 : targetQuality === "q10" ? 0.1 : 0.5
+            0.04
           );
           if (!converted.blob) throw new Error(`Non è stato possibile generare la variante ${targetLabel}.`);
 
@@ -1321,12 +1309,12 @@ export default function CardCatalogAdmin() {
         <div className="card-pack-admin-copy">
           <span className="card-catalog-step">IMMAGINI PER SBUSTO E TOPOLONI GOAT</span>
           <h3>Qualità delle immagini di gioco</h3>
-          <p>Qualità attualmente attiva: <strong>{gameImageQuality.toUpperCase()}</strong>. Q4, Q10 e Q50 restano in cartelle separate: puoi usare Q4 e ripristinare Q10 senza toccare originali o immagini dei cataloghi.</p>
+          <p>Qualità unica attiva: <strong>Q4</strong>. Catalogo, sbusto, miniature e Topoloni Goat usano la stessa variante Q4.</p>
           <div className="card-pack-admin-form">
             <p className="card-pack-selected-file">
               {loading
                 ? "Verifica dell'archivio immagini di gioco in corso…"
-                : <>Q50 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ50).length}/{cards.filter((card) => card.storage_path).length} · Q10 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ10).length}/{cards.filter((card) => card.storage_path).length} · Q4 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ4).length}/{cards.filter((card) => card.storage_path).length} · larghezza max 768 px.</>}
+                : <>Q4 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ4).length}/{cards.filter((card) => card.storage_path).length} · larghezza max 768 px.</>}
             </p>
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
@@ -1334,12 +1322,6 @@ export default function CardCatalogAdmin() {
             <div className="game-image-quality-actions">
               <button type="button" className="primary small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={() => optimizeCardImages("q4")}>
                 {imageOptimizationBusy ? "Preparazione…" : "Genera e attiva Q4"}
-              </button>
-              <button type="button" className="ghost small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={() => optimizeCardImages("q10")}>
-                Ripristina Q10
-              </button>
-              <button type="button" className="ghost small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={() => optimizeCardImages("q50")}>
-                Ripristina Q50
               </button>
               {imageOptimizationBusy && (
                 <button type="button" className="ghost small-btn" onClick={() => { imageOptimizationStopRef.current = true; }}>
