@@ -1,10 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
+import { configureClientTrafficCounter, createTrafficCountingFetch, installTrafficWebSocketCounter } from "./clientTrafficCounter";
 
 // The publishable key is public by design; row access remains protected by RLS.
 // Keep VITE_SUPABASE_URL set to the canonical Supabase origin because private
 // signed Storage URLs are minted against that origin.
-// Temporarily bypass the Egress gateway until its Cloudflare deployment is
-// repaired and verified. This keeps Auth and all Supabase API calls reachable.
+// The app talks directly to Supabase; the traffic counter runs locally in the client
+// and writes aggregated totals into the existing database.
+installTrafficWebSocketCounter();
+
 const supabaseOrigin = import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdqrxtlkpevf.supabase.co";
 export const supabaseEgressGatewayUrl = "";
 const apiUrl = supabaseOrigin;
@@ -15,9 +18,15 @@ export const isSupabaseConfigured = Boolean(apiUrl && publishableKey);
 export const supabase = isSupabaseConfigured
   ? createClient(apiUrl, publishableKey, {
       global: {
+        fetch: createTrafficCountingFetch(fetch),
         headers: {
           "X-NostraTopus-Client": "web"
         }
       }
     })
   : null;
+
+
+// The counter is local to this app and writes small cumulative batches to the
+// existing Supabase database. Its own telemetry requests are excluded.
+configureClientTrafficCounter(supabase);
