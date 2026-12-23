@@ -6058,33 +6058,38 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
 
 
 /* ─────────────────────────────────────────────────────────────
-   MATCH CARD SIZE OPTIMIZATION
-   Presentation-only overrides: retain the existing board geometry,
-   interaction handlers, opponent rotation and game-state structure.
+   MATCH CARD SIZE OPTIMIZATION · SECOND PASS
+   Tight, presentation-only changes. No board geometry or game logic.
    ───────────────────────────────────────────────────────────── */
 
-/* Commander: use the actual slot width and remaining slot height.
-   The nested image remains contained, so its original portrait ratio is kept. */
+/* Commander: keep the label and slot fixed; enlarge only the card art. */
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander {
   padding: 2px !important;
   gap: 2px !important;
 }
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card {
+  display: flex !important;
   flex: 1 1 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: 100% !important;
-  height: 100% !important;
+  min-width: 0 !important;
   min-height: 0 !important;
+  height: 100% !important;
+  margin: 0 !important;
   padding: 0 !important;
 }
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail {
   display: block !important;
   flex: 0 1 auto !important;
-  width: 94% !important;
-  max-width: 94% !important;
-  height: 100% !important;
-  max-height: 100% !important;
+  width: 88% !important;
   min-width: 0 !important;
-  aspect-ratio: auto !important;
+  max-width: 88% !important;
+  height: auto !important;
+  max-height: calc(100% - 2px) !important;
+  aspect-ratio: .72 !important;
+  object-fit: contain !important;
+  object-position: center !important;
 }
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail > img {
   display: block !important;
@@ -6094,8 +6099,8 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   object-position: center !important;
 }
 
-/* Occupied troop bays: let the artwork use nearly all available width,
-   reserving only the space needed for the name and Omega/attack line. */
+/* Occupied troop slots only: make the card use almost the full slot width.
+   Empty-slot labels and typography are deliberately left untouched. */
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-troops > .topoloni-goat-live-troop.occupied {
   padding: 2px !important;
 }
@@ -6106,12 +6111,14 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail {
   display: block !important;
   flex: 0 1 auto !important;
-  width: 94% !important;
-  max-width: 94% !important;
-  height: calc(100% - 18px) !important;
-  max-height: calc(100% - 18px) !important;
+  width: 92% !important;
   min-width: 0 !important;
-  aspect-ratio: auto !important;
+  max-width: 92% !important;
+  height: auto !important;
+  max-height: calc(100% - 18px) !important;
+  aspect-ratio: .72 !important;
+  object-fit: contain !important;
+  object-position: center !important;
 }
 body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-troop-card .topoloni-goat-card-thumbnail > img {
   display: block !important;
@@ -6121,47 +6128,30 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   object-position: center !important;
 }
 
-/* Both hands share one responsive width. Cards grow up to the available
-   height/width limit and flex down as the hand count increases. */
-body.topoloni-goat-session-active .topoloni-goat-live-field > .topoloni-goat-field-hand {
-  box-sizing: border-box !important;
-  width: 94% !important;
-  max-width: 94% !important;
-  min-width: 0 !important;
-  justify-content: space-evenly !important;
-  gap: clamp(2px, 0.65vw, 5px) !important;
-  padding: 2px 5px !important;
-}
-body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card {
-  box-sizing: border-box !important;
-  flex: 1 1 0 !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: clamp(44px, 13vw, 58px) !important;
-  height: calc(100% - 4px) !important;
-  max-height: 100% !important;
-  margin-left: 0 !important;
-  padding: 0 !important;
-  aspect-ratio: 5 / 7 !important;
-}
-body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card img {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: contain !important;
-  object-position: center !important;
-}
-
-/* Opponent card backs keep the same footprint and remain hidden/oriented
-   by the existing opponent field; no rotation rule is changed here. */
-body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card {
-  box-sizing: border-box !important;
-  flex: 1 1 0 !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: clamp(44px, 13vw, 58px) !important;
-  height: calc(100% - 4px) !important;
-  max-height: 100% !important;
-  margin-left: 0 !important;
-  aspect-ratio: 5 / 7 !important;
+/* Mobile hand: a modest ~10–12% height gain at the reference viewport.
+   Keep the hand row and its position unchanged; flex-shrink handles larger hands. */
+@media (max-width: 760px) {
+  body.topoloni-goat-session-active .topoloni-goat-live-field > .topoloni-goat-field-hand {
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card,
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card {
+    box-sizing: border-box !important;
+    flex: 0 1 clamp(42px, 11vw, 52px) !important;
+    width: clamp(42px, 11vw, 52px) !important;
+    min-width: 0 !important;
+    max-width: clamp(42px, 11vw, 52px) !important;
+    height: auto !important;
+    max-height: calc(100% - 2px) !important;
+    aspect-ratio: .72 !important;
+  }
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card img,
+  body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    object-position: center !important;
+  }
 }
