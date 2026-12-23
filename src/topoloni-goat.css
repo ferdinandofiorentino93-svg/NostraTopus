@@ -6128,7 +6128,7 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   object-position: center !important;
 }
 
-/* Mobile hand: a modest ~10–12% height gain at the reference viewport.
+/* Mobile hand: a modest ~12–14% height gain at the reference viewport.
    Keep the hand row and its position unchanged; flex-shrink handles larger hands. */
 @media (max-width: 760px) {
   body.topoloni-goat-session-active .topoloni-goat-live-field > .topoloni-goat-field-hand {
@@ -6138,10 +6138,10 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand .topoloni-goat-hand-card,
   body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-field-hand.opponent-hand .topoloni-goat-hidden-hand-card {
     box-sizing: border-box !important;
-    flex: 0 1 clamp(42px, 11vw, 52px) !important;
-    width: clamp(42px, 11vw, 52px) !important;
+    flex: 0 1 clamp(42px, 11.5vw, 50px) !important;
+    width: clamp(42px, 11.5vw, 50px) !important;
     min-width: 0 !important;
-    max-width: clamp(42px, 11vw, 52px) !important;
+    max-width: clamp(42px, 11.5vw, 50px) !important;
     height: auto !important;
     max-height: calc(100% - 2px) !important;
     aspect-ratio: .72 !important;
