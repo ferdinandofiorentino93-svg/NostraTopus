@@ -10,11 +10,8 @@ enabled = true
 [vars]
 SUPABASE_URL = "https://fwnayovvcdqrxtlkpevf.supabase.co"
 
+# Share the EgressStore namespace owned by the Egress gateway Worker.
 [[durable_objects.bindings]]
 name = "EGRESS_STORE"
 class_name = "EgressStore"
 script_name = "nostratopus-egress-monitor"
-
-[[services]]
-binding = "EGRESS_MONITOR"
-service = "nostratopus-egress-monitor"
