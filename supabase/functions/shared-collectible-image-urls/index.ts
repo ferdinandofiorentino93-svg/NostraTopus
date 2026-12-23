@@ -12,7 +12,7 @@ type InFlightBatchPayload = { status: number; statusText: string; headers: [stri
 const inFlightBatches = new Map<string, Promise<InFlightBatchPayload>>();
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nostratopus-client",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "3600",
   "Cache-Control": "no-store, private"
