@@ -337,7 +337,45 @@ async function trimPrivateImageCache(cache, userId) {
   }
 }
 
-async function handlePrivateImageRequest(request, userId) {
+async function reportClientTraffic(clientId, bytes) {
+  if (!clientId || !Number.isFinite(bytes) || bytes <= 0) return;
+  try {
+    const client = await self.clients.get(clientId);
+    client?.postMessage({
+      type: "NT_CLIENT_TRAFFIC",
+      measurement: {
+        service: "storage",
+        direction: "download",
+        source: "image",
+        bytes
+      }
+    });
+  } catch {
+    // Metrics are best-effort and must never affect image delivery.
+  }
+}
+
+async function handlePublicImageRequest(request, onMeasured) {
+  const response = await fetch(request);
+  if (!response.ok || request.method === "HEAD") return response;
+
+  const contentLength = Number(response.headers.get("content-length")) || 0;
+  if (contentLength > 0) {
+    onMeasured(contentLength);
+    return response;
+  }
+
+  try {
+    void response.clone().arrayBuffer().then((body) => {
+      if (body.byteLength > 0 && body.byteLength <= PRIVATE_IMAGE_CACHE_MAX_BYTES) onMeasured(body.byteLength);
+    }).catch(() => undefined);
+  } catch {
+    // Some streaming responses cannot be cloned.
+  }
+  return response;
+}
+
+async function handlePrivateImageRequest(request, userId, onMeasured) {
   const key = getPrivateImageCacheKey(request.url, userId);
   if (!key) return fetch(request);
 
@@ -394,10 +432,14 @@ async function handlePrivateImageRequest(request, userId) {
   }
 
   const contentLength = Number(response.headers.get("content-length")) || 0;
-  if (contentLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) return response;
+  if (contentLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) {
+    if (response.ok && contentLength > 0) onMeasured(contentLength);
+    return response;
+  }
 
   const copy = response.clone();
   const body = await copy.arrayBuffer();
+  if (response.ok && body.byteLength > 0) onMeasured(body.byteLength);
   if (body.byteLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) return response;
 
   const headers = new Headers(response.headers);
@@ -440,14 +482,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (!url.pathname.startsWith("/storage/v1/object/sign/collectible-cards/")) return;
+  const collectibleObjectPath = /^\/storage\/v1\/object\/(?:sign|public)\/collectible-cards\//.test(url.pathname);
+  if (!collectibleObjectPath) return;
 
   event.respondWith((async () => {
     const proxyOrigin = await getPrivateImageCacheProxyOrigin();
     if (url.origin !== PRIVATE_IMAGE_STORAGE_ORIGIN && url.origin !== proxyOrigin) return fetch(request);
+
+    const onMeasured = (bytes) => {
+      event.waitUntil(reportClientTraffic(event.clientId, bytes));
+    };
+    if (url.pathname.startsWith("/storage/v1/object/public/collectible-cards/")) {
+      return handlePublicImageRequest(request, onMeasured);
+    }
+
     const userId = await getPrivateImageCacheUser(event.clientId);
-    if (!userId) return fetch(request);
-    return handlePrivateImageRequest(request, userId);
+    if (!userId) return handlePublicImageRequest(request, onMeasured);
+    return handlePrivateImageRequest(request, userId, onMeasured);
   })());
 });
 
