@@ -1,0 +1,315 @@
+const TABLE = "nostratopus_client_traffic";
+const STORAGE_PREFIX = "nostratopus:traffic-counter:v1";
+const SUPABASE_ORIGIN = new URL(import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdqrxtlkpevf.supabase.co").origin;
+const MAX_FALLBACK_RESPONSE_BYTES = 5 * 1024 * 1024;
+const FLUSH_INTERVAL_MS = 60_000;
+const EARLY_FLUSH_BYTES = 256 * 1024;
+const encoder = new TextEncoder();
+
+function getOrCreateId(storage, key) {
+  try {
+    let value = storage.getItem(key);
+    if (!value) {
+      value = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      storage.setItem(key, value);
+    }
+    return value;
+  } catch {
+    return typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+const deviceId = typeof localStorage !== "undefined"
+  ? getOrCreateId(localStorage, `${STORAGE_PREFIX}:device`)
+  : "device-unavailable";
+const tabId = typeof sessionStorage !== "undefined"
+  ? getOrCreateId(sessionStorage, `${STORAGE_PREFIX}:tab`)
+  : `tab-${Date.now().toString(36)}`;
+const queueKey = `${STORAGE_PREFIX}:queue:${tabId}`;
+
+function loadQueue() {
+  if (typeof localStorage === "undefined") return { ownerUserId: null, buckets: {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem(queueKey) || "null");
+    if (saved && typeof saved === "object" && saved.buckets && typeof saved.buckets === "object") {
+      return {
+        ownerUserId: typeof saved.ownerUserId === "string" ? saved.ownerUserId : null,
+        buckets: saved.buckets
+      };
+    }
+  } catch {
+    // A corrupt local queue must never prevent the application from starting.
+  }
+  return { ownerUserId: null, buckets: {} };
+}
+
+let queue = loadQueue();
+let supabaseClient = null;
+let currentUserId = null;
+let flushPromise = null;
+let saveTimer = null;
+let flushTimer = null;
+let initialized = false;
+const dirtyKeys = new Set(Object.keys(queue.buckets));
+
+function saveQueueNow() {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(queueKey, JSON.stringify(queue));
+  } catch {
+    // Local persistence is best-effort; the live counter still works in memory.
+  }
+}
+
+function scheduleSave() {
+  if (saveTimer !== null) return;
+  saveTimer = window.setTimeout(() => {
+    saveTimer = null;
+    saveQueueNow();
+  }, 2000);
+}
+
+function hourStartIso(timestamp = Date.now()) {
+  const hour = new Date(timestamp);
+  hour.setMinutes(0, 0, 0);
+  return hour.toISOString();
+}
+
+function serviceForUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.origin !== SUPABASE_ORIGIN) return "";
+    if (url.pathname === `/rest/v1/${TABLE}` || url.pathname.startsWith(`/rest/v1/${TABLE}/`)) return "";
+    if (url.pathname.startsWith("/rest/v1") || url.pathname.startsWith("/graphql/v1")) return "database";
+    if (url.pathname.startsWith("/storage/v1")) return "storage";
+    if (url.pathname.startsWith("/auth/v1")) return "auth";
+    if (url.pathname.startsWith("/functions/v1")) return "functions";
+    if (url.pathname.startsWith("/realtime/v1")) return "realtime";
+    return "other";
+  } catch {
+    return "";
+  }
+}
+
+function bodyByteLength(body) {
+  if (body === null || body === undefined) return null;
+  if (typeof body === "string") return encoder.encode(body).byteLength;
+  if (body instanceof ArrayBuffer) return body.byteLength;
+  if (ArrayBuffer.isView(body)) return body.byteLength;
+  if (typeof Blob !== "undefined" && body instanceof Blob) return body.size;
+  if (body instanceof URLSearchParams) return encoder.encode(body.toString()).byteLength;
+  if (typeof FormData !== "undefined" && body instanceof FormData) {
+    // Field contents are exact; multipart boundaries and headers are estimated.
+    let bytes = 0;
+    body.forEach((value, key) => {
+      bytes += encoder.encode(key).byteLength + 128;
+      bytes += typeof value === "string" ? encoder.encode(value).byteLength : value.size;
+      if (typeof value !== "string" && value.name) bytes += encoder.encode(value.name).byteLength;
+    });
+    return bytes;
+  }
+  return null;
+}
+
+function recordTraffic({ service, direction, source, bytes, requests = 1 }) {
+  if (!Number.isFinite(bytes) || bytes < 0 || !service || !direction || !source) return;
+  const hourStart = hourStartIso();
+  const key = [hourStart, service, direction, source].join("|");
+  const current = queue.buckets[key] || {
+    hourStart,
+    service,
+    direction,
+    source,
+    bytes: 0,
+    requests: 0
+  };
+  current.bytes += Math.floor(bytes);
+  current.requests += Math.max(0, Math.floor(requests));
+  queue.buckets[key] = current;
+  dirtyKeys.add(key);
+  scheduleSave();
+
+  if (current.bytes >= EARLY_FLUSH_BYTES) {
+    void flushTraffic();
+  }
+}
+
+function measureResponseBytes(response, service) {
+  const rawLength = response.headers.get("content-length");
+  if (rawLength !== null && rawLength.trim() !== "") {
+    const length = Number(rawLength);
+    if (Number.isFinite(length) && length >= 0) {
+      recordTraffic({ service, direction: "download", source: "api", bytes: length });
+      return;
+    }
+  }
+
+  if (!response.body || response.status === 204 || response.status === 304) {
+    recordTraffic({ service, direction: "download", source: "api", bytes: 0 });
+    return;
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  if (/text\/event-stream/i.test(contentType)) return;
+
+  // API/JSON bodies are normally small. Measure a clone in the background so
+  // the SDK receives the original Response immediately and is never delayed.
+  try {
+    void response.clone().arrayBuffer().then((body) => {
+      if (body.byteLength <= MAX_FALLBACK_RESPONSE_BYTES) {
+        recordTraffic({ service, direction: "download", source: "api", bytes: body.byteLength });
+      }
+    }).catch(() => undefined);
+  } catch {
+    // Some streaming responses cannot be cloned safely.
+  }
+}
+
+export function createTrafficCountingFetch(nativeFetch = fetch) {
+  return async function nostratopusTrafficFetch(input, init) {
+    let service = "";
+    let uploadBytes = null;
+    try {
+      const url = input instanceof Request ? input.url : String(input);
+      service = serviceForUrl(url);
+      if (service) {
+        const body = init?.body !== undefined ? init.body : null;
+        uploadBytes = bodyByteLength(body);
+        if (uploadBytes === null && input instanceof Request) {
+          const contentLength = input.headers.get("content-length");
+          if (contentLength !== null && contentLength.trim() !== "") {
+            const parsed = Number(contentLength);
+            if (Number.isFinite(parsed) && parsed >= 0) uploadBytes = parsed;
+          }
+        }
+      }
+    } catch {
+      service = "";
+    }
+
+    const response = await nativeFetch(input, init);
+    if (service) {
+      if (uploadBytes !== null && uploadBytes > 0) {
+        recordTraffic({ service, direction: "upload", source: "api", bytes: uploadBytes });
+      }
+      measureResponseBytes(response, service);
+    }
+    return response;
+  };
+}
+
+async function flushTraffic() {
+  if (!supabaseClient || !currentUserId || flushPromise || dirtyKeys.size === 0) return;
+  if (queue.ownerUserId && queue.ownerUserId !== currentUserId) {
+    // Never attribute another account's unsent measurements to the current user.
+    queue = { ownerUserId: currentUserId, buckets: {} };
+    dirtyKeys.clear();
+    scheduleSave();
+    return;
+  }
+
+  queue.ownerUserId = currentUserId;
+  const keys = [...dirtyKeys];
+  const snapshot = keys.map((key) => ({ key, ...queue.buckets[key] })).filter((item) => item.hourStart);
+  if (!snapshot.length) return;
+
+  const rows = snapshot.map((item) => ({
+    user_id: currentUserId,
+    device_id: deviceId,
+    tab_id: tabId,
+    hour_start: item.hourStart,
+    service: item.service,
+    direction: item.direction,
+    source: item.source,
+    bytes: Math.min(Math.floor(item.bytes), 1_000_000_000_000),
+    request_count: Math.min(Math.floor(item.requests), 1_000_000_000),
+    updated_at: new Date().toISOString()
+  }));
+
+  flushPromise = (async () => {
+    const { error } = await supabaseClient
+      .from(TABLE)
+      .upsert(rows, {
+        onConflict: "user_id,device_id,tab_id,hour_start,service,direction,source"
+      });
+    if (error) throw error;
+
+    snapshot.forEach((item) => {
+      const current = queue.buckets[item.key];
+      if (current &&
+          current.bytes === item.bytes &&
+          current.requests === item.requests) {
+        dirtyKeys.delete(item.key);
+      }
+    });
+
+    const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
+    Object.entries(queue.buckets).forEach(([key, item]) => {
+      if (Date.parse(item.hourStart) < cutoff && !dirtyKeys.has(key)) {
+        delete queue.buckets[key];
+      }
+    });
+    scheduleSave();
+  })().catch((error) => {
+    console.warn("Contatore traffico NostraTopus: sincronizzazione rinviata.", error?.message || error);
+  }).finally(() => {
+    flushPromise = null;
+  });
+
+  return flushPromise;
+}
+
+function handleServiceWorkerMessage(event) {
+  const message = event.data || {};
+  if (message.type !== "NT_CLIENT_TRAFFIC" || !message.measurement) return;
+  const { bytes, service = "storage", direction = "download", source = "image" } = message.measurement;
+  recordTraffic({ service, direction, source, bytes });
+}
+
+export function configureClientTrafficCounter(client) {
+  if (!client || initialized) return;
+  initialized = true;
+  supabaseClient = client;
+
+  if (typeof navigator !== "undefined" && navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener("message", handleServiceWorkerMessage);
+  }
+
+  client.auth.onAuthStateChange((_event, session) => {
+    const nextUserId = session?.user?.id || null;
+    if (nextUserId && queue.ownerUserId && queue.ownerUserId !== nextUserId) {
+      queue = { ownerUserId: nextUserId, buckets: {} };
+      dirtyKeys.clear();
+    }
+    if (nextUserId) queue.ownerUserId = nextUserId;
+    currentUserId = nextUserId;
+    scheduleSave();
+    if (nextUserId) window.setTimeout(() => void flushTraffic(), 1000);
+  });
+
+  void client.auth.getSession().then(({ data, error }) => {
+    if (error) return;
+    currentUserId = data?.session?.user?.id || null;
+    if (currentUserId && queue.ownerUserId && queue.ownerUserId !== currentUserId) {
+      queue = { ownerUserId: currentUserId, buckets: {} };
+      dirtyKeys.clear();
+    }
+    if (currentUserId) {
+      queue.ownerUserId = currentUserId;
+      void flushTraffic();
+    }
+    scheduleSave();
+  }).catch(() => undefined);
+
+  window.addEventListener("online", () => void flushTraffic());
+  window.addEventListener("pagehide", () => {
+    saveQueueNow();
+    void flushTraffic();
+  });
+  flushTimer = window.setInterval(() => void flushTraffic(), FLUSH_INTERVAL_MS);
+  saveQueueNow();
+}
