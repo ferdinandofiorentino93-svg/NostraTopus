@@ -690,7 +690,7 @@ export default function CardCatalogAdmin() {
     }
 
     const confirmed = window.confirm(
-      "Vuoi generare immagini Q50 per " + pendingCards.length + " carte?\\n\\nVerranno create copie WebP con larghezza massima di 768 px e qualità 50%, salvate in game/.\\n\\nQueste copie saranno usate dallo sbusto e da Topoloni Goat. Le immagini dei cataloghi (thumbs/ e medium/), i percorsi nel database, gli originali e i backup non verranno modificati.\\n\\nConsiglio di usare il Wi-Fi e lasciare aperta questa schermata."
+      "Vuoi generare immagini Q50 per " + pendingCards.length + " carte?\n\nVerranno create copie WebP con larghezza massima di 768 px e qualità 50%, salvate in game/.\n\nQueste copie saranno usate dallo sbusto e da Topoloni Goat. Le immagini dei cataloghi (thumbs/ e medium/), i percorsi nel database, gli originali e i backup non verranno modificati.\n\nConsiglio di usare il Wi-Fi e lasciare aperta questa schermata."
     );
     if (!confirmed) return;
 
