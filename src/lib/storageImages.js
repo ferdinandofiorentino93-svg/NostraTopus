@@ -435,6 +435,7 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
 
   let signedItems = [];
   let signedError = null;
+  let directBatchFailed = false;
 
   try {
     const { data, error } = await supabase.functions.invoke(
@@ -462,6 +463,7 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
       if (response?.error) throw response.error;
       signedItems = Array.isArray(response?.data) ? response.data : [];
     } catch (error) {
+      directBatchFailed = true;
       console.warn("Firma multipla delle immagini non disponibile:", error?.message || error);
       signedItems = [];
     }
@@ -485,7 +487,12 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
       !path.startsWith("medium/") &&
       !path.startsWith("goat-thumbs/")
   );
-  if (missingPaths.length) {
+  // Never fan out a failed bulk signing request into one Storage query per
+  // card. During a database slowdown that creates a thundering herd and can
+  // exhaust the Storage/Postgres connection pool. Recover only a tiny partial
+  // response; large or failed batches stay non-blocking and can be signed
+  // individually when a player opens a card.
+  if (!directBatchFailed && missingPaths.length > 0 && missingPaths.length <= 4) {
     const recovered = await Promise.all(
       missingPaths.map(async (path) => {
         try {
@@ -513,6 +520,11 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
     recovered.forEach(([path, url]) => {
       if (url) signedByPath.set(path, url);
     });
+  } else if (missingPaths.length > 4) {
+    console.warn(
+      "Recupero URL immagini rimandato per evitare richieste Storage a raffica:",
+      missingPaths.length
+    );
   }
 
   if (requestGeneration === cacheGeneration) {
