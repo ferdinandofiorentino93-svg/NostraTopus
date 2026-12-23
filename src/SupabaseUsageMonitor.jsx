@@ -118,15 +118,15 @@ function GatewayEgressPanel({ supabase }) {
 
           <div className="nt-egress-breakdown">
             <article>
-              <span>Cached</span>
+              <span>Cached · CDN Supabase</span>
               <strong>{formatBytes(data.totals?.cachedBytes)}</strong>
             </article>
             <article>
-              <span>Uncached</span>
+              <span>Uncached · Supabase</span>
               <strong>{formatBytes(data.totals?.uncachedBytes)}</strong>
             </article>
             <article>
-              <span>Cache non identificata</span>
+              <span>Stato cache non identificato</span>
               <strong>{formatBytes(data.totals?.unknownCacheBytes)}</strong>
             </article>
           </div>
@@ -171,7 +171,7 @@ function GatewayEgressPanel({ supabase }) {
       )}
 
       <p className="supabase-usage-note">
-        Misurazione indipendente del payload dei corpi HTTP e dei messaggi Realtime in uscita da Supabase, quando attraversano il gateway NostraTopus o il Worker immagini. Non include header HTTP, overhead TLS/protocollo, traffico non instradato attraverso questi Worker o download serviti direttamente dalle cache del browser. I frame Realtime vengono contabilizzati a gruppi per limitare le scritture. Il risultato è un indicatore operativo e non sostituisce il contatore ufficiale di fatturazione Supabase.
+        Misurazione indipendente del payload dei corpi HTTP e dei messaggi Realtime in uscita da Supabase, quando attraversano il gateway NostraTopus o il Worker immagini. Non include header HTTP, overhead TLS/protocollo, traffico non instradato attraverso questi Worker o download serviti direttamente dalle cache del browser. I frame Realtime vengono contabilizzati a gruppi (al massimo 32 messaggi, 64 KB o 5 minuti tra uno scarico e l’altro) per limitare le scritture. Il risultato è un indicatore operativo e non sostituisce il contatore ufficiale di fatturazione Supabase.
       </p>
     </section>
   );
