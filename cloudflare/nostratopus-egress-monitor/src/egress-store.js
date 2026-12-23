@@ -63,11 +63,12 @@ export class EgressStore {
     const cacheClass = String(payload?.cacheClass || "unknown");
     const status = asSafeInteger(payload?.status, 0);
     const bytes = asSafeInteger(payload?.bytes, -1);
+    const requestCount = asSafeInteger(payload?.requestCount, 1);
 
     if (!ALLOWED_SERVICES.has(service) ||
         !ALLOWED_CACHE_CLASSES.has(cacheClass) ||
         status < 100 || status > 599 ||
-        bytes < 0) {
+        bytes < 0 || requestCount < 1 || requestCount > 10000) {
       return json({ ok: false, error: "Invalid metric" }, 400);
     }
 
@@ -78,15 +79,16 @@ export class EgressStore {
     this.state.storage.sql.exec(
       `INSERT INTO hourly_usage
         (hour_start_ms, service, cache_class, status_class, requests, response_bytes)
-       VALUES (?, ?, ?, ?, 1, ?)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (hour_start_ms, service, cache_class, status_class)
        DO UPDATE SET
-         requests = hourly_usage.requests + 1,
+         requests = hourly_usage.requests + excluded.requests,
          response_bytes = hourly_usage.response_bytes + excluded.response_bytes`,
       hourStartMs,
       service,
       cacheClass,
       statusClass,
+      requestCount,
       bytes
     );
 
