@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls, getMediumImagePath, getGameImagePath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getGameImagePath } from "./lib/storageImages";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -23,16 +23,8 @@ function cardEditionLabel(card) {
 }
 
 async function getActiveGameImageQuality() {
-  if (!supabase) return "q50";
-  const { data, error } = await supabase
-    .from("collectible_pack_settings")
-    .select("game_image_quality")
-    .eq("id", 1)
-    .maybeSingle();
-  if (error) {
-    console.warn("Qualità immagini di gioco non disponibile; uso Q50:", error.message);
-  }
-  return data?.game_image_quality === "q4" ? "q4" : data?.game_image_quality === "q10" ? "q10" : "q50";
+  // Q4 is the single supported delivery rendition for every collectible card.
+  return "q4";
 }
 
 function getAudioContext(contextRef) {
@@ -364,24 +356,21 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   async function loadPackCardImages(cards) {
-    const activeQuality = await getActiveGameImageQuality();
-    const gameImagePath = (path) => getGameImagePath(path, activeQuality);
-    const gamePaths = [...new Set(cards.map((card) => gameImagePath(card.storage_path)).filter(Boolean))];
+    const gamePaths = [...new Set(
+      cards.map((card) => getGameImagePath(card.storage_path, "q4")).filter(Boolean)
+    )];
     if (!gamePaths.length) return;
 
     const applyImageUrls = (urlByPath) => {
       setPackCards((current) => current.map((card) => {
-        const gamePath = gameImagePath(card.storage_path);
-        const mediumPath = getMediumImagePath(card.storage_path);
-        const imageUrl = urlByPath[gamePath] || urlByPath[mediumPath] || urlByPath[card.storage_path] || "";
+        const gamePath = getGameImagePath(card.storage_path, "q4");
+        const imageUrl = urlByPath[gamePath] || "";
         return imageUrl ? { ...card, imageUrl } : card;
       }));
 
       if (typeof Image !== "undefined") {
         cards.forEach((card, index) => {
-          const imageUrl = urlByPath[gameImagePath(card.storage_path)]
-            || urlByPath[getMediumImagePath(card.storage_path)]
-            || urlByPath[card.storage_path];
+          const imageUrl = urlByPath[getGameImagePath(card.storage_path, "q4")];
           if (!imageUrl) return;
           const image = new Image();
           image.decoding = "async";
@@ -391,67 +380,37 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       }
     };
 
-    const gameUrlByPath = await getSignedImageUrls(gamePaths);
-    applyImageUrls(gameUrlByPath);
+    let q4Urls = await getSignedImageUrls(gamePaths);
+    applyImageUrls(q4Urls);
 
-    const missingGameCards = cards.filter((card) => !gameUrlByPath[gameImagePath(card.storage_path)]);
-    const mediumPaths = [...new Set(missingGameCards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
-    let mediumUrlByPath = {};
-    if (mediumPaths.length) {
-      mediumUrlByPath = await getSignedImageUrls(mediumPaths);
-      applyImageUrls(mediumUrlByPath);
-    }
-
-    const missingCards = cards.filter((card) =>
-      !gameUrlByPath[gameImagePath(card.storage_path)]
-      && !mediumUrlByPath[getMediumImagePath(card.storage_path)]
-    );
-    const originalPaths = [...new Set(missingCards.map((card) => card.storage_path).filter(Boolean))];
-    let originalUrlByPath = {};
-    if (originalPaths.length) {
-      originalUrlByPath = await getSignedImageUrls(originalPaths);
-      applyImageUrls(originalUrlByPath);
-    }
-
-    const unavailable = cards.filter((card) =>
-      !gameUrlByPath[gameImagePath(card.storage_path)]
-      && !mediumUrlByPath[getMediumImagePath(card.storage_path)]
-      && !originalUrlByPath[card.storage_path]
-    );
-    if (unavailable.length) {
-      const retryPaths = [...new Set(unavailable.flatMap((card) => [
-        gameImagePath(card.storage_path),
-        getMediumImagePath(card.storage_path),
-        card.storage_path
-      ]).filter(Boolean))];
+    const missingQ4Paths = gamePaths.filter((path) => !q4Urls[path]);
+    if (missingQ4Paths.length) {
       try {
-        const retryUrls = await getSignedImageUrls(retryPaths, { forceRefreshPaths: retryPaths });
-        applyImageUrls(retryUrls);
-        const stillUnavailable = unavailable.filter((card) =>
-          !retryUrls[gameImagePath(card.storage_path)]
-          && !retryUrls[getMediumImagePath(card.storage_path)]
-          && !retryUrls[card.storage_path]
-        );
-        if (stillUnavailable.length) {
-          console.warn("Illustrazioni ancora non disponibili dopo il rinnovo degli URL:", stillUnavailable.map((card) => card.storage_path));
-        }
+        const refreshedUrls = await getSignedImageUrls(missingQ4Paths, {
+          forceRefreshPaths: missingQ4Paths
+        });
+        q4Urls = { ...q4Urls, ...refreshedUrls };
+        applyImageUrls(refreshedUrls);
       } catch (retryError) {
-        console.warn("Nuovo tentativo di caricamento immagini non riuscito:", retryError);
+        console.warn("Nuovo tentativo di caricamento immagini Q4 non riuscito:", retryError);
       }
+    }
+
+    const unavailable = gamePaths.filter((path) => !q4Urls[path]);
+    if (unavailable.length) {
+      console.warn("Immagini Q4 non disponibili; nessun fallback a originali o varianti diverse:", unavailable);
     }
   }
 
   async function refreshPackCardImage(card) {
     const storagePath = card?.storage_path;
     if (!storagePath || !supabase) return "";
-    const activeQuality = await getActiveGameImageQuality();
-    const gamePath = getGameImagePath(storagePath, activeQuality);
-    const candidatePaths = [gamePath, getMediumImagePath(storagePath), storagePath].filter(Boolean);
+    const q4Path = getGameImagePath(storagePath, "q4");
     try {
-      const urls = await getSignedImageUrls(candidatePaths, {
-        forceRefreshPaths: candidatePaths
+      const urls = await getSignedImageUrls([q4Path], {
+        forceRefreshPaths: [q4Path]
       });
-      const freshUrl = urls[gamePath] || urls[getMediumImagePath(storagePath)] || urls[storagePath] || "";
+      const freshUrl = urls[q4Path] || "";
       if (freshUrl) {
         setPackCards((current) => current.map((item) =>
           String(item.id) === String(card.id) ? { ...item, imageUrl: freshUrl } : item
@@ -460,7 +419,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       }
       return freshUrl;
     } catch (error) {
-      console.warn("Rinnovo immagine carta non riuscito:", error);
+      console.warn("Rinnovo immagine Q4 della carta non riuscito:", error);
       return "";
     }
   }
@@ -474,16 +433,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const storagePath = currentCard.storage_path;
     setShowCardFullscreen(true);
     try {
-      // Open the detail view immediately; request any missing image in the background.
-      const activeQuality = await getActiveGameImageQuality();
-      const gameUrl = await getSignedImageUrl(getGameImagePath(storagePath, activeQuality));
-      const mediumUrl = gameUrl ? "" : await getSignedImageUrl(getMediumImagePath(storagePath));
-      const imageUrl = gameUrl || mediumUrl || await getSignedImageUrl(storagePath);
+      const q4Path = getGameImagePath(storagePath, "q4");
+      const imageUrl = await getSignedImageUrl(q4Path);
       if (imageUrl) {
         setFullCardImageUrls((current) => ({ ...current, [storagePath]: imageUrl }));
       }
     } catch (error) {
-      console.warn("Immagine ingrandita non disponibile:", error);
+      console.warn("Immagine Q4 ingrandita non disponibile:", error);
     }
   }
 
@@ -625,21 +581,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const previewBases = [featuredBase, ...otherBases];
       while (previewBases.length < 5) previewBases.push(pickRandom(cardsWithImage));
 
-      const activeQuality = await getActiveGameImageQuality();
-      const gameImagePath = (path) => getGameImagePath(path, activeQuality);
+      const gameImagePath = (path) => getGameImagePath(path, "q4");
       const gamePaths = [...new Set(previewBases.map((card) => gameImagePath(card.storage_path)).filter(Boolean))];
       const gameUrls = await getSignedImageUrls(gamePaths);
-      const fallbackCards = previewBases.filter((card) => !gameUrls[gameImagePath(card.storage_path)]);
-      const mediumPaths = [...new Set(fallbackCards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
-      const mediumUrls = mediumPaths.length ? await getSignedImageUrls(mediumPaths) : {};
-      const originalCards = fallbackCards.filter((card) => !mediumUrls[getMediumImagePath(card.storage_path)]);
-      const fallbackUrls = originalCards.length
-        ? await getSignedImageUrls([...new Set(originalCards.map((card) => card.storage_path))])
-        : {};
-      const imageFor = (card) => gameUrls[gameImagePath(card.storage_path)]
-        || mediumUrls[getMediumImagePath(card.storage_path)]
-        || fallbackUrls[card.storage_path]
-        || "";
+      const imageFor = (card) => gameUrls[gameImagePath(card.storage_path)] || "";
       const featuredImageUrl = imageFor(featuredBase);
       if (!featuredImageUrl) throw new Error("Non è stato possibile autorizzare l'anteprima delle carte.");
 
