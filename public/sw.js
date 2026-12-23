@@ -356,8 +356,19 @@ async function reportClientTraffic(clientId, bytes) {
 }
 
 async function handlePublicImageRequest(request, onMeasured) {
-  const response = await fetch(request);
-  if (!response.ok || request.method === "HEAD") return response;
+  let response;
+  try {
+    response = await fetch(new Request(request.url, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      redirect: "follow"
+    }));
+  } catch {
+    // Preserve normal image delivery if the origin does not allow CORS reads.
+    return fetch(request);
+  }
+  if (!response.ok || response.type === "opaque" || request.method === "HEAD") return response;
 
   const contentLength = Number(response.headers.get("content-length")) || 0;
   if (contentLength > 0) {
