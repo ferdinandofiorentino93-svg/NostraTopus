@@ -6,7 +6,7 @@ const PRIZE_TIERS = [
   { matches: 2, key: "ambo", label: "Ambo", share: 2 },
   { matches: 3, key: "terna", label: "Terna", share: 3 },
   { matches: 4, key: "quaterna", label: "Quaterna", share: 5 },
-  { matches: 5, key: "cinquina", label: "Cinquina", share: 10 },
+  { matches: 5, key: "cinquina", label: "Cinquina", share: 0, rewardLabel: "Set Outnumbered EXTRA" },
   { matches: 6, key: "tombola", label: "Tombola", share: 80 }
 ];
 
@@ -425,6 +425,13 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
 
                 <div className="bingo-weight-explainer">
                   <div>
+                    <strong>Premio speciale · Cinquina</strong>
+                    <span>Con cinque numeri indovinati vinci l’intero set Profetiche Outnumbered: tutte e 10 le carte EXTRA. È un premio bonus che non consuma le copie disponibili della tiratura.</span>
+                  </div>
+                </div>
+
+                <div className="bingo-weight-explainer">
+                  <div>
                     <strong>Estrazione pesata per rarità</strong>
                     <span>Vengono estratti esattamente sei numeri, uno alla volta in ordine pesato per rarità e senza reinserimento. Al sesto numero l'estrazione termina sempre: ambo, terna, quaterna e cinquina vengono premiati anche se nessuno completa la Tombola.</span>
                   </div>
@@ -612,7 +619,7 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                     <div>
                       <strong>Ripartizione montepremi</strong>
                       {PRIZE_TIERS.map((tier) => (
-                        <span key={tier.key}>{tier.label}<b>{tier.share}%</b></span>
+                        <span key={tier.key}>{tier.label}<b>{tier.rewardLabel || `${tier.share}%`}</b></span>
                       ))}
                       <small>Le quote dei premi senza vincitori passano alla categoria più alta raggiunta.</small>
                     </div>
@@ -678,7 +685,9 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
                           <div key={`${round.id}-${index}`}>
                             <strong>{award.username}</strong>
                             <span>{award.prize_tier} · {Number(award.match_count)} numeri</span>
-                            <b>+{Number(award.prize_points)} pt</b>
+                            {award.prize_reward_key === "profetica_outnumbered_set"
+                              ? <b>Set Profetiche Outnumbered · 10 carte EXTRA</b>
+                              : <b>+{Number(award.prize_points)} pt</b>}
                           </div>
                         ))}
                       </div>
