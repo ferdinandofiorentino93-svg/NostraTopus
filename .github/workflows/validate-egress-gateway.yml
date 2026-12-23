@@ -1,0 +1,43 @@
+name: Validate NostraTopus Egress Gateway
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "cloudflare/nostratopus-egress-monitor/**"
+      - "cloudflare/nostratopus-image-cache/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "cloudflare/nostratopus-egress-monitor/**"
+      - "cloudflare/nostratopus-image-cache/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: egress-worker-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test Egress gateway and image accounting
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test Egress Durable Object and gateway
+        run: node --test cloudflare/nostratopus-egress-monitor/tests/*.test.js
+      - name: Test image cache utilities
+        run: node --test cloudflare/nostratopus-image-cache/tests/*.test.js
+      - name: Validate Worker syntax
+        run: |
+          node --check cloudflare/nostratopus-egress-monitor/src/index.js
+          node --check cloudflare/nostratopus-egress-monitor/src/egress-store.js
+          node --check cloudflare/nostratopus-image-cache/src/index.js
