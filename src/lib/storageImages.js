@@ -32,7 +32,7 @@ async function applyImageDeliveryProxy(urls) {
       changed = true;
     } catch { /* Leave local/offline virtual URLs untouched. */ }
   });
-  if (changed) await setServiceWorkerImageCacheProxyOrigin(IMAGE_CACHE_WORKER_ORIGIN);
+  if (changed) void setServiceWorkerImageCacheProxyOrigin(IMAGE_CACHE_WORKER_ORIGIN);
   return proxied;
 }
 
