@@ -268,33 +268,6 @@ async function verifyAdmin(request, env, ctx) {
   }
 }
 
-async function ingestExternalMetric(request, env) {
-  const expectedToken = String(env.METRICS_INGEST_TOKEN || "");
-  const suppliedToken = request.headers.get("x-nt-metrics-token") || "";
-  if (!expectedToken || suppliedToken.length !== expectedToken.length) {
-    return jsonResponse({ ok: false, error: "Unauthorized" }, 401, request);
-  }
-  let mismatch = 0;
-  for (let index = 0; index < expectedToken.length; index += 1) {
-    mismatch |= expectedToken.charCodeAt(index) ^ suppliedToken.charCodeAt(index);
-  }
-  if (mismatch !== 0) return jsonResponse({ ok: false, error: "Unauthorized" }, 401, request);
-  let payload;
-  try { payload = await request.json(); }
-  catch { return jsonResponse({ ok: false, error: "Invalid JSON" }, 400, request); }
-  const id = env.EGRESS_STORE.idFromName("nostratopus-production");
-  const stub = env.EGRESS_STORE.get(id);
-  const response = await stub.fetch("https://egress-store.internal/record", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  const result = await response.text();
-  return new Response(result, {
-    status: response.status,
-    headers: corsHeaders(new Headers({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }), request)
-  });
-}
 function buildMetricsResponse(storeData, range, request) {
   const totals = {
     requests: 0,
@@ -403,12 +376,7 @@ export default {
       return getMetrics(request, env, ctx);
     }
 
-    if (url.pathname === "/_internal/record") {
-      if (request.method !== "POST") {
-        return jsonResponse({ ok: false, error: "Method not allowed" }, 405, request);
-      }
-      return ingestExternalMetric(request, env);
-    }
+
 
     if (request.method === "OPTIONS") {
       const headers = corsHeaders(new Headers({
