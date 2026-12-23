@@ -365,26 +365,26 @@ export default function TopoloniGoatPage(){
  }
  async function loadDetailImage(card){
   const path=getCardStoragePath(card);
-  if(!path)return;
-  const gamePath=getGameImagePath(path,gameImageQuality);
-  const mediumPath=getMediumImagePath(path);
-  if(images[gamePath]||images[mediumPath]||images["original/"+path])return;
+  if(!path||images["original/"+path])return;
   try{
-   const gameUrls=await getSharedImageUrls([gamePath],{accessScope:"private"});
-   const nextImages={};
-   if(gameUrls[gamePath]){
-    nextImages[gamePath]=gameUrls[gamePath];
-   }else{
-    const mediumUrls=await getSharedImageUrls([mediumPath],{accessScope:"private"});
-    if(mediumUrls[mediumPath]){
-     nextImages[mediumPath]=mediumUrls[mediumPath];
-    }else{
-     const originalUrls=await getSharedImageUrls([path],{accessScope:"private"});
-     if(originalUrls[path])nextImages["original/"+path]=originalUrls[path];
-    }
+   // Detail view must use the complete source asset, never a gameplay/thumb variant.
+   let originalUrl="";
+   try{
+    const originalUrls=await getSharedImageUrls([path],{accessScope:"private"});
+    originalUrl=originalUrls[path]||"";
+   }catch(error){
+    console.warn("URL condivisa dell'immagine originale non disponibile:",error?.message||error);
    }
-   if(Object.keys(nextImages).length)setImages(old=>({...old,...nextImages}));
-  }catch(e){console.warn("Versione immagine della carta non disponibile:",e?.message||e);}
+   if(!originalUrl){
+    const signedOriginalUrls=await getSignedImageUrls([path],{accessScope:"private"});
+    originalUrl=signedOriginalUrls[path]||"";
+   }
+   if(originalUrl){
+    setImages(old=>old["original/"+path]?old:{...old,["original/"+path]:originalUrl});
+   }
+  }catch(e){
+   console.warn("Immagine originale della carta non disponibile:",e?.message||e);
+  }
  }
  function openCardDetails(card,variants=[]){
   const resolved=resolveDetailCard(card);
