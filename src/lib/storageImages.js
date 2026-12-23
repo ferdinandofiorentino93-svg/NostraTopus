@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { supabase, supabaseEgressGatewayUrl } from "./supabase";
 
 const BUCKET = "collectible-cards";
 const SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
@@ -6,6 +6,7 @@ const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
 const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
 const PRIVATE_IMAGE_VIRTUAL_PATH = "__nostratopus_private_images__/asset/";
 const SUPABASE_IMAGE_ORIGIN = new URL(import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdqrxtlkpevf.supabase.co").origin;
+const SUPABASE_IMAGE_ORIGINS = new Set([SUPABASE_IMAGE_ORIGIN, supabaseEgressGatewayUrl ? new URL(supabaseEgressGatewayUrl).origin : ""].filter(Boolean));
 const IMAGE_CACHE_WORKER_ORIGIN = (() => {
   const configured = String(import.meta.env.VITE_IMAGE_CACHE_WORKER_URL || "").trim();
   if (!configured) return "";
@@ -24,7 +25,7 @@ async function applyImageDeliveryProxy(urls) {
     if (typeof value !== "string" || !value) return;
     try {
       const url = new URL(value);
-      if (url.origin !== SUPABASE_IMAGE_ORIGIN ||
+      if (!SUPABASE_IMAGE_ORIGINS.has(url.origin) ||
           !url.pathname.startsWith(SIGNED_IMAGE_PATH_PREFIX) ||
           Array.from(url.searchParams.keys()).length !== 1 ||
           !url.searchParams.has("token")) return;

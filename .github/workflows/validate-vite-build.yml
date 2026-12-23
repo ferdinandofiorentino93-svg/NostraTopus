@@ -40,7 +40,13 @@ jobs:
         run: npm run test:goat
       - name: Test Cloudflare tiered image cache
         run: node --test cloudflare/nostratopus-image-cache/tests/*.test.js
-      - name: Validate Cloudflare Worker syntax
+      - name: Test Egress monitor Durable Object
+        run: node --test cloudflare/nostratopus-egress-monitor/tests/*.test.js
+      - name: Validate Egress gateway Worker syntax
+        run: |
+          node --check cloudflare/nostratopus-egress-monitor/src/index.js
+          node --check cloudflare/nostratopus-egress-monitor/src/egress-store.js
+      - name: Validate Cloudflare image Worker syntax
         run: node --check cloudflare/nostratopus-image-cache/src/index.js
       - name: Validate service worker syntax
         run: node --check public/sw.js
@@ -56,3 +62,4 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
 
           VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL }}
+          VITE_SUPABASE_EGRESS_GATEWAY_URL: https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev

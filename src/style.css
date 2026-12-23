@@ -4427,3 +4427,143 @@ footer.dashboard-footer span { color: #c2a575; }
   .prep-time-summary > div { padding: 11px; }
   .prep-time-summary strong { font-size: 1.15rem; }
 }
+
+
+/* Independent Egress gateway monitor */
+.nt-egress-panel {
+  display: grid;
+  gap: 1rem;
+}
+.nt-egress-heading,
+.nt-egress-subheading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.nt-egress-heading h2 {
+  margin: 0.15rem 0 0.35rem;
+}
+.nt-egress-heading p:not(.eyebrow) {
+  margin: 0;
+  max-width: 62rem;
+}
+.nt-egress-total {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.15rem;
+  border: 1px solid var(--panel-border, rgba(255,255,255,.12));
+  border-radius: 1rem;
+  background: var(--panel-soft, rgba(255,255,255,.035));
+}
+.nt-egress-total > span,
+.nt-egress-breakdown article > span {
+  color: var(--muted, #9295a3);
+  font-size: .82rem;
+}
+.nt-egress-total > strong {
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.nt-egress-total > small {
+  color: var(--muted, #9295a3);
+}
+.nt-egress-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+}
+.nt-egress-breakdown article {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
+  padding: .9rem;
+  border-radius: .85rem;
+  background: var(--panel-soft, rgba(255,255,255,.035));
+}
+.nt-egress-breakdown article strong {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.nt-egress-subheading {
+  align-items: baseline;
+  margin-top: .25rem;
+}
+.nt-egress-subheading h3 {
+  margin: 0;
+}
+.nt-egress-subheading span {
+  color: var(--muted, #9295a3);
+  font-size: .82rem;
+}
+.nt-egress-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.nt-egress-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+.nt-egress-table th,
+.nt-egress-table td {
+  padding: .7rem .55rem;
+  border-bottom: 1px solid var(--panel-border, rgba(255,255,255,.1));
+  text-align: left;
+}
+.nt-egress-table th {
+  color: var(--muted, #9295a3);
+  font-size: .76rem;
+  font-weight: 600;
+}
+.nt-egress-table th:nth-child(n+2),
+.nt-egress-table td:nth-child(n+2) {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.nt-egress-hourly {
+  border-top: 1px solid var(--panel-border, rgba(255,255,255,.1));
+  padding-top: .85rem;
+}
+.nt-egress-hourly summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.nt-egress-hour-list {
+  display: grid;
+  gap: .35rem;
+  margin-top: .75rem;
+}
+.nt-egress-hour-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .45rem .6rem;
+  border-radius: .5rem;
+  background: var(--panel-soft, rgba(255,255,255,.035));
+  font-size: .85rem;
+}
+.nt-egress-hour-list > div span {
+  color: var(--muted, #9295a3);
+}
+.nt-egress-hour-list > div strong {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  .nt-egress-heading {
+    flex-direction: column;
+  }
+  .nt-egress-breakdown {
+    grid-template-columns: 1fr;
+  }
+  .nt-egress-breakdown article {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .nt-egress-table {
+    font-size: .8rem;
+  }
+}

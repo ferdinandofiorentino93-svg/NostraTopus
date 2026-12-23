@@ -2,6 +2,10 @@ name: Deploy NostraTopus Cloudflare Image Cache
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy NostraTopus Egress Gateway"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -12,6 +16,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     name: Deploy tiered image cache Worker
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -21,6 +26,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -30,6 +37,6 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN repository secret"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID repository secret"; exit 1; }
-      - name: Deploy Worker
+      - name: Deploy tiered image cache Worker with shared Egress counters
         working-directory: cloudflare/nostratopus-image-cache
         run: npx --yes wrangler@4.177.0 deploy

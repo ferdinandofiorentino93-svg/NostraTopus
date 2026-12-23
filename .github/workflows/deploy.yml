@@ -1,9 +1,11 @@
 name: Deploy NostraTopus to GitHub Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy NostraTopus Cloudflare Image Cache"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -17,10 +19,13 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -30,14 +35,15 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-
-          VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://fwnayovvcdqrxtlkpevf.supabase.co' }}
+          VITE_SUPABASE_EGRESS_GATEWAY_URL: ${{ vars.VITE_SUPABASE_EGRESS_GATEWAY_URL || 'https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev' }}
+          VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL || 'https://nostratopus-image-cache.ferdinandofiorentino93.workers.dev' }}
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
