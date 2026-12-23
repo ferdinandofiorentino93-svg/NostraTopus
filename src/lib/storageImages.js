@@ -66,8 +66,29 @@ export function getGoatThumbnailPath(path) {
 const SHARED_URL_REFRESH_BEFORE_MS = 5 * 60 * 1000;
 const SHARED_URL_CACHE_MAX_ENTRIES = 600;
 const SHARED_URL_BATCH_SIZE = 32;
+const SHARED_IMAGE_SIGNING_RETRY_BASE_MS = 2_000;
+const SHARED_IMAGE_SIGNING_RETRY_MAX_MS = 15_000;
+let sharedImageSigningRetryAfter = 0;
+let sharedImageSigningFailureDelay = SHARED_IMAGE_SIGNING_RETRY_BASE_MS;
 const sharedImageUrlCache = new Map();
 const sharedImageUrlPending = new Map();
+
+function canRequestSharedImageUrls() {
+  return Date.now() >= sharedImageSigningRetryAfter;
+}
+
+function recordSharedImageSigningFailure() {
+  sharedImageSigningRetryAfter = Date.now() + sharedImageSigningFailureDelay;
+  sharedImageSigningFailureDelay = Math.min(
+    sharedImageSigningFailureDelay * 2,
+    SHARED_IMAGE_SIGNING_RETRY_MAX_MS
+  );
+}
+
+function recordSharedImageSigningSuccess() {
+  sharedImageSigningRetryAfter = 0;
+  sharedImageSigningFailureDelay = SHARED_IMAGE_SIGNING_RETRY_BASE_MS;
+}
 
 function sharedImageCacheKey(path, accessScope, userId) {
   return (userId || "anonymous") + ":" + accessScope + ":" + path;
@@ -127,6 +148,7 @@ export function clearSharedImageUrlCache(paths, options = {}) {
 }
 
 async function requestSharedImageUrlBatch(paths, accessScope, userId) {
+  if (!canRequestSharedImageUrls()) return {};
   try {
     const { data, error } = await supabase.functions.invoke(
       "shared-collectible-image-urls",
@@ -141,9 +163,11 @@ async function requestSharedImageUrlBatch(paths, accessScope, userId) {
         storeSharedImageUrl(item.path, item.signedUrl, item.expiresAt, accessScope, userId);
       }
     });
+    recordSharedImageSigningSuccess();
     return urls;
   } catch (error) {
-    console.warn("Miniature TCG non disponibili nella cache URL condivisa:", error?.message || error);
+    recordSharedImageSigningFailure();
+    console.warn("Miniature TCG temporaneamente non disponibili; nuovi tentativi messi in pausa:", error?.message || error);
     return {};
   }
 }
@@ -433,10 +457,9 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
     })
   );
 
-  let signedItems = [];
-  let signedError = null;
-  let directBatchFailed = false;
+  if (!canRequestSharedImageUrls()) return signedByPath;
 
+  let signedItems = [];
   try {
     const { data, error } = await supabase.functions.invoke(
       "shared-collectible-image-urls",
@@ -447,26 +470,14 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
     if (!Array.isArray(data?.urls)) {
       throw new Error("La cache condivisa delle immagini ha restituito una risposta non valida.");
     }
+    recordSharedImageSigningSuccess();
   } catch (error) {
-    signedError = error;
+    recordSharedImageSigningFailure();
     console.warn(
-      "Cache condivisa delle immagini non disponibile; uso la firma Storage standard:",
+      "Firma centralizzata delle immagini temporaneamente non disponibile; fallback Storage diretto disattivato per evitare richieste a raffica:",
       error?.message || error
     );
-  }
-
-  if (signedError) {
-    try {
-      const response = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
-      if (response?.error) throw response.error;
-      signedItems = Array.isArray(response?.data) ? response.data : [];
-    } catch (error) {
-      directBatchFailed = true;
-      console.warn("Firma multipla delle immagini non disponibile:", error?.message || error);
-      signedItems = [];
-    }
+    return signedByPath;
   }
 
   signedItems.forEach((item, index) => {
@@ -478,51 +489,13 @@ async function signPaths(paths, requestGeneration, userId, forceRefreshPaths = [
     if (Number.isFinite(parsedExpiry)) expiresAtByPath.set(path, parsedExpiry);
   });
 
-  // Recover only missing original-size entries. A partial batch response must
-  // not block the rest of the catalog or force already-signed paths to sign again.
-  const missingPaths = paths.filter(
-    (path) =>
-      !signedByPath.has(path) &&
-      !path.startsWith("thumbs/") &&
-      !path.startsWith("medium/") &&
-      !path.startsWith("goat-thumbs/")
-  );
-  // Never fan out a failed bulk signing request into one Storage query per
-  // card. During a database slowdown that creates a thundering herd and can
-  // exhaust the Storage/Postgres connection pool. Recover only a tiny partial
-  // response; large or failed batches stay non-blocking and can be signed
-  // individually when a player opens a card.
-  if (!directBatchFailed && missingPaths.length > 0 && missingPaths.length <= 4) {
-    const recovered = await Promise.all(
-      missingPaths.map(async (path) => {
-        try {
-          const { data, error } = await supabase.storage
-            .from(BUCKET)
-            .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-
-          if (error || !data?.signedUrl) {
-            console.warn(
-              "Immagine privata non disponibile:",
-              path,
-              error?.message || "URL firmato non restituito."
-            );
-            return [path, ""];
-          }
-
-          return [path, data.signedUrl];
-        } catch (error) {
-          console.warn("Immagine privata non disponibile:", path, error?.message || error);
-          return [path, ""];
-        }
-      })
-    );
-
-    recovered.forEach(([path, url]) => {
-      if (url) signedByPath.set(path, url);
-    });
-  } else if (missingPaths.length > 4) {
+  // The central function is the sole signing path. Never retry missing or
+  // failed entries directly against Storage: concurrent fallbacks can saturate
+  // the same database pool that the central function depends on.
+  const missingPaths = paths.filter((path) => !signedByPath.has(path));
+  if (missingPaths.length > 0) {
     console.warn(
-      "Recupero URL immagini rimandato per evitare richieste Storage a raffica:",
+      "URL immagini non restituiti dal servizio centralizzato; nessun retry Storage parallelo:",
       missingPaths.length
     );
   }
@@ -659,6 +632,7 @@ export function clearSignedImageUrlCache() {
   signedUrlCache.clear();
   pendingUrlRequests.clear();
   pathGenerations.clear();
+  recordSharedImageSigningSuccess();
 }
 
 // Signed URLs are bearer links. Keep their local cache scoped to the logged-in
