@@ -671,8 +671,8 @@ export default function CardCatalogAdmin() {
         uploadedPath = uploaded.path;
         nextPath = uploaded.path;
 
-        // Keep Q10 available as a rollback target whenever Q4 is active.
-        // Rendition failures must never block saving the original card image.
+        // Store the single active Q4 rendition for every newly uploaded card.
+        // Rendition failures must never block saving the original source image.
         const renditionJobs = [
           [getGameImagePath(uploaded.path, "q4"), (source) => createWebpGameImage(source, 768, 0.04)]
         ];
@@ -1329,7 +1329,6 @@ export default function CardCatalogAdmin() {
                 </button>
               )}
             </div>
-  </details>
           </div>
         </div>
         <div className="card-pack-admin-preview">
