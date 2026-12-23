@@ -5,20 +5,32 @@ const MAX_FALLBACK_RESPONSE_BYTES = 5 * 1024 * 1024;
 const FLUSH_INTERVAL_MS = 5 * 60_000;
 const encoder = new TextEncoder();
 
+function createUuid() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function getOrCreateId(storage, key) {
   try {
     let value = storage.getItem(key);
     if (!value) {
-      value = typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      value = createUuid();
       storage.setItem(key, value);
     }
     return value;
   } catch {
-    return typeof crypto !== "undefined" && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    return createUuid();
   }
 }
 
@@ -27,9 +39,7 @@ const deviceId = typeof localStorage !== "undefined"
   : "device-unavailable";
 // A fresh page-instance ID avoids collisions when a browser duplicates a tab
 // (sessionStorage can be cloned by some browsers during tab duplication).
-const tabId = typeof crypto !== "undefined" && crypto.randomUUID
-  ? crypto.randomUUID()
-  : `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+const tabId = createUuid();
 const queueKey = `${STORAGE_PREFIX}:queue:${tabId}`;
 
 function loadQueue() {
@@ -85,7 +95,9 @@ function serviceForUrl(value) {
   try {
     const url = new URL(value);
     if (url.origin !== SUPABASE_ORIGIN) return "";
-    if (url.pathname === `/rest/v1/${TABLE}` || url.pathname.startsWith(`/rest/v1/${TABLE}/`)) return "";
+    if (url.pathname === `/rest/v1/${TABLE}` ||
+        url.pathname.startsWith(`/rest/v1/${TABLE}/`) ||
+        url.pathname === "/rest/v1/rpc/nostratopus_admin_client_traffic_summary") return "";
     if (url.pathname.startsWith("/rest/v1") || url.pathname.startsWith("/graphql/v1")) return "database";
     if (url.pathname.startsWith("/storage/v1")) return "storage";
     if (url.pathname.startsWith("/auth/v1")) return "auth";
