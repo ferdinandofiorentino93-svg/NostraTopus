@@ -3,7 +3,6 @@ const STORAGE_PREFIX = "nostratopus:traffic-counter:v1";
 const SUPABASE_ORIGIN = new URL(import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdqrxtlkpevf.supabase.co").origin;
 const MAX_FALLBACK_RESPONSE_BYTES = 5 * 1024 * 1024;
 const FLUSH_INTERVAL_MS = 60_000;
-const EARLY_FLUSH_BYTES = 256 * 1024;
 const encoder = new TextEncoder();
 
 function getOrCreateId(storage, key) {
@@ -133,9 +132,6 @@ function recordTraffic({ service, direction, source, bytes, requests = 1 }) {
   dirtyKeys.add(key);
   scheduleSave();
 
-  if (current.bytes >= EARLY_FLUSH_BYTES) {
-    void flushTraffic();
-  }
 }
 
 function measureResponseBytes(response, service) {
