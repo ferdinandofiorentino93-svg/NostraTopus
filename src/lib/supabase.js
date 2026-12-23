@@ -8,6 +8,12 @@ const supabaseOrigin = import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdq
 const apiUrl = import.meta.env.VITE_SUPABASE_API_URL || supabaseOrigin;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_f6C3gJADK09aDHR5kauSsQ_AYGTKHLY";
 
+export const supabasePublishableKey = publishableKey;
+export const supabaseEgressGatewayUrl =
+  import.meta.env.VITE_EGRESS_MONITOR_URL ||
+  import.meta.env.VITE_SUPABASE_API_URL ||
+  "";
+
 export const isSupabaseConfigured = Boolean(apiUrl && publishableKey);
 export const supabase = isSupabaseConfigured
   ? createClient(apiUrl, publishableKey, {
