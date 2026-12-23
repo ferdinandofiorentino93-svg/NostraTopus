@@ -244,7 +244,7 @@ function LocalClientTrafficPanel({ supabase }) {
       </details>
 
       <p className="supabase-usage-note">
-        Conteggio eseguito sui dispositivi e sincronizzato in riepiloghi cumulativi con il database NostraTopus. Le letture dalla cache locale non sono conteggiate come traffico di rete. Sono conteggiati i corpi delle risposte Supabase (API) e le immagini consegnate dal Service Worker; l'overhead HTTP/TLS e i frame Realtime WebSocket non sono inclusi. I piccoli invii del contatore sono esclusi dal conteggio per evitare ricorsione.
+        Conteggio eseguito sui dispositivi e sincronizzato in riepiloghi cumulativi con il database NostraTopus. Le immagini servite dalla cache privata del Service Worker sono escluse perché non attraversano la rete. Le cache HTTP standard del browser non sono distinguibili in modo uniforme su tutti i dispositivi. Sono conteggiati i corpi delle risposte Supabase (API) e le immagini Storage osservate dal Service Worker; l'overhead HTTP/TLS e i frame Realtime WebSocket non sono inclusi. I piccoli invii del contatore sono esclusi dal conteggio per evitare ricorsione.
       </p>
     </section>
   );
