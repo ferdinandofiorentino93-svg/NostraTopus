@@ -63,7 +63,7 @@ export class EgressStore {
     const cacheClass = String(payload?.cacheClass || "unknown");
     const status = asSafeInteger(payload?.status, 0);
     const bytes = asSafeInteger(payload?.bytes, -1);
-    const requestCount = asSafeInteger(payload?.requestCount, 1);
+    const requestCount = payload?.requestCount === undefined ? 1 : asSafeInteger(payload.requestCount, -1);
 
     if (!ALLOWED_SERVICES.has(service) ||
         !ALLOWED_CACHE_CLASSES.has(cacheClass) ||
@@ -121,7 +121,7 @@ export class EgressStore {
     const from = Number(url.searchParams.get("from"));
     const to = Number(url.searchParams.get("to"));
 
-    if (!Number.isFinite(from) || !Number.isFinite(to) ||
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) ||
         from < 0 || to <= from || to - from > 31 * DAY_MS) {
       return json({ ok: false, error: "Invalid query range" }, 400);
     }
