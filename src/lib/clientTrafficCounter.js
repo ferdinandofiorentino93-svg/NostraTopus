@@ -180,6 +180,58 @@ function measureResponseBytes(response, service) {
   }
 }
 
+function websocketPayloadBytes(data) {
+  if (typeof data === "string") return encoder.encode(data).byteLength;
+  if (data instanceof ArrayBuffer) return data.byteLength;
+  if (ArrayBuffer.isView(data)) return data.byteLength;
+  if (typeof Blob !== "undefined" && data instanceof Blob) return data.size;
+  return null;
+}
+
+let webSocketCounterInstalled = false;
+
+export function installTrafficWebSocketCounter() {
+  if (webSocketCounterInstalled || typeof window === "undefined" || typeof window.WebSocket !== "function") return;
+  const NativeWebSocket = window.WebSocket;
+
+  class NostraTopusCountingWebSocket extends NativeWebSocket {
+    constructor(url, protocols) {
+      super(url, protocols);
+      let isSupabaseRealtime = false;
+      try {
+        const parsed = new URL(url);
+        const supabaseHost = new URL(SUPABASE_ORIGIN).hostname;
+        isSupabaseRealtime = parsed.hostname === supabaseHost &&
+          parsed.pathname.startsWith("/realtime/v1/");
+      } catch {
+        isSupabaseRealtime = false;
+      }
+      if (!isSupabaseRealtime) return;
+
+      this.addEventListener("message", (event) => {
+        const bytes = websocketPayloadBytes(event.data);
+        if (bytes !== null) {
+          recordTraffic({ service: "realtime", direction: "download", source: "api", bytes });
+        }
+      });
+
+      const originalSend = this.send.bind(this);
+      this.send = (data) => {
+        const bytes = websocketPayloadBytes(data);
+        const result = originalSend(data);
+        if (bytes !== null) {
+          recordTraffic({ service: "realtime", direction: "upload", source: "api", bytes });
+        }
+        return result;
+      };
+    }
+  }
+
+  Object.setPrototypeOf(NostraTopusCountingWebSocket, NativeWebSocket);
+  window.WebSocket = NostraTopusCountingWebSocket;
+  webSocketCounterInstalled = true;
+}
+
 export function createTrafficCountingFetch(nativeFetch = fetch) {
   return async function nostratopusTrafficFetch(input, init) {
     let service = "";
