@@ -21,17 +21,15 @@ function getSupabaseOrigin(env) {
   } catch { return ""; }
 }
 function recordUsage(env, ctx, metric) {
-  if (!env.EGRESS_MONITOR || !env.EGRESS_METRICS_TOKEN) return;
+  if (!env.EGRESS_STORE) return;
   try {
-    const task = env.EGRESS_MONITOR.fetch("https://egress-monitor.internal/_internal/record", {
+    const id = env.EGRESS_STORE.idFromName("nostratopus-production");
+    const stub = env.EGRESS_STORE.get(id);
+    ctx.waitUntil(stub.fetch("https://egress-store.internal/record", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-nt-metrics-token": env.EGRESS_METRICS_TOKEN
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(metric)
-    });
-    ctx.waitUntil(task.catch(() => console.warn("nt_egress_image_metric_write_failed")));
+    }).catch(() => undefined));
   } catch {
     // Metrics are best-effort and must never break image delivery.
   }
