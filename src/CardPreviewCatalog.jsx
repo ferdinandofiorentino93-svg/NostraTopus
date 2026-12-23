@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getMediumImagePath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getGameImagePath } from "./lib/storageImages";
 import "./card-preview-catalog.css";
 
 const LABEL = {
@@ -81,9 +81,18 @@ export default function CardPreviewCatalog({ profile }) {
       }
       // Keep this exclusion explicit even though the database policy also hides Forbidden.
       const availableCards = sortCards(allRows.filter(card => card.rarity_key !== "forbidden"));
-      // Il catalogo carica solo i metadati. L’illustrazione viene richiesta dal viewer solo dopo il tap.
       setCards(availableCards);
-      setImageUrls({});
+      const cardsWithPaths = availableCards.filter(card => card.storage_path);
+      const q4Paths = [...new Set(cardsWithPaths.map(card => getGameImagePath(card.storage_path, "q4")))];
+      const q4Urls = q4Paths.length
+        ? await getSignedImageUrls(q4Paths, { accessScope: "private" })
+        : {};
+      const nextImageUrls = {};
+      cardsWithPaths.forEach(card => {
+        const q4Path = getGameImagePath(card.storage_path, "q4");
+        if (q4Urls[q4Path]) nextImageUrls[card.storage_path] = q4Urls[q4Path];
+      });
+      setImageUrls(nextImageUrls);
     } catch (loadError) {
       setError(loadError?.message || "Errore durante il caricamento della preview.");
       setCards([]);
@@ -130,11 +139,8 @@ export default function CardPreviewCatalog({ profile }) {
     setImageLoading(true);
     const loadActiveImage = async () => {
       try {
-        const mediumPath = getMediumImagePath(path);
-        let signedUrl = await getSignedImageUrl(mediumPath, { accessScope: "private" });
-        if (!signedUrl && mediumPath !== path) {
-          signedUrl = await getSignedImageUrl(path, { accessScope: "private" });
-        }
+        const q4Path = getGameImagePath(path, "q4");
+        const signedUrl = await getSignedImageUrl(q4Path, { accessScope: "private" });
         if (active && signedUrl) setImageUrls(current => ({ ...current, [path]: signedUrl }));
       } catch (error) {
         console.warn("Caricamento immagine della carta non riuscito:", error?.message || error);
@@ -190,7 +196,7 @@ export default function CardPreviewCatalog({ profile }) {
           <h2>Preview carte · TCG</h2>
           <p className="card-preview-intro">
             Archivio di consultazione con tutte le carte presenti nel database, indipendentemente
-            dalla tua collezione personale. Le illustrazioni vengono caricate solo quando apri una carta.
+            dalla tua collezione personale. Le anteprime usano esclusivamente le immagini Q4 e vengono caricate progressivamente.
             La modalità è separata dall'album e non modifica possedimenti, Aura o statistiche.
           </p>
         </div>
@@ -240,7 +246,9 @@ export default function CardPreviewCatalog({ profile }) {
               aria-label={"Apri anteprima di " + card.name}
             >
               <span className="card-preview-art">
-                <span className="card-preview-no-art">APRI PER<br />VISUALIZZARE</span>
+                {card.storage_path && imageUrls[card.storage_path]
+                  ? <img src={imageUrls[card.storage_path]} alt="" loading="lazy" decoding="async" />
+                  : <span className="card-preview-no-art">Q4<br />NON DISPONIBILE</span>}
               </span>
               <span className="card-preview-info">
                 <span className="card-preview-number">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl } from "./lib/storageImages";
+import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
 import "./marketplace.css";
 
 const RARITY_LABELS = {
@@ -102,7 +102,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
     setPreviewLoading(true);
     const loadPreview = async () => {
       try {
-        const imageUrl = await getSignedImageUrl(path, { accessScope: "market" });
+        const imageUrl = await getSignedImageUrl(getGameImagePath(path, "q4"), { accessScope: "market" });
         if (active && imageUrl) setPreviewImageUrls(current => ({ ...current, [path]: imageUrl }));
       } catch (imageError) { console.warn("Immagine della carta non disponibile:", imageError?.message || imageError); }
       finally { if (active) setPreviewLoading(false); }

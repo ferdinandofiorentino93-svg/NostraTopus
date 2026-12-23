@@ -1,14 +1,14 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "./lib/supabase";
-import {getSignedImageUrl, refreshSignedImageUrl, getMediumImagePath} from "./lib/storageImages";
+import {getSignedImageUrl, getSignedImageUrls, refreshSignedImageUrl, getGameImagePath} from "./lib/storageImages";
 import "./personal-card-catalog.css";
 const TOTAL=90;
 const LABEL={"non-dignitosa":"Non Dignitosa",dignitosa:"Dignitosa",cmp:"CMP",profetica:"Profetica",indegna:"Indegna",omega:"Omega",forbidden:"Forbidden",special:"Special"};
 const REWARD={"non-dignitosa":2,dignitosa:5,cmp:25,profetica:100};
 const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
 const img=(p,urls)=>p&&urls?.[p]?urls[p]:"";
-// Le griglie del catalogo non scaricano illustrazioni: le immagini si aprono solo nel visualizzatore.
-const displayImg=()=>"";
+// Le griglie usano solo immagini Q4; non vengono richiesti originali o formati alternativi.
+const displayImg=img;
 const PERSONAL_CATALOG_SNAPSHOT_PREFIX = "nostratopus:personal-card-catalog:v2:";
 
 function readPersonalCatalogSnapshot(userId) {
@@ -131,8 +131,9 @@ export default function PersonalCardCatalog({onWalletUpdate}){
   retriedImagePaths.current.add(path);
   retryingImagePaths.current.add(path);
   try{
-   const signedUrl=await refreshSignedImageUrl(path);
-   if(!signedUrl)throw new Error("URL firmato non disponibile.");
+   const q4Path=getGameImagePath(path,"q4");
+   const signedUrl=await refreshSignedImageUrl(q4Path);
+   if(!signedUrl)throw new Error("URL Q4 firmato non disponibile.");
    setImageUrls(current=>({...current,[path]:signedUrl}));
   }catch(e){
    console.warn("Nuovo URL immagine non disponibile:",path,e?.message||e);
@@ -145,6 +146,27 @@ export default function PersonalCardCatalog({onWalletUpdate}){
  const outnumberedCards=useMemo(()=>cards.filter(card=>card.public_number==null&&["profetica","omega"].includes(card.rarity_key)).slice().sort((a,b)=>a.rarity_key.localeCompare(b.rarity_key)||String(a.name||"").localeCompare(String(b.name||""))),[cards]);
  const viewerCards=useMemo(()=>cards.filter(c=>(owned.get(c.id)||0)>0).slice().sort((a,b)=>{const an=a.public_number==null?Number.MAX_SAFE_INTEGER:Number(a.public_number),bn=b.public_number==null?Number.MAX_SAFE_INTEGER:Number(b.public_number);return an-bn||String(a.name||"").localeCompare(String(b.name||""));}),[cards,owned]);
  const activeViewerCard=viewerIndex===null?null:viewerCards[viewerIndex]||null;
+ useEffect(()=>{
+  let active=true;
+  const ownedPaths=[...new Set(cards
+   .filter(card=>(owned.get(card.id)||0)>0&&card.storage_path)
+   .map(card=>card.storage_path))];
+  const q4Paths=ownedPaths.map(path=>getGameImagePath(path,"q4"));
+  if(!q4Paths.length)return ()=>{active=false;};
+  getSignedImageUrls(q4Paths,{accessScope:"private"}).then(urls=>{
+   if(!active)return;
+   const next={};
+   ownedPaths.forEach((path,index)=>{
+    const url=urls[q4Paths[index]];
+    if(url)next[path]=url;
+   });
+   if(Object.keys(next).length)setImageUrls(current=>({...current,...next}));
+  }).catch(error=>{
+   console.warn("Miniature Q4 del catalogo personale non disponibili:",error?.message||error);
+  });
+  return()=>{active=false;};
+ },[cards,owned]);
+
  useEffect(()=>{
   if(viewerIndex===null||!activeViewerCard?.storage_path){
    setViewerImageLoading(false);
@@ -159,12 +181,11 @@ export default function PersonalCardCatalog({onWalletUpdate}){
   setViewerImageLoading(true);
   const loadActiveImage=async()=>{
    try{
-    const mediumPath=getMediumImagePath(path);
-    let signedUrl=await getSignedImageUrl(mediumPath,{accessScope:"private"});
-    if(!signedUrl&&mediumPath!==path)signedUrl=await getSignedImageUrl(path,{accessScope:"private"});
+    const q4Path=getGameImagePath(path,"q4");
+    const signedUrl=await getSignedImageUrl(q4Path,{accessScope:"private"});
     if(active&&signedUrl)setImageUrls(current=>({...current,[path]:signedUrl}));
    }catch(error){
-    console.warn("Caricamento immagine della carta non riuscito:",error?.message||error);
+    console.warn("Caricamento immagine Q4 della carta non riuscito:",error?.message||error);
    }finally{
     if(active)setViewerImageLoading(false);
    }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
-import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
 import { BottomNavigation, NavigationPageHeader, MoreHub, PlayHub, CardsHub, SpecialFindHub } from "./MainNavigation.jsx";
 
 const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
@@ -440,13 +440,8 @@ function App() {
       let latestImageUrl = "";
       if (latestFind?.storage_path) {
         try {
-          const thumbnailPath = getThumbnailPath(latestFind.storage_path);
-          const imageUrls = await getSignedImageUrls([thumbnailPath]);
-          latestImageUrl = imageUrls[thumbnailPath] || "";
-          if (!latestImageUrl) {
-            const fallbackUrls = await getSignedImageUrls([latestFind.storage_path]);
-            latestImageUrl = fallbackUrls[latestFind.storage_path] || "";
-          }
+          const q4Path = getGameImagePath(latestFind.storage_path, "q4");
+          latestImageUrl = await getSignedImageUrl(q4Path, { accessScope: "private" });
         } catch (error) {
           console.warn("Immagine dell'ultima Special non disponibile:", error);
         }

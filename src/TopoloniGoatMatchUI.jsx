@@ -50,7 +50,7 @@ function cardNumber(card) {
   return number == null ? "Outnumbered" : "#" + String(number).padStart(2, "0");
 }
 
-function cardImage(card, imageUrls, preferOriginal = false) {
+function cardImage(card, imageUrls) {
   if (!card) return "";
   const imageField = card.image_url || card.imageUrl || card.thumbnail_url || card.thumbnailUrl
     || card.art_url || card.artUrl || card.artwork_url || card.artworkUrl;
@@ -62,22 +62,12 @@ function cardImage(card, imageUrls, preferOriginal = false) {
     || card.art_storage_path || card.artStoragePath || card.art_path || card.artPath
     || card.artwork_path || card.artworkPath || card.asset_path || card.assetPath
     || (!isDirectUrl(imageField) && typeof imageField === "string" ? imageField : "");
-  const path = typeof rawPath === "string" && !isDirectUrl(rawPath) ? rawPath.trim() : "";
-  if (path) {
-    return (preferOriginal ? imageUrls?.["original/" + path] : "")
-      || imageUrls?.["game/" + path]
-      || imageUrls?.["medium/" + path]
-      || imageUrls?.["goat-thumbs/" + path]
-      || imageUrls?.["thumbs/" + path]
-      || imageUrls?.[path]
-      || (isDirectUrl(imageField) ? imageField : "")
-      || card.imageUrl || card.image_url || card.thumbnailUrl || card.thumbnail_url
-      || card.artworkUrl || card.artwork_url || card.artUrl || card.art_url || "";
-  }
-  return isDirectUrl(imageField) ? imageField
-    : card.imageUrl || card.image_url || card.thumbnailUrl || card.thumbnail_url
-      || card.artworkUrl || card.artwork_url || card.artUrl || card.art_url || "";
+  const path = typeof rawPath === "string" && !isDirectUrl(rawPath)
+    ? rawPath.trim().replace(/^game-q4\//, "")
+    : "";
+  return path ? imageUrls?.["game-q4/" + path] || "" : "";
 }
+
 function getArcadePresentation(entry, gameState, playerId) {
   if (!entry) return null;
   const phase = String(entry.phase || "");
