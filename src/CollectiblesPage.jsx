@@ -338,12 +338,19 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   async function loadPackCardImages(cards) {
-    const gamePaths = [...new Set(cards.map((card) => getGameImagePath(card.storage_path)).filter(Boolean))];
+    const { data: imageSettings } = await supabase
+      .from("collectible_pack_settings")
+      .select("game_image_quality")
+      .eq("id", 1)
+      .maybeSingle();
+    const activeQuality = imageSettings?.game_image_quality === "q10" ? "q10" : "q50";
+    const gameImagePath = (path) => getGameImagePath(path, activeQuality);
+    const gamePaths = [...new Set(cards.map((card) => gameImagePath(card.storage_path)).filter(Boolean))];
     if (!gamePaths.length) return;
 
     const applyImageUrls = (urlByPath) => {
       setPackCards((current) => current.map((card) => {
-        const gamePath = getGameImagePath(card.storage_path);
+        const gamePath = gameImagePath(card.storage_path);
         const mediumPath = getMediumImagePath(card.storage_path);
         const imageUrl = urlByPath[gamePath] || urlByPath[mediumPath] || urlByPath[card.storage_path] || "";
         return imageUrl ? { ...card, imageUrl } : card;
@@ -351,7 +358,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
       if (typeof Image !== "undefined") {
         cards.forEach((card, index) => {
-          const imageUrl = urlByPath[getGameImagePath(card.storage_path)]
+          const imageUrl = urlByPath[gameImagePath(card.storage_path)]
             || urlByPath[getMediumImagePath(card.storage_path)]
             || urlByPath[card.storage_path];
           if (!imageUrl) return;
@@ -366,7 +373,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const gameUrlByPath = await getSignedImageUrls(gamePaths);
     applyImageUrls(gameUrlByPath);
 
-    const missingGameCards = cards.filter((card) => !gameUrlByPath[getGameImagePath(card.storage_path)]);
+    const missingGameCards = cards.filter((card) => !gameUrlByPath[gameImagePath(card.storage_path)]);
     const mediumPaths = [...new Set(missingGameCards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
     let mediumUrlByPath = {};
     if (mediumPaths.length) {
@@ -375,7 +382,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
 
     const missingCards = cards.filter((card) =>
-      !gameUrlByPath[getGameImagePath(card.storage_path)]
+      !gameUrlByPath[gameImagePath(card.storage_path)]
       && !mediumUrlByPath[getMediumImagePath(card.storage_path)]
     );
     const originalPaths = [...new Set(missingCards.map((card) => card.storage_path).filter(Boolean))];
@@ -386,13 +393,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
 
     const unavailable = cards.filter((card) =>
-      !gameUrlByPath[getGameImagePath(card.storage_path)]
+      !gameUrlByPath[gameImagePath(card.storage_path)]
       && !mediumUrlByPath[getMediumImagePath(card.storage_path)]
       && !originalUrlByPath[card.storage_path]
     );
     if (unavailable.length) {
       const retryPaths = [...new Set(unavailable.flatMap((card) => [
-        getGameImagePath(card.storage_path),
+        gameImagePath(card.storage_path),
         getMediumImagePath(card.storage_path),
         card.storage_path
       ]).filter(Boolean))];
@@ -400,7 +407,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         const retryUrls = await getSignedImageUrls(retryPaths, { forceRefreshPaths: retryPaths });
         applyImageUrls(retryUrls);
         const stillUnavailable = unavailable.filter((card) =>
-          !retryUrls[getGameImagePath(card.storage_path)]
+          !retryUrls[gameImagePath(card.storage_path)]
           && !retryUrls[getMediumImagePath(card.storage_path)]
           && !retryUrls[card.storage_path]
         );
