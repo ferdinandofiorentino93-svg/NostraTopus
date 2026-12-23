@@ -525,7 +525,7 @@ export default function CardCatalogAdmin() {
         return {
           ...card,
           imageUrl: q4Url,
-          thumbnailUrl: q4Url,
+          // Q4 is the full display rendition. Never alias it as a thumbnail URL.
           hasThumbnailImage: Boolean(q4Url),
           hasGoatThumbnailImage: Boolean(q4Url),
           hasGameImage: Boolean(q4Url),
@@ -1519,11 +1519,11 @@ export default function CardCatalogAdmin() {
             <div className="card-catalog-items">
               {cards.map((card) => (
                 <article className={draft.id === card.id ? "card-catalog-item selected" : "card-catalog-item"} key={card.id}>
-                  <div className="card-catalog-thumb-wrap">
-                    {card.storage_path ? (
-                      <img src={card.thumbnailUrl || card.imageUrl || ""} alt="" className="card-catalog-thumb" loading="lazy" decoding="async" />
+                  <div className="card-catalog-display-wrap">
+                    {card.storage_path && card.imageUrl ? (
+                      <img src={card.imageUrl} alt={card.name + " · immagine Q4"} className="card-catalog-display-image" loading="lazy" decoding="async" />
                     ) : (
-                      <span className="card-catalog-thumb-placeholder">?</span>
+                      <span className="card-catalog-thumb-placeholder">{card.storage_path ? "Q4…" : "?"}</span>
                     )}
                   </div>
                   <div className="card-catalog-item-copy">
