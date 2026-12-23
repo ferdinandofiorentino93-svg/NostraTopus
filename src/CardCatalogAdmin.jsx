@@ -192,24 +192,29 @@ function getAlphaFrameBounds(image, columns, rows, alphaThreshold = 16) {
   return bounds;
 }
 
-async function listGameImageVariantPaths(sourcePaths, quality) {
-  if (!supabase || !Array.isArray(sourcePaths) || sourcePaths.length === 0) return new Set();
+async function getGameImageVariantPaths(sourcePaths) {
+  if (!supabase || !Array.isArray(sourcePaths) || sourcePaths.length === 0) {
+    return { q50: new Set(), q10: new Set() };
+  }
 
-  const prefix = quality === "q10" ? "game-q10" : "game";
-  const folders = [...new Set(sourcePaths.filter(Boolean).map((path) => {
-    const normalizedPath = path;
-    const lastSlash = normalizedPath.lastIndexOf("/");
-    return lastSlash >= 0 ? normalizedPath.slice(0, lastSlash) : "";
-  }))];
+  const requestedPaths = [...new Set(sourcePaths.filter(Boolean).flatMap((path) => [
+    getGameImagePath(path, "q50"),
+    getGameImagePath(path, "q10")
+  ]))];
+  const { data, error } = await supabase.rpc("admin_list_game_image_variants", {
+    requested_paths: requestedPaths
+  });
+  if (error) throw error;
 
-  const entries = await Promise.all(folders.map(async (folder) => {
-    const directory = folder ? `${prefix}/${folder}` : prefix;
-    const { data, error } = await supabase.storage.from(BUCKET).list(directory, { limit: 1000 });
-    if (error) throw error;
-    return (data || []).map((item) => `${directory}/${item.name}`);
-  }));
-
-  return new Set(entries.flat());
+  const existingPaths = new Set(
+    (data || [])
+      .map((item) => item?.asset_path)
+      .filter((path) => typeof path === "string" && path)
+  );
+  return {
+    q50: new Set(sourcePaths.map((path) => getGameImagePath(path, "q50")).filter((path) => existingPaths.has(path))),
+    q10: new Set(sourcePaths.map((path) => getGameImagePath(path, "q10")).filter((path) => existingPaths.has(path)))
+  };
 }
 
 export default function CardCatalogAdmin() {
@@ -465,19 +470,20 @@ export default function CardCatalogAdmin() {
       const loadedCards = cardsResult.data || [];
       const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
 
-      // Variant availability is checked through Storage listings, not signed URLs.
-      // Missing Q10 objects are expected before the first conversion and must not
-      // trigger 126 failed signing requests or hold the admin controls in loading.
-      const [gameQ50Paths, gameQ10Paths] = await Promise.all([
-        listGameImageVariantPaths(sourcePaths, "q50").catch((listError) => {
-          console.warn("Verifica archivio Q50 non riuscita:", listError?.message || listError);
-          return new Set();
-        }),
-        listGameImageVariantPaths(sourcePaths, "q10").catch((listError) => {
-          console.warn("Verifica archivio Q10 non riuscita:", listError?.message || listError);
-          return new Set();
-        })
-      ]);
+      // Read exact image-object names through a small admin-only database RPC.
+      // Storage.list() can time out on this bucket and incorrectly report 0/126.
+      let gameImageVariants;
+      try {
+        gameImageVariants = await getGameImageVariantPaths(sourcePaths);
+      } catch (inventoryError) {
+        console.error("Verifica delle varianti di gioco non riuscita:", inventoryError?.message || inventoryError);
+        setError(inventoryError?.message || "Non è stato possibile verificare le immagini Q50/Q10.");
+        setCards([]);
+        setLoading(false);
+        return;
+      }
+      const gameQ50Paths = gameImageVariants.q50;
+      const gameQ10Paths = gameImageVariants.q10;
 
       const cardsWithVariants = loadedCards.map((card) => {
         const gameQ50Exists = gameQ50Paths.has(getGameImagePath(card.storage_path, "q50"));
@@ -893,7 +899,8 @@ export default function CardCatalogAdmin() {
         setGameImageQuality(targetQuality);
       }
 
-      await loadCards();
+      // Per-card state was updated and each uploaded object verified in the loop.
+      // Do not block completion on a full catalog/thumbnail URL refresh here.
       const reduction = inputBytes ? Math.round((inputBytes - outputBytes) / inputBytes * 100) : 0;
       const savedMb = (Math.max(0, inputBytes - outputBytes) / 1024 / 1024).toFixed(2);
       setImageOptimizationMessage(
