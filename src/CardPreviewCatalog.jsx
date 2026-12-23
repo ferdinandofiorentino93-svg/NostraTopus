@@ -196,7 +196,7 @@ export default function CardPreviewCatalog({ profile }) {
           <h2>Preview carte · TCG</h2>
           <p className="card-preview-intro">
             Archivio di consultazione con tutte le carte presenti nel database, indipendentemente
-            dalla tua collezione personale. Le illustrazioni vengono caricate solo quando apri una carta.
+            dalla tua collezione personale. Le anteprime usano esclusivamente le immagini Q4 e vengono caricate progressivamente.
             La modalità è separata dall'album e non modifica possedimenti, Aura o statistiche.
           </p>
         </div>
