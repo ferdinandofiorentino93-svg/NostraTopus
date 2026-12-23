@@ -1309,7 +1309,7 @@ export default function CardCatalogAdmin() {
         <div className="card-pack-admin-copy">
           <span className="card-catalog-step">IMMAGINI PER SBUSTO E TOPOLONI GOAT</span>
           <h3>Qualità delle immagini di gioco</h3>
-          <p>Qualità unica attiva: <strong>Q4</strong>. Catalogo, sbusto, miniature e Topoloni Goat usano la stessa variante Q4.</p>
+          <p>Qualità unica attiva: <strong>Q4</strong>. Catalogo, anteprime, miniature, sbusto, Bacheca, Bingo e Topoloni Goat usano tutte la stessa variante Q4.</p>
           <div className="card-pack-admin-form">
             <p className="card-pack-selected-file">
               {loading
@@ -1329,51 +1329,7 @@ export default function CardCatalogAdmin() {
                 </button>
               )}
             </div>
-            <details className="card-catalog-extra-tools">
-              <summary>Altre ottimizzazioni del catalogo</summary>
-            <hr />
-            <p className="card-pack-selected-file">
-              Crea miniature WebP per le griglie del catalogo. Le immagini a schermo intero continueranno a usare gli originali.
-            </p>
-            {thumbnailGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{thumbnailGenerationProgress}</div>}
-            {thumbnailGenerationMessage && <div className="card-catalog-message success" role="status">{thumbnailGenerationMessage}</div>}
-            {thumbnailGenerationError && <div className="card-catalog-message error" role="alert">{thumbnailGenerationError}</div>}
-            <button type="button" className="primary" disabled={thumbnailGenerationBusy || imageOptimizationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardThumbnails}>
-              {thumbnailGenerationBusy ? "Generazione miniature…" : "Genera miniature WebP leggere"}
-            </button>
-            {thumbnailGenerationBusy && (
-              <button type="button" className="ghost small-btn" onClick={() => { thumbnailGenerationStopRef.current = true; }}>
-                Interrompi dopo la miniatura corrente
-              </button>
-            )}
-            <hr />
-            <p className="card-pack-selected-file">
-              Miniature compatte dedicate alle griglie di Topoloni Goat: WebP fino a 224 px, qualità 50%. Restano separate dalle immagini usate nei cataloghi generali.
-            </p>
-            {goatThumbnailGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{goatThumbnailGenerationProgress}</div>}
-            {goatThumbnailGenerationMessage && <div className="card-catalog-message success" role="status">{goatThumbnailGenerationMessage}</div>}
-            {goatThumbnailGenerationError && <div className="card-catalog-message error" role="alert">{goatThumbnailGenerationError}</div>}
-            <button type="button" className="primary" disabled={goatThumbnailGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path && ["troop","spell","event","commander"].includes(String(card.game_type || "").toLowerCase()) && !card.hasGoatThumbnailImage)} onClick={generateGoatCompactThumbnails}>
-              {goatThumbnailGenerationBusy ? "Generazione miniature TCG…" : "Genera miniature TCG compatte · 224 px"}
-            </button>
-            {goatThumbnailGenerationBusy && (
-              <button type="button" className="ghost small-btn" onClick={() => { goatThumbnailGenerationStopRef.current = true; }}>
-                Interrompi dopo la miniatura corrente
-              </button>
-            )}
-                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px per i cataloghi e i relativi dettagli. Sbusto e Topoloni Goat usano la qualità selezionata sopra; le sorgenti restano disponibili per il ripristino.</p>
-            {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
-            {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
-            {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}
-            <button type="button" className="primary" disabled={mediumGenerationBusy || imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || loading || !cards.some((card) => card.storage_path)} onClick={generateCardMediumImages}>
-              {mediumGenerationBusy ? "Generazione versioni medie…" : "Genera versioni WebP medie · 1024 px"}
-            </button>
-            {mediumGenerationBusy && (
-              <button type="button" className="ghost small-btn" onClick={() => { mediumGenerationStopRef.current = true; }}>
-                Interrompi dopo la versione corrente
-              </button>
-            )}
-            </details>
+  </details>
           </div>
         </div>
         <div className="card-pack-admin-preview">
@@ -1381,7 +1337,7 @@ export default function CardCatalogAdmin() {
           <div className="card-pack-admin-image-frame">
             <strong style={{ color: "#b7b2ff", fontSize: "2rem" }}>WEBP</strong>
           </div>
-          <small>Gli originali restano disponibili per il ripristino.</small>
+          <small>Q4 è l’unica variante usata da catalogo, miniature, sbusto, Bacheca e Topoloni Goat. Le sorgenti originali restano archiviate.</small>
         </div>
       </section>
 
