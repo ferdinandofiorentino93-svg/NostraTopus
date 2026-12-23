@@ -119,14 +119,28 @@ async function proxyRealtime(request, upstreamUrl, env, ctx) {
   server.accept({ allowHalfOpen: true });
 
   // Messages sent by Supabase towards the app are Realtime Egress.
-  upstreamSocket.addEventListener("message", (event) => {
-    const bytes = byteLengthOfMessage(event.data);
+  let pendingRealtimeBytes = 0;
+  let pendingRealtimeMessages = 0;
+  const flushRealtime = () => {
+    if (!pendingRealtimeMessages) return;
+    const bytes = pendingRealtimeBytes;
+    const requestCount = pendingRealtimeMessages;
+    pendingRealtimeBytes = 0;
+    pendingRealtimeMessages = 0;
     recordUsage(env, ctx, {
       service: "realtime",
       cacheClass: "uncached",
       status: 101,
-      bytes
+      bytes,
+      requestCount
     });
+  };
+
+  upstreamSocket.addEventListener("message", (event) => {
+    pendingRealtimeBytes += byteLengthOfMessage(event.data);
+    pendingRealtimeMessages += 1;
+    // Batch counters to avoid one Durable Object write for every frame.
+    if (pendingRealtimeMessages >= 32 || pendingRealtimeBytes >= 65536) flushRealtime();
     try {
       if (server.readyState === WebSocket.OPEN) server.send(event.data);
     } catch {
@@ -143,8 +157,14 @@ async function proxyRealtime(request, upstreamUrl, env, ctx) {
     }
   });
 
-  upstreamSocket.addEventListener("close", (event) => safeClose(server, event));
-  server.addEventListener("close", (event) => safeClose(upstreamSocket, event));
+  upstreamSocket.addEventListener("close", (event) => {
+    flushRealtime();
+    safeClose(server, event);
+  });
+  server.addEventListener("close", (event) => {
+    flushRealtime();
+    safeClose(upstreamSocket, event);
+  });
   upstreamSocket.addEventListener("error", () => safeClose(server, { code: 1011, reason: "Realtime upstream error" }));
   server.addEventListener("error", () => safeClose(upstreamSocket, { code: 1011, reason: "Realtime client error" }));
 
@@ -206,7 +226,7 @@ function countedResponse(upstream, request, env, ctx, service) {
   });
 }
 
-async function verifyAdmin(request) {
+async function verifyAdmin(request, env, ctx) {
   const authorization = request.headers.get("Authorization") || "";
   const apikey = request.headers.get("apikey") || "";
   if (!/^Bearer\s+\S+/i.test(authorization) || !apikey) {
@@ -224,6 +244,9 @@ async function verifyAdmin(request) {
       },
       body: "{}"
     });
+    const responseBytes = Number(response.headers.get("content-length")) || new TextEncoder().encode(await response.clone().text()).byteLength;
+    // The authorization RPC itself is a tiny uncached Supabase response.
+    recordUsage(env, ctx, { service: "database", cacheClass: "uncached", status: response.status, bytes: responseBytes });
     if (!response.ok) return { ok: false, status: 401 };
     const isAdmin = await response.json();
     return isAdmin === true ? { ok: true } : { ok: false, status: 403 };
@@ -284,8 +307,8 @@ function buildMetricsResponse(storeData, range, request) {
   }, 200, request);
 }
 
-async function getMetrics(request, env) {
-  const authorization = await verifyAdmin(request);
+async function getMetrics(request, env, ctx) {
+  const authorization = await verifyAdmin(request, env, ctx);
   if (!authorization.ok) {
     return jsonResponse(
       { ok: false, error: authorization.status === 503 ? "Admin verification temporarily unavailable" : "Forbidden" },
@@ -337,7 +360,7 @@ export default {
       if (request.method !== "GET") {
         return jsonResponse({ ok: false, error: "Method not allowed" }, 405, request);
       }
-      return getMetrics(request, env);
+      return getMetrics(request, env, ctx);
     }
 
     if (request.method === "OPTIONS") {
