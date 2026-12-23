@@ -579,7 +579,7 @@ export default function TopoloniGoatPage(){
    // Il catalogo normale è già precaricato quando si apre il Deck Building.
    // In partita carica soltanto le poche carte mancanti dei mazzi Testing.
    if(extraMatchCards.length){
-    void preloadGoatImages(extraMatchCards,loadGeneration.current).catch(error=>{
+    void preloadGoatImages(extraMatchCards,loadGeneration.current,gameImageQuality).catch(error=>{
      console.warn("Precaricamento immagini aggiuntive della partita non riuscito:",error?.message||error);
     });
    }
@@ -674,7 +674,7 @@ export default function TopoloniGoatPage(){
    setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:startResult.game_state,version:Number(startResult.version)||1}:previous);
    setNotice("Partita multiplayer avviata. Il lancio della moneta ha assegnato il primo turno.");
    const cardsForImages=requiredCardIds.map(id=>catalogById.get(id)).filter(Boolean);
-   if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current);
+   if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current,gameImageQuality);
   }catch(error){setError(error?.message||"Impossibile avviare la partita multiplayer.");}
   finally{setMultiplayerStarting(false);}
  }
