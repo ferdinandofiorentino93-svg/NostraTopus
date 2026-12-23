@@ -52,6 +52,7 @@ let currentUserId = null;
 let flushPromise = null;
 let saveTimer = null;
 let flushTimer = null;
+let heartbeatTimer = null;
 let initialized = false;
 const dirtyKeys = new Set(Object.keys(queue.buckets));
 
@@ -293,6 +294,11 @@ async function flushOrphanedTabQueues(userId) {
       localStorage.removeItem(key);
       continue;
     }
+    const lastHeartbeatAt = Number(saved.lastHeartbeatAt) || 0;
+    const queueStillActive = saved.active !== false &&
+      lastHeartbeatAt > 0 &&
+      Date.now() - lastHeartbeatAt < 90_000;
+    if (queueStillActive) continue;
     if (!saved.ownerUserId || saved.ownerUserId !== userId) {
       // Do not attribute data accumulated by a previous account to this user.
       localStorage.removeItem(key);
@@ -367,10 +373,19 @@ export function configureClientTrafficCounter(client) {
   }).catch(() => undefined);
 
   window.addEventListener("online", () => void flushTraffic());
+  heartbeatTimer = window.setInterval(() => {
+    queue.lastHeartbeatAt = Date.now();
+    queue.active = true;
+    saveQueueNow();
+  }, 30_000);
   window.addEventListener("pagehide", () => {
+    queue.active = false;
+    queue.lastHeartbeatAt = 0;
     saveQueueNow();
     void flushTraffic();
   });
   flushTimer = window.setInterval(() => void flushTraffic(), FLUSH_INTERVAL_MS);
+  queue.active = true;
+  queue.lastHeartbeatAt = Date.now();
   saveQueueNow();
 }
