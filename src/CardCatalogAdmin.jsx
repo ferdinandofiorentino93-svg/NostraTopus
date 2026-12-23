@@ -509,7 +509,7 @@ export default function CardCatalogAdmin() {
 
       // Populate the card list and unlock the quality controls as soon as the
       // source rows and variant inventory are ready. Thumbnail URL signing is
-      // separate and cannot prevent the Q10 conversion from starting.
+      // separate and cannot prevent image variant preparation from starting.
       setCards(cardsWithVariants);
       setLoading(false);
 
