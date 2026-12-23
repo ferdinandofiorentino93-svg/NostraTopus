@@ -1,0 +1,16 @@
+name = "nostratopus-egress-monitor"
+main = "src/index.js"
+compatibility_date = "2026-12-23"
+workers_dev = true
+preview_urls = false
+
+[vars]
+SUPABASE_URL = "https://fwnayovvcdqrxtlkpevf.supabase.co"
+
+[[durable_objects.bindings]]
+name = "EGRESS_STORE"
+class_name = "EgressStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["EgressStore"]
