@@ -228,8 +228,18 @@ export function installTrafficWebSocketCounter() {
   }
 
   Object.setPrototypeOf(NostraTopusCountingWebSocket, NativeWebSocket);
-  window.WebSocket = NostraTopusCountingWebSocket;
-  webSocketCounterInstalled = true;
+  try {
+    Object.defineProperty(window, "WebSocket", {
+      configurable: true,
+      writable: true,
+      value: NostraTopusCountingWebSocket
+    });
+    webSocketCounterInstalled = window.WebSocket === NostraTopusCountingWebSocket;
+  } catch {
+    // Older WebViews may expose a non-writable WebSocket property.
+    // The rest of the counter must continue working without Realtime tracking.
+    webSocketCounterInstalled = false;
+  }
 }
 
 export function createTrafficCountingFetch(nativeFetch = fetch) {
