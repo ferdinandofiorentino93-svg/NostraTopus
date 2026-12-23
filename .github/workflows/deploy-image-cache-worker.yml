@@ -32,4 +32,4 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID repository secret"; exit 1; }
       - name: Deploy Worker
         working-directory: cloudflare/nostratopus-image-cache
-        run: npx --yes wrangler@4.69.0 deploy
+        run: npx --yes wrangler@4.177.0 deploy
