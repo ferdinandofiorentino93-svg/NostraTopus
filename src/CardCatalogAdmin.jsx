@@ -192,6 +192,26 @@ function getAlphaFrameBounds(image, columns, rows, alphaThreshold = 16) {
   return bounds;
 }
 
+async function listGameImageVariantPaths(sourcePaths, quality) {
+  if (!supabase || !Array.isArray(sourcePaths) || sourcePaths.length === 0) return new Set();
+
+  const prefix = quality === "q10" ? "game-q10" : "game";
+  const folders = [...new Set(sourcePaths.filter(Boolean).map((path) => {
+    const normalizedPath = path;
+    const lastSlash = normalizedPath.lastIndexOf("/");
+    return lastSlash >= 0 ? normalizedPath.slice(0, lastSlash) : "";
+  }))];
+
+  const entries = await Promise.all(folders.map(async (folder) => {
+    const directory = folder ? `${prefix}/${folder}` : prefix;
+    const { data, error } = await supabase.storage.from(BUCKET).list(directory, { limit: 1000 });
+    if (error) throw error;
+    return (data || []).map((item) => `${directory}/${item.name}`);
+  }));
+
+  return new Set(entries.flat());
+}
+
 export default function CardCatalogAdmin() {
   const [cards, setCards] = useState([]);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -444,37 +464,65 @@ export default function CardCatalogAdmin() {
       );
       const loadedCards = cardsResult.data || [];
       const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
+
+      // Variant availability is checked through Storage listings, not signed URLs.
+      // Missing Q10 objects are expected before the first conversion and must not
+      // trigger 126 failed signing requests or hold the admin controls in loading.
+      const [gameQ50Paths, gameQ10Paths] = await Promise.all([
+        listGameImageVariantPaths(sourcePaths, "q50").catch((listError) => {
+          console.warn("Verifica archivio Q50 non riuscita:", listError?.message || listError);
+          return new Set();
+        }),
+        listGameImageVariantPaths(sourcePaths, "q10").catch((listError) => {
+          console.warn("Verifica archivio Q10 non riuscita:", listError?.message || listError);
+          return new Set();
+        })
+      ]);
+
+      const cardsWithVariants = loadedCards.map((card) => {
+        const gameQ50Exists = gameQ50Paths.has(getGameImagePath(card.storage_path, "q50"));
+        const gameQ10Exists = gameQ10Paths.has(getGameImagePath(card.storage_path, "q10"));
+        return {
+          ...card,
+          internal_id: identifierByCardId.get(card.id) || "",
+          imageUrl: "",
+          thumbnailUrl: "",
+          hasMediumImage: false,
+          hasThumbnailImage: false,
+          hasGoatThumbnailImage: false,
+          hasGameImage: gameQ50Exists,
+          hasGameImageQ50: gameQ50Exists,
+          hasGameImageQ10: gameQ10Exists
+        };
+      });
+
+      // Populate the card list and unlock the quality controls as soon as the
+      // source rows and variant inventory are ready. Thumbnail URL signing is
+      // separate and cannot prevent the Q10 conversion from starting.
+      setCards(cardsWithVariants);
+      setLoading(false);
+
       const imagePaths = [...new Set(sourcePaths.flatMap((path) => [
         getThumbnailPath(path),
-        getGoatThumbnailPath(path),
-        getGameImagePath(path, "q50"),
-        getGameImagePath(path, "q10")
-      ]))];
+        getGoatThumbnailPath(path)
+      ]).filter(Boolean))];
       const imageUrls = {};
-      // Keep each signed-URL request below the Edge Function's 300-path limit.
       for (let offset = 0; offset < imagePaths.length; offset += 250) {
         const batchUrls = await getSignedImageUrls(imagePaths.slice(offset, offset + 250));
         Object.assign(imageUrls, batchUrls);
       }
-      const cardsWithUrls = loadedCards.map((card) => {
+
+      setCards((current) => current.map((card) => {
         const thumbnailUrl = imageUrls[getThumbnailPath(card.storage_path)] || "";
         const goatThumbnailUrl = imageUrls[getGoatThumbnailPath(card.storage_path)] || "";
-        const gameQ50Url = imageUrls[getGameImagePath(card.storage_path, "q50")] || "";
-        const gameQ10Url = imageUrls[getGameImagePath(card.storage_path, "q10")] || "";
         return {
           ...card,
-          internal_id: identifierByCardId.get(card.id) || "",
           imageUrl: thumbnailUrl,
           thumbnailUrl,
-          hasMediumImage: false,
           hasThumbnailImage: Boolean(thumbnailUrl),
-          hasGoatThumbnailImage: Boolean(goatThumbnailUrl),
-          hasGameImage: Boolean(gameQ50Url),
-          hasGameImageQ50: Boolean(gameQ50Url),
-          hasGameImageQ10: Boolean(gameQ10Url)
+          hasGoatThumbnailImage: Boolean(goatThumbnailUrl)
         };
-      });
-      setCards(cardsWithUrls);
+      }));
     }
     setLoading(false);
   }
@@ -1254,7 +1302,9 @@ export default function CardCatalogAdmin() {
           <p>Qualità attualmente attiva: <strong>{gameImageQuality.toUpperCase()}</strong>. Le due versioni restano separate: puoi passare a Q10 e tornare a Q50 senza toccare originali o immagini dei cataloghi.</p>
           <div className="card-pack-admin-form">
             <p className="card-pack-selected-file">
-              Q50 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ50).length}/{cards.filter((card) => card.storage_path).length} · Q10 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ10).length}/{cards.filter((card) => card.storage_path).length} · larghezza max 768 px.
+              {loading
+                ? "Verifica dell'archivio immagini di gioco in corso…"
+                : <>Q50 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ50).length}/{cards.filter((card) => card.storage_path).length} · Q10 disponibili: {cards.filter((card) => card.storage_path && card.hasGameImageQ10).length}/{cards.filter((card) => card.storage_path).length} · larghezza max 768 px.</>}
             </p>
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
