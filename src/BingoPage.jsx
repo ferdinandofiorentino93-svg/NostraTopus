@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
 import "./bingo.css";
 
 const PRIZE_TIERS = [
@@ -26,13 +27,41 @@ const RARITY_WEIGHTS = [
   { key: "non-dignitosa", label: "Non Dignitosa", weight: 0.12188 }
 ];
 
-const CARD_IMAGE_BUCKET = "collectible-cards";
 const DRAW_REVEAL_INTERVAL_MS = 10_000;
 const DRAW_REVEAL_DURATION_MS = DRAW_REVEAL_INTERVAL_MS * 6;
 
-function getCardImageUrl(storagePath) {
-  if (!storagePath || !supabase) return "";
-  return supabase.storage.from(CARD_IMAGE_BUCKET).getPublicUrl(storagePath).data.publicUrl;
+function BingoDrawCardImage({ storagePath, number, name }) {
+  const [imageUrl, setImageUrl] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setImageUrl("");
+    if (!storagePath || !supabase) return () => { active = false; };
+
+    const q4Path = getGameImagePath(storagePath, "q4");
+    getSignedImageUrl(q4Path, { accessScope: "private" })
+      .then((url) => {
+        if (active && url) setImageUrl(url);
+      })
+      .catch((error) => {
+        console.warn("Immagine Q4 della carta estratta non disponibile:", error?.message || error);
+      });
+
+    return () => { active = false; };
+  }, [storagePath]);
+
+  return imageUrl ? (
+    <img
+      src={imageUrl}
+      alt={`Carta ${number}: ${name || `Carta n. ${number}`}`}
+      loading="lazy"
+    />
+  ) : (
+    <div className="bingo-drawn-card-placeholder">
+      <strong>{number}</strong>
+      <span>NOSTRATOPUS</span>
+    </div>
+  );
 }
 
 function BingoDrawCards({
@@ -76,7 +105,6 @@ function BingoDrawCards({
 
       <div className="bingo-drawn-card-grid">
         {visibleCards.map((card, index) => {
-          const imageUrl = getCardImageUrl(card.storage_path);
           const number = Number(card.number);
           return (
             <article
@@ -84,18 +112,7 @@ function BingoDrawCards({
               key={`${round.id}-${number}`}
               style={{ "--reveal-delay": `${Math.min(index, 5) * 45}ms` }}
             >
-              {imageUrl ? (
-                <img
-                  src={imageUrl}
-                  alt={`Carta ${number}: ${card.name || `Carta n. ${number}`}`}
-                  loading="lazy"
-                />
-              ) : (
-                <div className="bingo-drawn-card-placeholder">
-                  <strong>{number}</strong>
-                  <span>NOSTRATOPUS</span>
-                </div>
-              )}
+              <BingoDrawCardImage storagePath={card.storage_path} number={number} name={card.name} />
               <div className="bingo-drawn-card-info">
                 <small>NUMERO {number}</small>
                 <strong>{card.name || `Carta n. ${number}`}</strong>
