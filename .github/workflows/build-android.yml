@@ -1,27 +1,7 @@
 name: Build NostraTopus Android APK
 
 on:
-  pull_request:
-    paths:
-      - "src/**"
-      - "public/**"
-      - "package.json"
-      - "capacitor.config.json"
-      - "vite.config.js"
-      - "scripts/**"
-      - "README.md"
-      - ".github/workflows/build-android.yml"
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "public/**"
-      - "package.json"
-      - "capacitor.config.json"
-      - "vite.config.js"
-      - "scripts/**"
-      - "README.md"
-      - ".github/workflows/build-android.yml"
+  # Automatic APK builds paused; use Run workflow to build manually.
   workflow_dispatch:
 
 permissions:
