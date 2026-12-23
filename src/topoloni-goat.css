@@ -439,10 +439,10 @@
 }
 
 
-/* Detail-card mobile fix: keep the complete image visible and let the
-   whole read-only dialog scroll, instead of clipping the artwork/info panes. */
+/* Card-detail mobile fix: keep the complete image visible and let the
+   entire dialog scroll, instead of clipping the artwork/info panes. */
 @media (max-width: 760px) {
-  .topoloni-goat-card-dialog.topoloni-goat-card-dialog-readonly {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] {
     display: block !important;
     box-sizing: border-box !important;
     padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) !important;
@@ -452,7 +452,7 @@
     -webkit-overflow-scrolling: touch !important;
   }
 
-  .topoloni-goat-card-dialog.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-shell {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-shell {
     display: flex !important;
     flex-direction: column !important;
     width: min(720px, 100%) !important;
@@ -464,7 +464,7 @@
     overflow: visible !important;
   }
 
-  .topoloni-goat-card-dialog.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-header {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-header {
     position: sticky !important;
     top: 0 !important;
     z-index: 5 !important;
@@ -472,7 +472,7 @@
     background: linear-gradient(145deg, rgba(23, 31, 53, .98), rgba(8, 15, 30, .98)) !important;
   }
 
-  .topoloni-goat-card-dialog.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-content {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-content {
     display: flex !important;
     flex: 0 0 auto !important;
     flex-direction: column !important;
@@ -487,7 +487,7 @@
     overflow: visible !important;
   }
 
-  .topoloni-goat-card-dialog.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-art {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-art {
     display: flex !important;
     flex: 0 0 auto !important;
     align-items: center !important;
@@ -502,7 +502,7 @@
     overflow: visible !important;
   }
 
-  .topoloni-goat-card-dialog.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-art img {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-art img {
     display: block !important;
     flex: 0 1 auto !important;
     width: auto !important;
@@ -516,7 +516,7 @@
     object-position: center !important;
   }
 
-  .topoloni-goat-card-dialog.topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-info {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-info {
     display: flex !important;
     flex: 0 0 auto !important;
     flex-direction: column !important;
@@ -531,7 +531,7 @@
     overflow: visible !important;
   }
 
-  .topoloni-goat-card-dialog.topoloni-goat-card-dialog-readonly .topoloni-goat-card-effect {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-effect {
     flex: 0 0 auto !important;
     width: 100% !important;
   }
