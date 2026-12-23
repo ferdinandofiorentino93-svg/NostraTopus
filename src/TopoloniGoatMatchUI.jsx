@@ -538,7 +538,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
 
   const description = cardDescription(card);
   const commanderSections = commanderEffectSections(card, description);
-  const src = cardImage(card, imageUrls);
+  const src = cardImage(card, imageUrls, true);
   const aura = card?.auraCost ?? card?.aura_cost;
   const omega = card?.omega;
   const rarity = card?.rarityLabel || card?.rarity_key || card?.rarity || "";
