@@ -52,11 +52,19 @@ function cardNumber(card) {
 
 function cardImage(card, imageUrls) {
   if (!card) return "";
+  const imageField = card.image_url || card.imageUrl || card.thumbnail_url || card.thumbnailUrl
+    || card.art_url || card.artUrl || card.artwork_url || card.artworkUrl;
+  const isDirectUrl = value => typeof value === "string" && (
+    value.startsWith("https://") || value.startsWith("http://") || value.startsWith("data:")
+  );
   const rawPath = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath
     || card.image_path || card.imagePath || card.thumbnail_path || card.thumbnailPath
     || card.art_storage_path || card.artStoragePath || card.art_path || card.artPath
-    || card.artwork_path || card.artworkPath || card.asset_path || card.assetPath || "";
-  const path = typeof rawPath === "string" ? rawPath.trim().replace(/^game-q4\//, "") : "";
+    || card.artwork_path || card.artworkPath || card.asset_path || card.assetPath
+    || (!isDirectUrl(imageField) && typeof imageField === "string" ? imageField : "");
+  const path = typeof rawPath === "string" && !isDirectUrl(rawPath)
+    ? rawPath.trim().replace(/^game-q4\//, "")
+    : "";
   return path ? imageUrls?.["game-q4/" + path] || "" : "";
 }
 
