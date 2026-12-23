@@ -911,7 +911,7 @@ export default function CardCatalogAdmin() {
     }
 
     const confirmed = window.confirm(
-      `Vuoi creare ${pendingCards.length} miniature dedicate a Topoloni Goat?\\n\\nVerranno scaricate soltanto le miniature WebP già esistenti (non gli originali), ridotte a 224 px sul lato lungo e ricodificate WebP qualità 64%.\\n\\nI nuovi file saranno salvati in goat-thumbs/ e usati esclusivamente nel TCG. Le miniature del catalogo generale e gli originali non verranno modificati. Consiglio il Wi-Fi per la prima creazione.`
+      `Vuoi creare ${pendingCards.length} miniature dedicate a Topoloni Goat?\\n\\nVerranno scaricate soltanto le miniature WebP già esistenti (non gli originali), ridotte a 224 px sul lato lungo e ricodificate WebP qualità 50% (Q50).\\n\\nI nuovi file saranno salvati in goat-thumbs/ e usati esclusivamente nel TCG. Le miniature del catalogo generale e gli originali non verranno modificati. Consiglio il Wi-Fi per la prima creazione.`
     );
     if (!confirmed) return;
 
@@ -1214,7 +1214,7 @@ export default function CardCatalogAdmin() {
                 Interrompi dopo la miniatura corrente
               </button>
             )}
-                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px: lo sbusto e i dettagli delle carte useranno queste immagini; gli originali verranno richiesti soltanto per la visualizzazione a schermo intero.</p>
+                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px per i cataloghi e i relativi dettagli. Sbusto e Topoloni Goat preferiscono la variante di gioco dedicata Q50 da 768 px; gli originali restano disponibili per il ripristino.</p>
             {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
             {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
             {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}
