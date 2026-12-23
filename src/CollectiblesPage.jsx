@@ -190,6 +190,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [catalogCards, setCatalogCards] = useState([]);
   const [cardsLoading, setCardsLoading] = useState(true);
   const [packBusy, setPackBusy] = useState(false);
+  const [openingSlow, setOpeningSlow] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [openingError, setOpeningError] = useState("");
   const [packCards, setPackCards] = useState([]);
@@ -251,9 +252,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const { data, error } = await supabase.rpc("get_collectible_pack_status");
       if (error) throw error;
       setPackStatus(data);
+      const nextWalletBalance = Number(data?.wallet_balance);
+      if (Number.isFinite(nextWalletBalance)) onWalletUpdate?.(nextWalletBalance);
+      return data;
     } catch (error) {
       console.warn("Non è stato possibile leggere le bustine disponibili.", error.message);
-      setPackStatus(null);
+      return null;
     }
   }
 
@@ -289,6 +293,15 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       document.removeEventListener("visibilitychange", refreshPackStatus);
     };
   }, []);
+
+  useEffect(() => {
+    if (!packBusy) {
+      setOpeningSlow(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setOpeningSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, [packBusy]);
 
   useEffect(() => {
     if (openingStage === "tearing") {
@@ -525,6 +538,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       setShowOpening(false);
       setOpeningStage("sealed");
       setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
+      // The server may reject a pack because the current price or wallet
+      // changed after the last status refresh. Update the displayed balance
+      // and price without delaying the error or retrying the transaction.
+      void loadPackStatus();
       if (document.fullscreenElement && document.exitFullscreen) {
         const exit = document.exitFullscreen();
         if (exit && typeof exit.catch === "function") exit.catch(() => {});
@@ -561,6 +578,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     } catch (error) {
       setOpeningStage("mary-intro");
       setOpeningError(error.message || "Non è stato possibile preparare la bustina. Riprova.");
+      void loadPackStatus();
     } finally {
       packBusyRef.current = false;
       setPackBusy(false);
@@ -939,9 +957,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <div className="collectible-preparing-emblem" aria-hidden="true">✦</div>
                 <p className="collectible-preparing-kicker">NOSTRATOPUS · BEFORE THE K.O.</p>
                 <h3>Preparo la tua bustina…</h3>
-                <p>Sto assegnando le cinque carte e preparando le loro illustrazioni.</p>
+                <p>
+                  {openingSlow
+                    ? "Il server sta ancora completando l’assegnazione delle cinque carte."
+                    : "Sto registrando le cinque carte sul server. Le illustrazioni verranno caricate subito dopo, in background."}
+                </p>
                 <div className="collectible-preparing-progress" aria-hidden="true"><i /></div>
-                <small>L’apertura è in corso. Non toccare nuovamente il pulsante.</small>
+                <small>
+                  {openingSlow
+                    ? "La richiesta è ancora in corso: non premere di nuovo e non avviare un secondo sbusto."
+                    : "L’apertura è in corso. Non toccare nuovamente il pulsante."}
+                </small>
               </div>
             )}
 
