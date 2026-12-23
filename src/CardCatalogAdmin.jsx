@@ -690,7 +690,7 @@ export default function CardCatalogAdmin() {
     }
 
     const confirmed = window.confirm(
-      "Vuoi generare immagini Q50 per " + pendingCards.length + " carte?\n\nVerranno create copie WebP con larghezza massima di 768 px e qualità 50%, salvate in game/.\n\nQueste copie saranno usate dallo sbusto e da Topoloni Goat. Le immagini dei cataloghi (thumbs/ e medium/), i percorsi nel database, gli originali e i backup non verranno modificati.\n\nConsiglio di usare il Wi-Fi e lasciare aperta questa schermata."
+      "Vuoi generare immagini Q50 per " + pendingCards.length + " carte?\n\nVerranno create copie WebP con larghezza massima di 768 px e qualità 50%, salvate in game/. Il processo scarica prima la versione medium/ già pronta e usa l'originale soltanto se medium/ manca.\n\nQueste copie saranno usate dallo sbusto e da Topoloni Goat. Le immagini dei cataloghi (thumbs/ e medium/), i percorsi nel database, gli originali e i backup non verranno modificati.\n\nConsiglio di usare il Wi-Fi e lasciare aperta questa schermata."
     );
     if (!confirmed) return;
 
@@ -702,6 +702,8 @@ export default function CardCatalogAdmin() {
     let failedCount = 0;
     let inputBytes = 0;
     let outputBytes = 0;
+    let mediumSourceCount = 0;
+    let originalSourceCount = 0;
     const failures = [];
 
     try {
@@ -715,11 +717,19 @@ export default function CardCatalogAdmin() {
         setImageOptimizationProgress("Immagine Q50 " + (index + 1) + " di " + pendingCards.length + ": " + card.name);
 
         try {
-          const { data: sourceBlob, error: downloadError } = await supabase.storage
-            .from(BUCKET)
-            .download(card.storage_path);
-          if (downloadError || !sourceBlob) {
-            throw downloadError || new Error("Immagine sorgente non disponibile.");
+          let sourceBlob = null;
+          const mediumPath = getMediumImagePath(card.storage_path);
+          const mediumSource = await supabase.storage.from(BUCKET).download(mediumPath);
+          if (!mediumSource.error && mediumSource.data) {
+            sourceBlob = mediumSource.data;
+            mediumSourceCount += 1;
+          } else {
+            const originalSource = await supabase.storage.from(BUCKET).download(card.storage_path);
+            if (originalSource.error || !originalSource.data) {
+              throw originalSource.error || new Error("Immagine sorgente non disponibile.");
+            }
+            sourceBlob = originalSource.data;
+            originalSourceCount += 1;
           }
 
           const converted = await createWebpGameImage(sourceBlob);
@@ -770,7 +780,8 @@ export default function CardCatalogAdmin() {
       setImageOptimizationMessage(
         "Operazione " + (wasStopped ? "interrotta" : "completata") + ": " +
         optimizedCount + " immagini Q50 create, " + failedCount + " errori. Riduzione misurata: " +
-        reduction + "% (" + savedMb + " MB). Cataloghi, originali e backup sono rimasti invariati."
+        reduction + "% (" + savedMb + " MB) rispetto alle sorgenti scaricate; " +
+        mediumSourceCount + " sorgenti medium/ e " + originalSourceCount + " originali. Cataloghi, originali e backup sono rimasti invariati."
       );
       if (failures.length) {
         setImageOptimizationError("Alcune immagini Q50 non sono state create: " + failures.slice(0, 3).join(" · "));
