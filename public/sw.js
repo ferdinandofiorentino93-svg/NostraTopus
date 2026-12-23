@@ -493,8 +493,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const collectibleObjectPath = /^\/storage\/v1\/object\/(?:sign|public)\/collectible-cards\//.test(url.pathname);
-  if (!collectibleObjectPath) return;
+  const storageObjectPath = /^\/storage\/v1\/object\/(?:sign|public)\//.test(url.pathname);
+  if (!storageObjectPath) return;
 
   event.respondWith((async () => {
     const proxyOrigin = await getPrivateImageCacheProxyOrigin();
@@ -503,7 +503,8 @@ self.addEventListener("fetch", (event) => {
     const onMeasured = (bytes) => {
       event.waitUntil(reportClientTraffic(event.clientId, bytes));
     };
-    if (url.pathname.startsWith("/storage/v1/object/public/collectible-cards/")) {
+    const isPrivateCollectibleImage = url.pathname.startsWith("/storage/v1/object/sign/collectible-cards/");
+    if (!isPrivateCollectibleImage) {
       return handlePublicImageRequest(request, onMeasured);
     }
 
