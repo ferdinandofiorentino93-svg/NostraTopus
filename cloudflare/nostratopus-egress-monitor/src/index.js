@@ -178,7 +178,10 @@ async function proxyRealtime(request, upstreamUrl, env, ctx) {
     safeClose(upstreamSocket, { code: 1011, reason: "Realtime client error" });
   });
 
-  return new Response(null, { status: 101, webSocket: client });
+  const handshakeHeaders = new Headers();
+  const negotiatedProtocol = upstreamResponse.headers.get("Sec-WebSocket-Protocol");
+  if (negotiatedProtocol) handshakeHeaders.set("Sec-WebSocket-Protocol", negotiatedProtocol);
+  return new Response(null, { status: 101, webSocket: client, headers: handshakeHeaders });
 }
 
 function countedResponse(upstream, request, env, ctx, service) {
