@@ -439,6 +439,104 @@
 }
 
 
+/* Card-detail mobile fix: keep the complete image visible and let the
+   entire dialog scroll, instead of clipping the artwork/info panes. */
+@media (max-width: 760px) {
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] {
+    display: block !important;
+    box-sizing: border-box !important;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-shell {
+    display: flex !important;
+    flex-direction: column !important;
+    width: min(720px, 100%) !important;
+    height: auto !important;
+    min-height: calc(100dvh - 16px) !important;
+    max-height: none !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-header {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 5 !important;
+    flex: 0 0 auto !important;
+    background: linear-gradient(145deg, rgba(23, 31, 53, .98), rgba(8, 15, 30, .98)) !important;
+  }
+
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-content {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 12px !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-art {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 6px !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-art img {
+    display: block !important;
+    flex: 0 1 auto !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: 100% !important;
+    max-height: min(62dvh, 640px) !important;
+    aspect-ratio: auto !important;
+    object-fit: contain !important;
+    object-position: center !important;
+  }
+
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-dialog-info {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 5px 4px max(12px, env(safe-area-inset-bottom)) !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+
+  .topoloni-goat-card-dialog[role="dialog"][aria-modal="true"] .topoloni-goat-card-effect {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+  }
+}
+
 /* Commander: separazione immediata tra capacità fuori dal campo e in campo. */
 .topoloni-goat-card-dialog-readonly .topoloni-goat-card-dialog-info{
   justify-content:flex-start;
@@ -6054,4 +6152,40 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
     width: 100% !important;
     margin-top: 10px !important;
   }
+}
+
+
+/* Commander artwork only: enlarge the card within its existing slot.
+   The player/opponent rotation, label, slot dimensions and controls stay untouched. */
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail {
+  display: block !important;
+  flex: 0 1 auto !important;
+  width: 88% !important;
+  min-width: 0 !important;
+  max-width: 88% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  aspect-ratio: 5 / 7 !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail > img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: center !important;
 }
