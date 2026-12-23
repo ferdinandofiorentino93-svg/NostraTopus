@@ -7,7 +7,7 @@ const LABEL={"non-dignitosa":"Non Dignitosa",dignitosa:"Dignitosa",cmp:"CMP",pro
 const REWARD={"non-dignitosa":2,dignitosa:5,cmp:25,profetica:100};
 const numbered=(cards)=>(cards||[]).filter(c=>Number(c.public_number)>=1&&Number(c.public_number)<=90);
 const img=(p,urls)=>p&&urls?.[p]?urls[p]:"";
-// Le griglie del catalogo non scaricano illustrazioni: le immagini si aprono solo nel visualizzatore.
+// Le griglie usano solo immagini Q4; non vengono richiesti originali o formati alternativi.
 const displayImg=img;
 const PERSONAL_CATALOG_SNAPSHOT_PREFIX = "nostratopus:personal-card-catalog:v2:";
 
