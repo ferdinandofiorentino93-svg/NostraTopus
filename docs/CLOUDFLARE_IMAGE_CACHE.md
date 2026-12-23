@@ -21,7 +21,7 @@ La cache locale per utente del Service Worker Android continua a usare il medesi
 ## 1. Preparare Cloudflare
 
 1. Accedi al dashboard Cloudflare e verifica che il tuo account abbia attivo un sottodominio `workers.dev`. Per la prima prova non serve un dominio personalizzato.
-2. Crea un API Token con permesso di account **Workers Scripts: Edit** per l'account NostraTopus. Non usare un Global API Key.
+2. Crea un API Token account-scoped usando il template Cloudflare **Edit Cloudflare Workers** per l'account NostraTopus. Non usare un Global API Key: il template include i permessi di scrittura Worker richiesti dal deploy e le letture account necessarie a Wrangler.
 3. Copia l'Account ID Cloudflare.
 4. Nel repository GitHub apri **Settings → Secrets and variables → Actions → Secrets** e crea `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
 
@@ -58,4 +58,4 @@ Per disattivare temporaneamente il proxy, rimuovi `VITE_IMAGE_CACHE_WORKER_URL` 
 
 - Workers Cache è distinta dalla Cache API locale dei Worker. Non sostituire `[cache] enabled = true` con `caches.default.put()`: quest'ultima non fornisce la cache gerarchica.
 - Il deploy richiede credenziali Cloudflare configurate nei GitHub Actions Secrets. Il codice in repository da solo non attiva ancora il proxy.
-- Verificare uso e prezzi Cloudflare nel dashboard del proprio account prima di aumentare il traffico.
+- Workers Cache non aggiunge una tariffa separata, ma ogni richiesta al Worker, anche un cache HIT, conta come richiesta Workers standard; il CPU time viene conteggiato soltanto quando il Worker viene eseguito. Verificare le quote del proprio piano prima di aumentare il traffico.

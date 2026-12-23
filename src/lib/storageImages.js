@@ -329,12 +329,8 @@ async function setServiceWorkerImageCacheUser(userId) {
 }
 
 let configuredImageCacheProxyOrigin = "";
-let requestedImageCacheProxyOrigin = "";
 async function setServiceWorkerImageCacheProxyOrigin(origin) {
-  if (!origin || configuredImageCacheProxyOrigin === origin || requestedImageCacheProxyOrigin === origin) {
-    return { ok: true };
-  }
-  requestedImageCacheProxyOrigin = origin;
+  if (!origin || configuredImageCacheProxyOrigin === origin) return { ok: true };
   const result = await postImageCacheMessage({ type: "SET_IMAGE_CACHE_PROXY_ORIGIN", origin });
   if (result?.ok) configuredImageCacheProxyOrigin = origin;
   return result;
