@@ -4429,7 +4429,7 @@ footer.dashboard-footer span { color: #c2a575; }
 }
 
 
-/* Independent Egress gateway monitor */
+/* Shared device-side traffic counter */
 .nt-egress-panel {
   display: grid;
   gap: 1rem;
@@ -4447,6 +4447,18 @@ footer.dashboard-footer span { color: #c2a575; }
 .nt-egress-heading p:not(.eyebrow) {
   margin: 0;
   max-width: 62rem;
+}
+
+.nt-egress-range-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.nt-egress-range-controls button {
+  min-height: 36px;
+  padding: .4rem .8rem;
+  border-radius: 999px;
+  font-size: .82rem;
 }
 .nt-egress-total {
   display: grid;
