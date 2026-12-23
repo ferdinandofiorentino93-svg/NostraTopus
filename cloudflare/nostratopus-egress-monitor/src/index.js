@@ -72,7 +72,9 @@ function recordUsage(env, ctx, metric) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(metric)
     });
-    ctx.waitUntil(task.catch(() => undefined));
+    ctx.waitUntil(task.catch(() => {
+      console.warn("nt_egress_store_write_failed");
+    }));
   } catch {
     // Metrics are best-effort and must never break the application request.
   }
@@ -121,12 +123,14 @@ async function proxyRealtime(request, upstreamUrl, env, ctx) {
   // Messages sent by Supabase towards the app are Realtime Egress.
   let pendingRealtimeBytes = 0;
   let pendingRealtimeMessages = 0;
+  let lastRealtimeFlushAt = Date.now();
   const flushRealtime = () => {
     if (!pendingRealtimeMessages) return;
     const bytes = pendingRealtimeBytes;
     const requestCount = pendingRealtimeMessages;
     pendingRealtimeBytes = 0;
     pendingRealtimeMessages = 0;
+    lastRealtimeFlushAt = Date.now();
     recordUsage(env, ctx, {
       service: "realtime",
       cacheClass: "uncached",
@@ -140,7 +144,7 @@ async function proxyRealtime(request, upstreamUrl, env, ctx) {
     pendingRealtimeBytes += byteLengthOfMessage(event.data);
     pendingRealtimeMessages += 1;
     // Batch counters to avoid one Durable Object write for every frame.
-    if (pendingRealtimeMessages >= 32 || pendingRealtimeBytes >= 65536) flushRealtime();
+    if (pendingRealtimeMessages >= 32 || pendingRealtimeBytes >= 65536 || Date.now() - lastRealtimeFlushAt >= 5 * 60 * 1000) flushRealtime();
     try {
       if (server.readyState === WebSocket.OPEN) server.send(event.data);
     } catch {
@@ -165,8 +169,14 @@ async function proxyRealtime(request, upstreamUrl, env, ctx) {
     flushRealtime();
     safeClose(upstreamSocket, event);
   });
-  upstreamSocket.addEventListener("error", () => safeClose(server, { code: 1011, reason: "Realtime upstream error" }));
-  server.addEventListener("error", () => safeClose(upstreamSocket, { code: 1011, reason: "Realtime client error" }));
+  upstreamSocket.addEventListener("error", () => {
+    flushRealtime();
+    safeClose(server, { code: 1011, reason: "Realtime upstream error" });
+  });
+  server.addEventListener("error", () => {
+    flushRealtime();
+    safeClose(upstreamSocket, { code: 1011, reason: "Realtime client error" });
+  });
 
   return new Response(null, { status: 101, webSocket: client });
 }
