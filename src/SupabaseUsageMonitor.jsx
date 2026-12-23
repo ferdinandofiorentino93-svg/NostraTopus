@@ -197,7 +197,7 @@ function LocalClientTrafficPanel({ supabase }) {
             <tbody>
               {bySource.map((item) => (
                 <tr key={item.source}>
-                  <td>{item.source === "image" ? "Immagini" : "API e dati"}</td>
+                  <td>{item.source === "image" ? "Immagini" : "API e Realtime"}</td>
                   <td>{formatBytes(item.download)}</td>
                   <td>{formatBytes(item.upload)}</td>
                 </tr>
@@ -244,7 +244,7 @@ function LocalClientTrafficPanel({ supabase }) {
       </details>
 
       <p className="supabase-usage-note">
-        Conteggio eseguito sui dispositivi e sincronizzato in riepiloghi cumulativi con il database NostraTopus. Le immagini servite dalla cache privata del Service Worker sono escluse perché non attraversano la rete. Le cache HTTP standard del browser non sono distinguibili in modo uniforme su tutti i dispositivi. Sono conteggiati i corpi delle risposte Supabase (API) e le immagini Storage osservate dal Service Worker; l'overhead HTTP/TLS e i frame Realtime WebSocket non sono inclusi. I piccoli invii del contatore sono esclusi dal conteggio per evitare ricorsione.
+        Conteggio locale sui dispositivi, aggregato nel database NostraTopus ogni 5 minuti. Sono inclusi i corpi delle risposte API Supabase, i byte dei payload inviati, i frame applicativi Realtime WebSocket e le immagini Storage osservate dal Service Worker. Le immagini lette dalla cache privata locale non sono conteggiate come traffico di rete; il comportamento delle cache HTTP del browser può variare. Non sono inclusi header HTTP, overhead TCP/TLS o altri byte di protocollo; i campi multipart di upload sono stimati. Gli invii del contatore sono esclusi per evitare ricorsione.
       </p>
     </section>
   );
