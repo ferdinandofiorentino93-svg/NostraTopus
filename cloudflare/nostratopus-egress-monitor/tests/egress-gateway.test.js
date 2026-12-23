@@ -109,7 +109,11 @@ test("admin metrics endpoint verifies the caller and returns cached/uncached tot
     assert.equal(data.totals.cachedBytes, 2048);
     assert.equal(data.totals.uncachedBytes, 1024);
     assert.equal(data.totals.unknownCacheBytes, 512);
-    assert.equal(data.byService.length, 3);
+    assert.equal(data.byService.length, 2);
+    const storage = data.byService.find((service) => service.service === "storage");
+    assert.equal(storage.responseBytes, 2560);
+    assert.equal(storage.cachedBytes, 2048);
+    assert.equal(storage.unknownCacheBytes, 512);
     await ctx.drain();
 
     assert.equal(records.length, 1);
