@@ -4,8 +4,8 @@ import { configureClientTrafficCounter, createTrafficCountingFetch } from "./cli
 // The publishable key is public by design; row access remains protected by RLS.
 // Keep VITE_SUPABASE_URL set to the canonical Supabase origin because private
 // signed Storage URLs are minted against that origin.
-// Temporarily bypass the Egress gateway until its Cloudflare deployment is
-// repaired and verified. This keeps Auth and all Supabase API calls reachable.
+// The app talks directly to Supabase; the traffic counter runs locally in the client
+// and writes aggregated totals into the existing database.
 const supabaseOrigin = import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdqrxtlkpevf.supabase.co";
 export const supabaseEgressGatewayUrl = "";
 const apiUrl = supabaseOrigin;
