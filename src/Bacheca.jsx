@@ -35,8 +35,10 @@ function formatDate(value) {
   });
 }
 
-function timeRemaining(value, now) {
-  const ms = new Date(value).getTime() - now;
+function timeRemaining(value, now, remainingSeconds = null) {
+  const ms = remainingSeconds !== null && remainingSeconds !== undefined
+    ? Number(remainingSeconds) * 1000
+    : new Date(value).getTime() - now;
   if (!Number.isFinite(ms) || ms <= 0) return "Scaduta";
   const hours = Math.floor(ms / 3600000);
   const days = Math.floor(hours / 24);
@@ -169,10 +171,17 @@ export default function Bacheca({ session, onWalletUpdate }) {
   );
   const auctions = board?.auctions || [];
   const activeAuctions = auctions.filter((auction) =>
-    auction.status === "active" && new Date(auction.ends_at).getTime() > now
+    auction.status === "active" && (
+      auction.paused_remaining_seconds !== null
+      && auction.paused_remaining_seconds !== undefined
+      || new Date(auction.ends_at).getTime() > now
+    )
   );
   const finishedAuctions = auctions.filter((auction) => auction.status !== "active"
-    || new Date(auction.ends_at).getTime() <= now
+    || (
+      auction.paused_remaining_seconds === null
+      || auction.paused_remaining_seconds === undefined
+    ) && new Date(auction.ends_at).getTime() <= now
   );
   const tradeListings = board?.trade_listings || [];
   const tradeOffers = board?.trade_offers || [];
@@ -448,8 +457,10 @@ export default function Bacheca({ session, onWalletUpdate }) {
                       </div>
                       <div className="market-auction-meta">
                         <span>Venditore</span><strong>{auction.seller_name}{mine ? " · tu" : ""}</strong>
-                        <span>Scadenza</span><strong>{formatDate(auction.ends_at)}</strong>
-                        <span>Tempo</span><strong className="market-time-left">{timeRemaining(auction.ends_at, now)}</strong>
+                        <span>Scadenza</span><strong>{auction.paused_remaining_seconds !== null && auction.paused_remaining_seconds !== undefined ? "Alla riapertura" : formatDate(auction.ends_at)}</strong>
+                        <span>Tempo</span><strong className="market-time-left">{auction.paused_remaining_seconds !== null && auction.paused_remaining_seconds !== undefined
+                          ? `In pausa · ${timeRemaining(null, now, auction.paused_remaining_seconds)}`
+                          : timeRemaining(auction.ends_at, now)}</strong>
                       </div>
                       <div className="market-auction-price">
                         <div>
