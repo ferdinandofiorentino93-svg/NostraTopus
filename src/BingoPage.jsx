@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
+import { getSignedImageUrls, getGameImagePath } from "./lib/storageImages";
 import "./bingo.css";
 
 const PRIZE_TIERS = [
@@ -30,31 +30,13 @@ const RARITY_WEIGHTS = [
 const DRAW_REVEAL_INTERVAL_MS = 10_000;
 const DRAW_REVEAL_DURATION_MS = DRAW_REVEAL_INTERVAL_MS * 6;
 
-function BingoDrawCardImage({ storagePath, number, name }) {
-  const [imageUrl, setImageUrl] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    setImageUrl("");
-    if (!storagePath || !supabase) return () => { active = false; };
-
-    const q4Path = getGameImagePath(storagePath, "q4");
-    getSignedImageUrl(q4Path, { accessScope: "private" })
-      .then((url) => {
-        if (active && url) setImageUrl(url);
-      })
-      .catch((error) => {
-        console.warn("Immagine Q4 della carta estratta non disponibile:", error?.message || error);
-      });
-
-    return () => { active = false; };
-  }, [storagePath]);
-
+function BingoDrawCardImage({ imageUrl, number, name }) {
   return imageUrl ? (
     <img
       src={imageUrl}
       alt={`Carta ${number}: ${name || `Carta n. ${number}`}`}
       loading="lazy"
+      decoding="async"
     />
   ) : (
     <div className="bingo-drawn-card-placeholder">
@@ -75,11 +57,37 @@ function BingoDrawCards({
     ? round.drawn_cards
     : (round?.drawn_numbers || []).map((number) => ({ number, name: `Carta n. ${number}` }));
   const totalCards = isLive ? 6 : cards.length;
+  const visibleCards = cards.slice(0, isLive ? revealedCount : cards.length);
+  const imagePathKey = [...new Set(
+    visibleCards
+      .map((card) => getGameImagePath(card.storage_path, "q4"))
+      .filter(Boolean)
+  )].join("\n");
+  const [imageUrls, setImageUrls] = useState({});
+  const progress = Math.min(100, (revealElapsedMs / DRAW_REVEAL_DURATION_MS) * 100);
+
+  // Sign all currently revealed Q4 cards in one batch, not one Edge/Storage
+  // request per card. Cached URLs are reused when the next number is revealed.
+  useEffect(() => {
+    let active = true;
+    const paths = imagePathKey ? imagePathKey.split("\n") : [];
+    if (!paths.length) {
+      setImageUrls({});
+      return () => { active = false; };
+    }
+
+    getSignedImageUrls(paths, { accessScope: "private" })
+      .then((urls) => {
+        if (active) setImageUrls(urls || {});
+      })
+      .catch((error) => {
+        console.warn("Immagini Q4 del Bingo non disponibili:", error?.message || error);
+      });
+
+    return () => { active = false; };
+  }, [imagePathKey]);
 
   if (totalCards === 0) return null;
-
-  const visibleCards = cards.slice(0, isLive ? revealedCount : cards.length);
-  const progress = Math.min(100, (revealElapsedMs / DRAW_REVEAL_DURATION_MS) * 100);
 
   return (
     <div className="bingo-card-reveal-area">
@@ -106,13 +114,14 @@ function BingoDrawCards({
       <div className="bingo-drawn-card-grid">
         {visibleCards.map((card, index) => {
           const number = Number(card.number);
+          const imagePath = card.storage_path ? getGameImagePath(card.storage_path, "q4") : "";
           return (
             <article
               className="bingo-drawn-card"
               key={`${round.id}-${number}`}
               style={{ "--reveal-delay": `${Math.min(index, 5) * 45}ms` }}
             >
-              <BingoDrawCardImage storagePath={card.storage_path} number={number} name={card.name} />
+              <BingoDrawCardImage imageUrl={imagePath ? imageUrls[imagePath] || "" : ""} number={number} name={card.name} />
               <div className="bingo-drawn-card-info">
                 <small>NUMERO {number}</small>
                 <strong>{card.name || `Carta n. ${number}`}</strong>
@@ -179,6 +188,8 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
   const [ticketCost, setTicketCost] = useState("5");
   const [clockNow, setClockNow] = useState(() => Date.now());
   const activeRoundIdRef = useRef(null);
+  const bingoLoadInFlightRef = useRef(false);
+  const [retryIntervalMs, setRetryIntervalMs] = useState(20_000);
 
   const isAdmin = profile?.role === "admin";
   const currentRound = state?.current_round || null;
@@ -242,15 +253,27 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
       setLoading(false);
       return;
     }
+    // Never stack polling requests while the database is struggling.
+    if (bingoLoadInFlightRef.current) return;
+    bingoLoadInFlightRef.current = true;
     if (!silent) setLoading(true);
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
     try {
-      const { data, error: stateError } = await supabase.rpc("get_bingo_state");
+      const { data, error: stateError } = await supabase
+        .rpc("get_bingo_state")
+        .abortSignal(controller.signal);
       if (stateError) throw stateError;
       setState(data || null);
       setError("");
+      setRetryIntervalMs(20_000);
     } catch (loadError) {
       setError(loadError.message || "Non è stato possibile caricare il Bingo.");
+      setRetryIntervalMs((current) => Math.min(60_000, Math.max(20_000, current * 2)));
     } finally {
+      window.clearTimeout(timeoutId);
+      bingoLoadInFlightRef.current = false;
       setLoading(false);
     }
   }, [session?.user?.id]);
@@ -262,10 +285,17 @@ export default function BingoPage({ session, profile, onWalletUpdate }) {
 
   useEffect(() => {
     loadBingoState(false);
-    const pollingIntervalMs = needsFastBingoUpdates ? 2000 : 20000;
+  }, [loadBingoState]);
+
+  useEffect(() => {
+    // The local clock updates the countdown every second; the server only needs
+    // to be polled every five seconds during a live reveal, and backs off after errors.
+    const pollingIntervalMs = needsFastBingoUpdates && retryIntervalMs === 20_000
+      ? 5_000
+      : retryIntervalMs;
     const interval = window.setInterval(() => loadBingoState(true), pollingIntervalMs);
     return () => window.clearInterval(interval);
-  }, [loadBingoState, needsFastBingoUpdates]);
+  }, [loadBingoState, needsFastBingoUpdates, retryIntervalMs]);
 
   useEffect(() => {
     const nextRoundId = currentRound?.id || null;
