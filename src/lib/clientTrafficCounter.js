@@ -266,6 +266,70 @@ function handleServiceWorkerMessage(event) {
   recordTraffic({ service, direction, source, bytes });
 }
 
+async function flushOrphanedTabQueues(userId) {
+  if (!supabaseClient || !userId || typeof localStorage === "undefined") return;
+  const keys = [];
+  try {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(`${STORAGE_PREFIX}:queue:`) && key !== queueKey) keys.push(key);
+    }
+  } catch {
+    return;
+  }
+
+  for (const key of keys) {
+    const savedTabId = key.slice(`${STORAGE_PREFIX}:queue:`.length);
+    if (!savedTabId) continue;
+    let saved;
+    try {
+      saved = JSON.parse(localStorage.getItem(key) || "null");
+    } catch {
+      localStorage.removeItem(key);
+      continue;
+    }
+
+    if (!saved?.buckets || typeof saved.buckets !== "object") {
+      localStorage.removeItem(key);
+      continue;
+    }
+    if (!saved.ownerUserId || saved.ownerUserId !== userId) {
+      // Do not attribute data accumulated by a previous account to this user.
+      localStorage.removeItem(key);
+      continue;
+    }
+
+    const rows = Object.values(saved.buckets).filter((item) =>
+      item?.hourStart && item?.service && item?.direction && item?.source
+    ).map((item) => ({
+      user_id: userId,
+      device_id: deviceId,
+      tab_id: savedTabId,
+      hour_start: item.hourStart,
+      service: item.service,
+      direction: item.direction,
+      source: item.source,
+      bytes: Math.min(Math.max(0, Math.floor(Number(item.bytes) || 0)), 1_000_000_000_000),
+      request_count: Math.min(Math.max(0, Math.floor(Number(item.requests) || 0)), 1_000_000_000),
+      updated_at: new Date().toISOString()
+    }));
+
+    if (!rows.length) {
+      localStorage.removeItem(key);
+      continue;
+    }
+
+    try {
+      const { error } = await supabaseClient.from(TABLE).upsert(rows, {
+        onConflict: "user_id,device_id,tab_id,hour_start,service,direction,source"
+      });
+      if (!error) localStorage.removeItem(key);
+    } catch {
+      // Keep the orphaned queue and retry next time the app opens.
+    }
+  }
+}
+
 export function configureClientTrafficCounter(client) {
   if (!client || initialized) return;
   initialized = true;
@@ -284,7 +348,7 @@ export function configureClientTrafficCounter(client) {
     if (nextUserId) queue.ownerUserId = nextUserId;
     currentUserId = nextUserId;
     scheduleSave();
-    if (nextUserId) window.setTimeout(() => void flushTraffic(), 1000);
+    if (nextUserId) window.setTimeout(() => { void flushOrphanedTabQueues(nextUserId); void flushTraffic(); }, 1000);
   });
 
   void client.auth.getSession().then(({ data, error }) => {
@@ -296,6 +360,7 @@ export function configureClientTrafficCounter(client) {
     }
     if (currentUserId) {
       queue.ownerUserId = currentUserId;
+      void flushOrphanedTabQueues(currentUserId);
       void flushTraffic();
     }
     scheduleSave();
