@@ -456,7 +456,7 @@ export default function TopoloniGoatPage(){
  }
  function renderCardRows(list){
   return <div className="topoloni-goat-owned-list topoloni-goat-category-list">{list.map(c=>{
-   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getGoatThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
+   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getGameImagePath(c.storage_path)]||images[getGoatThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
    const type=cardType(c),maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0));
    const categoryCount=type==="troop"?composition.troops:type==="spell"?composition.spells:composition.events;
    const categoryCap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;
@@ -881,7 +881,7 @@ export default function TopoloniGoatPage(){
      <div className="topoloni-goat-character-grid">{commanderRoster.map(option=>{
       const owned=Boolean(option.ownedCard&&Number(option.ownedCard.quantity)>0);
       const isSelected=commanderId===option.id;
-      const src=option.storage_path?(images[getGoatThumbnailPath(option.storage_path)]||images[option.storage_path]):"";
+      const src=option.storage_path?(images[getGameImagePath(option.storage_path)]||images[getGoatThumbnailPath(option.storage_path)]||images[option.storage_path]):"";
       return <div className={`topoloni-goat-character-slot ${owned?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={option.id}>
        <button type="button" className="topoloni-goat-character-select" aria-pressed={isSelected} title={owned?`Commander posseduto · ${option.ownedCard.quantity} copia/e`:"Commander non posseduto"} onClick={()=>openCardDetails(option,commanderRoster)}>
         <span className="topoloni-goat-character-art">{src?<img src={src} alt={option.name} loading="lazy" decoding="async"/>:<span className="topoloni-goat-character-placeholder">?</span>}
@@ -907,7 +907,7 @@ export default function TopoloniGoatPage(){
       const canAdd=group.complete&&group.selectedCopies<maxSelectable;
       const isSelected=group.selectedCopies>0;
       const preview=group.profeticaPreview;
-      const src=preview?.storage_path?(images[getGoatThumbnailPath(preview.storage_path)]||images[preview.storage_path]):"";
+      const src=preview?.storage_path?(images[getGameImagePath(preview.storage_path)]||images[getGoatThumbnailPath(preview.storage_path)]||images[preview.storage_path]):"";
       const tooltip=group.complete?group.availableCopies>0?`Quartetto completo · ${group.availableCopies} copia/e disponibili`:"Quartetto completo, ma copie già impegnate":`Bloccato · completa il quartetto per sbloccare ${group.family}`;
       return <div className={`topoloni-goat-character-slot ${group.complete?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={group.family}>
        <button type="button" className="topoloni-goat-character-select" title={tooltip} onClick={()=>openCardDetails(preview||group.orderedCards.find(Boolean),[...(preview?[preview]:[]),...group.orderedCards.filter(Boolean)])}>
