@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabaseEgressGatewayUrl, supabasePublishableKey } from "./lib/supabase";
+
 
 function formatQuantity(value) {
   if (value === null || value === undefined || value === "") return "—";
@@ -38,140 +38,210 @@ const SERVICE_LABELS = {
   other: "Altri endpoint"
 };
 
-function GatewayEgressPanel({ supabase }) {
-  const [data, setData] = useState(null);
+function LocalClientTrafficPanel({ supabase }) {
+  const [range, setRange] = useState("24h");
+  const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [refreshedAt, setRefreshedAt] = useState(null);
 
   const refresh = useCallback(async () => {
-    if (!supabaseEgressGatewayUrl) {
-      setError("Gateway Egress non ancora configurato per questa versione dell'app.");
-      return;
-    }
     if (!supabase) {
       setError("Connessione Supabase non disponibile.");
       return;
     }
+    const rangeMs = {
+      "1h": 60 * 60 * 1000,
+      "24h": 24 * 60 * 60 * 1000,
+      "7d": 7 * 24 * 60 * 60 * 1000,
+      "30d": 30 * 24 * 60 * 60 * 1000
+    }[range];
+    if (!rangeMs) return;
 
     setLoading(true);
     setError("");
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const accessToken = sessionData?.session?.access_token;
-      if (!accessToken) throw new Error("Sessione non valida. Accedi nuovamente.");
-
-      const response = await fetch(`${supabaseEgressGatewayUrl}/_nt/metrics?range=24h`, {
-        method: "GET",
-        headers: {
-          apikey: supabasePublishableKey,
-          Authorization: `Bearer ${accessToken}`,
-          Accept: "application/json"
-        },
-        cache: "no-store"
-      });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.ok) {
-        throw new Error(payload?.error || `Lettura del contatore non riuscita (HTTP ${response.status}).`);
-      }
-      setData(payload);
+      const end = new Date();
+      const start = new Date(end.getTime() - rangeMs);
+      const { data, error: queryError } = await supabase.rpc(
+        "nostratopus_admin_client_traffic_summary",
+        { p_start: start.toISOString(), p_end: end.toISOString() }
+      );
+      if (queryError) throw queryError;
+      setRows(Array.isArray(data) ? data : []);
+      setRefreshedAt(end);
     } catch (caught) {
-      setError(caught?.message || "Errore durante la lettura del contatore Egress.");
+      setError(caught?.message || "Non è stato possibile leggere il contatore condiviso.");
     } finally {
       setLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, range]);
 
   useEffect(() => {
     refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    return () => window.clearInterval(timer);
   }, [refresh]);
 
-  const services = useMemo(() => Array.isArray(data?.byService) ? data.byService : [], [data]);
-  const hours = useMemo(
-    () => (Array.isArray(data?.byHour) ? data.byHour.slice(-24).reverse() : []),
-    [data]
-  );
+  const totals = useMemo(() => rows.reduce((acc, row) => {
+    const bytes = Math.max(0, Number(row.total_bytes) || 0);
+    const requests = Math.max(0, Number(row.request_count) || 0);
+    if (row.direction === "download") acc.download += bytes;
+    if (row.direction === "upload") acc.upload += bytes;
+    acc.requests += requests;
+    acc.usersPeak = Math.max(acc.usersPeak, Number(row.active_users) || 0);
+    return acc;
+  }, { download: 0, upload: 0, requests: 0, usersPeak: 0 }), [rows]);
+
+  const byService = useMemo(() => {
+    const grouped = new Map();
+    rows.forEach((row) => {
+      const key = row.service || "other";
+      const current = grouped.get(key) || { service: key, download: 0, upload: 0, requests: 0 };
+      const bytes = Math.max(0, Number(row.total_bytes) || 0);
+      if (row.direction === "download") current.download += bytes;
+      if (row.direction === "upload") current.upload += bytes;
+      current.requests += Math.max(0, Number(row.request_count) || 0);
+      grouped.set(key, current);
+    });
+    return [...grouped.values()].sort((a, b) => b.download + b.upload - a.download - a.upload);
+  }, [rows]);
+
+  const bySource = useMemo(() => {
+    const grouped = new Map();
+    rows.forEach((row) => {
+      const key = row.source || "api";
+      const current = grouped.get(key) || { source: key, download: 0, upload: 0 };
+      const bytes = Math.max(0, Number(row.total_bytes) || 0);
+      if (row.direction === "download") current.download += bytes;
+      if (row.direction === "upload") current.upload += bytes;
+      grouped.set(key, current);
+    });
+    return [...grouped.values()];
+  }, [rows]);
+
+  const byHour = useMemo(() => {
+    const grouped = new Map();
+    rows.forEach((row) => {
+      const key = row.hour_start;
+      const current = grouped.get(key) || { hour: key, download: 0, upload: 0 };
+      const bytes = Math.max(0, Number(row.total_bytes) || 0);
+      if (row.direction === "download") current.download += bytes;
+      if (row.direction === "upload") current.upload += bytes;
+      grouped.set(key, current);
+    });
+    return [...grouped.values()].sort((a, b) => new Date(a.hour) - new Date(b.hour)).slice(-24).reverse();
+  }, [rows]);
 
   return (
-    <section className="panel nt-egress-panel" aria-label="Contatore Egress NostraTopus">
+    <section className="panel nt-client-traffic-panel" aria-label="Contatore condiviso traffico dispositivi NostraTopus">
       <div className="nt-egress-heading">
         <div>
-          <p className="eyebrow">CONTATORE INDIPENDENTE · GATEWAY</p>
-          <h2>Egress misurato da NostraTopus</h2>
-          <p>Byte delle risposte HTTP provenienti da Supabase e messaggi Realtime diretti ai dispositivi, nelle ultime 24 ore.</p>
+          <p className="eyebrow">CONTATORE LOCALE · ARCHIVIO CONDIVISO</p>
+          <h2>Traffico totale dei dispositivi</h2>
+          <p>Byte di contenuto ricevuti e inviati da tutti i dispositivi che hanno aggiornato NostraTopus.</p>
         </div>
         <button type="button" className="ghost refresh-button" onClick={refresh} disabled={loading}>
           {loading ? "Lettura…" : "↻ Aggiorna"}
         </button>
       </div>
 
-      {loading && !data && !error && <div className="loading-panel">Sto leggendo il contatore del gateway…</div>}
+      <div className="nt-egress-range-controls" role="group" aria-label="Intervallo del contatore">
+        {[
+          ["1h", "1 ora"],
+          ["24h", "24 ore"],
+          ["7d", "7 giorni"],
+          ["30d", "30 giorni"]
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className={range === value ? "primary" : "ghost"}
+            aria-pressed={range === value}
+            onClick={() => setRange(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {error && <p className="supabase-usage-error" role="alert">{error}</p>}
+      {loading && !rows.length && !error && <div className="loading-panel">Sto leggendo i conteggi dei dispositivi…</div>}
 
-      {data && (
-        <>
-          <div className="nt-egress-total">
-            <span>Traffico misurato nelle ultime 24 ore</span>
-            <strong>{formatBytes(data.totals?.responseBytes)}</strong>
-            <small>{formatQuantity(data.totals?.requests)} richieste e messaggi contabilizzati · aggiornato {formatDate(data.measuredAt)}</small>
-          </div>
+      <div className="nt-egress-breakdown">
+        <article>
+          <span>Download complessivi</span>
+          <strong>{formatBytes(totals.download)}</strong>
+        </article>
+        <article>
+          <span>Upload complessivi</span>
+          <strong>{formatBytes(totals.upload)}</strong>
+        </article>
+        <article>
+          <span>Richieste contabilizzate</span>
+          <strong>{formatQuantity(totals.requests)}</strong>
+        </article>
+      </div>
 
-          <div className="nt-egress-breakdown">
-            <article>
-              <span>Cached · CDN Supabase</span>
-              <strong>{formatBytes(data.totals?.cachedBytes)}</strong>
-            </article>
-            <article>
-              <span>Uncached · Supabase</span>
-              <strong>{formatBytes(data.totals?.uncachedBytes)}</strong>
-            </article>
-            <article>
-              <span>Stato cache non identificato</span>
-              <strong>{formatBytes(data.totals?.unknownCacheBytes)}</strong>
-            </article>
-          </div>
+      <div className="nt-egress-subheading">
+        <h3>Traffico per provenienza</h3>
+        <span>{formatDate(refreshedAt)}</span>
+      </div>
+      {bySource.length ? (
+        <div className="nt-egress-table-wrap">
+          <table className="nt-egress-table">
+            <thead><tr><th>Origine</th><th>Download</th><th>Upload</th></tr></thead>
+            <tbody>
+              {bySource.map((item) => (
+                <tr key={item.source}>
+                  <td>{item.source === "image" ? "Immagini" : "API e dati"}</td>
+                  <td>{formatBytes(item.download)}</td>
+                  <td>{formatBytes(item.upload)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="supabase-usage-note">Nessun dispositivo ha ancora inviato misurazioni in questo intervallo. I dati inizieranno ad arrivare quando gli utenti apriranno la versione aggiornata.</p>}
 
-          <div className="nt-egress-subheading">
-            <h3>Consumo per servizio</h3>
-            <span>{services.length} categorie</span>
-          </div>
-          {services.length ? (
-            <div className="nt-egress-table-wrap">
-              <table className="nt-egress-table">
-                <thead>
-                  <tr><th>Servizio</th><th>Byte misurati</th><th>Richieste / messaggi</th></tr>
-                </thead>
-                <tbody>
-                  {services.map((service) => (
-                    <tr key={service.service}>
-                      <td>{SERVICE_LABELS[service.service] || service.service}</td>
-                      <td>{formatBytes(service.responseBytes)}</td>
-                      <td>{formatQuantity(service.requests)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <p className="supabase-usage-note">Non sono ancora presenti misurazioni in questo intervallo.</p>}
+      <div className="nt-egress-subheading">
+        <h3>Traffico per servizio</h3>
+        <span>{byService.length} categorie</span>
+      </div>
+      {byService.length ? (
+        <div className="nt-egress-table-wrap">
+          <table className="nt-egress-table">
+            <thead><tr><th>Servizio</th><th>Download</th><th>Upload</th><th>Richieste</th></tr></thead>
+            <tbody>
+              {byService.map((item) => (
+                <tr key={item.service}>
+                  <td>{SERVICE_LABELS[item.service] || item.service}</td>
+                  <td>{formatBytes(item.download)}</td>
+                  <td>{formatBytes(item.upload)}</td>
+                  <td>{formatQuantity(item.requests)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
 
-          <details className="nt-egress-hourly">
-            <summary>Dettaglio orario · ultime 24 ore</summary>
-            {hours.length ? (
-              <div className="nt-egress-hour-list">
-                {hours.map((hour) => (
-                  <div key={hour.hourStart}>
-                    <span>{formatDate(hour.hourStart)}</span>
-                    <strong>{formatBytes(hour.responseBytes)}</strong>
-                  </div>
-                ))}
+      <details className="nt-egress-hourly">
+        <summary>Dettaglio orario · ultime 24 ore dell'intervallo</summary>
+        {byHour.length ? (
+          <div className="nt-egress-hour-list">
+            {byHour.map((hour) => (
+              <div key={hour.hour}>
+                <span>{formatDate(hour.hour)}</span>
+                <strong>↓ {formatBytes(hour.download)} · ↑ {formatBytes(hour.upload)}</strong>
               </div>
-            ) : <p className="supabase-usage-note">Nessun dato orario disponibile.</p>}
-          </details>
-        </>
-      )}
+            ))}
+          </div>
+        ) : <p className="supabase-usage-note">Nessun dato orario disponibile.</p>}
+      </details>
 
       <p className="supabase-usage-note">
-        Misurazione indipendente del payload dei corpi HTTP e dei messaggi Realtime in uscita da Supabase, quando attraversano il gateway NostraTopus o il Worker immagini. Non include header HTTP, overhead TLS/protocollo, traffico non instradato attraverso questi Worker o download serviti direttamente dalle cache del browser. I frame Realtime vengono contabilizzati a gruppi (al massimo 32 messaggi, 64 KB o 5 minuti tra uno scarico e l’altro) per limitare le scritture. Il risultato è un indicatore operativo e non sostituisce il contatore ufficiale di fatturazione Supabase.
+        Conteggio eseguito sui dispositivi e sincronizzato in riepiloghi cumulativi con il database NostraTopus. Le letture dalla cache locale non sono conteggiate come traffico di rete. Sono conteggiati i corpi delle risposte Supabase (API) e le immagini consegnate dal Service Worker; l'overhead HTTP/TLS e i frame Realtime WebSocket non sono inclusi. I piccoli invii del contatore sono esclusi dal conteggio per evitare ricorsione.
       </p>
     </section>
   );
@@ -226,7 +296,7 @@ export default function SupabaseUsageMonitor({ supabase }) {
 
   return (
     <>
-      <GatewayEgressPanel supabase={supabase} />
+      <LocalClientTrafficPanel supabase={supabase} />
       <section className="panel supabase-usage-panel" aria-label="Consumi e quote ufficiali Supabase">
         <div className="supabase-usage-heading">
           <div>
