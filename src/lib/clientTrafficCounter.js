@@ -25,9 +25,11 @@ function getOrCreateId(storage, key) {
 const deviceId = typeof localStorage !== "undefined"
   ? getOrCreateId(localStorage, `${STORAGE_PREFIX}:device`)
   : "device-unavailable";
-const tabId = typeof sessionStorage !== "undefined"
-  ? getOrCreateId(sessionStorage, `${STORAGE_PREFIX}:tab`)
-  : `tab-${Date.now().toString(36)}`;
+// A fresh page-instance ID avoids collisions when a browser duplicates a tab
+// (sessionStorage can be cloned by some browsers during tab duplication).
+const tabId = typeof crypto !== "undefined" && crypto.randomUUID
+  ? crypto.randomUUID()
+  : `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const queueKey = `${STORAGE_PREFIX}:queue:${tabId}`;
 
 function loadQueue() {
@@ -378,11 +380,13 @@ export function configureClientTrafficCounter(client) {
     queue.active = true;
     saveQueueNow();
   }, 30_000);
-  window.addEventListener("pagehide", () => {
-    queue.active = false;
-    queue.lastHeartbeatAt = 0;
-    saveQueueNow();
-    void flushTraffic();
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) {
+      queue.active = false;
+      queue.lastHeartbeatAt = 0;
+      saveQueueNow();
+      void flushTraffic();
+    }
   });
   flushTimer = window.setInterval(() => void flushTraffic(), FLUSH_INTERVAL_MS);
   queue.active = true;
