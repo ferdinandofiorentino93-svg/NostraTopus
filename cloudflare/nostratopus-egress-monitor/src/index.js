@@ -3,12 +3,12 @@ export { EgressStore };
 
 const SUPABASE_ORIGIN = "https://fwnayovvcdqrxtlkpevf.supabase.co";
 const API_PREFIXES = [
-  "/auth/v1/",
-  "/rest/v1/",
-  "/storage/v1/",
-  "/functions/v1/",
-  "/realtime/v1/",
-  "/graphql/v1/"
+  "/auth/v1",
+  "/rest/v1",
+  "/storage/v1",
+  "/functions/v1",
+  "/realtime/v1",
+  "/graphql/v1"
 ];
 const ALLOWED_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS";
 const EXPOSED_HEADERS = [
@@ -45,11 +45,11 @@ function jsonResponse(body, status, request) {
 }
 
 function getService(pathname) {
-  if (pathname.startsWith("/rest/v1/") || pathname.startsWith("/graphql/v1/")) return "database";
-  if (pathname.startsWith("/storage/v1/")) return "storage";
-  if (pathname.startsWith("/auth/v1/")) return "auth";
-  if (pathname.startsWith("/functions/v1/")) return "functions";
-  if (pathname.startsWith("/realtime/v1/")) return "realtime";
+  if (pathname.startsWith("/rest/v1") || pathname.startsWith("/graphql/v1")) return "database";
+  if (pathname.startsWith("/storage/v1")) return "storage";
+  if (pathname.startsWith("/auth/v1")) return "auth";
+  if (pathname.startsWith("/functions/v1")) return "functions";
+  if (pathname.startsWith("/realtime/v1")) return "realtime";
   return "other";
 }
 
@@ -385,7 +385,7 @@ export default {
       return jsonResponse({ ok: false, error: "Method not allowed" }, 405, request);
     }
 
-    if (!API_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+    if (!API_PREFIXES.some((prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`))) {
       return jsonResponse({ ok: false, error: "Not found" }, 404, request);
     }
 
