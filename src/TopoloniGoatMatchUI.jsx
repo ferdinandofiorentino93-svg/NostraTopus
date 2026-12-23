@@ -65,6 +65,7 @@ function cardImage(card, imageUrls, preferOriginal = false) {
   const path = typeof rawPath === "string" && !isDirectUrl(rawPath) ? rawPath.trim() : "";
   if (path) {
     return (preferOriginal ? imageUrls?.["original/" + path] : "")
+      || imageUrls?.["game/" + path]
       || imageUrls?.["medium/" + path]
       || imageUrls?.["goat-thumbs/" + path]
       || imageUrls?.["thumbs/" + path]
