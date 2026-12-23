@@ -1,0 +1,11 @@
+name = "nostratopus-image-cache"
+main = "src/index.js"
+compatibility_date = "2026-12-23"
+workers_dev = true
+preview_urls = false
+
+[cache]
+enabled = true
+
+[vars]
+SUPABASE_URL = "https://fwnayovvcdqrxtlkpevf.supabase.co"

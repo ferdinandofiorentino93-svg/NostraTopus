@@ -5,6 +5,36 @@ const SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
 const REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
 const PERSISTENT_CACHE_PREFIX = "nostratopus:signed-image-url:v1:";
 const PRIVATE_IMAGE_VIRTUAL_PATH = "__nostratopus_private_images__/asset/";
+const SUPABASE_IMAGE_ORIGIN = new URL(import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdqrxtlkpevf.supabase.co").origin;
+const IMAGE_CACHE_WORKER_ORIGIN = (() => {
+  const configured = String(import.meta.env.VITE_IMAGE_CACHE_WORKER_URL || "").trim();
+  if (!configured) return "";
+  try {
+    const url = new URL(configured);
+    return url.protocol === "https:" && url.pathname === "/" && !url.search && !url.hash ? url.origin : "";
+  } catch { return ""; }
+})();
+const SIGNED_IMAGE_PATH_PREFIX = "/storage/v1/object/sign/collectible-cards/";
+
+async function applyImageDeliveryProxy(urls) {
+  if (!IMAGE_CACHE_WORKER_ORIGIN || !urls || typeof urls !== "object") return urls;
+  const proxied = { ...urls };
+  let changed = false;
+  Object.entries(proxied).forEach(([path, value]) => {
+    if (typeof value !== "string" || !value) return;
+    try {
+      const url = new URL(value);
+      if (url.origin !== SUPABASE_IMAGE_ORIGIN ||
+          !url.pathname.startsWith(SIGNED_IMAGE_PATH_PREFIX) ||
+          Array.from(url.searchParams.keys()).length !== 1 ||
+          !url.searchParams.has("token")) return;
+      proxied[path] = IMAGE_CACHE_WORKER_ORIGIN + url.pathname + url.search;
+      changed = true;
+    } catch { /* Leave local/offline virtual URLs untouched. */ }
+  });
+  if (changed) void setServiceWorkerImageCacheProxyOrigin(IMAGE_CACHE_WORKER_ORIGIN);
+  return proxied;
+}
 
 export function getThumbnailPath(path) {
   if (typeof path !== "string" || !path.trim()) return "";
@@ -156,7 +186,7 @@ export async function getSharedImageUrls(paths, options = {}) {
   }
 
   await Promise.all(pendingResults);
-  return result;
+  return await applyImageDeliveryProxy(result);
 }
 
 const signedUrlCache = new Map();
@@ -296,6 +326,14 @@ async function postImageCacheMessage(message) {
 async function setServiceWorkerImageCacheUser(userId) {
   if (!userId) return { ok: false };
   return postImageCacheMessage({ type: "SET_IMAGE_CACHE_USER", userId });
+}
+
+let configuredImageCacheProxyOrigin = "";
+async function setServiceWorkerImageCacheProxyOrigin(origin) {
+  if (!origin || configuredImageCacheProxyOrigin === origin) return { ok: true };
+  const result = await postImageCacheMessage({ type: "SET_IMAGE_CACHE_PROXY_ORIGIN", origin });
+  if (result?.ok) configuredImageCacheProxyOrigin = origin;
+  return result;
 }
 
 async function getPersistentImageUrls(paths, userId) {
@@ -573,7 +611,7 @@ export async function getSignedImageUrls(paths, options = {}) {
     Object.assign(result, localUrls);
   }
 
-  return result;
+  return await applyImageDeliveryProxy(result);
 }
 
 export async function getSignedImageUrl(path, options = {}) {

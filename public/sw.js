@@ -1,4 +1,5 @@
 const PRIVATE_IMAGE_CACHE = "nostratopus:private-image-bytes:v1";
+const PRIVATE_IMAGE_STORAGE_ORIGIN = "https://fwnayovvcdqrxtlkpevf.supabase.co";
 const PRIVATE_IMAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const PRIVATE_IMAGE_CACHE_MAX_BYTES = 220 * 1024 * 1024;
 // The current collectible-cards bucket contains about 397 image objects
@@ -11,6 +12,11 @@ const PRIVATE_IMAGE_CACHE_ACTIVE_USER_KEY = new Request(new URL(
   "__nostratopus_private_images__/__metadata__/active-user",
   self.registration.scope
 ).href, { method: "GET" });
+const PRIVATE_IMAGE_CACHE_PROXY_ORIGIN_KEY = new Request(new URL(
+  "__nostratopus_private_images__/__metadata__/proxy-origin",
+  self.registration.scope
+).href, { method: "GET" });
+let privateImageCacheProxyOrigin = "";
 const PRIVATE_IMAGE_VIRTUAL_PATH = "__nostratopus_private_images__/asset/";
 
 function getPrivateImageCacheClientKey(clientId) {
@@ -46,6 +52,30 @@ async function setPrivateImageCacheUser(clientId, userId) {
   // The installed Android app has one active authenticated account. This
   // durable fallback is needed because WebView client IDs change on relaunch.
   await cache.put(PRIVATE_IMAGE_CACHE_ACTIVE_USER_KEY, new Response(userId));
+}
+
+async function setPrivateImageCacheProxyOrigin(origin) {
+  const parsed = new URL(origin);
+  if (parsed.protocol !== "https:" || parsed.origin !== origin || parsed.pathname !== "/" || parsed.search || parsed.hash) {
+    throw new Error("Invalid image cache proxy origin");
+  }
+  privateImageCacheProxyOrigin = parsed.origin;
+  const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+  await cache.put(PRIVATE_IMAGE_CACHE_PROXY_ORIGIN_KEY, new Response(parsed.origin));
+}
+
+async function getPrivateImageCacheProxyOrigin() {
+  if (privateImageCacheProxyOrigin) return privateImageCacheProxyOrigin;
+  try {
+    const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+    const saved = await cache.match(PRIVATE_IMAGE_CACHE_PROXY_ORIGIN_KEY);
+    const origin = saved ? await saved.text() : "";
+    const parsed = origin ? new URL(origin) : null;
+    if (parsed?.protocol === "https:" && parsed.origin === origin && parsed.pathname === "/") {
+      privateImageCacheProxyOrigin = parsed.origin;
+    }
+  } catch { /* Direct Supabase image delivery remains available. */ }
+  return privateImageCacheProxyOrigin;
 }
 
 async function getPrivateImageCacheUser(clientId) {
@@ -96,6 +126,18 @@ self.addEventListener("message", (event) => {
     event.waitUntil((async () => {
       try {
         await setPrivateImageCacheUser(clientId, message.userId);
+        event.ports?.[0]?.postMessage({ ok: true });
+      } catch {
+        event.ports?.[0]?.postMessage({ ok: false });
+      }
+    })());
+    return;
+  }
+
+  if (message.type === "SET_IMAGE_CACHE_PROXY_ORIGIN" && typeof message.origin === "string") {
+    event.waitUntil((async () => {
+      try {
+        await setPrivateImageCacheProxyOrigin(message.origin);
         event.ports?.[0]?.postMessage({ ok: true });
       } catch {
         event.ports?.[0]?.postMessage({ ok: false });
@@ -398,9 +440,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.hostname !== "fwnayovvcdqrxtlkpevf.supabase.co") return;
+  if (!url.pathname.startsWith("/storage/v1/object/sign/collectible-cards/")) return;
 
   event.respondWith((async () => {
+    const proxyOrigin = await getPrivateImageCacheProxyOrigin();
+    if (url.origin !== PRIVATE_IMAGE_STORAGE_ORIGIN && url.origin !== proxyOrigin) return fetch(request);
     const userId = await getPrivateImageCacheUser(event.clientId);
     if (!userId) return fetch(request);
     return handlePrivateImageRequest(request, userId);
