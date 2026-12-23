@@ -68,6 +68,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
 
           VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL }}
+          VITE_SUPABASE_EGRESS_GATEWAY_URL: https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev
 
       - name: Generate Android project
         run: npx cap add android
