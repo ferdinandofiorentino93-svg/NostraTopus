@@ -47,6 +47,11 @@ export function getMediumImagePath(path) {
   return "medium/" + path;
 }
 
+export function getGameImagePath(path) {
+  if (typeof path !== "string" || !path.trim()) return "";
+  return "game/" + path.replace(/^\/+/, "");
+}
+
 export function getGoatThumbnailPath(path) {
   if (typeof path !== "string" || !path.trim()) return "";
   return "goat-thumbs/" + path.trim();
