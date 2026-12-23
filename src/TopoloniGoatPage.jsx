@@ -278,7 +278,8 @@ export default function TopoloniGoatPage(){
    if(a.error)throw a.error;if(b.error)throw b.error;if(permission.error)throw permission.error;if(gallery.error)throw gallery.error;if(commanders.error)throw commanders.error;
    setTestingAllowed(Boolean(permission.data));
    const nextCards=a.data||[];
-   const nextGameImageQuality=imageSettingsResult?.data?.game_image_quality==="q10"?"q10":"q50";
+   const savedGameImageQuality=imageSettingsResult?.data?.game_image_quality;
+   const nextGameImageQuality=savedGameImageQuality==="q4"?"q4":savedGameImageQuality==="q10"?"q10":"q50";
    setGameImageQuality(nextGameImageQuality);
    const nextCharacters=gallery.data||[];
    const nextCommanders=commanders.data||[];

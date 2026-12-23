@@ -32,7 +32,7 @@ async function getActiveGameImageQuality() {
   if (error) {
     console.warn("Qualità immagini di gioco non disponibile; uso Q50:", error.message);
   }
-  return data?.game_image_quality === "q10" ? "q10" : "q50";
+  return data?.game_image_quality === "q4" ? "q4" : data?.game_image_quality === "q10" ? "q10" : "q50";
 }
 
 function getAudioContext(contextRef) {

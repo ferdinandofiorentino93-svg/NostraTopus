@@ -49,7 +49,7 @@ export function getMediumImagePath(path) {
 
 export function getGameImagePath(path, quality = "q50") {
   if (typeof path !== "string" || !path.trim()) return "";
-  const folder = quality === "q10" ? "game-q10/" : "game/";
+  const folder = quality === "q4" ? "game-q4/" : quality === "q10" ? "game-q10/" : "game/";
   return folder + path.replace(/^\/+/, "");
 }
 
