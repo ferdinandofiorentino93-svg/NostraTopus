@@ -403,7 +403,12 @@ export default {
       }
 
       const upstreamRequest = new Request(upstreamUrl, request);
-      const upstream = await fetch(upstreamRequest);
+      // OAuth authorization is a browser navigation: preserve Supabase's
+      // 302 Location so the provider can set cookies on its own origin.
+      const redirectMode = service === "auth" && url.pathname.endsWith("/authorize")
+        ? "manual"
+        : "follow";
+      const upstream = await fetch(new Request(upstreamRequest, { redirect: redirectMode }));
       return countedResponse(upstream, request, env, ctx, service);
     } catch {
       return jsonResponse({ ok: false, error: "Supabase upstream temporarily unavailable" }, 502, request);
