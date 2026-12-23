@@ -510,7 +510,7 @@
     min-width: 0 !important;
     min-height: 0 !important;
     max-width: 100% !important;
-    max-height: 40dvh !important;
+    max-height: min(62dvh, 640px) !important;
     aspect-ratio: auto !important;
     object-fit: contain !important;
     object-position: center !important;
@@ -6152,4 +6152,40 @@ body.topoloni-goat-session-active .topoloni-goat-match-tools{position:relative!i
     width: 100% !important;
     margin-top: 10px !important;
   }
+}
+
+
+/* Commander artwork only: enlarge the card within its existing slot.
+   The player/opponent rotation, label, slot dimensions and controls stay untouched. */
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail {
+  display: block !important;
+  flex: 0 1 auto !important;
+  width: 88% !important;
+  min-width: 0 !important;
+  max-width: 88% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  aspect-ratio: 5 / 7 !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
+body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-commander-card .topoloni-goat-card-thumbnail > img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: center !important;
 }
