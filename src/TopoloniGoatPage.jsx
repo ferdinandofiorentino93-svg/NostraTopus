@@ -1,6 +1,6 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
+import { getGameImagePath, getGoatThumbnailPath, getMediumImagePath, getSharedImageUrls, getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI, { TopoloniGoatCardDetailDialog } from "./TopoloniGoatMatchUI.jsx";
@@ -219,20 +219,21 @@ export default function TopoloniGoatPage(){
   };
   async function preloadGoatImages(sourceCards,generation){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
+   const gamePaths=sourcePaths.map(getGameImagePath);
    const compactPaths=sourcePaths.map(getGoatThumbnailPath);
-   // Fetch the dedicated GOAT thumbnails first. The regular thumbnail variant
-   // is requested only for cards whose dedicated variant is not present.
+   const gameUrls=await getSharedImageUrls(gamePaths,{accessScope:"private"});
+   if(generation!==loadGeneration.current)return;
    const compactUrls=await getSharedImageUrls(compactPaths,{accessScope:"private"});
    if(generation!==loadGeneration.current)return;
    const missingIndexes=sourcePaths
-    .map((path,index)=>compactUrls[compactPaths[index]]? -1 : index)
+    .map((path,index)=>gameUrls[gamePaths[index]]||compactUrls[compactPaths[index]]? -1 : index)
     .filter(index=>index>=0);
    const fallbackPaths=missingIndexes.map(index=>getThumbnailPath(sourcePaths[index]));
    const fallbackUrls=fallbackPaths.length
     ? await getSharedImageUrls(fallbackPaths,{accessScope:"private"})
     : {};
    if(generation!==loadGeneration.current)return;
-   const missingFallbackIndexes=missingIndexes.filter((index)=>!fallbackUrls[getThumbnailPath(sourcePaths[index])]);
+   const missingFallbackIndexes=missingIndexes.filter(index=>!fallbackUrls[getThumbnailPath(sourcePaths[index])]);
    const originalPaths=missingFallbackIndexes.map(index=>sourcePaths[index]);
    const originalUrls=originalPaths.length
     ? await getSharedImageUrls(originalPaths,{accessScope:"private"})
@@ -245,15 +246,18 @@ export default function TopoloniGoatPage(){
    if(generation!==loadGeneration.current)return;
    const nextImages={};
    sourcePaths.forEach((path,index)=>{
+    const gamePath=gamePaths[index];
     const compactPath=compactPaths[index];
     const fallbackPath=getThumbnailPath(path);
+    const gameUrl=gameUrls[gamePath]||"";
     const compactUrl=compactUrls[compactPath]||"";
     const fallbackUrl=fallbackUrls[fallbackPath]||"";
     const originalUrl=originalUrls[path]||signedFallbacks[path]||"";
+    if(gameUrl)nextImages[gamePath]=gameUrl;
     if(compactUrl)nextImages[compactPath]=compactUrl;
     if(fallbackUrl)nextImages[fallbackPath]=fallbackUrl;
     if(originalUrl)nextImages["original/"+path]=originalUrl;
-    nextImages[path]=compactUrl||fallbackUrl||originalUrl;
+    nextImages[path]=gameUrl||compactUrl||fallbackUrl||originalUrl;
    });
    if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
   }
@@ -357,18 +361,22 @@ export default function TopoloniGoatPage(){
  async function loadDetailImage(card){
   const path=getCardStoragePath(card);
   if(!path)return;
+  const gamePath=getGameImagePath(path);
   const mediumPath=getMediumImagePath(path);
-  // A grid thumbnail is not sufficient for detail: only a previously loaded
-  // medium/original may skip this request.
-  if(images[mediumPath]||images["original/"+path])return;
+  if(images[gamePath]||images[mediumPath]||images["original/"+path])return;
   try{
-   const mediumUrls=await getSharedImageUrls([mediumPath],{accessScope:"private"});
+   const gameUrls=await getSharedImageUrls([gamePath],{accessScope:"private"});
    const nextImages={};
-   if(mediumUrls[mediumPath]){
-    nextImages[mediumPath]=mediumUrls[mediumPath];
+   if(gameUrls[gamePath]){
+    nextImages[gamePath]=gameUrls[gamePath];
    }else{
-    const originalUrls=await getSharedImageUrls([path],{accessScope:"private"});
-    if(originalUrls[path])nextImages["original/"+path]=originalUrls[path];
+    const mediumUrls=await getSharedImageUrls([mediumPath],{accessScope:"private"});
+    if(mediumUrls[mediumPath]){
+     nextImages[mediumPath]=mediumUrls[mediumPath];
+    }else{
+     const originalUrls=await getSharedImageUrls([path],{accessScope:"private"});
+     if(originalUrls[path])nextImages["original/"+path]=originalUrls[path];
+    }
    }
    if(Object.keys(nextImages).length)setImages(old=>({...old,...nextImages}));
   }catch(e){console.warn("Versione immagine della carta non disponibile:",e?.message||e);}
@@ -448,7 +456,7 @@ export default function TopoloniGoatPage(){
  }
  function renderCardRows(list){
   return <div className="topoloni-goat-owned-list topoloni-goat-category-list">{list.map(c=>{
-   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getGoatThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
+   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getGameImagePath(c.storage_path)]||images[getGoatThumbnailPath(c.storage_path)]||images[c.storage_path]):"";
    const type=cardType(c),maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0));
    const categoryCount=type==="troop"?composition.troops:type==="spell"?composition.spells:composition.events;
    const categoryCap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;
@@ -873,7 +881,7 @@ export default function TopoloniGoatPage(){
      <div className="topoloni-goat-character-grid">{commanderRoster.map(option=>{
       const owned=Boolean(option.ownedCard&&Number(option.ownedCard.quantity)>0);
       const isSelected=commanderId===option.id;
-      const src=option.storage_path?(images[getGoatThumbnailPath(option.storage_path)]||images[option.storage_path]):"";
+      const src=option.storage_path?(images[getGameImagePath(option.storage_path)]||images[getGoatThumbnailPath(option.storage_path)]||images[option.storage_path]):"";
       return <div className={`topoloni-goat-character-slot ${owned?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={option.id}>
        <button type="button" className="topoloni-goat-character-select" aria-pressed={isSelected} title={owned?`Commander posseduto · ${option.ownedCard.quantity} copia/e`:"Commander non posseduto"} onClick={()=>openCardDetails(option,commanderRoster)}>
         <span className="topoloni-goat-character-art">{src?<img src={src} alt={option.name} loading="lazy" decoding="async"/>:<span className="topoloni-goat-character-placeholder">?</span>}
@@ -899,7 +907,7 @@ export default function TopoloniGoatPage(){
       const canAdd=group.complete&&group.selectedCopies<maxSelectable;
       const isSelected=group.selectedCopies>0;
       const preview=group.profeticaPreview;
-      const src=preview?.storage_path?(images[getGoatThumbnailPath(preview.storage_path)]||images[preview.storage_path]):"";
+      const src=preview?.storage_path?(images[getGameImagePath(preview.storage_path)]||images[getGoatThumbnailPath(preview.storage_path)]||images[preview.storage_path]):"";
       const tooltip=group.complete?group.availableCopies>0?`Quartetto completo · ${group.availableCopies} copia/e disponibili`:"Quartetto completo, ma copie già impegnate":`Bloccato · completa il quartetto per sbloccare ${group.family}`;
       return <div className={`topoloni-goat-character-slot ${group.complete?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={group.family}>
        <button type="button" className="topoloni-goat-character-select" title={tooltip} onClick={()=>openCardDetails(preview||group.orderedCards.find(Boolean),[...(preview?[preview]:[]),...group.orderedCards.filter(Boolean)])}>

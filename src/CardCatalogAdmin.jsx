@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath, getGoatThumbnailPath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath, getGoatThumbnailPath, getGameImagePath } from "./lib/storageImages";
 import "./card-catalog-admin.css";
 
 const BUCKET = "collectible-cards";
@@ -88,7 +88,7 @@ async function createWebpVariant(sourceBlob, quality = 0.9) {
   }
 }
 
-async function createWebpRendition(sourceBlob, maxDimension, quality, label) {
+async function createWebpRendition(sourceBlob, maxDimension, quality, label, dimensionMode = "longest", skipIfLarger = true) {
   if (typeof createImageBitmap !== "function") {
     throw new Error("Questo browser non supporta la creazione delle versioni WebP.");
   }
@@ -96,7 +96,8 @@ async function createWebpRendition(sourceBlob, maxDimension, quality, label) {
   const imageBitmap = await createImageBitmap(sourceBlob);
   const sourceWidth = imageBitmap.width;
   const sourceHeight = imageBitmap.height;
-  const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+  const scaleBase = dimensionMode === "width" ? sourceWidth : Math.max(sourceWidth, sourceHeight);
+  const scale = Math.min(1, maxDimension / scaleBase);
   const width = Math.max(1, Math.round(sourceWidth * scale));
   const height = Math.max(1, Math.round(sourceHeight * scale));
   const canvas = document.createElement("canvas");
@@ -114,7 +115,7 @@ async function createWebpRendition(sourceBlob, maxDimension, quality, label) {
     if (!webpBlob || webpBlob.type !== "image/webp") {
       throw new Error("Il browser non ha generato un file WebP valido per " + label + ".");
     }
-    if (webpBlob.size >= sourceBlob.size) {
+    if (skipIfLarger && webpBlob.size >= sourceBlob.size) {
       return { blob: null, width, height, skipped: true };
     }
 
@@ -139,6 +140,10 @@ async function createWebpThumbnail(sourceBlob, maxDimension = 512, quality = 0.7
 
 async function createWebpMedium(sourceBlob, maxDimension = 1024, quality = 0.84) {
   return createWebpRendition(sourceBlob, maxDimension, quality, "la versione media");
+}
+
+async function createWebpGameImage(sourceBlob, maxWidth = 768, quality = 0.5) {
+  return createWebpRendition(sourceBlob, maxWidth, quality, "la versione di gioco Q50", "width", false);
 }
 
 function getAlphaFrameBounds(image, columns, rows, alphaThreshold = 16) {
@@ -436,11 +441,12 @@ export default function CardCatalogAdmin() {
       );
       const loadedCards = cardsResult.data || [];
       const sourcePaths = [...new Set(loadedCards.map((card) => card.storage_path).filter(Boolean))];
-      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [getThumbnailPath(path), getGoatThumbnailPath(path)]))];
+      const imagePaths = [...new Set(sourcePaths.flatMap((path) => [getThumbnailPath(path), getGoatThumbnailPath(path), getGameImagePath(path)]))];
       const imageUrls = await getSignedImageUrls(imagePaths);
       const cardsWithUrls = loadedCards.map((card) => {
         const thumbnailUrl = imageUrls[getThumbnailPath(card.storage_path)] || "";
         const goatThumbnailUrl = imageUrls[getGoatThumbnailPath(card.storage_path)] || "";
+        const gameImageUrl = imageUrls[getGameImagePath(card.storage_path)] || "";
         return {
           ...card,
           internal_id: identifierByCardId.get(card.id) || "",
@@ -448,7 +454,8 @@ export default function CardCatalogAdmin() {
           thumbnailUrl,
           hasMediumImage: false,
           hasThumbnailImage: Boolean(thumbnailUrl),
-          hasGoatThumbnailImage: Boolean(goatThumbnailUrl)
+          hasGoatThumbnailImage: Boolean(goatThumbnailUrl),
+          hasGameImage: Boolean(gameImageUrl)
         };
       });
       setCards(cardsWithUrls);
@@ -595,7 +602,8 @@ export default function CardCatalogAdmin() {
         // A rendition failure must not block saving the original card image.
         const renditionJobs = [
           [getThumbnailPath(uploaded.path), createWebpThumbnail],
-          [getMediumImagePath(uploaded.path), createWebpMedium]
+          [getMediumImagePath(uploaded.path), createWebpMedium],
+          [getGameImagePath(uploaded.path), createWebpGameImage]
         ];
         for (const [renditionPath, createRendition] of renditionJobs) {
           try {
@@ -672,19 +680,17 @@ export default function CardCatalogAdmin() {
   }
 
   async function optimizeCardImages() {
-    if (!supabase || imageOptimizationBusy || thumbnailGenerationBusy || mediumGenerationBusy || loading) return;
+    if (!supabase || imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading) return;
 
-    const pendingCards = cards.filter((card) =>
-      card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path)
-    );
+    const pendingCards = cards.filter((card) => card.storage_path && !card.hasGameImage);
     if (!pendingCards.length) {
-      setImageOptimizationMessage("Tutte le immagini delle carte sono già in WebP.");
+      setImageOptimizationMessage("Tutte le immagini Q50 per sbusto e Topoloni Goat sono già presenti.");
       setImageOptimizationError("");
       return;
     }
 
     const confirmed = window.confirm(
-      `Vuoi ottimizzare ${pendingCards.length} immagini del catalogo?\n\nIl dispositivo scaricherà temporaneamente gli originali (circa 352 MB complessivi), li convertirà in WebP e caricherà versioni più leggere. Gli originali resteranno conservati come copia di sicurezza.\n\nConsiglio: esegui l'operazione sotto Wi-Fi e lascia aperta questa schermata.`
+      "Vuoi generare immagini Q50 per " + pendingCards.length + " carte?\n\nVerranno create copie WebP con larghezza massima di 768 px e qualità 50%, salvate in game/. Il processo scarica prima la versione medium/ già pronta e usa l'originale soltanto se medium/ manca.\n\nQueste copie saranno usate dallo sbusto e da Topoloni Goat. Le immagini dei cataloghi (thumbs/ e medium/), i percorsi nel database, gli originali e i backup non verranno modificati.\n\nConsiglio di usare il Wi-Fi e lasciare aperta questa schermata."
     );
     if (!confirmed) return;
 
@@ -693,9 +699,11 @@ export default function CardCatalogAdmin() {
     setImageOptimizationError("");
     setImageOptimizationMessage("");
     let optimizedCount = 0;
-    let skippedCount = 0;
     let failedCount = 0;
-    let savedBytes = 0;
+    let inputBytes = 0;
+    let outputBytes = 0;
+    let mediumSourceCount = 0;
+    let originalSourceCount = 0;
     const failures = [];
 
     try {
@@ -703,84 +711,83 @@ export default function CardCatalogAdmin() {
         if (imageOptimizationStopRef.current) break;
 
         const card = pendingCards[index];
-        const oldPath = card.storage_path;
-        const newPath = oldPath.replace(/\.(png|jpe?g)$/i, ".webp");
+        const gamePath = getGameImagePath(card.storage_path);
         let uploadedPath = "";
 
-        setImageOptimizationProgress(
-          `Immagine ${index + 1} di ${pendingCards.length}: ${card.name}`
-        );
+        setImageOptimizationProgress("Immagine Q50 " + (index + 1) + " di " + pendingCards.length + ": " + card.name);
 
         try {
-          const { data: originalBlob, error: downloadError } = await supabase.storage
-            .from(BUCKET)
-            .download(oldPath);
-          if (downloadError || !originalBlob) {
-            throw downloadError || new Error("File originale non disponibile.");
+          let sourceBlob = null;
+          const mediumPath = getMediumImagePath(card.storage_path);
+          const mediumSource = await supabase.storage.from(BUCKET).download(mediumPath);
+          if (!mediumSource.error && mediumSource.data) {
+            sourceBlob = mediumSource.data;
+            mediumSourceCount += 1;
+          } else {
+            const originalSource = await supabase.storage.from(BUCKET).download(card.storage_path);
+            if (originalSource.error || !originalSource.data) {
+              throw originalSource.error || new Error("Immagine sorgente non disponibile.");
+            }
+            sourceBlob = originalSource.data;
+            originalSourceCount += 1;
           }
 
-          const converted = await createWebpVariant(originalBlob, 0.9);
-          if (!converted.optimized) {
-            skippedCount += 1;
-            continue;
-          }
+          const converted = await createWebpGameImage(sourceBlob);
+          if (!converted.blob) throw new Error("Non è stato possibile generare la variante Q50.");
 
-          // A previous interrupted run may have left an unreferenced WebP variant.
-          await supabase.storage.from(BUCKET).remove([newPath]);
           const { error: uploadError } = await supabase.storage.from(BUCKET).upload(
-            newPath,
+            gamePath,
             converted.blob,
             { cacheControl: "31536000", contentType: "image/webp", upsert: false }
           );
           if (uploadError) throw uploadError;
-          uploadedPath = newPath;
+          uploadedPath = gamePath;
 
           const { data: storedBlob, error: verifyError } = await supabase.storage
             .from(BUCKET)
-            .download(newPath);
+            .download(gamePath);
           if (verifyError || !storedBlob) {
-            throw verifyError || new Error("Non è stato possibile verificare l'immagine ottimizzata.");
+            throw verifyError || new Error("Non è stato possibile verificare l'immagine Q50 caricata.");
           }
           const storedBitmap = await createImageBitmap(storedBlob);
           const validDimensions = storedBitmap.width === converted.width
             && storedBitmap.height === converted.height;
           storedBitmap.close?.();
-          if (!validDimensions) {
-            throw new Error("Le dimensioni della versione WebP non corrispondono all'originale.");
-          }
-
-          const { error: pathError } = await supabase.rpc("update_collectible_card_storage_path", {
-            p_card_id: card.id,
-            p_storage_path: newPath
-          });
-          if (pathError) throw pathError;
+          if (!validDimensions) throw new Error("Le dimensioni della variante Q50 non sono valide.");
 
           uploadedPath = "";
           optimizedCount += 1;
-          savedBytes += originalBlob.size - converted.blob.size;
+          inputBytes += sourceBlob.size;
+          outputBytes += converted.blob.size;
+          setCards((current) => current.map((item) => item.id === card.id
+            ? { ...item, hasGameImage: true }
+            : item));
         } catch (optimizationError) {
           if (uploadedPath) {
             await supabase.storage.from(BUCKET).remove([uploadedPath]).catch(() => {});
           }
           failedCount += 1;
-          failures.push(`${card.name}: ${optimizationError?.message || "errore non specificato"}`);
+          failures.push(card.name + ": " + (optimizationError?.message || "errore non specificato"));
         }
 
-        // Let the browser repaint the progress before processing the next large file.
         await new Promise((resolve) => window.setTimeout(resolve, 0));
       }
 
       await loadCards();
-      const savedMb = (savedBytes / 1024 / 1024).toFixed(1);
+      const savedMb = (Math.max(0, inputBytes - outputBytes) / 1024 / 1024).toFixed(2);
+      const reduction = inputBytes ? Math.round((inputBytes - outputBytes) / inputBytes * 100) : 0;
       const wasStopped = imageOptimizationStopRef.current;
       setImageOptimizationMessage(
-        `Operazione ${wasStopped ? "interrotta" : "completata"}: ${optimizedCount} immagini ottimizzate, ${skippedCount} già leggere, ${failedCount} errori. Riduzione totale: ${savedMb} MB. Gli originali sono rimasti archiviati.`
+        "Operazione " + (wasStopped ? "interrotta" : "completata") + ": " +
+        optimizedCount + " immagini Q50 create, " + failedCount + " errori. Riduzione misurata: " +
+        reduction + "% (" + savedMb + " MB) rispetto alle sorgenti scaricate; " +
+        mediumSourceCount + " sorgenti medium/ e " + originalSourceCount + " originali. Cataloghi, originali e backup sono rimasti invariati."
       );
       if (failures.length) {
-        setImageOptimizationError(`Alcune immagini non sono state aggiornate: ${failures.slice(0, 3).join(" · ")}`);
+        setImageOptimizationError("Alcune immagini Q50 non sono state create: " + failures.slice(0, 3).join(" · "));
       }
     } catch (optimizationError) {
-      setImageOptimizationError(optimizationError?.message || "Ottimizzazione non riuscita.");
+      setImageOptimizationError(optimizationError?.message || "Generazione immagini Q50 non riuscita.");
     } finally {
       setImageOptimizationProgress("");
       setImageOptimizationBusy(false);
@@ -915,7 +922,7 @@ export default function CardCatalogAdmin() {
     }
 
     const confirmed = window.confirm(
-      `Vuoi creare ${pendingCards.length} miniature dedicate a Topoloni Goat?\\n\\nVerranno scaricate soltanto le miniature WebP già esistenti (non gli originali), ridotte a 224 px sul lato lungo e ricodificate WebP qualità 64%.\\n\\nI nuovi file saranno salvati in goat-thumbs/ e usati esclusivamente nel TCG. Le miniature del catalogo generale e gli originali non verranno modificati. Consiglio il Wi-Fi per la prima creazione.`
+      `Vuoi creare ${pendingCards.length} miniature dedicate a Topoloni Goat?\\n\\nVerranno scaricate soltanto le miniature WebP già esistenti (non gli originali), ridotte a 224 px sul lato lungo e ricodificate WebP qualità 50% (Q50).\\n\\nI nuovi file saranno salvati in goat-thumbs/ e usati esclusivamente nel TCG. Le miniature del catalogo generale e gli originali non verranno modificati. Consiglio il Wi-Fi per la prima creazione.`
     );
     if (!confirmed) return;
 
@@ -950,7 +957,7 @@ export default function CardCatalogAdmin() {
             throw downloadError || new Error("Miniatura WebP sorgente non disponibile.");
           }
 
-          const compact = await createWebpRendition(sourceBlob, 224, 0.64, "la miniatura compatta TCG");
+          const compact = await createWebpRendition(sourceBlob, 224, 0.5, "la miniatura compatta TCG Q50");
           if (compact.skipped || !compact.blob) {
             skippedCount += 1;
             continue;
@@ -1170,18 +1177,18 @@ export default function CardCatalogAdmin() {
 
       <section className="card-pack-admin">
         <div className="card-pack-admin-copy">
-          <span className="card-catalog-step">OTTIMIZZAZIONE IMMAGINI</span>
-          <h3>Alleggerisci il catalogo delle carte</h3>
-          <p>Converte le immagini PNG e JPG in WebP, mantenendo le stesse dimensioni. Le versioni originali restano conservate: se qualcosa non è comprimibile, viene saltato senza modifiche.</p>
+          <span className="card-catalog-step">OTTIMIZZAZIONE IMMAGINI DI GIOCO</span>
+          <h3>Prepara le immagini per sbusto e Topoloni Goat</h3>
+          <p>Crea una copia WebP dedicata al gioco, con larghezza massima di 768 px e qualità 50 (Q50). I cataloghi continuano a usare le varianti attuali; originali e backup non vengono sovrascritti.</p>
           <div className="card-pack-admin-form">
             <p className="card-pack-selected-file">
-              {cards.filter((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path)).length} immagini ancora da ottimizzare · conversione una alla volta · qualità 90%.
+              {cards.filter((card) => card.storage_path && !card.hasGameImage).length} immagini Q50 mancanti · una alla volta · larghezza massima 768 px · WebP qualità 50%.
             </p>
             {imageOptimizationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{imageOptimizationProgress}</div>}
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
             {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
-            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path && /\.(png|jpe?g)$/i.test(card.storage_path))} onClick={optimizeCardImages}>
-              {imageOptimizationBusy ? "Ottimizzazione in corso…" : "Ottimizza immagini del catalogo"}
+            <button type="button" className="primary" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || !cards.some((card) => card.storage_path && !card.hasGameImage)} onClick={optimizeCardImages}>
+              {imageOptimizationBusy ? "Generazione Q50 in corso…" : "Genera immagini di gioco Q50 · 768 px"}
             </button>
             {imageOptimizationBusy && (
               <button type="button" className="ghost small-btn" onClick={() => { imageOptimizationStopRef.current = true; }}>
@@ -1205,7 +1212,7 @@ export default function CardCatalogAdmin() {
             )}
             <hr />
             <p className="card-pack-selected-file">
-              Miniature dedicate a Topoloni Goat: WebP fino a 224 px, qualità 64%. Partono dalle miniature già ottimizzate, non dagli originali; questo evita di riscaricare le immagini pesanti. Gli URL vengono poi serviti dalla cache condivisa del TCG.
+              Miniature compatte dedicate alle griglie di Topoloni Goat: WebP fino a 224 px, qualità 50%. Restano separate dalle immagini usate nei cataloghi generali.
             </p>
             {goatThumbnailGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{goatThumbnailGenerationProgress}</div>}
             {goatThumbnailGenerationMessage && <div className="card-catalog-message success" role="status">{goatThumbnailGenerationMessage}</div>}
@@ -1218,7 +1225,7 @@ export default function CardCatalogAdmin() {
                 Interrompi dopo la miniatura corrente
               </button>
             )}
-                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px: lo sbusto e i dettagli delle carte useranno queste immagini; gli originali verranno richiesti soltanto per la visualizzazione a schermo intero.</p>
+                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px per i cataloghi e i relativi dettagli. Sbusto e Topoloni Goat preferiscono la variante di gioco dedicata Q50 da 768 px; gli originali restano disponibili per il ripristino.</p>
             {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
             {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
             {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}

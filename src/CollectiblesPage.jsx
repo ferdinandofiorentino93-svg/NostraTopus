@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrl, getSignedImageUrls, getMediumImagePath } from "./lib/storageImages";
+import { getSignedImageUrl, getSignedImageUrls, getMediumImagePath, getGameImagePath } from "./lib/storageImages";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -338,22 +338,21 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   async function loadPackCardImages(cards) {
-    const mediumPaths = [...new Set(
-      cards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean)
-    )];
-    if (!mediumPaths.length) return;
+    const gamePaths = [...new Set(cards.map((card) => getGameImagePath(card.storage_path)).filter(Boolean))];
+    if (!gamePaths.length) return;
 
     const applyImageUrls = (urlByPath) => {
       setPackCards((current) => current.map((card) => {
+        const gamePath = getGameImagePath(card.storage_path);
         const mediumPath = getMediumImagePath(card.storage_path);
-        const imageUrl = urlByPath[mediumPath] || urlByPath[card.storage_path] || "";
+        const imageUrl = urlByPath[gamePath] || urlByPath[mediumPath] || urlByPath[card.storage_path] || "";
         return imageUrl ? { ...card, imageUrl } : card;
       }));
 
-      // Prioritize the first revealed card; preload the others opportunistically.
       if (typeof Image !== "undefined") {
         cards.forEach((card, index) => {
-          const imageUrl = urlByPath[getMediumImagePath(card.storage_path)]
+          const imageUrl = urlByPath[getGameImagePath(card.storage_path)]
+            || urlByPath[getMediumImagePath(card.storage_path)]
             || urlByPath[card.storage_path];
           if (!imageUrl) return;
           const image = new Image();
@@ -362,53 +361,51 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           image.src = imageUrl;
         });
       }
-
     };
 
-    // Show medium images as soon as their URLs are ready. Previously we waited
-    // for the original-size fallback batch before updating any card, so even
-    // successfully signed thumbnails stayed hidden behind the loading message.
-    const mediumUrlByPath = await getSignedImageUrls(mediumPaths);
-    applyImageUrls(mediumUrlByPath);
+    const gameUrlByPath = await getSignedImageUrls(gamePaths);
+    applyImageUrls(gameUrlByPath);
 
-    const missingCards = cards.filter(
-      (card) => !mediumUrlByPath[getMediumImagePath(card.storage_path)]
-    );
-    const originalPaths = [...new Set(
-      missingCards.map((card) => card.storage_path).filter(Boolean)
-    )];
-
-    let fallbackUrlByPath = {};
-    if (originalPaths.length) {
-      fallbackUrlByPath = await getSignedImageUrls(originalPaths);
-      applyImageUrls(fallbackUrlByPath);
+    const missingGameCards = cards.filter((card) => !gameUrlByPath[getGameImagePath(card.storage_path)]);
+    const mediumPaths = [...new Set(missingGameCards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
+    let mediumUrlByPath = {};
+    if (mediumPaths.length) {
+      mediumUrlByPath = await getSignedImageUrls(mediumPaths);
+      applyImageUrls(mediumUrlByPath);
     }
 
-    // One bounded retry with freshly signed URLs. A warm local/shared cache can
-    // contain a URL that no longer works at the CDN even while its expiry is valid.
+    const missingCards = cards.filter((card) =>
+      !gameUrlByPath[getGameImagePath(card.storage_path)]
+      && !mediumUrlByPath[getMediumImagePath(card.storage_path)]
+    );
+    const originalPaths = [...new Set(missingCards.map((card) => card.storage_path).filter(Boolean))];
+    let originalUrlByPath = {};
+    if (originalPaths.length) {
+      originalUrlByPath = await getSignedImageUrls(originalPaths);
+      applyImageUrls(originalUrlByPath);
+    }
+
     const unavailable = cards.filter((card) =>
-      !mediumUrlByPath[getMediumImagePath(card.storage_path)]
-      && !fallbackUrlByPath[card.storage_path]
+      !gameUrlByPath[getGameImagePath(card.storage_path)]
+      && !mediumUrlByPath[getMediumImagePath(card.storage_path)]
+      && !originalUrlByPath[card.storage_path]
     );
     if (unavailable.length) {
       const retryPaths = [...new Set(unavailable.flatMap((card) => [
+        getGameImagePath(card.storage_path),
         getMediumImagePath(card.storage_path),
         card.storage_path
       ]).filter(Boolean))];
       try {
-        const retryUrls = await getSignedImageUrls(retryPaths, {
-          forceRefreshPaths: retryPaths
-        });
+        const retryUrls = await getSignedImageUrls(retryPaths, { forceRefreshPaths: retryPaths });
         applyImageUrls(retryUrls);
         const stillUnavailable = unavailable.filter((card) =>
-          !retryUrls[getMediumImagePath(card.storage_path)]
+          !retryUrls[getGameImagePath(card.storage_path)]
+          && !retryUrls[getMediumImagePath(card.storage_path)]
           && !retryUrls[card.storage_path]
         );
         if (stillUnavailable.length) {
-          console.warn(
-            "Illustrazioni ancora non disponibili dopo il rinnovo degli URL:",
-            stillUnavailable.map((card) => card.storage_path)
-          );
+          console.warn("Illustrazioni ancora non disponibili dopo il rinnovo degli URL:", stillUnavailable.map((card) => card.storage_path));
         }
       } catch (retryError) {
         console.warn("Nuovo tentativo di caricamento immagini non riuscito:", retryError);
@@ -419,12 +416,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   async function refreshPackCardImage(card) {
     const storagePath = card?.storage_path;
     if (!storagePath || !supabase) return "";
-    const candidatePaths = [getMediumImagePath(storagePath), storagePath].filter(Boolean);
+    const candidatePaths = [getGameImagePath(storagePath), getMediumImagePath(storagePath), storagePath].filter(Boolean);
     try {
       const urls = await getSignedImageUrls(candidatePaths, {
         forceRefreshPaths: candidatePaths
       });
-      const freshUrl = urls[getMediumImagePath(storagePath)] || urls[storagePath] || "";
+      const freshUrl = urls[getGameImagePath(storagePath)] || urls[getMediumImagePath(storagePath)] || urls[storagePath] || "";
       if (freshUrl) {
         setPackCards((current) => current.map((item) =>
           String(item.id) === String(card.id) ? { ...item, imageUrl: freshUrl } : item
@@ -448,8 +445,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     setShowCardFullscreen(true);
     try {
       // Open the detail view immediately; request any missing image in the background.
-      const mediumUrl = await getSignedImageUrl(getMediumImagePath(storagePath));
-      const imageUrl = mediumUrl || await getSignedImageUrl(storagePath);
+      const gameUrl = await getSignedImageUrl(getGameImagePath(storagePath));
+      const mediumUrl = gameUrl ? "" : await getSignedImageUrl(getMediumImagePath(storagePath));
+      const imageUrl = gameUrl || mediumUrl || await getSignedImageUrl(storagePath);
       if (imageUrl) {
         setFullCardImageUrls((current) => ({ ...current, [storagePath]: imageUrl }));
       }
@@ -591,13 +589,20 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const previewBases = [featuredBase, ...otherBases];
       while (previewBases.length < 5) previewBases.push(pickRandom(cardsWithImage));
 
-      const mediumPaths = [...new Set(previewBases.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
-      const imageUrlByPath = await getSignedImageUrls(mediumPaths);
-      const fallbackCards = previewBases.filter((card) => !imageUrlByPath[getMediumImagePath(card.storage_path)]);
-      const fallbackUrls = fallbackCards.length
-        ? await getSignedImageUrls([...new Set(fallbackCards.map((card) => card.storage_path))])
+      const gamePaths = [...new Set(previewBases.map((card) => getGameImagePath(card.storage_path)).filter(Boolean))];
+      const gameUrls = await getSignedImageUrls(gamePaths);
+      const fallbackCards = previewBases.filter((card) => !gameUrls[getGameImagePath(card.storage_path)]);
+      const mediumPaths = [...new Set(fallbackCards.map((card) => getMediumImagePath(card.storage_path)).filter(Boolean))];
+      const mediumUrls = mediumPaths.length ? await getSignedImageUrls(mediumPaths) : {};
+      const originalCards = fallbackCards.filter((card) => !mediumUrls[getMediumImagePath(card.storage_path)]);
+      const fallbackUrls = originalCards.length
+        ? await getSignedImageUrls([...new Set(originalCards.map((card) => card.storage_path))])
         : {};
-      const featuredImageUrl = imageUrlByPath[getMediumImagePath(featuredBase.storage_path)] || fallbackUrls[featuredBase.storage_path] || "";
+      const imageFor = (card) => gameUrls[getGameImagePath(card.storage_path)]
+        || mediumUrls[getMediumImagePath(card.storage_path)]
+        || fallbackUrls[card.storage_path]
+        || "";
+      const featuredImageUrl = imageFor(featuredBase);
       if (!featuredImageUrl) throw new Error("Non è stato possibile autorizzare l'anteprima delle carte.");
 
       const featuredCard = {
@@ -613,7 +618,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         ...card,
         id: `${card.id}-admin-sample-${index}`,
         rarity: RARITIES.find((item) => item.id === card.rarity_key) || RARITIES[1],
-        imageUrl: imageUrlByPath[getMediumImagePath(card.storage_path)] || fallbackUrls[card.storage_path] || ""
+        imageUrl: imageFor(card)
       }));
 
       const previewPack = [featuredCard, ...otherCards];
