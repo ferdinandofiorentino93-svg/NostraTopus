@@ -1307,7 +1307,7 @@ export default function CardCatalogAdmin() {
 
       <section className="card-pack-admin">
         <div className="card-pack-admin-copy">
-          <span className="card-catalog-step">IMMAGINI PER SBUSTO E TOPOLONI GOAT</span>
+          <span className="card-catalog-step">IMMAGINI Q4 PER TUTTA L'APP</span>
           <h3>Qualità delle immagini di gioco</h3>
           <p>Qualità unica attiva: <strong>Q4</strong>. Catalogo, anteprime, miniature, sbusto, Bacheca, Bingo e Topoloni Goat usano tutte la stessa variante Q4.</p>
           <div className="card-pack-admin-form">
