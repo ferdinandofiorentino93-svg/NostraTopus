@@ -1250,10 +1250,10 @@ export default function CardCatalogAdmin() {
             {imageOptimizationMessage && <div className="card-catalog-message success" role="status">{imageOptimizationMessage}</div>}
             {imageOptimizationError && <div className="card-catalog-message error" role="alert">{imageOptimizationError}</div>}
             <div className="game-image-quality-actions">
-              <button type="button" className="primary small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || gameImageQuality === "q10"} onClick={() => optimizeCardImages("q10")}>
+              <button type="button" className="primary small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading} onClick={() => optimizeCardImages("q10")}>
                 {imageOptimizationBusy ? "Preparazione…" : "Attiva Q10"}
               </button>
-              <button type="button" className="ghost small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading || gameImageQuality === "q50"} onClick={() => optimizeCardImages("q50")}>
+              <button type="button" className="ghost small-btn" disabled={imageOptimizationBusy || thumbnailGenerationBusy || goatThumbnailGenerationBusy || mediumGenerationBusy || loading} onClick={() => optimizeCardImages("q50")}>
                 Ripristina Q50
               </button>
               {imageOptimizationBusy && (
@@ -1294,7 +1294,7 @@ export default function CardCatalogAdmin() {
                 Interrompi dopo la miniatura corrente
               </button>
             )}
-                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px per i cataloghi e i relativi dettagli. Sbusto e Topoloni Goat preferiscono la variante di gioco dedicata Q50 da 768 px; gli originali restano disponibili per il ripristino.</p>
+                        <p className="card-pack-selected-file">Crea versioni WebP intermedie da 1024 px per i cataloghi e i relativi dettagli. Sbusto e Topoloni Goat usano la qualità selezionata sopra; le sorgenti restano disponibili per il ripristino.</p>
             {mediumGenerationProgress && <div className="card-catalog-message" role="status" aria-live="polite">{mediumGenerationProgress}</div>}
             {mediumGenerationMessage && <div className="card-catalog-message success" role="status">{mediumGenerationMessage}</div>}
             {mediumGenerationError && <div className="card-catalog-message error" role="alert">{mediumGenerationError}</div>}
