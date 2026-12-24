@@ -744,13 +744,6 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (progress >= PACK_TEAR_COMPLETE_AT) finishPackTear();
   }
 
-  function handlePackTearKeyDown(event) {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    if (event.repeat) return;
-    event.preventDefault();
-    advancePackTearAccessibly({ detail: 0, preventDefault: () => {} });
-  }
-
   function handlePackTearPointerDown(event) {
     if (openingStage !== "sealed" || packBusyRef.current || tearGestureRef.current.completed || isTearReturning) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -1512,7 +1505,6 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     onPointerUp={handlePackTearPointerUp}
                     onPointerCancel={handlePackTearPointerCancel}
                     onLostPointerCapture={handlePackTearPointerCancel}
-                    onKeyDown={handlePackTearKeyDown}
                     onClick={advancePackTearAccessibly}
                     onContextMenu={(event) => event.preventDefault()}
                   />
