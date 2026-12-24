@@ -604,3 +604,186 @@ html.arcade-comic-preview .nt-nav-item.is-active .nt-nav-icon { color:#fff7d7 !i
   html.arcade-comic-preview .nt-game-mode-grid { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
   html.arcade-comic-preview .nt-game-mode { min-height:180px !important; }
 }
+
+
+/* ── Mobile polish pass from real-device review (Dec 24) ──
+   Header must fit the logo and controls at 360–430 CSS px.
+   Greeting and username get distinct lines so long usernames never
+   break awkwardly into three fragments over the character.
+   The fixed arcade dock is slimmer and the document reserves its space. */
+html.arcade-comic-preview .dashboard-topbar {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px !important;
+  min-width:0 !important;
+}
+html.arcade-comic-preview .dashboard-brand {
+  flex:1 1 auto !important;
+  min-width:0 !important;
+  gap:7px !important;
+  overflow:hidden !important;
+}
+html.arcade-comic-preview .dashboard-brand > span:last-child {
+  min-width:0 !important;
+  overflow:hidden !important;
+}
+html.arcade-comic-preview .dashboard-brand strong {
+  display:block !important;
+  overflow:hidden !important;
+  white-space:nowrap !important;
+  text-overflow:clip !important;
+}
+html.arcade-comic-preview .user-area {
+  flex:0 0 auto !important;
+  gap:6px !important;
+  min-width:0 !important;
+}
+html.arcade-comic-preview .notification-tools { flex:0 0 auto !important; }
+html.arcade-comic-preview .nt-home-copy h1 {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  width:100% !important;
+  max-width:100% !important;
+  gap:0 !important;
+}
+html.arcade-comic-preview .nt-home-greeting,
+html.arcade-comic-preview .nt-home-username {
+  display:block !important;
+  max-width:100% !important;
+  white-space:nowrap !important;
+  line-height:.97 !important;
+}
+html.arcade-comic-preview .nt-home-greeting {
+  font-size:clamp(2rem,7.2vw,3.2rem) !important;
+}
+html.arcade-comic-preview .nt-home-username {
+  font-size:clamp(1.5rem,6.1vw,2.25rem) !important;
+  letter-spacing:-.055em !important;
+  transform:scaleX(.96);
+  transform-origin:left center;
+}
+html.arcade-comic-preview .nt-bottom-nav {
+  padding:5px 8px !important;
+  gap:3px !important;
+  border-width:4px !important;
+  border-radius:18px !important;
+}
+html.arcade-comic-preview .nt-nav-item {
+  min-height:53px !important;
+  gap:3px !important;
+  padding:4px 1px !important;
+}
+html.arcade-comic-preview .nt-nav-icon {
+  font-size:1.4rem !important;
+}
+html.arcade-comic-preview .nt-nav-label {
+  font-size:.64rem !important;
+}
+html.arcade-comic-preview .nt-nav-item.is-active {
+  transform:translateY(-1px) !important;
+}
+html.arcade-comic-preview .content {
+  padding-bottom:158px !important;
+}
+@media(max-width:680px) {
+  html.arcade-comic-preview .dashboard-topbar {
+    min-height:70px !important;
+    padding:6px 9px !important;
+  }
+  html.arcade-comic-preview .dashboard-mark {
+    flex:0 0 43px !important;
+    width:43px !important;
+    height:43px !important;
+    border-width:2px !important;
+    box-shadow:0 0 0 2px #241039,0 0 0 3px var(--nt-magenta),0 4px 0 #05030b !important;
+  }
+  html.arcade-comic-preview .dashboard-brand strong {
+    font-size:clamp(1rem,4.4vw,1.25rem) !important;
+    letter-spacing:0 !important;
+  }
+  html.arcade-comic-preview .user-area { gap:5px !important; }
+  html.arcade-comic-preview .notification-bell {
+    width:43px !important;
+    min-width:43px !important;
+    min-height:43px !important;
+    padding:0 !important;
+    font-size:1.18rem !important;
+  }
+  html.arcade-comic-preview .user-pill {
+    display:block !important;
+    width:76px !important;
+    max-width:76px !important;
+    min-height:43px !important;
+    padding:5px 6px !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+    white-space:nowrap !important;
+    font-size:.57rem !important;
+  }
+  html.arcade-comic-preview .dashboard-topbar .small-btn {
+    width:43px !important;
+    min-width:43px !important;
+    min-height:43px !important;
+    padding:5px 4px !important;
+    font-size:.61rem !important;
+  }
+  html.arcade-comic-preview .nt-home-hero {
+    min-height:292px !important;
+    padding:17px 15px !important;
+  }
+  html.arcade-comic-preview .nt-home-copy {
+    width:67% !important;
+    max-width:67% !important;
+    gap:10px !important;
+  }
+  html.arcade-comic-preview .nt-home-greeting {
+    font-size:clamp(1.9rem,7.3vw,2.8rem) !important;
+  }
+  html.arcade-comic-preview .nt-home-username {
+    font-size:clamp(1.48rem,5.9vw,2.1rem) !important;
+  }
+  html.arcade-comic-preview .nt-home-copy p {
+    width:100% !important;
+    max-width:270px !important;
+    padding:9px 11px !important;
+    font-size:.84rem !important;
+    line-height:1.22 !important;
+  }
+  html.arcade-comic-preview .nt-home-mascot {
+    width:53% !important;
+    height:112% !important;
+    right:-5% !important;
+    bottom:-2% !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav {
+    bottom:max(7px,env(safe-area-inset-bottom)) !important;
+    width:min(calc(100% - 24px),820px) !important;
+  }
+}
+@media(max-width:380px) {
+  html.arcade-comic-preview .dashboard-mark {
+    flex-basis:39px !important;
+    width:39px !important;
+    height:39px !important;
+  }
+  html.arcade-comic-preview .dashboard-brand strong {
+    font-size:.96rem !important;
+  }
+  html.arcade-comic-preview .user-pill {
+    width:66px !important;
+    max-width:66px !important;
+    font-size:.53rem !important;
+  }
+  html.arcade-comic-preview .notification-bell,
+  html.arcade-comic-preview .dashboard-topbar .small-btn {
+    width:39px !important;
+    min-width:39px !important;
+  }
+  html.arcade-comic-preview .nt-home-copy { width:68% !important; max-width:68% !important; }
+  html.arcade-comic-preview .nt-home-greeting { font-size:1.85rem !important; }
+  html.arcade-comic-preview .nt-home-username { font-size:1.42rem !important; }
+  html.arcade-comic-preview .nt-home-mascot { width:51% !important; }
+  html.arcade-comic-preview .nt-nav-label { font-size:.6rem !important; }
+}
