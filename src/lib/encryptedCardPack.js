@@ -1,3 +1,5 @@
+import { supabaseTrafficFetch } from "./supabase";
+
 const DATABASE_NAME = "nostratopus-encrypted-card-pack-cache";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "packs";
@@ -88,7 +90,7 @@ async function getPackBytes(pack) {
   let bytes = await readCachedPack(pack.id);
   if (bytes && await sha256Hex(bytes) === pack.sha256) return bytes;
 
-  const response = await fetch(pack.signedUrl, { cache: "no-store" });
+  const response = await supabaseTrafficFetch(pack.signedUrl, { cache: "no-store" });
   if (!response.ok) {
     throw new Error("Download dell'archivio cifrato non riuscito (" + response.status + ").");
   }
