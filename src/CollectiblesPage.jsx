@@ -615,7 +615,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   function handlePackTearPointerDown(event) {
-    if (openingStage !== "sealed" || packBusyRef.current || tearGestureRef.current.completed) return;
+    if (openingStage !== "sealed" || packBusyRef.current || tearGestureRef.current.completed || isTearReturning) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const pack = packGestureRef.current;
     if (!pack) return;
@@ -672,8 +672,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     setIsTearDragging(false);
     setIsTearReturning(true);
     setTearHint("");
-    setPackTearProgress(0);
-    window.setTimeout(() => setIsTearReturning(false), 260);
+    // Let React apply the returning class before animating the foil back to zero.
+    window.requestAnimationFrame(() => {
+      setPackTearProgress(0);
+      window.setTimeout(() => setIsTearReturning(false), 260);
+    });
   }
 
   function handlePackTearPointerUp(event) {
