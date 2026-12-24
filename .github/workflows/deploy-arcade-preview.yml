@@ -1,5 +1,6 @@
 name: Deploy NostraTopus arcade preview
 # Preview payload is sourced from preview/arcade-comic-redesign; main app bundle remains unchanged.
+# Publish after mobile layout adjustments reviewed on device.
 
 on:
   push:
