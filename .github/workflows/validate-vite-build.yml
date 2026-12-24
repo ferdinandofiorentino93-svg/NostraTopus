@@ -42,8 +42,14 @@ jobs:
         run: deno check --node-modules-dir=none supabase/functions/issue-encrypted-card-image-tokens/index.ts
       - name: Install dependencies
         run: npm install
-      - name: Test Topoloni Goat game engine
-        run: npm run test:goat
+      - name: Test interactive collectible pack tear geometry
+        run: npm run test:pack
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL }}
+          VITE_SUPABASE_EGRESS_GATEWAY_URL: https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev
       - name: Test 300 crossword grids and crossing consistency
         run: node --test tests/crossword-game.test.js
       - name: Test Cloudflare tiered image cache
@@ -64,10 +70,5 @@ jobs:
           node --check scripts/test-android-release-signing.mjs
       - name: Test Android Release signing configuration
         run: node scripts/test-android-release-signing.mjs
-      - name: Build
-        run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-
-          VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL }}
-          VITE_SUPABASE_EGRESS_GATEWAY_URL: https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev
+      - name: Test Topoloni Goat game engine
+        run: npm run test:goat

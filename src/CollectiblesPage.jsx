@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { getSignedImageUrl, getSignedImageUrls, getGameImagePath } from "./lib/storageImages";
-import { loadEncryptedPackImages, clearEncryptedCardImageUrl } from "./lib/encryptedCardPack";
+import { loadEncryptedPackImages, clearEncryptedCardImageUrl, getCachedEncryptedCardImageUrls } from "./lib/encryptedCardPack";
+import {
+  PACK_ART_HEIGHT,
+  PACK_ART_WIDTH,
+  PACK_TEAR_COMPLETE_AT,
+  PACK_TEAR_HIT_BAND,
+  calculateTearProgress,
+  isHorizontalTearIntent,
+  buildPackTearMasks
+} from "./lib/packTearGeometry";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -206,10 +215,20 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [tearHint, setTearHint] = useState("");
   const audioContextRef = useRef(null);
   const packGestureRef = useRef(null);
+  const packBodyMaskRef = useRef(null);
+  const packFlapMaskRef = useRef(null);
+  const packInteriorMaskRef = useRef(null);
+  const packTearEdgeRef = useRef(null);
+  const tearRafRef = useRef(0);
+  const tearReturnTimerRef = useRef(0);
+  const pendingTearFrameRef = useRef(null);
   const tearGestureRef = useRef({
+    candidate: false,
     active: false,
     pointerId: null,
     startX: 0,
+    startY: 0,
+    direction: 1,
     progress: 0,
     completed: false
   });
@@ -343,12 +362,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   useEffect(() => {
     if (openingStage !== "tearing") return undefined;
-    // The short elastic finish is the final part of the user's physical tear.
-    // Only after it has completed do we call the existing transactional RPC.
-    const timer = window.setTimeout(() => {
-      void completePackAfterTear();
-    }, 620);
-    return () => window.clearTimeout(timer);
+    // Start the existing server transaction as soon as the user's tear reaches
+    // its completion threshold. The 620 ms foil settle runs concurrently, so
+    // its latency is hidden behind the final physical release.
+    void completePackAfterTear();
+    return undefined;
   }, [openingStage, adminForcedPreview]);
 
   useEffect(() => {
@@ -410,6 +428,26 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const preserveExisting = options?.preserveExisting === true;
     if (!preserveExisting) releasePackImageUrls();
 
+    const q4Paths = cards.map((card) => getGameImagePath(card.storage_path, "q4"));
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const imageCacheUserId = String(sessionData?.session?.user?.id || "");
+    const cachedUrls = getCachedEncryptedCardImageUrls(q4Paths, imageCacheUserId);
+    const allCached = cards.every((card, index) => Boolean(cachedUrls[q4Paths[index]]));
+
+    if (allCached) {
+      const imageUrls = cards.map((card, index) => cachedUrls[q4Paths[index]] || "");
+      if (requestId === packImageRequestIdRef.current) {
+        setPackCards((current) => current.map((card, index) => ({
+          ...card,
+          imageUrl: imageUrls[index] || card.imageUrl,
+          imageLoading: false,
+          imageError: false
+        })));
+      }
+      return imageUrls;
+    }
+
     setPackCards((current) => current.map((card) => {
       if (preserveExisting && card.imageUrl) return card;
       return { ...card, imageLoading: true, imageError: false };
@@ -421,15 +459,32 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         packOpenId,
         cards,
         {
+          userId: imageCacheUserId,
           onImageReady: (index, imageUrl) => {
-            if (requestId !== packImageRequestIdRef.current) return;
-            setPackCards((current) => current.map((card, currentIndex) => {
-              if (currentIndex !== index) return card;
-              if (preserveExisting && card.imageUrl) {
-                return { ...card, imageLoading: false, imageError: false };
+            const publishImage = () => {
+              if (requestId !== packImageRequestIdRef.current) return;
+              setPackCards((current) => current.map((card, currentIndex) => {
+                if (currentIndex !== index) return card;
+                if (preserveExisting && card.imageUrl) {
+                  return { ...card, imageLoading: false, imageError: false };
+                }
+                return { ...card, imageUrl, imageLoading: false, imageError: false };
+              }));
+            };
+
+            // Decode only the first card before publishing it. The remaining
+            // four continue progressively and never delay the first reveal.
+            if (index === 0 && typeof Image !== "undefined") {
+              const preload = new Image();
+              preload.decoding = "async";
+              preload.fetchPriority = "high";
+              preload.src = imageUrl;
+              if (typeof preload.decode === "function") {
+                void preload.decode().catch(() => undefined).finally(publishImage);
+                return;
               }
-              return { ...card, imageUrl, imageLoading: false, imageError: false };
-            }));
+            }
+            publishImage();
           },
           onImageError: (index, imageError) => {
             console.warn("Illustrazione della carta non decifrabile:", imageError);
@@ -505,7 +560,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
   }
 
-  async function prepareOfficialPack() {
+  async function prepareOfficialPack({ deferReveal = false } = {}) {
     // One transactional RPC claims the first-opening story (when needed),
     // snapshots the album before granting cards, and opens the pack.
     const { data: result, error } = await supabase.rpc("open_collectible_pack_with_intro");
@@ -542,32 +597,81 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     onWalletUpdate?.(result.wallet_balance);
     setRevealed(0);
     // The physical tear has already completed before this function is called.
-    // Start the existing one-card-at-a-time reveal without another sealed stage.
-    setOpeningStage("card");
+    // When the final foil release is still visible, its caller defers the reveal
+    // until the 620 ms visual settle finishes, while the pack request runs now.
+    if (!deferReveal) setOpeningStage("card");
     setShowOpening(true);
     requestPackFullscreen();
     return { showIntro: false };
   }
 
   function resetPackTearGesture() {
+    if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
+    if (tearReturnTimerRef.current) window.clearTimeout(tearReturnTimerRef.current);
+    tearReturnTimerRef.current = 0;
+    tearRafRef.current = 0;
+    pendingTearFrameRef.current = null;
     tearGestureRef.current = {
+      candidate: false,
       active: false,
       pointerId: null,
       startX: 0,
+      startY: 0,
+      direction: 1,
       progress: 0,
       completed: false
     };
+    const closedMasks = buildPackTearMasks({ startX: 0, endX: 0 });
+    packBodyMaskRef.current?.setAttribute("d", closedMasks.body);
+    packFlapMaskRef.current?.setAttribute("d", closedMasks.flap);
+    packInteriorMaskRef.current?.setAttribute("d", closedMasks.interior);
+    packTearEdgeRef.current?.setAttribute("d", closedMasks.edge);
     if (packGestureRef.current) {
       packGestureRef.current.style.setProperty("--tear-progress", "0");
-      packGestureRef.current.style.setProperty("--tear-progress-pct", "0%");
       packGestureRef.current.style.setProperty("--tear-lift", "0px");
-      packGestureRef.current.style.setProperty("--tear-tilt", "0deg");
+      packGestureRef.current.style.setProperty("--tear-fold", "0deg");
       packGestureRef.current.style.setProperty("--tear-tension", "0");
+      packGestureRef.current.style.setProperty("--tear-rip-x", "0%");
+      packGestureRef.current.style.setProperty("--tear-rip-y", "6%");
       packGestureRef.current.classList.remove("is-returning");
     }
     setIsTearDragging(false);
     setIsTearReturning(false);
     setTearHint("");
+  }
+
+  function applyPackTearFrame(frame) {
+    const masks = buildPackTearMasks({
+      startX: frame.startX,
+      endX: frame.endX,
+      startY: frame.startY,
+      endY: frame.endY,
+      amplitude: 5 + frame.progress * 8
+    });
+    packBodyMaskRef.current?.setAttribute("d", masks.body);
+    packFlapMaskRef.current?.setAttribute("d", masks.flap);
+    packInteriorMaskRef.current?.setAttribute("d", masks.interior);
+    packTearEdgeRef.current?.setAttribute("d", masks.edge);
+
+    const pack = packGestureRef.current;
+    if (!pack) return;
+    pack.style.setProperty("--tear-progress", frame.progress.toFixed(4));
+    pack.style.setProperty("--tear-lift", `${(-frame.progress * 34 - frame.tension * 3).toFixed(2)}px`);
+    pack.style.setProperty("--tear-fold", `${(-frame.progress * 116 - frame.tension * 2).toFixed(2)}deg`);
+    pack.style.setProperty("--tear-tension", frame.tension.toFixed(3));
+    pack.style.setProperty("--tear-rip-x", `${(frame.endX / PACK_ART_WIDTH * 100).toFixed(2)}%`);
+    pack.style.setProperty("--tear-rip-y", `${(frame.endY / PACK_ART_HEIGHT * 100).toFixed(2)}%`);
+  }
+
+  function schedulePackTearFrame(frame) {
+    pendingTearFrameRef.current = frame;
+    if (tearRafRef.current) return;
+    tearRafRef.current = window.requestAnimationFrame(() => {
+      tearRafRef.current = 0;
+      const latest = pendingTearFrameRef.current;
+      pendingTearFrameRef.current = null;
+      if (latest) applyPackTearFrame(latest);
+    });
   }
 
   function startPackOpening() {
@@ -586,28 +690,26 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     requestPackFullscreen();
   }
 
-  function setPackTearProgress(progress, tension = 0, pointerPosition = 0) {
-    const safeProgress = Math.max(0, Math.min(1, progress));
-    const safeTension = Math.max(0, Math.min(1, tension));
-    const safePointerPosition = Math.max(0, Math.min(1, pointerPosition));
-    const pack = packGestureRef.current;
-    tearGestureRef.current.progress = safeProgress;
-    if (!pack) return;
-    pack.style.setProperty("--tear-progress", safeProgress.toFixed(4));
-    // The visible rip edge is tied to the pointer's actual X coordinate, not
-    // to elapsed time or a normalized animation percentage.
-    pack.style.setProperty("--tear-progress-pct", `${(safePointerPosition * 100).toFixed(2)}%`);
-    pack.style.setProperty("--tear-lift", `${(-safeProgress * 13).toFixed(2)}px`);
-    pack.style.setProperty("--tear-tilt", `${(-safeProgress * 2.6).toFixed(2)}deg`);
-    pack.style.setProperty("--tear-tension", safeTension.toFixed(3));
-  }
-
   function finishPackTear() {
     const gesture = tearGestureRef.current;
     if (gesture.completed) return;
     gesture.active = false;
+    gesture.candidate = false;
+    gesture.pointerId = null;
     gesture.completed = true;
-    setPackTearProgress(1, 0, 1);
+    gesture.progress = 1;
+    if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
+    tearRafRef.current = 0;
+    pendingTearFrameRef.current = null;
+    // The final elastic release closes the last short section of the top seal.
+    applyPackTearFrame({
+      startX: 54,
+      endX: PACK_ART_WIDTH - 54,
+      startY: gesture.seamY || 82,
+      endY: (gesture.seamY || 82) + 4,
+      progress: 1,
+      tension: 0
+    });
     setIsTearDragging(false);
     setTearHint("Strappo completato");
     if (soundEnabled) {
@@ -617,6 +719,35 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     setOpeningStage("tearing");
   }
 
+  function advancePackTearAccessibly(event) {
+    // Assistive-technology synthesized clicks have detail === 0. Pointer taps
+    // are intentionally ignored so a tap can never consume/open a pack.
+    if (event?.detail !== 0 || openingStage !== "sealed" ||
+        packBusyRef.current || tearGestureRef.current.completed) return;
+    event.preventDefault();
+    const previous = tearGestureRef.current.progress || 0;
+    const progress = Math.min(1, previous + 0.2);
+    tearGestureRef.current = {
+      ...tearGestureRef.current,
+      candidate: false,
+      active: false,
+      pointerId: null,
+      progress,
+      completed: false,
+      seamY: 82
+    };
+    applyPackTearFrame({
+      startX: 54,
+      endX: 54 + (PACK_ART_WIDTH - 108) * progress,
+      startY: 82,
+      endY: 85,
+      progress,
+      tension: progress < 0.2 ? 0.65 : 0
+    });
+    setTearHint("Apertura accessibile: " + Math.round(progress * 100) + "%");
+    if (progress >= PACK_TEAR_COMPLETE_AT) finishPackTear();
+  }
+
   function handlePackTearPointerDown(event) {
     if (openingStage !== "sealed" || packBusyRef.current || tearGestureRef.current.completed || isTearReturning) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -624,81 +755,191 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!pack) return;
     const rect = pack.getBoundingClientRect();
     const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
-    // The first touch must land on the visible left portion of the horizontal seal.
-    if (localX < rect.width * 0.045 || localX > rect.width * 0.24) {
-      setTearHint("Appoggia il dito sul bordo sinistro della saldatura.");
-      return;
-    }
-    event.preventDefault();
+    const localY = event.clientY - rect.top;
+    const withinGripBand = localY >= -rect.height * 0.035 && localY <= rect.height * PACK_TEAR_HIT_BAND;
+    if (!withinGripBand || localX < rect.width * 0.035 || localX > rect.width * 0.965) return;
+
+    // The local hit area reserves this contact for the pack gesture.
+    // Page scrolling remains available everywhere outside the upper grab band.
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // Pointer capture is not available in a few embedded browsers.
     }
+    const direction = localX <= rect.width * 0.5 ? 1 : -1;
+    const seamY = 66 + Math.max(0, Math.min(1, localY / Math.max(1, rect.height))) * 78;
     tearGestureRef.current = {
-      active: true,
+      candidate: true,
+      active: false,
       pointerId: event.pointerId,
       startX: localX,
+      startY: localY,
+      direction,
+      seamY,
       progress: 0,
+      lastX: localX,
+      lastY: localY,
       completed: false
     };
+    // Contact itself flexes the foil immediately; no tear or card draw occurs.
+    const artX = localX / rect.width * PACK_ART_WIDTH;
+    applyPackTearFrame({
+      startX: artX,
+      endX: artX,
+      startY: seamY,
+      endY: seamY,
+      progress: 0,
+      tension: 1
+    });
     setIsTearDragging(true);
-    setTearHint("La plastica è in tensione… continua a trascinare");
-    // A small initial pull flexes the foil before the tear starts to travel.
-    setPackTearProgress(0, 1);
-    if (soundEnabled) getAudioContext(audioContextRef);
+    setTearHint("La plastica reagisce al contatto… trascina lateralmente");
   }
 
   function handlePackTearPointerMove(event) {
     const gesture = tearGestureRef.current;
-    if (!gesture.active || gesture.pointerId !== event.pointerId) return;
-    if (event.cancelable) event.preventDefault();
+    if ((!gesture.candidate && !gesture.active) || gesture.pointerId !== event.pointerId) return;
     const pack = packGestureRef.current;
     if (!pack) return;
     const rect = pack.getBoundingClientRect();
     const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
-    const travelPx = Math.max(0, localX - gesture.startX);
-    const availableTravel = Math.max(1, rect.width - gesture.startX - 8);
-    // The first 8 px are elastic resistance: the wrapper stretches slightly,
-    // then the visible tear follows the pointer one-to-one with no timed playback.
-    const progress = Math.max(0, Math.min(1, (travelPx - 8) / availableTravel));
-    const tension = Math.max(0, 1 - travelPx / 8);
-    setPackTearProgress(progress, tension, localX / rect.width);
-    if (progress >= 0.82) finishPackTear();
+    const localY = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+    const rawDx = event.clientX - (rect.left + gesture.startX);
+    const rawDy = event.clientY - (rect.top + gesture.startY);
+    const directedDx = rawDx * gesture.direction;
+
+    if (!gesture.active) {
+      if (!isHorizontalTearIntent(directedDx, rawDy)) {
+        // Before the tear starts, the sealed foil still follows small movements
+        // as a tension/fold response. A tap never crosses the tear threshold.
+        const artX = gesture.startX / rect.width * PACK_ART_WIDTH;
+        const seamY = gesture.seamY || 82;
+        const verticalInfluence = Math.max(-10, Math.min(10, rawDy / Math.max(1, rect.height) * 24));
+        const preTension = Math.max(0.18, 1 - Math.max(0, directedDx) / 34);
+        schedulePackTearFrame({
+          startX: artX,
+          endX: artX,
+          startY: seamY,
+          endY: seamY + verticalInfluence,
+          progress: 0,
+          tension: preTension
+        });
+        // Ignore only a clearly vertical scroll-like movement; slight drift remains captured.
+        if (Math.abs(rawDy) > rect.height * 0.16 && Math.abs(rawDy) > Math.abs(rawDx) * 1.25) {
+          gesture.candidate = false;
+          gesture.pointerId = null;
+          returnPackTearToStart();
+        }
+        return;
+      }
+      gesture.active = true;
+      setIsTearDragging(true);
+      setTearHint("La pellicola è in tensione… continua a strappare");
+      if (soundEnabled) getAudioContext(audioContextRef);
+    }
+
+    if (event.cancelable) event.preventDefault();
+    const availableTravel = gesture.direction > 0
+      ? rect.width - gesture.startX - 4
+      : gesture.startX - 4;
+    const progress = calculateTearProgress(directedDx, availableTravel);
+    const artStartX = gesture.startX / rect.width * PACK_ART_WIDTH;
+    const artEndX = localX / rect.width * PACK_ART_WIDTH;
+    const seamY = gesture.seamY || 82;
+    const verticalInfluence = Math.max(-12, Math.min(12, rawDy / Math.max(1, rect.height) * 38));
+    const endY = Math.max(48, Math.min(190, seamY + verticalInfluence));
+    const tension = Math.max(0, 1 - directedDx / 22);
+
+    gesture.progress = progress;
+    gesture.lastX = localX;
+    gesture.lastY = localY;
+    gesture.lastFrame = {
+      startX: artStartX,
+      endX: artEndX,
+      startY: seamY,
+      endY,
+      progress,
+      tension
+    };
+    schedulePackTearFrame(gesture.lastFrame);
+    if (progress >= PACK_TEAR_COMPLETE_AT) finishPackTear();
   }
 
   function returnPackTearToStart() {
     const gesture = tearGestureRef.current;
+    const lastFrame = gesture.lastFrame;
+    gesture.candidate = false;
     gesture.active = false;
     gesture.pointerId = null;
-    gesture.progress = 0;
     setIsTearDragging(false);
     setIsTearReturning(true);
     setTearHint("");
-    // Let React apply the returning class before animating the foil back to zero.
-    window.requestAnimationFrame(() => {
-      setPackTearProgress(0);
-      window.setTimeout(() => setIsTearReturning(false), 260);
-    });
+    if (!lastFrame || gesture.progress <= 0) {
+      if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
+      tearRafRef.current = 0;
+      pendingTearFrameRef.current = null;
+      // Let the tension folds and wrapper elasticity settle back over 240 ms.
+      window.requestAnimationFrame(() => {
+        packGestureRef.current?.style.setProperty("--tear-tension", "0");
+      });
+      tearReturnTimerRef.current = window.setTimeout(() => {
+        tearReturnTimerRef.current = 0;
+        resetPackTearGesture();
+      }, 260);
+      return;
+    }
+
+    if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
+    tearRafRef.current = 0;
+    pendingTearFrameRef.current = null;
+    const startedAt = performance.now();
+    const duration = 240;
+    const fromProgress = gesture.progress;
+    const fromFrame = lastFrame;
+
+    const returnFrame = (now) => {
+      const ratio = Math.max(0, Math.min(1, (now - startedAt) / duration));
+      const eased = 1 - Math.pow(1 - ratio, 3);
+      const remaining = fromProgress * (1 - eased);
+      const endX = fromFrame.startX + (fromFrame.endX - fromFrame.startX) * (remaining / Math.max(0.001, fromProgress));
+      applyPackTearFrame({
+        ...fromFrame,
+        endX,
+        endY: fromFrame.startY + (fromFrame.endY - fromFrame.startY) * (remaining / Math.max(0.001, fromProgress)),
+        progress: remaining,
+        tension: 0
+      });
+      if (ratio < 1) {
+        tearRafRef.current = window.requestAnimationFrame(returnFrame);
+      } else {
+        tearRafRef.current = 0;
+        resetPackTearGesture();
+      }
+    };
+    tearRafRef.current = window.requestAnimationFrame(returnFrame);
   }
 
   function handlePackTearPointerUp(event) {
     const gesture = tearGestureRef.current;
-    if (!gesture.active || gesture.pointerId !== event.pointerId) return;
+    if ((!gesture.candidate && !gesture.active) || gesture.pointerId !== event.pointerId) return;
     if (event.cancelable) event.preventDefault();
-    if (gesture.progress >= 0.82) finishPackTear();
+    if (gesture.progress >= PACK_TEAR_COMPLETE_AT) finishPackTear();
     else returnPackTearToStart();
   }
 
   function handlePackTearPointerCancel(event) {
     const gesture = tearGestureRef.current;
-    if (!gesture.active || (event?.pointerId != null && gesture.pointerId !== event.pointerId)) return;
-    if (gesture.progress >= 0.82) finishPackTear();
+    if ((!gesture.candidate && !gesture.active) ||
+        (event?.pointerId != null && gesture.pointerId !== event.pointerId)) return;
+    if (gesture.progress >= PACK_TEAR_COMPLETE_AT) finishPackTear();
     else returnPackTearToStart();
   }
 
   async function completePackAfterTear() {
+    // Preserve the short physical settle while overlapping it with the existing
+    // RPC and image authorization. This does not start until the tear is complete.
+    const visualSettle = new Promise((resolve) => window.setTimeout(resolve, 620));
     if (adminForcedPreview) {
+      await visualSettle;
       setOpeningStage("card");
       return;
     }
@@ -706,12 +947,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     packBusyRef.current = true;
     setOpeningError("");
     setPackBusy(true);
-    setOpeningStage("preparing");
     try {
-      const result = await prepareOfficialPack();
+      const [result] = await Promise.all([
+        prepareOfficialPack({ deferReveal: true }),
+        visualSettle
+      ]);
       if (result.showIntro) {
         setMaryIntroIndex(0);
         setOpeningStage("mary-intro");
+      } else {
+        setOpeningStage("card");
       }
     } catch (error) {
       setOpeningStage("sealed");
@@ -1204,27 +1449,67 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     isTearDragging ? "is-dragging" : "",
                     isTearReturning ? "is-returning" : ""
                   ].filter(Boolean).join(" ")}
-                  aria-label="Bustina Before The K.O. con saldatura superiore da strappare"
+                  aria-label="Bustina Before The K.O. con fascia superiore interattiva da strappare"
                 >
                   <div className="collectible-pack-aura" />
+                  <svg className="collectible-pack-tear-defs" viewBox="0 0 900 1400" aria-hidden="true">
+                    <defs>
+                      <clipPath id="nt-pack-body-clip" clipPathUnits="userSpaceOnUse">
+                        <path ref={packBodyMaskRef} d="M0 0 H900 V1400 H0 Z" />
+                      </clipPath>
+                      <clipPath id="nt-pack-flap-clip" clipPathUnits="userSpaceOnUse">
+                        <path ref={packFlapMaskRef} d="M0 0" />
+                      </clipPath>
+                      <clipPath id="nt-pack-interior-clip" clipPathUnits="userSpaceOnUse">
+                        <path ref={packInteriorMaskRef} d="M0 0" />
+                      </clipPath>
+                      <linearGradient id="nt-pack-torn-edge-gradient" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0" stopColor="#fff8df" />
+                        <stop offset=".48" stopColor="#dca4ff" />
+                        <stop offset="1" stopColor="#5b326e" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
                   <div className="collectible-pack-back" aria-hidden="true" />
-                  <img className="collectible-pack-base" src={packImageUrl} alt="Pacchetto Base Before The K.O." draggable="false" />
                   <div className="collectible-pack-interior" aria-hidden="true" />
+                  <img
+                    className="collectible-pack-base"
+                    src={packImageUrl}
+                    alt="Pacchetto Base Before The K.O."
+                    draggable="false"
+                    decoding="async"
+                    fetchPriority="high"
+                  />
                   <div className="collectible-pack-flap" aria-hidden="true">
-                    <img src={packImageUrl} alt="" draggable="false" />
+                    <div className="collectible-pack-flap-back" />
+                    <img src={packImageUrl} alt="" draggable="false" decoding="async" />
                   </div>
-                  <div className="collectible-pack-torn-edge" aria-hidden="true" />
+                  <svg className="collectible-pack-tear-overlay" viewBox="0 0 900 1400" preserveAspectRatio="none" aria-hidden="true">
+                    <path
+                      ref={packTearEdgeRef}
+                      d="M0 0"
+                      fill="none"
+                      stroke="url(#nt-pack-torn-edge-gradient)"
+                      strokeWidth="9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <div className="collectible-pack-tension-folds" aria-hidden="true">
+                    <i /><i /><i /><i />
+                  </div>
                   <div className="collectible-pack-rip-point" aria-hidden="true" />
                   <button
                     type="button"
                     className="collectible-pack-tear-zone"
-                    aria-label="Tieni premuto sulla saldatura superiore a sinistra e trascina verso destra per strappare la bustina"
-                    title="Trascina da sinistra verso destra"
+                    aria-label="Afferra qualunque punto della fascia superiore e trascina lateralmente per strappare la bustina. Con tastiera o lettore di schermo, premi Invio o Spazio ripetutamente per avanzare un tratto alla volta."
+                    title="Trascina lateralmente sulla fascia superiore"
                     onPointerDown={handlePackTearPointerDown}
                     onPointerMove={handlePackTearPointerMove}
                     onPointerUp={handlePackTearPointerUp}
                     onPointerCancel={handlePackTearPointerCancel}
                     onLostPointerCapture={handlePackTearPointerCancel}
+                    onClick={advancePackTearAccessibly}
                     onContextMenu={(event) => event.preventDefault()}
                   />
                 </div>
@@ -1249,9 +1534,15 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <div className="collectible-tear-light" />
                 <div className="collectible-torn-pack collectible-final-pack" aria-hidden="true">
                   <div className="collectible-final-pack-back" />
-                  <img className="collectible-final-pack-front" src={packImageUrl} alt="" draggable="false" />
-                  <div className="collectible-final-pack-interior" />
-                  <div className="collectible-final-pack-flap"><img src={packImageUrl} alt="" draggable="false" /></div>
+                  <img className="collectible-final-pack-front" src={packImageUrl} alt="" draggable="false" decoding="async" />
+                  <div className="collectible-final-pack-interior">
+                    <span className="collectible-final-pack-dark-cavity" />
+                    <span className="collectible-final-pack-inner-rim" />
+                  </div>
+                  <div className="collectible-final-pack-side-fold left" />
+                  <div className="collectible-final-pack-side-fold right" />
+                  <div className="collectible-final-pack-flap-back" />
+                  <div className="collectible-final-pack-flap"><img src={packImageUrl} alt="" draggable="false" decoding="async" /></div>
                   <div className="collectible-final-pack-edge" />
                 </div>
                 <div className="collectible-tear-shockwave" aria-hidden="true" />
@@ -1322,6 +1613,15 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     </div>
                   )}
                 </div>
+                <div className="collectible-card-pack-origin" aria-hidden="true">
+                  <div className="collectible-card-pack-cavity" />
+                  <img src={packImageUrl} alt="" decoding="async" />
+                  <div className="collectible-card-pack-mouth" />
+                  <div className="collectible-card-pack-flap">
+                    <img src={packImageUrl} alt="" decoding="async" />
+                  </div>
+                  <span className="collectible-card-pack-glint" />
+                </div>
                 <div className="collectible-single-progress">
                   <div>
                     <p>LA TUA PESCATA</p>
@@ -1354,11 +1654,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <div className="collectible-rarity-announcement">
                     <span>{RARITY_REVEAL_LABELS[currentCard.rarity.id] || currentCard.rarity.name}</span>
                   </div>
-                  <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
+                  <div className="collectible-card-emergence">
+                    <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
                     {currentCard.imageUrl ? (
                       <img
                         className="collectible-single-card-image"
                         src={currentCard.imageUrl}
+                        decoding="async"
+                        fetchPriority={revealed === 0 ? "high" : "auto"}
                         alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
                         onError={(event) => {
                           if (event.currentTarget.dataset.ntRetry === "1") return;
@@ -1391,7 +1694,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                         </button>
                       </div>
                     )}
-                  </article>
+                    </article>
+                  </div>
                 </div>
 
                 <div className="collectible-single-actions">

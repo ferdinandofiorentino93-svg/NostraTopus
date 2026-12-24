@@ -114,14 +114,28 @@ Deno.serve(async (request: Request) => {
 
     const receiptId = receiptIds[0];
     const packId = packIds[0];
-    const { data: receiptCards, error: receiptCardsError } = await serviceClient
-      .from("nostratopus_pack_open_cards")
-      .select("slot,card_id")
-      .eq("receipt_id", receiptId)
-      .eq("user_id", userId)
-      .eq("pack_id", packId)
-      .in("slot", slots);
+    const cardIds = [...new Set(redeemedRows.map((row: any) => String(row.card_id)))];
+
+    // Receipt ownership and decryption-key reads are independent after the
+    // atomic one-use token redemption. Run them together to reduce cold reveal latency.
+    const [receiptCardsResult, keyRowsResult] = await Promise.all([
+      serviceClient
+        .from("nostratopus_pack_open_cards")
+        .select("slot,card_id")
+        .eq("receipt_id", receiptId)
+        .eq("user_id", userId)
+        .eq("pack_id", packId)
+        .in("slot", slots),
+      serviceClient
+        .from("nostratopus_encrypted_card_image_keys")
+        .select("card_id,key_b64")
+        .eq("pack_id", packId)
+        .in("card_id", cardIds)
+    ]);
+    const { data: receiptCards, error: receiptCardsError } = receiptCardsResult;
+    const { data: keyRows, error: keyError } = keyRowsResult;
     if (receiptCardsError) throw receiptCardsError;
+    if (keyError) throw keyError;
 
     const cardBySlot = new Map<number, string>(
       (receiptCards || []).map((row: any) => [Number(row.slot), String(row.card_id)] as [number, string])
@@ -131,14 +145,6 @@ Deno.serve(async (request: Request) => {
         return json({ ok: false, error: "Assegnazione della carta non valida per questa ricevuta." }, 403);
       }
     }
-
-    const cardIds = [...new Set(redeemedRows.map((row: any) => String(row.card_id)))];
-    const { data: keyRows, error: keyError } = await serviceClient
-      .from("nostratopus_encrypted_card_image_keys")
-      .select("card_id,key_b64")
-      .eq("pack_id", packId)
-      .in("card_id", cardIds);
-    if (keyError) throw keyError;
 
     const keyByCardId = new Map<string, string>(
       (keyRows || [])

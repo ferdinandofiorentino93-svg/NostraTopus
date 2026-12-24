@@ -1,15 +1,17 @@
 import { supabaseTrafficFetch } from "./supabase";
 
 const DATABASE_NAME = "nostratopus-encrypted-card-pack-cache";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const STORE_NAME = "packs";
 
+let packCacheDatabasePromise = null;
+
 function openPackCacheDatabase() {
-  return new Promise((resolve) => {
-    if (typeof indexedDB === "undefined") {
-      resolve(null);
-      return;
-    }
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  if (packCacheDatabasePromise) return packCacheDatabasePromise;
+
+  let pending;
+  pending = new Promise((resolve) => {
     try {
       const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
       request.onupgradeneeded = () => {
@@ -17,14 +19,33 @@ function openPackCacheDatabase() {
         if (!database.objectStoreNames.contains(STORE_NAME)) {
           database.createObjectStore(STORE_NAME, { keyPath: "id" });
         }
+        if (!database.objectStoreNames.contains("images")) {
+          database.createObjectStore("images", { keyPath: "id" });
+        }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-      request.onblocked = () => resolve(null);
+      request.onsuccess = () => {
+        const database = request.result;
+        database.onversionchange = () => {
+          database.close();
+          if (packCacheDatabasePromise === pending) packCacheDatabasePromise = null;
+        };
+        resolve(database);
+      };
+      request.onerror = () => {
+        if (packCacheDatabasePromise === pending) packCacheDatabasePromise = null;
+        resolve(null);
+      };
+      request.onblocked = () => {
+        if (packCacheDatabasePromise === pending) packCacheDatabasePromise = null;
+        resolve(null);
+      };
     } catch {
+      if (packCacheDatabasePromise === pending) packCacheDatabasePromise = null;
       resolve(null);
     }
   });
+  packCacheDatabasePromise = pending;
+  return pending;
 }
 
 async function readCachedPack(packId) {
@@ -40,8 +61,130 @@ async function readCachedPack(packId) {
     return value?.bytes instanceof ArrayBuffer ? new Uint8Array(value.bytes) : null;
   } catch {
     return null;
-  } finally {
-    database.close();
+  }
+}
+
+const DECRYPTED_IMAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const DECRYPTED_IMAGE_CACHE_MAX_BYTES = 128 * 1024 * 1024;
+const PERSISTED_DECRYPTED_IMAGE_CACHE_MAX_ENTRIES = 180;
+
+function decryptedImageRecordId(userId, packId, path) {
+  return [userId, packId, path].map((part) => encodeURIComponent(String(part))).join(":");
+}
+
+async function readCachedDecryptedImage(userId, packId, path) {
+  const database = await openPackCacheDatabase();
+  if (!database || !userId || !packId || !isSafeQ4ImagePath(path)) return null;
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction("images", "readwrite");
+      const store = transaction.objectStore("images");
+      const request = store.get(decryptedImageRecordId(userId, packId, path));
+      let cached = null;
+      request.onsuccess = () => {
+        const value = request.result;
+        if (!value || !(value.bytes instanceof ArrayBuffer) ||
+            Date.now() - Number(value.cachedAt || 0) > DECRYPTED_IMAGE_CACHE_TTL_MS) {
+          if (value) store.delete(value.id);
+          return;
+        }
+        cached = {
+          bytes: new Uint8Array(value.bytes),
+          contentType: value.contentType || "image/webp"
+        };
+        store.put({ ...value, lastAccessAt: Date.now() });
+      };
+      request.onerror = () => reject(request.error);
+      transaction.oncomplete = () => resolve(cached);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function trimDecryptedImageCache(database) {
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction("images", "readwrite");
+      const store = transaction.objectStore("images");
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const now = Date.now();
+        const records = request.result || [];
+        const retained = [];
+        for (const record of records) {
+          if (!record?.id || !(record.bytes instanceof ArrayBuffer) ||
+              now - Number(record.cachedAt || 0) > DECRYPTED_IMAGE_CACHE_TTL_MS) {
+            if (record?.id) store.delete(record.id);
+          } else {
+            retained.push(record);
+          }
+        }
+        retained.sort((a, b) => Number(a.lastAccessAt || a.cachedAt) - Number(b.lastAccessAt || b.cachedAt));
+        let totalBytes = retained.reduce((sum, record) => sum + record.bytes.byteLength, 0);
+        let totalEntries = retained.length;
+        while (totalBytes > DECRYPTED_IMAGE_CACHE_MAX_BYTES || totalEntries > PERSISTED_DECRYPTED_IMAGE_CACHE_MAX_ENTRIES) {
+          const oldest = retained.shift();
+          if (!oldest) break;
+          store.delete(oldest.id);
+          totalBytes -= oldest.bytes.byteLength;
+          totalEntries -= 1;
+        }
+      };
+      request.onerror = () => reject(request.error);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch {
+    // Persistent caching is best effort; never block card reveal on quota issues.
+  }
+}
+
+async function writeCachedDecryptedImage(userId, packId, path, bytes, contentType) {
+  if (!userId || !packId || !isSafeQ4ImagePath(path) || !bytes?.byteLength ||
+      bytes.byteLength > DECRYPTED_IMAGE_CACHE_MAX_BYTES) return false;
+  const database = await openPackCacheDatabase();
+  if (!database) return false;
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction("images", "readwrite");
+      transaction.objectStore("images").put({
+        id: decryptedImageRecordId(userId, packId, path),
+        userId,
+        packId,
+        path,
+        bytes: bytes instanceof ArrayBuffer ? bytes.slice(0) : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+        contentType: contentType || "image/webp",
+        cachedAt: Date.now(),
+        lastAccessAt: Date.now()
+      });
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    await trimDecryptedImageCache(database);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function clearPersistentDecryptedImageCache() {
+  const database = await openPackCacheDatabase();
+  if (!database) return;
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction("images", "readwrite");
+      transaction.objectStore("images").clear();
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch {
+    // Sign-out cleanup is best effort; in-memory object URLs are always revoked.
   }
 }
 
@@ -62,8 +205,6 @@ async function writeCachedPack(packId, bytes) {
     return true;
   } catch {
     return false;
-  } finally {
-    database.close();
   }
 }
 
@@ -87,8 +228,18 @@ function base64ToBytes(value) {
 }
 
 async function loadPackBytes(pack) {
+  const inMemory = verifiedPackBytesCache.get(pack.id);
+  if (inMemory) {
+    verifiedPackBytesCache.delete(pack.id);
+    verifiedPackBytesCache.set(pack.id, inMemory);
+    return inMemory;
+  }
+
   let bytes = await readCachedPack(pack.id);
-  if (bytes && await sha256Hex(bytes) === pack.sha256) return bytes;
+  if (bytes && await sha256Hex(bytes) === pack.sha256) {
+    rememberVerifiedPackBytes(pack.id, bytes);
+    return bytes;
+  }
 
   const response = await supabaseTrafficFetch(pack.signedUrl, { cache: "no-store" });
   if (!response.ok) {
@@ -101,13 +252,31 @@ async function loadPackBytes(pack) {
   if (await sha256Hex(bytes) !== pack.sha256) {
     throw new Error("Controllo d'integrità SHA-256 dell'archivio non superato.");
   }
-  // IndexedDB is a device-local cache. If storage is unavailable or full,
-  // the current opening still works using the bytes held in memory.
-  await writeCachedPack(pack.id, bytes);
+  // A successful first download must be persisted. Otherwise the next visit
+  // would silently download the same encrypted archive again.
+  const persisted = await writeCachedPack(pack.id, bytes);
+  if (!persisted) {
+    throw new Error("Il pacchetto cifrato è stato scaricato ma non può essere salvato nell'archivio locale del dispositivo. Per evitare nuovi download, libera spazio o abilita IndexedDB e riprova.");
+  }
+  rememberVerifiedPackBytes(pack.id, bytes);
   return bytes;
 }
 
 const pendingPackByteLoads = new Map();
+// Keep the last verified encrypted archive in memory for repeated opens in
+// this page session. The persistent IndexedDB copy remains the cross-session cache.
+const verifiedPackBytesCache = new Map();
+
+function rememberVerifiedPackBytes(packId, bytes) {
+  if (!packId || !(bytes instanceof Uint8Array)) return;
+  verifiedPackBytesCache.delete(packId);
+  verifiedPackBytesCache.set(packId, bytes);
+  while (verifiedPackBytesCache.size > 1) {
+    const oldestId = verifiedPackBytesCache.keys().next().value;
+    if (!oldestId) break;
+    verifiedPackBytesCache.delete(oldestId);
+  }
+}
 
 async function getPackBytes(pack) {
   const existing = pendingPackByteLoads.get(pack.id);
@@ -120,7 +289,7 @@ async function getPackBytes(pack) {
   return pending;
 }
 
-function readPackManifest(bytes, expectedCardCount) {
+function readPackManifest(bytes, expectedCardCount, totalByteLength = bytes.byteLength) {
   if (bytes.byteLength < 8 ||
       bytes[0] !== 0x4e || bytes[1] !== 0x54 ||
       bytes[2] !== 0x50 || bytes[3] !== 0x4b) {
@@ -160,7 +329,7 @@ function readPackManifest(bytes, expectedCardCount) {
     }
     const start = payloadStart + entry.offset;
     const end = start + entry.cipherBytes;
-    if (end > bytes.byteLength || end < start) {
+    if (end > totalByteLength || end < start) {
       throw new Error("Una sezione cifrata del pacchetto è fuori dai limiti del file.");
     }
     entries.set(String(entry.cardId), { ...entry, start, end });
@@ -168,12 +337,12 @@ function readPackManifest(bytes, expectedCardCount) {
   return { entries, payloadStart };
 }
 
-
 const DECRYPTED_IMAGE_CACHE_MAX_ENTRIES = 180;
 const ACTIVE_PACK_METADATA_TTL_MS = 5 * 60 * 1000;
 const decryptedImageUrlCache = new Map();
 let activeEncryptedPackId = "";
 let activeEncryptedPackCheckedAt = 0;
+let activeEncryptedImageCacheUserId = "";
 let encryptedCardImageCacheGeneration = 0;
 
 function decryptedImageCacheKey(packId, path) {
@@ -207,9 +376,27 @@ function rememberDecryptedImageUrl(packId, path, bytes, contentType) {
   return url;
 }
 
-function updateActiveEncryptedPack(packId) {
+function updateActiveEncryptedPack(packId, userId = "") {
   activeEncryptedPackId = String(packId || "");
   activeEncryptedPackCheckedAt = Date.now();
+  activeEncryptedImageCacheUserId = String(userId || "");
+}
+
+// A same-session fast path: these Blob URLs were already authorized and
+// decrypted for this signed-in user. No new token or network request is needed.
+export function getCachedEncryptedCardImageUrls(paths, userId) {
+  if (!activeEncryptedPackId ||
+      !userId ||
+      activeEncryptedImageCacheUserId !== String(userId) ||
+      Date.now() - activeEncryptedPackCheckedAt >= ACTIVE_PACK_METADATA_TTL_MS ||
+      !Array.isArray(paths)) return {};
+
+  const result = {};
+  for (const path of new Set(paths.filter(isSafeQ4ImagePath))) {
+    const url = getDecryptedImageUrl(activeEncryptedPackId, path);
+    if (url) result[path] = url;
+  }
+  return result;
 }
 
 export function clearEncryptedCardImageUrlCache() {
@@ -220,6 +407,8 @@ export function clearEncryptedCardImageUrlCache() {
   decryptedImageUrlCache.clear();
   activeEncryptedPackId = "";
   activeEncryptedPackCheckedAt = 0;
+  activeEncryptedImageCacheUserId = "";
+  void clearPersistentDecryptedImageCache();
 }
 
 function isSafeQ4ImagePath(path) {
@@ -446,7 +635,12 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
   }
 
   if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
-  updateActiveEncryptedPack(issued.pack.id);
+  const providedUserId = String(options?.userId || "");
+  const imageCacheUserId = providedUserId || String(
+    (await supabase.auth.getSession()).data?.session?.user?.id || ""
+  );
+  if (!imageCacheUserId) throw new Error("Sessione utente non disponibile per la cache privata delle illustrazioni.");
+  updateActiveEncryptedPack(issued.pack.id, imageCacheUserId);
 
   const tokenRows = [...issued.tokens].sort((a, b) => Number(a.slot) - Number(b.slot));
   if (tokenRows.some((token, index) =>
@@ -456,31 +650,68 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
     throw new Error("I token ricevuti non corrispondono alle cinque carte assegnate.");
   }
 
-  // The encrypted archive download and the one-use key redemption are
-  // independent after token issuance. Run them together so a cold device
-  // does not wait for a 6 MB download before starting the key request.
-  const packBytesRequest = getPackBytes(issued.pack);
-  const redeemRequest = supabase.functions.invoke(
-    "redeem-collectible-pack-unlock",
-    { body: { tokens: tokenRows.map((token) => token.token) } }
-  ).then(({ data, error }) => {
-    if (error) throw error;
-    if (!data?.ok || !Array.isArray(data.keys) || data.keys.length !== tokenRows.length) {
-      throw new Error(data?.error || "Il server non ha restituito le cinque chiavi delle carte autorizzate.");
+  // Reuse already-decrypted Q4 artwork before retrieving card blocks or
+  // redeeming another one-use key. The persistent cache is partitioned by user and pack.
+  const q4Paths = cards.map((card) =>
+    card.storage_path
+      ? ["game-q4", ...String(card.storage_path).split("/").filter(Boolean)].join("/")
+      : ""
+  );
+  const cachedUrlBySlot = new Map();
+  await Promise.all(tokenRows.map(async (token, index) => {
+    const path = q4Paths[index];
+    if (!path) return;
+    let cachedUrl = getDecryptedImageUrl(issued.pack.id, path);
+    if (!cachedUrl) {
+      const persistentImage = await readCachedDecryptedImage(imageCacheUserId, issued.pack.id, path);
+      if (persistentImage?.bytes?.byteLength) {
+        cachedUrl = rememberDecryptedImageUrl(
+          issued.pack.id,
+          path,
+          persistentImage.bytes,
+          persistentImage.contentType
+        );
+      }
     }
-    return data;
-  });
+    if (cachedUrl) cachedUrlBySlot.set(Number(token.slot), cachedUrl);
+  }));
+  const tokensToRedeem = tokenRows.filter((token) => !cachedUrlBySlot.has(Number(token.slot)));
+
+  // The complete encrypted archive is downloaded only on a cache miss.
+  // Once saved in IndexedDB, every later opening reads the same local copy;
+  // Supabase still issues the authorization tokens and one-use decryption keys.
+  const packBytesRequest = tokensToRedeem.length
+    ? getPackBytes(issued.pack)
+    : Promise.resolve(null);
+  const redeemRequest = tokensToRedeem.length
+    ? supabase.functions.invoke(
+        "redeem-collectible-pack-unlock",
+        { body: { tokens: tokensToRedeem.map((token) => token.token) } }
+      ).then(({ data, error }) => {
+        if (error) throw error;
+        if (!data?.ok || !Array.isArray(data.keys) || data.keys.length !== tokensToRedeem.length) {
+          throw new Error(data?.error || "Il server non ha restituito le chiavi delle carte autorizzate.");
+        }
+        return data;
+      })
+    : Promise.resolve({ keys: [] });
 
   const [packBytes, redeemed] = await Promise.all([packBytesRequest, redeemRequest]);
   if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
 
-  const { entries } = readPackManifest(packBytes, issued.pack.cardCount);
+  const entries = packBytes
+    ? readPackManifest(packBytes, Number(issued.pack.cardCount)).entries
+    : new Map();
+  const fullPackBytes = packBytes;
   const keyBySlot = new Map(
     redeemed.keys
       .filter((item) => Number.isInteger(Number(item?.slot)) && typeof item?.key === "string" && item.key)
       .map((item) => [Number(item.slot), item])
   );
   for (let index = 0; index < cards.length; index += 1) {
+    // A cached image has already passed authorization and decryption in this
+    // session; it intentionally has no newly redeemed one-use key.
+    if (cachedUrlBySlot.has(index + 1)) continue;
     const keyRow = keyBySlot.get(index + 1);
     if (!keyRow || String(keyRow.cardId) !== String(cards[index]?.id)) {
       throw new Error("Le chiavi ricevute non corrispondono alle cinque carte assegnate.");
@@ -497,14 +728,12 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
 
     if (!pending) {
       pending = (async () => {
+        const q4Path = q4Paths[index];
+        const cachedUrl = cachedUrlBySlot.get(index + 1);
+        if (cachedUrl) return cachedUrl;
+
         const entry = entries.get(cardId);
         if (!entry) throw new Error("La carta assegnata non è presente nell'archivio cifrato.");
-
-        const q4Path = card.storage_path
-          ? ["game-q4", ...String(card.storage_path).split("/").filter(Boolean)].join("/")
-          : "";
-        const cachedUrl = q4Path ? getDecryptedImageUrl(issued.pack.id, q4Path) : "";
-        if (cachedUrl) return cachedUrl;
 
         const keyRow = keyBySlot.get(index + 1);
         const rawKey = base64ToBytes(keyRow.key);
@@ -520,12 +749,16 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
           false,
           ["decrypt"]
         );
+        const ciphertext = fullPackBytes?.subarray(entry.start, entry.end);
+        if (!ciphertext || ciphertext.byteLength !== entry.cipherBytes) {
+          throw new Error("Blocco cifrato non disponibile per la carta " + cardId + ".");
+        }
         const plaintext = await crypto.subtle.decrypt({
           name: "AES-GCM",
           iv,
           additionalData: new TextEncoder().encode(cardId),
           tagLength: 128
-        }, cryptoKey, packBytes.subarray(entry.start, entry.end));
+        }, cryptoKey, ciphertext);
 
         if (plaintext.byteLength !== entry.plainBytes) {
           throw new Error("La dimensione dell'immagine decifrata non corrisponde al manifest.");
@@ -534,6 +767,15 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
 
         if (q4Path) {
           const cachedOrNewUrl = rememberDecryptedImageUrl(
+            issued.pack.id,
+            q4Path,
+            plaintext,
+            entry.contentType
+          );
+          // Persist only after the user-specific server authorization and
+          // AES-GCM authentication have succeeded. Do not delay first reveal.
+          void writeCachedDecryptedImage(
+            imageCacheUserId,
             issued.pack.id,
             q4Path,
             plaintext,
