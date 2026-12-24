@@ -52,6 +52,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
   const [notice, setNotice] = useState("");
   const [reward, setReward] = useState(0);
   const inputRefs = useRef({});
+  const pendingFocusClueRef = useRef("");
 
   const callRpc = useCallback(async (name, args = {}) => {
     if (!supabase) throw new Error("Il collegamento a NostraTopus non è disponibile.");
@@ -72,7 +73,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
     const gameNumberIndex = summary.games.findIndex((item) => item.id === gameId);
     const gameNumber = gameNumberIndex >= 0
       ? Math.max(1, summary.used_count - gameNumberIndex)
-      : summary.used_count;
+      : summary.used_count + 1;
     setGame({ ...gameData, game_number: gameNumber || 1, puzzle_number: puzzleData.id });
     setPuzzle(nextPuzzle);
     setGrid(makeGridFromPuzzle(nextPuzzle.grid_mask, nextPuzzle.clues, gameData.answers));
@@ -167,11 +168,33 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
   }
 
   function chooseClue(clue) {
-    setSelectedClueKey(getClueKey(clue));
+    const key = getClueKey(clue);
+    pendingFocusClueRef.current = key;
+    setSelectedClueKey(key);
     focusCell(Number(clue.row), Number(clue.col));
   }
 
   function handleCellFocus(row, col) {
+    const pendingKey = pendingFocusClueRef.current;
+    if (pendingKey) {
+      pendingFocusClueRef.current = "";
+      const pendingClue = clues.find((clue) => getClueKey(clue) === pendingKey);
+      if (pendingClue) {
+        setSelectedClueKey(pendingKey);
+        return;
+      }
+    }
+    const currentClue = clues.find((clue) => getClueKey(clue) === selectedClueKey);
+    if (currentClue) {
+      const currentCells = [];
+      for (let index = 0; index < Number(currentClue.length); index += 1) {
+        currentCells.push([
+          Number(currentClue.row) + (currentClue.direction === "down" ? index : 0),
+          Number(currentClue.col) + (currentClue.direction === "across" ? index : 0)
+        ]);
+      }
+      if (currentCells.some(([currentRow, currentCol]) => currentRow === row && currentCol === col)) return;
+    }
     const candidates = clues.filter((clue) => {
       const startRow = Number(clue.row);
       const startCol = Number(clue.col);
