@@ -284,7 +284,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
     const result = await runAction(
       "create-trade-listing",
       "create_collectible_trade_listing",
-      { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim(), p_trade_type: tradeMode },
+      { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
       tradeMode === "outnumbered" ? "Annuncio Profetica Outnumbered pubblicato: è possibile scambiare anche una copia singola." : "Annuncio di scambio pubblicato."
     );
     if (result) {
@@ -311,8 +311,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
       {
         p_listing_id: listing.id,
         p_card_id: cardId,
-        p_note: (offerNotes[listing.id] || "").trim(),
-        p_allow_single_copy: isOutnumbered
+        p_note: (offerNotes[listing.id] || "").trim()
       },
       "Proposta inviata. La copia offerta resta riservata fino alla risposta del proprietario."
     );
