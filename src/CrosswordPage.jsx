@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import "./crossword.css";
 
@@ -58,6 +58,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [noticeTone, setNoticeTone] = useState("info");
+  const cellRefs = useRef(new Map());
 
   const callRpc = useCallback(async (name, args = {}) => {
     if (!supabase) throw new Error("Il collegamento a NostraTopus non è disponibile.");
@@ -137,6 +138,23 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
   const rowCount = Number(puzzle?.rows || 15);
   const colCount = Number(puzzle?.cols || 9);
 
+  function focusNextCell(rowIndex, colIndex) {
+    const total = rowCount * colCount;
+    const currentIndex = rowIndex * colCount + colIndex;
+    for (let step = 1; step < total; step += 1) {
+      const nextIndex = (currentIndex + step) % total;
+      const nextRow = Math.floor(nextIndex / colCount);
+      const nextCol = nextIndex % colCount;
+      if (grid[nextRow]?.[nextCol] && grid[nextRow][nextCol] !== "#") {
+        const input = cellRefs.current.get(nextRow + ":" + nextCol);
+        if (input) {
+          input.focus();
+          return;
+        }
+      }
+    }
+  }
+
   function updateCell(rowIndex, colIndex, value) {
     const letter = cleanCell(value);
     setGrid(current => {
@@ -148,6 +166,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
       return rows;
     });
     setNotice("");
+    if (letter) focusNextCell(rowIndex, colIndex);
   }
 
   async function refreshStatus() {
@@ -313,6 +332,11 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
                                   maxLength={1}
                                   value={cell === "." ? "" : cell}
                                   disabled={isCompleted || busy}
+                                  ref={node => {
+                                    const key = rowIndex + ":" + colIndex;
+                                    if (node) cellRefs.current.set(key, node);
+                                    else cellRefs.current.delete(key);
+                                  }}
                                   onChange={event => updateCell(rowIndex, colIndex, event.target.value)}
                                 />
                               </>
