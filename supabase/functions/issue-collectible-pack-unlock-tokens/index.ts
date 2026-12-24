@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const TOKEN_TTL_SECONDS = 10 * 60;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nostratopus-client",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "3600",
   "Cache-Control": "no-store, private"
