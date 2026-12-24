@@ -133,7 +133,8 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
           game: { ...current.game, status: "completed", reward_amount: 100 }
         } : current);
         setNotice(result.message || "Griglia completata: hai vinto 100 Aura!");
-        await loadStatus();
+        const nextStatus = await rpc("crossword_get_my_status");
+        setStatus(nextStatus);
         await onWalletUpdate?.();
       } else {
         setIncorrectIds(result?.incorrect_ids || []);
