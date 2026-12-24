@@ -8,10 +8,17 @@ import {
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
   PACK_TEAR_TRACE_Y_RANGE,
+  PACK_ART_EDGE_LEFT,
+  PACK_ART_EDGE_RIGHT,
   calculateTearProgress,
   getHorizontalTearDirection,
   buildPackTearMasks
 } from "./lib/packTearGeometry";
+import {
+  PACK_ENERGY_PARTICLE_LIMIT,
+  appendPackEnergyTrailPoints,
+  createPackEnergyParticles
+} from "./lib/packEnergyTrail";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -220,6 +227,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const packFlapMaskRef = useRef(null);
   const packInteriorMaskRef = useRef(null);
   const packTearEdgeRef = useRef(null);
+  const packEnergyTrailCanvasRef = useRef(null);
+  const packEnergyTrailRafRef = useRef(0);
+  const packEnergyTrailPointsRef = useRef([]);
+  const packEnergyParticlesRef = useRef([]);
+  const packEnergyParticleSeedRef = useRef(1);
   const tearRafRef = useRef(0);
   const tearReturnTimerRef = useRef(0);
   const pendingTearFrameRef = useRef(null);
@@ -246,6 +258,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   useEffect(() => () => {
+    if (packEnergyTrailRafRef.current) {
+      window.cancelAnimationFrame(packEnergyTrailRafRef.current);
+      packEnergyTrailRafRef.current = 0;
+    }
     packImageObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     packImageObjectUrlsRef.current.clear();
   }, []);
@@ -621,6 +637,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   function resetPackTearGesture() {
+    clearPackEnergyTrail();
     if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
     if (tearReturnTimerRef.current) window.clearTimeout(tearReturnTimerRef.current);
     tearReturnTimerRef.current = 0;
@@ -650,6 +667,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       packGestureRef.current.style.setProperty("--tear-flash", "0");
       packGestureRef.current.style.setProperty("--tear-rip-x", "0%");
       packGestureRef.current.style.setProperty("--tear-rip-y", "6%");
+      packGestureRef.current.style.setProperty("--tear-pivot-x", "50%");
+      packGestureRef.current.style.setProperty("--tear-pivot-y", "7%");
       packGestureRef.current.classList.remove("is-returning");
     }
     setIsTearDragging(false);
@@ -674,9 +693,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const pack = packGestureRef.current;
     if (!pack) return;
     pack.style.setProperty("--tear-progress", frame.progress.toFixed(4));
-    pack.style.setProperty("--tear-lift", `${(-frame.progress * 34 - frame.tension * 3).toFixed(2)}px`);
-    pack.style.setProperty("--tear-fold", `${(-frame.progress * 116 - frame.tension * 2).toFixed(2)}deg`);
+    pack.style.setProperty("--tear-lift", `${(-frame.progress * 24 - frame.tension * 3).toFixed(2)}px`);
+    pack.style.setProperty("--tear-fold", `${(-frame.progress * 78 - frame.tension * 2).toFixed(2)}deg`);
     pack.style.setProperty("--tear-tension", frame.tension.toFixed(3));
+    const pivotX = Number.isFinite(frame.pivotX) ? frame.pivotX : (frame.startX + frame.endX) / 2;
+    const pivotY = Number.isFinite(frame.pivotY) ? frame.pivotY : (frame.startY + frame.endY) / 2;
+    pack.style.setProperty("--tear-pivot-x", (pivotX / PACK_ART_WIDTH * 100).toFixed(2) + "%");
+    pack.style.setProperty("--tear-pivot-y", (pivotY / PACK_ART_HEIGHT * 100).toFixed(2) + "%");
     const tearFlash = typeof frame.glow === "number"
       ? Math.max(0, Math.min(1, frame.glow))
       : Math.max(frame.progress * 0.9, frame.tension * 0.18);
@@ -685,15 +708,211 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     pack.style.setProperty("--tear-rip-y", `${(frame.endY / PACK_ART_HEIGHT * 100).toFixed(2)}%`);
   }
 
-  function schedulePackTearFrame(frame) {
-    pendingTearFrameRef.current = frame;
-    if (tearRafRef.current) return;
-    tearRafRef.current = window.requestAnimationFrame(() => {
-      tearRafRef.current = 0;
-      const latest = pendingTearFrameRef.current;
-      pendingTearFrameRef.current = null;
-      if (latest) applyPackTearFrame(latest);
-    });
+  function renderPackEnergyTrail(timestamp = performance.now()) {
+    packEnergyTrailRafRef.current = 0;
+    const canvas = packEnergyTrailCanvasRef.current;
+    const pack = packGestureRef.current;
+    if (!canvas || !pack) return;
+
+    const rect = pack.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+    const pixelRatio = Math.min(1.6, Math.max(1, window.devicePixelRatio || 1));
+    const pixelWidth = Math.max(1, Math.round(rect.width * pixelRatio));
+    const pixelHeight = Math.max(1, Math.round(rect.height * pixelRatio));
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, pixelWidth, pixelHeight);
+    context.setTransform(
+      pixelWidth / PACK_ART_WIDTH,
+      0,
+      0,
+      pixelHeight / PACK_ART_HEIGHT,
+      0,
+      0
+    );
+
+    const points = packEnergyTrailPointsRef.current;
+    if (points.length === 1) {
+      const point = points[0];
+      const startGlow = context.createRadialGradient(point.x, point.y, 0, point.x, point.y, 52);
+      startGlow.addColorStop(0, "rgba(255,255,255,.98)");
+      startGlow.addColorStop(.18, "rgba(255,215,255,.84)");
+      startGlow.addColorStop(.46, "rgba(218,128,255,.38)");
+      startGlow.addColorStop(1, "rgba(178,111,255,0)");
+      context.fillStyle = startGlow;
+      context.beginPath();
+      context.arc(point.x, point.y, 52, 0, Math.PI * 2);
+      context.fill();
+    } else if (points.length > 1) {
+      context.save();
+      context.globalCompositeOperation = "source-over";
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.beginPath();
+      context.moveTo(points[0].x, points[0].y);
+      for (let index = 1; index < points.length; index += 1) {
+        context.lineTo(points[index].x, points[index].y);
+      }
+
+      // Wide magenta/lilac energy aura.
+      context.shadowColor = "rgba(180, 77, 255, .92)";
+      context.shadowBlur = 46;
+      context.strokeStyle = "rgba(166, 83, 255, .58)";
+      context.lineWidth = 48;
+      context.stroke();
+
+      // Hotter inner plasma band.
+      context.shadowColor = "rgba(245, 100, 255, .96)";
+      context.shadowBlur = 28;
+      context.strokeStyle = "rgba(232, 112, 255, .9)";
+      context.lineWidth = 27;
+      context.stroke();
+
+      // A luminous continuous core conceals the narrow opening itself.
+      const first = points[0];
+      const last = points[points.length - 1];
+      const core = context.createLinearGradient(first.x, first.y, last.x, last.y);
+      core.addColorStop(0, "rgba(245, 204, 255, .98)");
+      core.addColorStop(.48, "rgba(255, 242, 255, 1)");
+      core.addColorStop(1, "rgba(255, 255, 246, 1)");
+      context.shadowColor = "rgba(255, 238, 255, 1)";
+      context.shadowBlur = 16;
+      context.strokeStyle = "rgba(255, 222, 255, .98)";
+      context.lineWidth = 12;
+      context.stroke();
+      context.shadowBlur = 7;
+      context.strokeStyle = core;
+      context.lineWidth = 5.2;
+      context.stroke();
+      context.restore();
+    }
+
+    const liveParticles = [];
+    context.save();
+    context.globalCompositeOperation = "lighter";
+    for (const particle of packEnergyParticlesRef.current) {
+      const age = Math.max(0, timestamp - particle.bornAt);
+      if (age >= particle.lifeMs) continue;
+      liveParticles.push(particle);
+      const ageSeconds = age / 1000;
+      const fade = Math.pow(1 - age / particle.lifeMs, 1.35);
+      const x = particle.x + particle.vx * ageSeconds;
+      const y = particle.y + particle.vy * ageSeconds;
+      const radius = particle.radius * (.62 + fade * .48);
+      context.globalAlpha = fade;
+      context.shadowColor = particle.color;
+      context.shadowBlur = 18;
+      context.fillStyle = particle.color;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+
+      if (particle.radius > 4.1) {
+        context.globalAlpha = fade * .82;
+        context.strokeStyle = "rgba(255,255,255,.92)";
+        context.lineWidth = 1.8;
+        context.beginPath();
+        context.moveTo(x - radius * 2.2, y);
+        context.lineTo(x + radius * 2.2, y);
+        context.moveTo(x, y - radius * 2.2);
+        context.lineTo(x, y + radius * 2.2);
+        context.stroke();
+      }
+    }
+    context.restore();
+    context.globalAlpha = 1;
+    packEnergyParticlesRef.current = liveParticles;
+
+    if (liveParticles.length && !packEnergyTrailRafRef.current) {
+      packEnergyTrailRafRef.current = window.requestAnimationFrame(renderPackEnergyTrail);
+    }
+  }
+
+  function schedulePackEnergyTrailFrame() {
+    if (packEnergyTrailRafRef.current) return;
+    packEnergyTrailRafRef.current = window.requestAnimationFrame(renderPackEnergyTrail);
+  }
+
+  function appendPackEnergyTrailSamples(samples) {
+    const incoming = (Array.isArray(samples) ? samples : [samples]).filter(Boolean);
+    const previousPoints = packEnergyTrailPointsRef.current;
+    const points = appendPackEnergyTrailPoints(previousPoints, incoming);
+    const particles = [];
+    const bornAt = performance.now();
+    let previous = previousPoints[previousPoints.length - 1];
+
+    // Batch the pointer samples in one bounded copy while still emitting small
+    // particle bursts for each actual segment between coalesced events.
+    for (const current of incoming) {
+      if (previous) {
+        const burst = createPackEnergyParticles(previous, current, ++packEnergyParticleSeedRef.current);
+        burst.forEach((particle) => particles.push({ ...particle, bornAt }));
+      }
+      previous = current;
+    }
+
+    packEnergyTrailPointsRef.current = points;
+    if (particles.length) {
+      packEnergyParticlesRef.current = [
+        ...packEnergyParticlesRef.current,
+        ...particles
+      ].slice(-PACK_ENERGY_PARTICLE_LIMIT);
+    }
+    const canvas = packEnergyTrailCanvasRef.current;
+    if (canvas) canvas.style.opacity = "1";
+    schedulePackEnergyTrailFrame();
+  }
+
+  function completePackEnergyTrail(direction) {
+    const points = packEnergyTrailPointsRef.current;
+    if (!points.length) return;
+    const first = points[0];
+    const last = points[points.length - 1];
+    const completedPath = direction < 0
+      ? [
+          { x: PACK_ART_EDGE_RIGHT, y: first.y },
+          ...points,
+          { x: PACK_ART_EDGE_LEFT, y: last.y }
+        ]
+      : [
+          { x: PACK_ART_EDGE_LEFT, y: first.y },
+          ...points,
+          { x: PACK_ART_EDGE_RIGHT, y: last.y }
+        ];
+    packEnergyTrailPointsRef.current = [];
+    appendPackEnergyTrailSamples(completedPath);
+    const impact = createPackEnergyParticles(
+      { x: last.x - 3, y: last.y - 2 },
+      { x: last.x + 3, y: last.y + 2 },
+      ++packEnergyParticleSeedRef.current
+    );
+    packEnergyParticlesRef.current = [
+      ...packEnergyParticlesRef.current,
+      ...impact.map((particle) => ({ ...particle, bornAt: performance.now() }))
+    ].slice(-PACK_ENERGY_PARTICLE_LIMIT);
+    schedulePackEnergyTrailFrame();
+  }
+
+  function clearPackEnergyTrail() {
+    if (packEnergyTrailRafRef.current) {
+      window.cancelAnimationFrame(packEnergyTrailRafRef.current);
+      packEnergyTrailRafRef.current = 0;
+    }
+    packEnergyTrailPointsRef.current = [];
+    packEnergyParticlesRef.current = [];
+    const canvas = packEnergyTrailCanvasRef.current;
+    if (canvas) {
+      const context = canvas.getContext("2d");
+      if (context) context.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.style.opacity = "1";
+      canvas.style.transition = "none";
+    }
   }
 
   function startPackOpening() {
@@ -732,22 +951,22 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const completeTrace = fingerTrace
       ? gesture.direction > 0
         ? [
-            { x: 0, y: fingerTrace[0].y },
+            { x: PACK_ART_EDGE_LEFT, y: fingerTrace[0].y },
             ...fingerTrace,
-            { x: PACK_ART_WIDTH, y: fingerTrace[fingerTrace.length - 1].y }
+            { x: PACK_ART_EDGE_RIGHT, y: fingerTrace[fingerTrace.length - 1].y }
           ]
         : [
-            { x: 0, y: fingerTrace[fingerTrace.length - 1].y },
+            { x: PACK_ART_EDGE_LEFT, y: fingerTrace[fingerTrace.length - 1].y },
             ...[...fingerTrace].reverse(),
-            { x: PACK_ART_WIDTH, y: fingerTrace[0].y }
+            { x: PACK_ART_EDGE_RIGHT, y: fingerTrace[0].y }
           ]
       : [
-          { x: 0, y: gesture.seamY || 82 },
-          { x: PACK_ART_WIDTH, y: (gesture.seamY || 82) + 4 }
+          { x: PACK_ART_EDGE_LEFT, y: gesture.seamY || 82 },
+          { x: PACK_ART_EDGE_RIGHT, y: (gesture.seamY || 82) + 4 }
         ];
     applyPackTearFrame({
-      startX: 0,
-      endX: PACK_ART_WIDTH,
+      startX: PACK_ART_EDGE_LEFT,
+      endX: PACK_ART_EDGE_RIGHT,
       startY: completeTrace[0].y,
       endY: completeTrace[completeTrace.length - 1].y,
       points: completeTrace,
@@ -761,6 +980,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const context = getAudioContext(audioContextRef);
       if (context) playTearSound(context);
     }
+    completePackEnergyTrail(gesture.direction);
     setOpeningStage("tearing");
   }
 
@@ -781,9 +1001,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       completed: false,
       seamY: 82
     };
+    appendPackEnergyTrailSamples([
+      { x: PACK_ART_EDGE_LEFT, y: 82 },
+      { x: PACK_ART_EDGE_LEFT + (PACK_ART_EDGE_RIGHT - PACK_ART_EDGE_LEFT) * progress, y: 85 }
+    ]);
     applyPackTearFrame({
-      startX: 54,
-      endX: 54 + (PACK_ART_WIDTH - 108) * progress,
+      startX: PACK_ART_EDGE_LEFT,
+      endX: PACK_ART_EDGE_LEFT + (PACK_ART_EDGE_RIGHT - PACK_ART_EDGE_LEFT) * progress,
       startY: 82,
       endY: 85,
       progress,
@@ -803,6 +1027,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const localY = event.clientY - rect.top;
     const withinGripBand = localY >= -rect.height * 0.035 && localY <= rect.height * PACK_TEAR_HIT_BAND;
     if (!withinGripBand) return;
+    clearPackEnergyTrail();
 
     // The local hit area reserves this contact for the pack gesture.
     // Page scrolling remains available everywhere outside the upper grab band.
@@ -813,7 +1038,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
     // The first meaningful horizontal movement chooses the tear direction.
     // Players can begin anywhere across the upper half and swipe either way.
-    const seamY = 66 + Math.max(0, Math.min(1, localY / Math.max(1, rect.height))) * PACK_TEAR_TRACE_Y_RANGE;
+    const seamY = Math.max(82, 66 + Math.max(0, Math.min(1, localY / Math.max(1, rect.height))) * PACK_TEAR_TRACE_Y_RANGE);
     tearGestureRef.current = {
       candidate: true,
       active: false,
@@ -884,6 +1109,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       gesture.active = true;
       const artStartX = gesture.startX / rect.width * PACK_ART_WIDTH;
       gesture.tracePoints = [{ x: artStartX, y: gesture.seamY || 82 }];
+      appendPackEnergyTrailSamples([{ x: artStartX, y: gesture.seamY || 82 }]);
       setIsTearDragging(true);
       setTearHint("La pellicola è in tensione… continua a strappare");
       if (soundEnabled) getAudioContext(audioContextRef);
@@ -899,9 +1125,32 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const rawArtEndX = localX / rect.width * PACK_ART_WIDTH;
     const seamY = gesture.seamY || 82;
     const endY = Math.max(
-      36,
+      82,
       Math.min(340, seamY + rawDy / Math.max(1, rect.height) * PACK_TEAR_TRACE_Y_RANGE)
     );
+
+    // Prefer coalesced pointer samples on Android/desktop so fast drags do not
+    // leave gaps between input events. Keep samples in temporal order, including
+    // a reversal, independently from the mask's monotonic cut profile.
+    const coalescedSamples = typeof event.getCoalescedEvents === "function"
+      ? event.getCoalescedEvents()
+      : [];
+    const pointerSamples = coalescedSamples.length ? [...coalescedSamples] : [];
+    const lastSample = pointerSamples[pointerSamples.length - 1];
+    if (!lastSample ||
+        lastSample.clientX !== event.clientX ||
+        lastSample.clientY !== event.clientY) {
+      pointerSamples.push(event);
+    }
+    const energySamples = pointerSamples.map((sample) => ({
+      x: (sample.clientX - rect.left) / Math.max(1, rect.width) * PACK_ART_WIDTH,
+      y: Math.max(82, Math.min(340,
+        seamY + (sample.clientY - (rect.top + gesture.startY)) /
+          Math.max(1, rect.height) * PACK_TEAR_TRACE_Y_RANGE
+      ))
+    }));
+    if (energySamples.length) appendPackEnergyTrailSamples(energySamples);
+
     const tension = Math.max(0, 1 - directedDx / 22);
     const tracePoints = Array.isArray(gesture.tracePoints) && gesture.tracePoints.length
       ? gesture.tracePoints
@@ -954,6 +1203,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   function returnPackTearToStart() {
     const gesture = tearGestureRef.current;
     const lastFrame = gesture.lastFrame;
+    const energyCanvas = packEnergyTrailCanvasRef.current;
+    if (energyCanvas) {
+      energyCanvas.style.transition = "opacity .24s cubic-bezier(.2,.75,.25,1)";
+      energyCanvas.style.opacity = "0";
+    }
     gesture.candidate = false;
     gesture.active = false;
     gesture.pointerId = null;
@@ -988,6 +1242,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const eased = 1 - Math.pow(1 - ratio, 3);
       const remaining = fromProgress * (1 - eased);
       const endX = fromFrame.startX + (fromFrame.endX - fromFrame.startX) * (remaining / Math.max(0.001, fromProgress));
+      if (energyCanvas) energyCanvas.style.opacity = String(Math.max(0, 1 - eased));
       applyPackTearFrame({
         ...fromFrame,
         endX,
@@ -1557,7 +1812,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <svg className="collectible-pack-tear-defs" viewBox="0 0 900 1400" aria-hidden="true">
                     <defs>
                       <clipPath id="nt-pack-body-clip" clipPathUnits="userSpaceOnUse">
-                        <path ref={packBodyMaskRef} d="M0 0 H900 V1400 H0 Z" />
+                        <path ref={packBodyMaskRef} clipRule="evenodd" d="M90 38 L810 38 L846 72 L846 1328 L810 1362 L90 1362 L54 1328 L54 72 Z" />
                       </clipPath>
                       <clipPath id="nt-pack-flap-clip" clipPathUnits="userSpaceOnUse">
                         <path ref={packFlapMaskRef} d="M0 0" />
@@ -1565,10 +1820,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       <clipPath id="nt-pack-interior-clip" clipPathUnits="userSpaceOnUse">
                         <path ref={packInteriorMaskRef} d="M0 0" />
                       </clipPath>
-                      <linearGradient id="nt-pack-torn-edge-gradient" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0" stopColor="#fff8df" />
-                        <stop offset=".48" stopColor="#dca4ff" />
-                        <stop offset="1" stopColor="#5b326e" />
+                      <linearGradient id="nt-pack-torn-edge-gradient" x1="0" x2="1" y1="0" y2="0">
+                        <stop offset="0" stopColor="#f4caff" />
+                        <stop offset=".46" stopColor="#fff5ff" />
+                        <stop offset="1" stopColor="#d78bff" />
                       </linearGradient>
                     </defs>
                   </svg>
@@ -1592,11 +1847,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       d="M0 0"
                       fill="none"
                       stroke="url(#nt-pack-torn-edge-gradient)"
-                      strokeWidth="9"
+                      strokeWidth="5.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
                   </svg>
+                  <canvas
+                    ref={packEnergyTrailCanvasRef}
+                    className="collectible-pack-energy-trail"
+                    aria-hidden="true"
+                  />
                   <div className="collectible-pack-tension-folds" aria-hidden="true">
                     <i /><i /><i /><i />
                   </div>

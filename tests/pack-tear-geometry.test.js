@@ -4,6 +4,7 @@ import {
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
   PACK_TEAR_RESISTANCE_PX,
+  PACK_OUTER_SILHOUETTE_PATH,
   buildPackTearMasks,
   calculateTearProgress,
   getHorizontalTearDirection,
@@ -43,9 +44,9 @@ test("tear masks create a separated irregular flap and a matching opening", () =
     endY: 108,
     amplitude: 10
   });
-  assert.match(masks.body, /^M0 0 H120/);
-  assert.match(masks.flap, /^M120 0 H680/);
-  assert.match(masks.interior, /^M120 0 H680/);
+  assert.ok(masks.body.startsWith(PACK_OUTER_SILHOUETTE_PATH));
+  assert.match(masks.flap, /^M120 38/);
+  assert.equal(masks.interior, masks.flap);
   assert.match(masks.edge, /^M120/);
   assert.match(masks.edge, /L680 108$/);
   assert.notEqual(masks.body, masks.flap);
@@ -83,7 +84,7 @@ test("tear masks follow every point traced by the finger", () => {
   assert.ok(masks.edge.includes("L430 92"));
   assert.ok(masks.edge.includes("L660 150"));
   assert.match(masks.edge, /L820 140$/);
-  assert.match(masks.flap, /^M80 0 H820/);
+  assert.match(masks.flap, /^M80 47\.4 L90 38/);
 });
 
 test("a reversed pointer trace is normalized without losing its curve", () => {
@@ -104,14 +105,29 @@ test("a reversed pointer trace is normalized without losing its curve", () => {
 
 test("tear masks support a drag that travels right-to-left", () => {
   const masks = buildPackTearMasks({ startX: 780, endX: 250, startY: 116, endY: 101 });
-  assert.match(masks.flap, /^M250 0 H780/);
+  assert.match(masks.flap, /^M250 38/);
   assert.match(masks.edge, /^M250/);
   assert.match(masks.edge, /L780 116$/);
 });
 
+
+test("completed masks preserve the original angled top corners and package sides", () => {
+  const masks = buildPackTearMasks({
+    startX: 54,
+    endX: 846,
+    startY: 94,
+    endY: 102,
+    amplitude: 0
+  });
+  assert.ok(masks.body.startsWith(PACK_OUTER_SILHOUETTE_PATH));
+  assert.match(masks.flap, /^M54 72 L90 38 L810 38 L846 72/);
+  assert.doesNotMatch(masks.flap, /H900|V1400/);
+  assert.doesNotMatch(masks.body, /^M0 0/);
+});
+
 test("zero-distance geometry is a safe closed state", () => {
   const masks = buildPackTearMasks({ startX: 340, endX: 340 });
-  assert.match(masks.body, /^M0 0 H900 V1400/);
+  assert.equal(masks.body, PACK_OUTER_SILHOUETTE_PATH);
   assert.equal(masks.flap, "M0 0");
   assert.equal(masks.interior, "M0 0");
 });
