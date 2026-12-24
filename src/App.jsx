@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
 import { BottomNavigation, NavigationPageHeader, MoreHub, PlayHub, CardsHub, SpecialFindHub } from "./MainNavigation.jsx";
-import GeneralTeaser from "./GeneralTeaser.jsx";
+const GeneralTeaser = lazy(() => import("./GeneralTeaser.jsx"));
 
 const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
 const DASHBOARD_REQUEST_TIMEOUT_MS = 12_000;
@@ -3759,13 +3759,15 @@ function App() {
       <BottomNavigation tab={tab} onNavigate={setTab} />
 
       {(generalTeaserOpen || generalTeaserPreview) && (
-        <GeneralTeaser
-          preview={generalTeaserPreview}
-          onClose={() => {
-            setGeneralTeaserOpen(false);
-            setGeneralTeaserPreview(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <GeneralTeaser
+            preview={generalTeaserPreview}
+            onClose={() => {
+              setGeneralTeaserOpen(false);
+              setGeneralTeaserPreview(false);
+            }}
+          />
+        </Suspense>
       )}
       {activeAbilityAlert && (
         <div className="ability-attack-overlay" role="presentation">
