@@ -2078,7 +2078,7 @@ function App() {
         </div>
       </header>
 
-      <main className="content dashboard-content">
+      <main className={tab === "home" ? "content dashboard-content nt-home-cabinet-main" : "content dashboard-content"}>
         <NavigationPageHeader tab={tab} onHome={() => setTab("home")} onNavigate={setTab} />
         {notificationToast && (
           <div className="notice banner tokyo-notification-banner" role="status">
@@ -2176,16 +2176,18 @@ function App() {
                 <button type="button" className="nt-home-shortcut home-mode-tools" onClick={() => setTab("store")} aria-label="Apri Strumenti"><span className="nt-arcade-button-face"><span className="nt-home-shortcut-icon" aria-hidden="true">⚙</span></span><span className="nt-home-shortcut-copy"><strong>STRUMENTI</strong><small>Strumentopoli e Laboratorio</small></span></button>
               </div>
             </section>
-            <button type="button" className="nt-home-wide-link home-wide-circolo" onClick={() => setTab("circolo")}>
-              <span className="nt-home-shortcut-icon">☏</span>
-              <span className="nt-home-wide-link-copy"><strong>Il Circolo</strong><small>Apri la chat e parla con gli altri Topoloni</small></span>
-              <span className="nt-live-indicator">● LIVE</span><span aria-hidden="true">›</span>
-            </button>
-            <button type="button" className="nt-home-wide-link home-wide-special" onClick={() => setTab("special")}>
-              <span className="nt-home-shortcut-icon">✦</span>
-              <span className="nt-home-wide-link-copy"><strong>Caccia alle Special</strong><small>Ultimo ritrovamento e classifica delle Special</small></span>
-              <span aria-hidden="true">›</span>
-            </button>
+            <section className="nt-home-feature-row" aria-label="Moduli del Circolo">
+              <button type="button" className="nt-home-wide-link home-wide-circolo" onClick={() => setTab("circolo")}>
+                <span className="nt-home-shortcut-icon">☏</span>
+                <span className="nt-home-wide-link-copy"><strong>Il Circolo</strong><small>Apri la chat e parla con gli altri Topoloni</small></span>
+                <span className="nt-live-indicator">● LIVE</span><span aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="nt-home-wide-link home-wide-special" onClick={() => setTab("special")}>
+                <span className="nt-home-shortcut-icon">✦</span>
+                <span className="nt-home-wide-link-copy"><strong>Caccia alle Special</strong><small>Ultimo ritrovamento e classifica delle Special</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </section>
           </section>
         )}
 
