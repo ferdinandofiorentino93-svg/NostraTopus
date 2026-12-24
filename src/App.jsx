@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
 import { BottomNavigation, NavigationPageHeader, MoreHub, PlayHub, CardsHub, SpecialFindHub } from "./MainNavigation.jsx";
+import GeneralTeaser from "./GeneralTeaser.jsx";
 
 const MAINTENANCE_BYPASS_USER_ID = "f4c47a5b-349e-4940-bbcd-46be89a89a27";
 const DASHBOARD_REQUEST_TIMEOUT_MS = 12_000;
@@ -265,6 +266,14 @@ function App() {
   const [pushBusy, setPushBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [generalTeaserOpen, setGeneralTeaserOpen] = useState(false);
+  const [generalTeaserPreview, setGeneralTeaserPreview] = useState(false);
+  const [generalTeaserAdminStatus, setGeneralTeaserAdminStatus] = useState({ enabled: false, viewer_count: 0, updated_at: null });
+  const [generalTeaserAdminLoading, setGeneralTeaserAdminLoading] = useState(false);
+  const [generalTeaserAdminBusy, setGeneralTeaserAdminBusy] = useState(false);
+  const [generalTeaserAdminError, setGeneralTeaserAdminError] = useState("");
+  const generalTeaserClaimAttemptedRef = useRef(new Set());
+
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -402,6 +411,56 @@ function App() {
     loadData(false, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id, maintenanceEnded]);
+
+
+  // Claim the one-time launch film only after the server confirms maintenance has ended.
+  // The database insert is idempotent and is the source of truth across devices.
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (
+      !maintenanceEnded
+      || !userId
+      || !supabase
+      || profile?.id !== userId
+      || profile?.role === "admin"
+      || generalTeaserClaimAttemptedRef.current.has(userId)
+    ) return;
+
+    generalTeaserClaimAttemptedRef.current.add(userId);
+    supabase.rpc("nostratopus_claim_launch_teaser")
+      .then(({ data, error }) => {
+        if (error) {
+          console.warn("Impossibile verificare il teaser del Generale:", error);
+          return;
+        }
+        if (data?.show === true) setGeneralTeaserOpen(true);
+      })
+      .catch((error) => console.warn("Errore nel claim del teaser:", error));
+  }, [maintenanceEnded, session?.user?.id, profile?.id, profile?.role]);
+
+  // The admin preview and campaign switch are backed by admin-only RPCs.
+  useEffect(() => {
+    if (tab !== "admin" || profile?.role !== "admin" || !supabase) return undefined;
+    let active = true;
+    setGeneralTeaserAdminLoading(true);
+    setGeneralTeaserAdminError("");
+    supabase.rpc("nostratopus_admin_get_launch_teaser_status")
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setGeneralTeaserAdminError(error.message || "Impossibile leggere lo stato della campagna.");
+          return;
+        }
+        setGeneralTeaserAdminStatus(data || { enabled: false, viewer_count: 0, updated_at: null });
+      })
+      .catch((error) => {
+        if (active) setGeneralTeaserAdminError(error?.message || "Errore durante il caricamento della campagna.");
+      })
+      .finally(() => {
+        if (active) setGeneralTeaserAdminLoading(false);
+      });
+    return () => { active = false; };
+  }, [tab, profile?.role]);
 
   useEffect(() => {
     if (!loading && tab === "topoloni-goat" && profile?.role !== "admin" && profile?.username?.trim().toLowerCase() !== "vullex") {
@@ -3263,6 +3322,51 @@ function App() {
 
         {!loading && tab === "admin" && profile?.role === "admin" && (
           <section className="admin-layout">
+            <details className="panel admin-fold admin-fold-wide nt-general-admin-fold" open>
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">EVENTO POST-MANUTENZIONE</span>
+                  <strong>Il ritorno del Generale</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content nt-general-admin-content">
+                <p className="muted">Trailer cinematografico in due sequenze: camminata con passi e primo tonfo, poi luce e titolo. Ogni account idoneo lo vedrà una sola volta quando la manutenzione sarà terminata.</p>
+                <div className="nt-general-admin-status">
+                  <span className={generalTeaserAdminStatus.enabled ? "nt-general-status-enabled" : "nt-general-status-disabled"}>
+                    {generalTeaserAdminLoading ? "Verifica stato…" : generalTeaserAdminStatus.enabled ? "CAMPAGNA ATTIVA" : "CAMPAGNA DISATTIVATA"}
+                  </span>
+                  <span>{Number(generalTeaserAdminStatus.viewer_count || 0).toLocaleString("it-IT")} utenti l'hanno già visto</span>
+                </div>
+                {generalTeaserAdminError && <p className="notice" role="alert">{generalTeaserAdminError}</p>}
+                <div className="nt-general-admin-actions">
+                  <button type="button" className="primary" onClick={() => setGeneralTeaserPreview(true)}>▶ Anteprima completa</button>
+                  <button
+                    type="button"
+                    className={generalTeaserAdminStatus.enabled ? "ghost nt-general-disable-button" : "primary"}
+                    disabled={generalTeaserAdminBusy || generalTeaserAdminLoading}
+                    onClick={async () => {
+                      const nextEnabled = !generalTeaserAdminStatus.enabled;
+                      setGeneralTeaserAdminBusy(true);
+                      setGeneralTeaserAdminError("");
+                      try {
+                        const { data, error } = await supabase.rpc("nostratopus_admin_set_launch_teaser_enabled", { p_enabled: nextEnabled });
+                        if (error) throw error;
+                        setGeneralTeaserAdminStatus(data || { ...generalTeaserAdminStatus, enabled: nextEnabled });
+                      } catch (error) {
+                        setGeneralTeaserAdminError(error?.message || "Non è stato possibile aggiornare la campagna.");
+                      } finally {
+                        setGeneralTeaserAdminBusy(false);
+                      }
+                    }}
+                  >
+                    {generalTeaserAdminBusy ? "Salvataggio…" : generalTeaserAdminStatus.enabled ? "Disattiva campagna" : "Attiva per gli utenti"}
+                  </button>
+                </div>
+                <p className="nt-general-admin-note">Consiglio: attivala mentre NostraTopus è ancora in manutenzione, poi riapri il sito. Il teaser pubblico resterà spento fino all'attivazione esplicita.</p>
+              </div>
+            </details>
+
             <Suspense fallback={<PageLoadingFallback />}>
               <SupabaseUsageMonitor supabase={supabase} />
             </Suspense>
@@ -3653,6 +3757,16 @@ function App() {
         )}
       </main>
       <BottomNavigation tab={tab} onNavigate={setTab} />
+
+      {(generalTeaserOpen || generalTeaserPreview) && (
+        <GeneralTeaser
+          preview={generalTeaserPreview}
+          onClose={() => {
+            setGeneralTeaserOpen(false);
+            setGeneralTeaserPreview(false);
+          }}
+        />
+      )}
       {activeAbilityAlert && (
         <div className="ability-attack-overlay" role="presentation">
           <section className="ability-attack-modal" role="dialog" aria-modal="true" aria-labelledby="ability-attack-title">
