@@ -633,6 +633,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   function resetPackTearGesture() {
+    clearPackEnergyTrail();
     if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
     if (tearReturnTimerRef.current) window.clearTimeout(tearReturnTimerRef.current);
     tearReturnTimerRef.current = 0;
@@ -662,6 +663,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       packGestureRef.current.style.setProperty("--tear-flash", "0");
       packGestureRef.current.style.setProperty("--tear-rip-x", "0%");
       packGestureRef.current.style.setProperty("--tear-rip-y", "6%");
+      packGestureRef.current.style.setProperty("--tear-pivot-x", "50%");
+      packGestureRef.current.style.setProperty("--tear-pivot-y", "7%");
       packGestureRef.current.classList.remove("is-returning");
     }
     setIsTearDragging(false);
@@ -689,6 +692,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     pack.style.setProperty("--tear-lift", `${(-frame.progress * 34 - frame.tension * 3).toFixed(2)}px`);
     pack.style.setProperty("--tear-fold", `${(-frame.progress * 116 - frame.tension * 2).toFixed(2)}deg`);
     pack.style.setProperty("--tear-tension", frame.tension.toFixed(3));
+    const pivotX = Number.isFinite(frame.pivotX) ? frame.pivotX : (frame.startX + frame.endX) / 2;
+    const pivotY = Number.isFinite(frame.pivotY) ? frame.pivotY : (frame.startY + frame.endY) / 2;
+    pack.style.setProperty("--tear-pivot-x", (pivotX / PACK_ART_WIDTH * 100).toFixed(2) + "%");
+    pack.style.setProperty("--tear-pivot-y", (pivotY / PACK_ART_HEIGHT * 100).toFixed(2) + "%");
     const tearFlash = typeof frame.glow === "number"
       ? Math.max(0, Math.min(1, frame.glow))
       : Math.max(frame.progress * 0.9, frame.tension * 0.18);
@@ -697,15 +704,212 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     pack.style.setProperty("--tear-rip-y", `${(frame.endY / PACK_ART_HEIGHT * 100).toFixed(2)}%`);
   }
 
-  function schedulePackTearFrame(frame) {
-    pendingTearFrameRef.current = frame;
-    if (tearRafRef.current) return;
-    tearRafRef.current = window.requestAnimationFrame(() => {
-      tearRafRef.current = 0;
-      const latest = pendingTearFrameRef.current;
-      pendingTearFrameRef.current = null;
-      if (latest) applyPackTearFrame(latest);
-    });
+  function renderPackEnergyTrail(timestamp = performance.now()) {
+    packEnergyTrailRafRef.current = 0;
+    const canvas = packEnergyTrailCanvasRef.current;
+    const pack = packGestureRef.current;
+    if (!canvas || !pack) return;
+
+    const rect = pack.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+    const pixelRatio = Math.min(1.6, Math.max(1, window.devicePixelRatio || 1));
+    const pixelWidth = Math.max(1, Math.round(rect.width * pixelRatio));
+    const pixelHeight = Math.max(1, Math.round(rect.height * pixelRatio));
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, pixelWidth, pixelHeight);
+    context.setTransform(
+      pixelWidth / PACK_ART_WIDTH,
+      0,
+      0,
+      pixelHeight / PACK_ART_HEIGHT,
+      0,
+      0
+    );
+
+    const points = packEnergyTrailPointsRef.current;
+    if (points.length === 1) {
+      const point = points[0];
+      const startGlow = context.createRadialGradient(point.x, point.y, 0, point.x, point.y, 52);
+      startGlow.addColorStop(0, "rgba(255,255,255,.98)");
+      startGlow.addColorStop(.18, "rgba(255,215,255,.84)");
+      startGlow.addColorStop(.46, "rgba(218,128,255,.38)");
+      startGlow.addColorStop(1, "rgba(178,111,255,0)");
+      context.fillStyle = startGlow;
+      context.beginPath();
+      context.arc(point.x, point.y, 52, 0, Math.PI * 2);
+      context.fill();
+    } else if (points.length > 1) {
+      context.save();
+      context.globalCompositeOperation = "source-over";
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.beginPath();
+      context.moveTo(points[0].x, points[0].y);
+      for (let index = 1; index < points.length; index += 1) {
+        context.lineTo(points[index].x, points[index].y);
+      }
+
+      // Wide magenta/lilac energy aura.
+      context.shadowColor = "rgba(180, 77, 255, .92)";
+      context.shadowBlur = 46;
+      context.strokeStyle = "rgba(166, 83, 255, .58)";
+      context.lineWidth = 48;
+      context.stroke();
+
+      // Hotter inner plasma band.
+      context.shadowColor = "rgba(245, 100, 255, .96)";
+      context.shadowBlur = 28;
+      context.strokeStyle = "rgba(232, 112, 255, .9)";
+      context.lineWidth = 27;
+      context.stroke();
+
+      // A luminous continuous core conceals the narrow opening itself.
+      const first = points[0];
+      const last = points[points.length - 1];
+      const core = context.createLinearGradient(first.x, first.y, last.x, last.y);
+      core.addColorStop(0, "rgba(245, 204, 255, .98)");
+      core.addColorStop(.48, "rgba(255, 242, 255, 1)");
+      core.addColorStop(1, "rgba(255, 255, 246, 1)");
+      context.shadowColor = "rgba(255, 238, 255, 1)";
+      context.shadowBlur = 16;
+      context.strokeStyle = "rgba(255, 222, 255, .98)";
+      context.lineWidth = 12;
+      context.stroke();
+      context.shadowBlur = 7;
+      context.strokeStyle = core;
+      context.lineWidth = 5.2;
+      context.stroke();
+      context.restore();
+    }
+
+    const liveParticles = [];
+    context.save();
+    context.globalCompositeOperation = "lighter";
+    for (const particle of packEnergyParticlesRef.current) {
+      const age = Math.max(0, timestamp - particle.bornAt);
+      if (age >= particle.lifeMs) continue;
+      liveParticles.push(particle);
+      const ageSeconds = age / 1000;
+      const fade = Math.pow(1 - age / particle.lifeMs, 1.35);
+      const x = particle.x + particle.vx * ageSeconds;
+      const y = particle.y + particle.vy * ageSeconds;
+      const radius = particle.radius * (.62 + fade * .48);
+      context.globalAlpha = fade;
+      context.shadowColor = particle.color;
+      context.shadowBlur = 18;
+      context.fillStyle = particle.color;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+
+      if (particle.radius > 4.1) {
+        context.globalAlpha = fade * .82;
+        context.strokeStyle = "rgba(255,255,255,.92)";
+        context.lineWidth = 1.8;
+        context.beginPath();
+        context.moveTo(x - radius * 2.2, y);
+        context.lineTo(x + radius * 2.2, y);
+        context.moveTo(x, y - radius * 2.2);
+        context.lineTo(x, y + radius * 2.2);
+        context.stroke();
+      }
+    }
+    context.restore();
+    context.globalAlpha = 1;
+    packEnergyParticlesRef.current = liveParticles;
+
+    if (liveParticles.length && !packEnergyTrailRafRef.current) {
+      packEnergyTrailRafRef.current = window.requestAnimationFrame(renderPackEnergyTrail);
+    }
+  }
+
+  function schedulePackEnergyTrailFrame() {
+    if (packEnergyTrailRafRef.current) return;
+    packEnergyTrailRafRef.current = window.requestAnimationFrame(renderPackEnergyTrail);
+  }
+
+  function appendPackEnergyTrailSamples(samples) {
+    const incoming = Array.isArray(samples) ? samples : [samples];
+    let points = packEnergyTrailPointsRef.current;
+    const particles = [];
+    const bornAt = performance.now();
+
+    for (const sample of incoming) {
+      if (!sample) continue;
+      const previous = points[points.length - 1];
+      const next = appendPackEnergyTrailPoints(points, [sample]);
+      const current = next[next.length - 1];
+      if (previous && current &&
+          (Math.abs(current.x - previous.x) > .01 || Math.abs(current.y - previous.y) > .01)) {
+        const burst = createPackEnergyParticles(previous, current, ++packEnergyParticleSeedRef.current);
+        burst.forEach((particle) => particles.push({ ...particle, bornAt }));
+      }
+      points = next;
+    }
+
+    packEnergyTrailPointsRef.current = points;
+    if (particles.length) {
+      packEnergyParticlesRef.current = [
+        ...packEnergyParticlesRef.current,
+        ...particles
+      ].slice(-PACK_ENERGY_PARTICLE_LIMIT);
+    }
+    const canvas = packEnergyTrailCanvasRef.current;
+    if (canvas) canvas.style.opacity = "1";
+    schedulePackEnergyTrailFrame();
+  }
+
+  function completePackEnergyTrail(direction) {
+    const points = packEnergyTrailPointsRef.current;
+    if (!points.length) return;
+    const first = points[0];
+    const last = points[points.length - 1];
+    const completedPath = direction < 0
+      ? [
+          { x: PACK_ART_EDGE_RIGHT, y: first.y },
+          ...points,
+          { x: PACK_ART_EDGE_LEFT, y: last.y }
+        ]
+      : [
+          { x: PACK_ART_EDGE_LEFT, y: first.y },
+          ...points,
+          { x: PACK_ART_EDGE_RIGHT, y: last.y }
+        ];
+    packEnergyTrailPointsRef.current = [];
+    appendPackEnergyTrailSamples(completedPath);
+    const impact = createPackEnergyParticles(
+      { x: last.x - 3, y: last.y - 2 },
+      { x: last.x + 3, y: last.y + 2 },
+      ++packEnergyParticleSeedRef.current
+    );
+    packEnergyParticlesRef.current = [
+      ...packEnergyParticlesRef.current,
+      ...impact.map((particle) => ({ ...particle, bornAt: performance.now() }))
+    ].slice(-PACK_ENERGY_PARTICLE_LIMIT);
+    schedulePackEnergyTrailFrame();
+  }
+
+  function clearPackEnergyTrail() {
+    if (packEnergyTrailRafRef.current) {
+      window.cancelAnimationFrame(packEnergyTrailRafRef.current);
+      packEnergyTrailRafRef.current = 0;
+    }
+    packEnergyTrailPointsRef.current = [];
+    packEnergyParticlesRef.current = [];
+    const canvas = packEnergyTrailCanvasRef.current;
+    if (canvas) {
+      const context = canvas.getContext("2d");
+      if (context) context.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.style.opacity = "1";
+      canvas.style.transition = "none";
+    }
   }
 
   function startPackOpening() {
