@@ -368,6 +368,20 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
     return { entries: new Map(), cipherBytesByCardId: new Map(), fullPackBytes: null };
   }
 
+  // Reuse a previously verified full archive when it is already on this device.
+  let cachedPackBytes = verifiedPackBytesCache.get(pack.id) || null;
+  if (!cachedPackBytes) {
+    const persistedPackBytes = await readCachedPack(pack.id);
+    if (persistedPackBytes && await sha256Hex(persistedPackBytes) === pack.sha256) {
+      cachedPackBytes = persistedPackBytes;
+      rememberVerifiedPackBytes(pack.id, persistedPackBytes);
+    }
+  }
+  if (cachedPackBytes) {
+    const { entries } = readPackManifest(cachedPackBytes, pack.cardCount);
+    return { entries, cipherBytesByCardId: new Map(), fullPackBytes: cachedPackBytes };
+  }
+
   const firstResponse = await supabaseTrafficFetch(pack.signedUrl, {
     method: "GET",
     headers: { Range: "bytes=0-65535" },
