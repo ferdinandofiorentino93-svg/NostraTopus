@@ -124,7 +124,7 @@ Deno.serve(async (request: Request) => {
     if (receiptCardsError) throw receiptCardsError;
 
     const cardBySlot = new Map<number, string>(
-      (receiptCards || []).map((row: any) => [Number(row.slot), String(row.card_id)])
+      (receiptCards || []).map((row: any) => [Number(row.slot), String(row.card_id)] as [number, string])
     );
     for (const row of redeemedRows) {
       if (cardBySlot.get(Number(row.slot)) !== String(row.card_id)) {
@@ -143,7 +143,7 @@ Deno.serve(async (request: Request) => {
     const keyByCardId = new Map<string, string>(
       (keyRows || [])
         .filter((row: any) => typeof row.key_b64 === "string" && row.key_b64.length > 0)
-        .map((row: any) => [String(row.card_id), String(row.key_b64)])
+        .map((row: any) => [String(row.card_id), String(row.key_b64)] as [string, string])
     );
     const keys = redeemedRows
       .map((row: any) => ({
