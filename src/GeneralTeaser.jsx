@@ -238,7 +238,7 @@ export default function GeneralTeaser({ onClose, preview = false }) {
             {needsStart && (
               <button type="button" className="nt-general-teaser-action" onClick={startPlayback}>AVVIA IL TEASER</button>
             )}
-            {!audioEnabled && !audioUnavailable && (
+            {!needsStart && !audioEnabled && !audioUnavailable && (
               <button type="button" className="nt-general-teaser-audio" onClick={() => void startAudio()}>
                 <span aria-hidden="true">♫</span> ATTIVA AUDIO
               </button>
