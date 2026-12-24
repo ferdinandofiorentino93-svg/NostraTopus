@@ -123,17 +123,56 @@ export function MoreHub({ onNavigate, isAdmin }) {
 }
 
 export function PlayHub({ onNavigate }) {
+  const modes = [
+    { id: "bets", title: "Scommesse", description: "Pronostici e puntate in Aura", icon: "🪙", tone: "gold" },
+    { id: "challenges", title: "La Sfida", description: "Giochi e duelli tra Topoloni", icon: "⚔", tone: "red" },
+    { id: "wheel", title: "La Ruota", description: "Gira e conquista premi", icon: "🎡", tone: "violet" },
+    { id: "bingo", title: "Bingo", description: "Partecipa alle estrazioni", icon: "🎱", tone: "blue" },
+    { id: "jumanji", title: "Jumanji", description: "Il gioco dell'oca dei Topoloni", icon: "🎲", tone: "green" },
+    { id: "crosswords", title: "Parole crociate", description: "300 griglie: 5 Aura d'ingresso, 100 in premio", icon: "🧩", tone: "pink" }
+  ];
+
   return (
-    <section className="nt-hub-page nt-play-page">
-      <header className="nt-hub-intro"><div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>Gioca</span></div><span className="nt-eyebrow">LE SFIDE DEL CIRCOLO</span><h2>Gioca</h2><p>Scegli una sfida e mettiti alla prova.</p></header>
-      <HubGroup icon="⚔" title="Giochi e sfide" tone="blue">
-        <HubCard icon="♙" title="Scommesse" description="Pronostici e puntate in Aura" onClick={() => onNavigate("bets")} />
-        <HubCard icon="⚔" title="La Sfida" description="Giochi e duelli tra Topoloni" onClick={() => onNavigate("challenges")} />
-        <HubCard icon="◉" title="La Ruota" description="Gira e conquista premi" onClick={() => onNavigate("wheel")} />
-        <HubCard icon="🎱" title="Bingo" description="Partecipa alle estrazioni" onClick={() => onNavigate("bingo")} />
-        <HubCard icon="🎲" title="JumanJi" description="Il gioco dell'oca dei Topoloni" onClick={() => onNavigate("jumanji")} />
-        <HubCard icon="🧩" title="Parole crociate" description="300 griglie da risolvere: 5 Aura d’ingresso, 100 in premio" onClick={() => onNavigate("crosswords")} />
-      </HubGroup>
+    <section className="nt-play-arcade">
+      <header className="nt-play-hero">
+        <div className="nt-play-hero-copy">
+          <div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><strong>Gioca</strong></div>
+          <span className="nt-comic-kicker">LE SFIDE DEL CIRCOLO</span>
+          <h2>GIOCA</h2>
+          <p className="nt-comic-speech">Scegli una sfida<br />e mettiti alla prova.</p>
+        </div>
+        <div className="nt-play-character-wrap">
+          <img className="nt-play-character" src={import.meta.env.BASE_URL + "arcade-furiosa.webp"} alt="Lady Furiosa, la regina delle sfide del Circolo" loading="eager" />
+          <span className="nt-play-burst" aria-hidden="true">?!</span>
+        </div>
+      </header>
+
+      <section className="nt-game-board" aria-label="Modalità di gioco">
+        <div className="nt-game-board-heading">
+          <span className="nt-game-board-bolt" aria-hidden="true">⚡</span>
+          <h3>SELEZIONA LA TUA SFIDA</h3>
+          <span className="nt-game-board-subtitle">6 MODALITÀ</span>
+        </div>
+        <div className="nt-game-mode-grid">
+          {modes.map((mode, index) => (
+            <button
+              type="button"
+              key={mode.id}
+              className={`nt-game-mode nt-game-mode-${mode.tone}`}
+              onClick={() => onNavigate(mode.id)}
+            >
+              <span className="nt-game-mode-icon" aria-hidden="true">{mode.icon}</span>
+              <span className="nt-game-mode-copy">
+                <strong>{mode.title}</strong>
+                <small>{mode.description}</small>
+              </span>
+              <span className="nt-game-mode-arrow" aria-hidden="true">›</span>
+              <span className="nt-game-mode-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+            </button>
+          ))}
+        </div>
+        <div className="nt-game-board-footer"><span>PLAYER 1</span><span>INSERISCI LA TUA PROSSIMA MOSSA</span><span>READY!</span></div>
+      </section>
     </section>
   );
 }
