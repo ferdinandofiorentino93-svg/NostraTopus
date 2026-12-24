@@ -2486,3 +2486,18 @@
     transform: translateY(0) scale(1) rotateX(0);
   }
 }
+
+/* Keep the finished-pouch bloom confined to the mouth, not over the artwork. */
+.collectible-final-pack-interior {
+  top: 5% !important;
+  left: 5% !important;
+  width: 90% !important;
+  height: 25% !important;
+  inset: auto !important;
+}
+.collectible-final-pack-light {
+  top: -18%;
+  left: -12%;
+  width: 124%;
+  height: 138%;
+}
