@@ -1745,3 +1745,238 @@ html.arcade-comic-preview .nt-nav-item:active .nt-nav-control {
     transition:none !important;
   }
 }
+
+
+/* ───────────── PHASE 1D: five integrated arcade buttons ─────────────
+   Icon and caption now share one raised, coloured control face.
+   The label is part of the face grid, never placed beneath the button. */
+html.arcade-comic-preview .nt-bottom-nav {
+  box-sizing:border-box !important;
+  grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+  align-items:stretch !important;
+  gap:clamp(3px,.9vw,6px) !important;
+  min-height:0 !important;
+  padding:6px 7px 8px !important;
+  border:5px solid #07040c !important;
+  border-bottom-width:7px !important;
+  border-radius:20px !important;
+  transform:translateX(-50%) perspective(900px) rotateX(5deg) !important;
+  transform-origin:center bottom !important;
+  background:
+    repeating-linear-gradient(90deg,rgba(255,255,255,.075) 0 1px,transparent 1px 5px),
+    linear-gradient(180deg,#55236f 0%,#28113e 44%,#10091d 100%) !important;
+  box-shadow:
+    inset 0 3px 0 rgba(255,255,255,.3),
+    inset 0 -8px 12px rgba(0,0,0,.58),
+    0 -3px 0 #f044c7,
+    0 4px 0 #08050d,
+    0 8px 0 #030208,
+    0 11px 15px rgba(0,0,0,.52),
+    0 0 17px rgba(227,47,194,.36) !important;
+}
+html.arcade-comic-preview .nt-bottom-nav::before {
+  bottom:-7px !important;
+  height:8px !important;
+  transform:perspective(360px) rotateX(-30deg) !important;
+}
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-item {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  grid-template-rows:minmax(0,1fr) !important;
+  align-items:stretch !important;
+  justify-items:stretch !important;
+  align-content:stretch !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  height:100% !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:14px !important;
+  overflow:visible !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  transform:none !important;
+}
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-control {
+  --control-top:var(--nav-top,#37c9f4);
+  --control-mid:var(--nav-mid,#0871c5);
+  --control-low:var(--nav-bottom,#063d78);
+  position:relative !important;
+  isolation:isolate !important;
+  display:grid !important;
+  grid-template-rows:minmax(0,1fr) auto !important;
+  align-items:center !important;
+  justify-items:center !important;
+  align-content:stretch !important;
+  gap:2px !important;
+  box-sizing:border-box !important;
+  width:100% !important;
+  height:clamp(62px,16vw,70px) !important;
+  min-width:0 !important;
+  padding:5px 2px 6px !important;
+  border:3px solid #08050d !important;
+  border-radius:14px 14px 12px 12px !important;
+  transform:translateZ(6px) perspective(420px) rotateX(4deg) !important;
+  background:
+    radial-gradient(ellipse at 28% 7%,rgba(255,255,255,.62) 0%,rgba(255,255,255,.16) 20%,transparent 42%),
+    linear-gradient(155deg,var(--control-top) 0%,var(--control-mid) 55%,var(--control-low) 100%) !important;
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,.8),
+    inset 0 -7px 9px rgba(0,0,0,.3),
+    0 0 0 2px rgba(245,221,167,.72),
+    0 3px 0 #09060d,
+    0 6px 0 #05030a,
+    0 8px 9px rgba(0,0,0,.52) !important;
+  transition:transform .13s cubic-bezier(.2,.8,.25,1),box-shadow .13s ease,filter .13s ease !important;
+}
+/* Compact black mounting base, visible as a short lower wall. */
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-control::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:5px -4px -8px;
+  border:2px solid #07040b;
+  border-radius:12px 12px 10px 10px;
+  background:linear-gradient(90deg,#08060c 0%,#66586f 13%,#21172a 27%,#09060e 62%,#59445e 88%,#06040a 100%);
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.2),
+    0 3px 0 #030207,
+    0 5px 6px rgba(0,0,0,.46);
+  transform:translateZ(-4px);
+  pointer-events:none;
+}
+/* Thin metallic lip around the coloured face. */
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-control::after {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:-1px;
+  border:1px solid rgba(255,245,207,.82);
+  border-radius:12px;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.52);
+  pointer-events:none;
+}
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-icon {
+  display:grid !important;
+  place-items:center !important;
+  align-self:center !important;
+  justify-self:center !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  transform:translateZ(3px) !important;
+  background:transparent !important;
+  color:#fff9e9 !important;
+  font-size:clamp(1.45rem,6.7vw,1.8rem) !important;
+  line-height:1 !important;
+  text-shadow:0 2px 3px rgba(0,0,0,.5),0 0 8px rgba(255,255,255,.18) !important;
+  box-shadow:none !important;
+}
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-label {
+  display:block !important;
+  position:static !important;
+  align-self:end !important;
+  justify-self:center !important;
+  width:100% !important;
+  max-width:100% !important;
+  min-width:0 !important;
+  min-height:11px !important;
+  margin:0 !important;
+  padding:0 !important;
+  transform:translateZ(2px) !important;
+  color:#fff9e9 !important;
+  font-family:Impact,"Arial Narrow","Arial Black",system-ui,sans-serif !important;
+  font-size:clamp(.54rem,2.35vw,.66rem) !important;
+  font-style:italic !important;
+  font-weight:1000 !important;
+  line-height:1.04 !important;
+  letter-spacing:-.045em !important;
+  text-align:center !important;
+  text-transform:uppercase !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  text-overflow:clip !important;
+  text-shadow:0 2px 2px rgba(0,0,0,.65),0 0 4px rgba(255,255,255,.16) !important;
+}
+/* Retain a clear gold face for CARTE while preserving the original palette. */
+html.arcade-comic-preview .nt-bottom-nav .nav-gold .nt-nav-control {
+  color:#241322 !important;
+}
+html.arcade-comic-preview .nt-bottom-nav .nav-gold .nt-nav-icon,
+html.arcade-comic-preview .nt-bottom-nav .nav-gold .nt-nav-label {
+  color:#fff8df !important;
+}
+/* HOME: the same shape, with a stronger cyan rim and neon halo. */
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-item.is-active .nt-nav-control {
+  transform:translateY(-2px) translateZ(9px) perspective(420px) rotateX(4deg) scale(1.015) !important;
+  border-color:#08050d !important;
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,.92),
+    inset 0 -7px 9px rgba(0,0,0,.28),
+    0 0 0 2px #09060d,
+    0 0 0 4px #aaf5ff,
+    0 0 10px 4px #39dfff,
+    0 0 22px 7px rgba(32,195,255,.62),
+    0 7px 9px rgba(0,0,0,.52) !important;
+}
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-item.is-active .nt-nav-label {
+  color:#fff !important;
+  text-shadow:0 0 7px #8df1ff,0 2px 2px rgba(0,0,0,.65) !important;
+}
+/* Tactile press is applied to the complete button, icon and label together. */
+html.arcade-comic-preview .nt-bottom-nav .nt-nav-item:active .nt-nav-control {
+  transform:translateY(4px) translateZ(2px) perspective(420px) rotateX(4deg) scale(.985) !important;
+  box-shadow:
+    inset 0 4px 8px rgba(0,0,0,.34),
+    0 0 0 1px #e3c17b,
+    0 2px 0 #07040b,
+    0 4px 5px rgba(0,0,0,.42) !important;
+  filter:brightness(1.08);
+}
+@media (max-width:680px) {
+  html.arcade-comic-preview .nt-bottom-nav {
+    width:calc(100% - 18px) !important;
+    bottom:max(6px,env(safe-area-inset-bottom)) !important;
+    gap:clamp(2px,.7vw,4px) !important;
+    padding:5px 5px 7px !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav .nt-nav-control {
+    height:clamp(62px,16vw,68px) !important;
+    padding:5px 1px 6px !important;
+    border-width:2px !important;
+    border-radius:12px 12px 10px 10px !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav .nt-nav-icon {
+    font-size:clamp(1.4rem,6.2vw,1.7rem) !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav .nt-nav-label {
+    font-size:clamp(.52rem,2.2vw,.63rem) !important;
+    letter-spacing:-.05em !important;
+  }
+}
+@media (max-width:380px) {
+  html.arcade-comic-preview .nt-bottom-nav {
+    padding:5px 4px 7px !important;
+    gap:2px !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav .nt-nav-control {
+    height:61px !important;
+    padding:4px 1px 5px !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav .nt-nav-icon {
+    font-size:1.35rem !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav .nt-nav-label {
+    font-size:.51rem !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html.arcade-comic-preview .nt-bottom-nav .nt-nav-control {
+    transition:none !important;
+  }
+}
