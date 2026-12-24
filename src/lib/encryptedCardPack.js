@@ -242,6 +242,11 @@ function forgetDecryptedImageUrl(packId, path) {
   if (cached.url) URL.revokeObjectURL(cached.url);
 }
 
+export function clearEncryptedCardImageUrl(path) {
+  if (!activeEncryptedPackId || !isSafeQ4ImagePath(path)) return;
+  forgetDecryptedImageUrl(activeEncryptedPackId, path);
+}
+
 async function loadEncryptedCardImageBatch(supabase, batch, options) {
   const generation = options.generation;
   const isCurrentGeneration = () => generation === encryptedCardImageCacheGeneration;
