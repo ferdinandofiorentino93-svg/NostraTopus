@@ -1,4 +1,8 @@
 import { supabaseTrafficFetch } from "./supabase";
+import {
+  buildByteRangeHeader,
+  parseByteContentRange
+} from "./packRangeProtocol";
 
 const DATABASE_NAME = "nostratopus-encrypted-card-pack-cache";
 const DATABASE_VERSION = 2;
@@ -334,17 +338,6 @@ function readPackManifest(bytes, expectedCardCount, totalByteLength = bytes.byte
   return { entries, payloadStart };
 }
 
-function parseContentRange(value) {
-  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(String(value || ""));
-  if (!match) return null;
-  const start = Number(match[1]);
-  const end = Number(match[2]);
-  const total = Number(match[3]);
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
-      !Number.isSafeInteger(total) || start < 0 || end < start || total <= end) return null;
-  return { start, end, total };
-}
-
 async function verifyAndCacheFullPack(pack, bytes) {
   if (bytes.byteLength !== Number(pack.sizeBytes)) {
     throw new Error("Dimensione dell'archivio cifrato non valida.");
@@ -384,7 +377,7 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
 
   const firstResponse = await supabaseTrafficFetch(pack.signedUrl, {
     method: "GET",
-    headers: { Range: "bytes=0-65535" },
+    headers: { Range: buildByteRangeHeader(0, 65535) },
     cache: "no-store"
   });
 
@@ -401,7 +394,7 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
     throw new Error("Storage non ha restituito un intervallo valido per il pacchetto cifrato.");
   }
 
-  const firstRange = parseContentRange(firstResponse.headers.get("content-range"));
+  const firstRange = parseByteContentRange(firstResponse.headers.get("content-range"));
   const expectedSize = Number(pack.sizeBytes);
   if (!firstRange || firstRange.start !== 0 || firstRange.total !== expectedSize) {
     // A malformed partial response is not trusted. Use the existing full
@@ -433,7 +426,7 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
   if (manifestBytes.byteLength < payloadStart) {
     const manifestResponse = await supabaseTrafficFetch(pack.signedUrl, {
       method: "GET",
-      headers: { Range: `bytes=0-${payloadStart - 1}` },
+      headers: { Range: buildByteRangeHeader(0, payloadStart - 1) },
       cache: "no-store"
     });
     if (manifestResponse.status !== 206) {
@@ -443,7 +436,7 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
       const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
       return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
     }
-    const range = parseContentRange(manifestResponse.headers.get("content-range"));
+    const range = parseByteContentRange(manifestResponse.headers.get("content-range"));
     if (!range || range.start !== 0 || range.end + 1 < payloadStart || range.total !== expectedSize) {
       throw new Error("Intervallo del manifest cifrato incompleto.");
     }
@@ -458,13 +451,13 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
     if (!entry) throw new Error("La carta richiesta non è presente nel manifest cifrato.");
     const response = await supabaseTrafficFetch(pack.signedUrl, {
       method: "GET",
-      headers: { Range: `bytes=${entry.start}-${entry.end - 1}` },
+      headers: { Range: buildByteRangeHeader(entry.start, entry.end - 1) },
       cache: "no-store"
     });
     if (response.status !== 206) {
       throw new Error("Storage non ha rispettato l'intervallo della carta " + cardId + ".");
     }
-    const range = parseContentRange(response.headers.get("content-range"));
+    const range = parseByteContentRange(response.headers.get("content-range"));
     if (!range || range.start !== entry.start || range.end !== entry.end - 1 ||
         range.total !== expectedSize) {
       throw new Error("Intervallo cifrato non coerente per la carta " + cardId + ".");
