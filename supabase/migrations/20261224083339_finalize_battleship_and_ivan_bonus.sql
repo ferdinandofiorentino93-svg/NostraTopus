@@ -1,14 +1,34 @@
 -- Finalize Ivan's Battleship game administratively and credit the promised bonus once.
 do $$
 declare
-  v_user_id uuid := '97f2a768-481f-457f-a38e-b7065f5eb4f7';
-  v_game_id uuid := 'c699ef33-b595-419a-bd01-489da75de39d';
+  v_user_id uuid;
+  v_game_id uuid;
+  v_ivan_count integer;
   v_bonus_note text := 'Bonus amministrativo: 1.000 Aura per chiusura Battaglia Navale.';
 begin
-  if not exists (
-    select 1 from public.profiles where id=v_user_id and username='Ivan'
-  ) then
-    raise exception 'Profilo Ivan non trovato.';
+  select count(*) into v_ivan_count
+  from public.profiles
+  where username='Ivan';
+
+  if v_ivan_count <> 1 then
+    raise exception 'Il profilo Ivan deve essere univoco.';
+  end if;
+
+  select id into v_user_id
+  from public.profiles
+  where username='Ivan';
+
+  select id into v_game_id
+  from public.battleship_games
+  where creator_user_id=v_user_id
+    and mode='computer'
+    and status in ('cancelled','completed')
+    and last_message='Battaglia Navale dismessa: le puntate reali sono state restituite.'
+  order by created_at desc
+  limit 1;
+
+  if v_game_id is null then
+    raise exception 'Partita Battaglia Navale di Ivan non trovata nello stato previsto.';
   end if;
 
   if not exists (
@@ -42,9 +62,5 @@ begin
       last_message='Partita chiusa amministrativamente in favore di Ivan per la dismissione della modalità. Puntata restituita; bonus amministrativo di 1.000 Aura accreditato. Nessun turno era stato giocato.',
       completed_at=coalesce(completed_at,now())
   where id=v_game_id and status in ('cancelled','completed');
-
-  if not found then
-    raise exception 'Partita di Ivan non trovata nello stato previsto.';
-  end if;
 end
 $$;
