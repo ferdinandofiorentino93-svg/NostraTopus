@@ -4,8 +4,12 @@ import "./crossword.css";
 
 const GAME_LIMIT = 5;
 
-function makeEmptyGrid(mask = []) {
-  return mask.map((row) => [...row].map((cell) => cell === "#" ? "#" : ""));
+function makeGridFromRows(rows = []) {
+  return rows.map((row) => [...String(row || "")].map((cell) => cell === "#" ? "#" : cell === "." ? "" : cell));
+}
+
+function makeAnswerRows(grid = []) {
+  return grid.map((row) => row.map((cell) => cell === "#" ? "#" : String(cell || ".").toUpperCase()).join(""));
 }
 
 function getClueKey(clue) {
@@ -34,21 +38,29 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
 
   const loadGame = useCallback(async (gameId) => {
     const state = await callRpc("crossword_get_state", { p_game_id: gameId });
-    const nextPuzzle = state?.puzzle || null;
-    setGame(state?.game || null);
+    const nextPuzzle = {
+      number: state?.puzzle_number,
+      grid_mask: Array.isArray(state?.grid_mask) ? state.grid_mask : [],
+      clues: Array.isArray(state?.clues) ? state.clues : []
+    };
+    const gameNumberIndex = summary.games.findIndex((item) => item.id === gameId);
+    const gameNumber = gameNumberIndex >= 0
+      ? Math.max(1, summary.used_count - gameNumberIndex)
+      : summary.used_count;
+    setGame({ ...state, game_number: gameNumber || 1 });
     setPuzzle(nextPuzzle);
-    setGrid(makeEmptyGrid(nextPuzzle?.grid_mask || []));
-    setSelectedClueKey(getClueKey((nextPuzzle?.clues || []).find((clue) => clue.direction === "across") || nextPuzzle?.clues?.[0]));
+    setGrid(makeGridFromRows(state?.grid || nextPuzzle.grid_mask));
+    setSelectedClueKey(getClueKey((nextPuzzle.clues || []).find((clue) => clue.direction === "across") || nextPuzzle.clues?.[0]));
     setReward(0);
-  }, [callRpc]);
+  }, [callRpc, summary.games, summary.used_count]);
 
   const refreshSummary = useCallback(async (resumeActive = true) => {
     if (!userId) return;
-    const data = await callRpc("crossword_get_my_games");
+    const data = await callRpc("crossword_get_status");
     const nextSummary = {
-      used_count: Number(data?.used_count || 0),
-      remaining: Number(data?.remaining ?? Math.max(0, GAME_LIMIT - Number(data?.used_count || 0))),
-      games: Array.isArray(data?.games) ? data.games : []
+      used_count: Number(data?.games_used || 0),
+      remaining: Number(data?.games_remaining ?? Math.max(0, GAME_LIMIT - Number(data?.games_used || 0))),
+      games: Array.isArray(data?.recent_games) ? data.recent_games : []
     };
     setSummary(nextSummary);
     if (resumeActive) {
@@ -65,23 +77,27 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
       setNotice("");
       try {
         if (!userId) throw new Error("Devi accedere per giocare.");
-        const data = await callRpc("crossword_get_my_games");
+        const data = await callRpc("crossword_get_status");
         if (cancelled) return;
         const nextSummary = {
-          used_count: Number(data?.used_count || 0),
-          remaining: Number(data?.remaining ?? Math.max(0, GAME_LIMIT - Number(data?.used_count || 0))),
-          games: Array.isArray(data?.games) ? data.games : []
+          used_count: Number(data?.games_used || 0),
+          remaining: Number(data?.games_remaining ?? Math.max(0, GAME_LIMIT - Number(data?.games_used || 0))),
+          games: Array.isArray(data?.recent_games) ? data.recent_games : []
         };
         setSummary(nextSummary);
         const active = nextSummary.games.find((item) => item.status === "active");
         if (active) {
           const state = await callRpc("crossword_get_state", { p_game_id: active.id });
           if (cancelled) return;
-          const nextPuzzle = state?.puzzle || null;
-          setGame(state?.game || null);
+          const nextPuzzle = {
+            number: state?.puzzle_number,
+            grid_mask: Array.isArray(state?.grid_mask) ? state.grid_mask : [],
+            clues: Array.isArray(state?.clues) ? state.clues : []
+          };
+          setGame({ ...state, game_number: nextSummary.used_count });
           setPuzzle(nextPuzzle);
-          setGrid(makeEmptyGrid(nextPuzzle?.grid_mask || []));
-          setSelectedClueKey(getClueKey((nextPuzzle?.clues || []).find((clue) => clue.direction === "across") || nextPuzzle?.clues?.[0]));
+          setGrid(makeGridFromRows(state?.grid || nextPuzzle.grid_mask));
+          setSelectedClueKey(getClueKey((nextPuzzle.clues || []).find((clue) => clue.direction === "across") || nextPuzzle.clues?.[0]));
         }
       } catch (error) {
         if (!cancelled) setNotice(error?.message || "Non è stato possibile caricare le parole crociate.");
@@ -169,7 +185,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
     setBusy(true);
     setNotice("");
     try {
-      const gameId = await callRpc("crossword_start_game");
+      const gameId = await callRpc("crossword_start_private_game");
       await loadGame(gameId);
       await refreshSummary(false);
       setNotice("Nuova partita avviata: sono state scalate 5 Aura.");
@@ -199,9 +215,9 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
     setBusy(true);
     setNotice("");
     try {
-      const answers = grid.map((row) => row.map((cell) => cell === "#" ? "#" : String(cell || "").toUpperCase()).join(""));
-      const result = await callRpc("crossword_submit_solution", { p_game_id: game.id, p_grid: answers });
-      if (result?.correct) {
+      const answers = makeAnswerRows(grid);
+      const result = await callRpc("crossword_submit_game", { p_game_id: game.id, p_grid: answers });
+      if (result?.ok && result?.completed) {
         setGame((current) => current ? { ...current, status: "completed" } : current);
         setReward(Number(result?.reward || 0));
         setNotice(result?.message || "Schema completato! Hai conquistato 100 Aura.");
@@ -215,6 +231,21 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
       }
     } catch (error) {
       setNotice(error?.message || "Non è stato possibile verificare lo schema.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveProgress() {
+    if (!game?.id || !puzzle || busy || completed) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await callRpc("crossword_save_progress", { p_game_id: game.id, p_grid: makeAnswerRows(grid) });
+      setNotice("Progressi salvati: potrai riprendere questa griglia in seguito.");
+      await refreshSummary(false);
+    } catch (error) {
+      setNotice(error?.message || "Non è stato possibile salvare i progressi.");
     } finally {
       setBusy(false);
     }
@@ -295,7 +326,10 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
         <div className="crossword-match">
           <div className="crossword-match-top">
             <div><p className="section-kicker">SCHEMA {game.puzzle_number} · PARTITA {game.game_number} DI {GAME_LIMIT}</p><h3>{completed ? "Schema completato" : "Completa tutte le caselle"}</h3></div>
-            <button type="button" className="crossword-quiet" onClick={refreshPage} disabled={busy}>↻ Aggiorna</button>
+            <div className="crossword-match-top-actions">
+              <button type="button" className="crossword-quiet" onClick={saveProgress} disabled={busy || completed}>Salva</button>
+              <button type="button" className="crossword-quiet" onClick={refreshPage} disabled={busy}>↻ Aggiorna</button>
+            </div>
           </div>
 
           <div className="crossword-progress">
@@ -370,7 +404,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
           </div>
 
           <div className="crossword-match-footer">
-            <button type="button" className="crossword-quiet" onClick={() => { setGame(null); setPuzzle(null); setGrid([]); void refreshSummary(false); }} disabled={busy}>Torna alle partite</button>
+            <button type="button" className="crossword-quiet" onClick={async () => { if (!completed) await saveProgress(); setGame(null); setPuzzle(null); setGrid([]); void refreshSummary(false); }} disabled={busy}>Torna alle partite</button>
             <span>Tentativi di verifica: {Number(game.attempts || 0)}</span>
           </div>
         </div>
