@@ -68,18 +68,22 @@ const destinations = [
 export function BottomNavigation({ tab, onNavigate }) {
   return (
     <nav className="nt-bottom-nav" aria-label="Navigazione principale">
-      {destinations.map((item) => {
-        const active = item.matches.includes(tab);
-        return (
-          <button key={item.id} type="button" className={`nt-nav-item nav-${item.tone}${active ? " is-active" : ""}`}
-            aria-current={active ? "page" : undefined} onClick={() => onNavigate(item.id)}>
-            <span className="nt-nav-control">
-              <span className="nt-nav-icon" aria-hidden="true">{item.icon}</span>
-              <span className="nt-nav-label">{item.label}</span>
-            </span>
-          </button>
-        );
-      })}
+      <div className="nt-nav-deck">
+        {destinations.map((item) => {
+          const active = item.matches.includes(tab);
+          return (
+            <button key={item.id} type="button" className={`nt-nav-item nav-${item.tone}${active ? " is-active" : ""}`}
+              aria-current={active ? "page" : undefined} onClick={() => onNavigate(item.id)}>
+              <span className="nt-nav-control">
+                <span className="nt-nav-face">
+                  <span className="nt-nav-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="nt-nav-label">{item.label}</span>
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 }
