@@ -1031,7 +1031,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   async function completePackAfterTear() {
     // Preserve the short physical settle while overlapping it with the existing
     // RPC and image authorization. This does not start until the tear is complete.
-    const visualSettle = new Promise((resolve) => window.setTimeout(resolve, 620));
+    const visualSettle = new Promise((resolve) => window.setTimeout(resolve, 980));
     if (adminForcedPreview) {
       await visualSettle;
       setOpeningStage("card");
@@ -1638,8 +1638,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <div className="collectible-final-pack-back" />
                   <img className="collectible-final-pack-front" src={packImageUrl} alt="" draggable="false" decoding="async" />
                   <div className="collectible-final-pack-interior">
-                    <span className="collectible-final-pack-dark-cavity" />
-                    <span className="collectible-final-pack-inner-rim" />
+                    <span className="collectible-final-pack-light" />
                   </div>
                   <div className="collectible-final-pack-side-fold left" />
                   <div className="collectible-final-pack-side-fold right" />
