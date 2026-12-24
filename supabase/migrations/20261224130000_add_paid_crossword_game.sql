@@ -175,3 +175,22 @@ revoke all on function public.crossword_start_game() from public,anon,authentica
 revoke all on function public.crossword_get_my_status() from public,anon,authenticated;
 grant execute on function public.crossword_start_game() to authenticated;
 grant execute on function public.crossword_get_my_status() to authenticated;
+
+
+-- Keep underscore placeholders so partially completed entries round-trip
+-- without shifting letters when a player saves and resumes a grid.
+do $patch$
+declare
+  v_def text;
+begin
+  v_def := pg_catalog.pg_get_functiondef(
+    'public.crossword_submit_answers(uuid,jsonb)'::regprocedure
+  );
+  if pg_catalog.strpos(v_def, $$'[^A-Z]'$$) > 0 then
+    v_def := pg_catalog.replace(v_def, $$'[^A-Z]'$$, $$'[^A-Z_]'$$);
+    execute v_def;
+  elsif pg_catalog.strpos(v_def, $$'[^A-Z_]'$$) = 0 then
+    raise exception 'La funzione crossword_submit_answers non corrisponde alla versione attesa.';
+  end if;
+end
+$patch$;
