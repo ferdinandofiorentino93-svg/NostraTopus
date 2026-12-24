@@ -33,7 +33,7 @@ const fmt = (value) => Number(value.toFixed(1));
  */
 export function toPackObjectBoundingBoxPath(pathData) {
   return String(pathData || "").replace(
-    /([ML])\\s*(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)/g,
+    /([ML])\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g,
     (_match, command, rawX, rawY) => {
       const x = Number(rawX) / PACK_ART_WIDTH;
       const y = Number(rawY) / PACK_ART_HEIGHT;
