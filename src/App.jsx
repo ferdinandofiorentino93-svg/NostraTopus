@@ -2167,7 +2167,7 @@ function App() {
               <div className="nt-home-stat aura stat-aura"><small>AURA DISPONIBILE</small><strong>{auraBalance}</strong></div>
               <div className="nt-home-stat stat-predictions"><small>DA PRONOSTICARE</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
             </section>
-            <section>
+            <section className="nt-arcade-console" aria-label="Console Accesso rapido">
               <h2 className="nt-home-section-title">ACCESSO RAPIDO <span>✦</span></h2>
               <div className="nt-home-shortcuts">
                 <button type="button" className="nt-home-shortcut home-mode-play" onClick={() => setTab("play")} aria-label="Apri Gioca"><span className="nt-arcade-button-face"><span className="nt-home-shortcut-icon" aria-hidden="true">⚔</span></span><span className="nt-home-shortcut-copy"><strong>GIOCA</strong><small>Sfide, Ruota, Bingo e JumanJi</small></span></button>
