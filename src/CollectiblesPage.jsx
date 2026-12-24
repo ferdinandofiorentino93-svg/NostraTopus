@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { getSignedImageUrl, getSignedImageUrls, getGameImagePath } from "./lib/storageImages";
-import { loadEncryptedPackImages } from "./lib/encryptedCardPack";
+import { loadEncryptedPackImages, clearEncryptedCardImageUrl } from "./lib/encryptedCardPack";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -452,6 +452,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const receiptId = packReceipt?.pack_open_id;
       if (!receiptId || packCards.length !== 5) return "";
       try {
+        const q4Path = getGameImagePath(card.storage_path, "q4");
+        clearEncryptedCardImageUrl(q4Path);
+        setPackCards((current) => current.map((item) =>
+          String(item.id) === String(card.id)
+            ? { ...item, imageUrl: "", imageLoading: true, imageError: false }
+            : item
+        ));
         const imageUrls = await loadPackCardImages(packCards, receiptId, { preserveExisting: true });
         const index = packCards.findIndex((item) => String(item.id) === String(card.id));
         return index >= 0 ? imageUrls[index] || "" : "";
@@ -480,7 +487,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   async function openCurrentCardFullscreen() {
     setShowCardFullscreen(true);
-    if (!currentCard?.imageUrl && !adminForcedPreview && packReceipt?.pack_open_id) {
+    if (!currentCard?.imageUrl && !currentCard?.imageLoading && !adminForcedPreview && packReceipt?.pack_open_id) {
       await refreshPackCardImage(currentCard);
     }
   }
@@ -1171,6 +1178,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                         onError={(event) => {
                           if (event.currentTarget.dataset.ntRetry === "1") return;
                           event.currentTarget.dataset.ntRetry = "1";
+                          setPackCards((current) => current.map((card) =>
+                            String(card.id) === String(currentCard.id)
+                              ? { ...card, imageUrl: "", imageLoading: true, imageError: false }
+                              : card
+                          ));
                           void refreshPackCardImage(currentCard);
                         }}
                       />
