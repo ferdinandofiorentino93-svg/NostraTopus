@@ -957,9 +957,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     clearPackEnergyTrail();
     setOpeningError("");
 
-    // Admin previews stay local: they replay the old automatic animation but
-    // never call the official draw RPC or consume Aura/cards.
-    if (adminForcedPreview) {
+    // Admin previews and replaying an already-opened pack stay local. The
+    // latter must never claim or charge a second pack.
+    if (adminForcedPreview || packReceipt?.pack_open_id) {
       if (soundEnabled) {
         const context = getAudioContext(audioContextRef);
         if (context) playTearSound(context);
