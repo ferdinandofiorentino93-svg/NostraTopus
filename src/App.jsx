@@ -2167,7 +2167,16 @@ function App() {
               <div className="nt-home-stat aura stat-aura"><small>AURA DISPONIBILE</small><strong>{auraBalance}</strong></div>
               <div className="nt-home-stat stat-predictions"><small>DA PRONOSTICARE</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
             </section>
-            <section className="nt-arcade-console" aria-label="Console Accesso rapido">
+            <section className="nt-cabinet-control-body" aria-label="Corpo macchina arcade">
+              <span className="nt-cabinet-wall nt-cabinet-wall--left" aria-hidden="true" />
+              <span className="nt-cabinet-wall nt-cabinet-wall--right" aria-hidden="true" />
+              <span className="nt-cabinet-rear-rail" aria-hidden="true" />
+              <span className="nt-cabinet-front-fascia" aria-hidden="true" />
+              <span className="nt-cabinet-rivet nt-cabinet-rivet--tl" aria-hidden="true" />
+              <span className="nt-cabinet-rivet nt-cabinet-rivet--tr" aria-hidden="true" />
+              <span className="nt-cabinet-rivet nt-cabinet-rivet--bl" aria-hidden="true" />
+              <span className="nt-cabinet-rivet nt-cabinet-rivet--br" aria-hidden="true" />
+              <section className="nt-arcade-console" aria-label="Console Accesso rapido">
               <h2 className="nt-home-section-title">ACCESSO RAPIDO <span>✦</span></h2>
               <div className="nt-home-shortcuts">
                 <button type="button" className="nt-home-shortcut home-mode-play" onClick={() => setTab("play")} aria-label="Apri Gioca"><span className="nt-arcade-button-face"><span className="nt-home-shortcut-icon" aria-hidden="true">⚔</span></span><span className="nt-home-shortcut-copy"><strong>GIOCA</strong><small>Sfide, Ruota, Bingo e Jumanji</small></span></button>
@@ -2187,6 +2196,8 @@ function App() {
                 <span className="nt-home-wide-link-copy"><strong>Caccia alle Special</strong><small>Ultimo ritrovamento e classifica delle Special</small></span>
                 <span aria-hidden="true">›</span>
               </button>
+            </section>
+              <BottomNavigation tab={tab} onNavigate={setTab} />
             </section>
           </section>
         )}
@@ -3758,7 +3769,7 @@ function App() {
           </section>
         )}
       </main>
-      <BottomNavigation tab={tab} onNavigate={setTab} />
+      {tab !== "home" && <BottomNavigation tab={tab} onNavigate={setTab} />}
 
       {(generalTeaserOpen || generalTeaserPreview) && (
         <Suspense fallback={null}>
