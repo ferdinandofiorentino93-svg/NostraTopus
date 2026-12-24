@@ -8,7 +8,7 @@ import {
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
   calculateTearProgress,
-  isHorizontalTearIntent,
+  getHorizontalTearDirection,
   buildPackTearMasks
 } from "./lib/packTearGeometry";
 import "./collectibles.css";
@@ -228,7 +228,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     pointerId: null,
     startX: 0,
     startY: 0,
-    direction: 1,
+    direction: 0,
     progress: 0,
     completed: false
   });
@@ -424,6 +424,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   async function loadPackCardImages(cards, packOpenId, options = {}) {
     if (!packOpenId) throw new Error("La ricevuta server dello sbusto non è disponibile.");
 
+    const onFirstImageSettled = typeof options?.onFirstImageSettled === "function"
+      ? options.onFirstImageSettled
+      : () => {};
     const requestId = ++packImageRequestIdRef.current;
     const preserveExisting = options?.preserveExisting === true;
     if (!preserveExisting) releasePackImageUrls();
@@ -445,6 +448,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           imageError: false
         })));
       }
+      onFirstImageSettled();
       return imageUrls;
     }
 
@@ -470,6 +474,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 }
                 return { ...card, imageUrl, imageLoading: false, imageError: false };
               }));
+              if (index === 0) onFirstImageSettled();
             };
 
             // Decode only the first card before publishing it. The remaining
@@ -487,6 +492,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             publishImage();
           },
           onImageError: (index, imageError) => {
+            if (index === 0) onFirstImageSettled();
             console.warn("Illustrazione della carta non decifrabile:", imageError);
             if (requestId !== packImageRequestIdRef.current) return;
             setPackCards((current) => current.map((card, currentIndex) => {
@@ -500,6 +506,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       objectUrls.forEach((url) => packImageObjectUrlsRef.current.add(url));
       return imageUrls;
     } catch (error) {
+      onFirstImageSettled();
       if (requestId === packImageRequestIdRef.current) {
         setPackCards((current) => current.map((card) =>
           card.imageUrl
@@ -585,9 +592,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const preparedCards = buildPackCards(result.cards, result.new_card_ids || []);
     setPackReceipt(result);
     setPackCards(preparedCards);
-    // The encrypted archive is downloaded once per pack version on this device.
-    // The server then authorizes and releases only the five drawn image keys.
-    void loadPackCardImages(preparedCards, result.pack_open_id).catch((imageError) => {
+    // Resolve the handoff as soon as the first illustration is decoded (or has
+    // failed). Keep the remaining four images progressive in the background.
+    let resolveFirstImageSettled;
+    const firstImageSettled = new Promise((resolve) => {
+      resolveFirstImageSettled = resolve;
+    });
+    void loadPackCardImages(preparedCards, result.pack_open_id, {
+      onFirstImageSettled: resolveFirstImageSettled
+    }).catch((imageError) => {
+      resolveFirstImageSettled();
       console.warn("Sblocco delle illustrazioni cifrate dello sbusto non riuscito:", imageError);
     });
     setPackStatus(nextPackStatus);
@@ -602,7 +616,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!deferReveal) setOpeningStage("card");
     setShowOpening(true);
     requestPackFullscreen();
-    return { showIntro: false };
+    return { showIntro: false, firstImageSettled };
   }
 
   function resetPackTearGesture() {
@@ -757,7 +771,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
     const localY = event.clientY - rect.top;
     const withinGripBand = localY >= -rect.height * 0.035 && localY <= rect.height * PACK_TEAR_HIT_BAND;
-    if (!withinGripBand || localX < rect.width * 0.035 || localX > rect.width * 0.965) return;
+    if (!withinGripBand) return;
 
     // The local hit area reserves this contact for the pack gesture.
     // Page scrolling remains available everywhere outside the upper grab band.
@@ -766,7 +780,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     } catch {
       // Pointer capture is not available in a few embedded browsers.
     }
-    const direction = localX <= rect.width * 0.5 ? 1 : -1;
+    // The first meaningful horizontal movement chooses the tear direction.
+    // Players can begin anywhere across the upper half and swipe either way.
     const seamY = 66 + Math.max(0, Math.min(1, localY / Math.max(1, rect.height))) * 78;
     tearGestureRef.current = {
       candidate: true,
@@ -774,7 +789,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       pointerId: event.pointerId,
       startX: localX,
       startY: localY,
-      direction,
+      direction: 0,
       seamY,
       progress: 0,
       lastX: localX,
@@ -805,16 +820,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const localY = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
     const rawDx = event.clientX - (rect.left + gesture.startX);
     const rawDy = event.clientY - (rect.top + gesture.startY);
-    const directedDx = rawDx * gesture.direction;
 
     if (!gesture.active) {
-      if (!isHorizontalTearIntent(directedDx, rawDy)) {
+      const direction = getHorizontalTearDirection(rawDx, rawDy);
+      if (!direction) {
         // Before the tear starts, the sealed foil still follows small movements
         // as a tension/fold response. A tap never crosses the tear threshold.
         const artX = gesture.startX / rect.width * PACK_ART_WIDTH;
         const seamY = gesture.seamY || 82;
         const verticalInfluence = Math.max(-10, Math.min(10, rawDy / Math.max(1, rect.height) * 24));
-        const preTension = Math.max(0.18, 1 - Math.max(0, directedDx) / 34);
+        const preTension = Math.max(0.18, 1 - Math.abs(rawDx) / 34);
         schedulePackTearFrame({
           startX: artX,
           endX: artX,
@@ -831,6 +846,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         }
         return;
       }
+      gesture.direction = direction;
       gesture.active = true;
       setIsTearDragging(true);
       setTearHint("La pellicola è in tensione… continua a strappare");
@@ -838,6 +854,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
 
     if (event.cancelable) event.preventDefault();
+    const directedDx = rawDx * gesture.direction;
     const availableTravel = gesture.direction > 0
       ? rect.width - gesture.startX - 4
       : gesture.startX - 4;
@@ -952,6 +969,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         prepareOfficialPack({ deferReveal: true }),
         visualSettle
       ]);
+      if (result.firstImageSettled) {
+        // Keep the intense light over the opened foil until the first card is
+        // ready, but never block the reveal indefinitely on a slow connection.
+        await Promise.race([
+          result.firstImageSettled,
+          new Promise((resolve) => window.setTimeout(resolve, 2200))
+        ]);
+      }
       if (result.showIntro) {
         setMaryIntroIndex(0);
         setOpeningStage("mary-intro");
@@ -1502,8 +1527,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <button
                     type="button"
                     className="collectible-pack-tear-zone"
-                    aria-label="Afferra qualunque punto della fascia superiore e trascina lateralmente per strappare la bustina. Con tastiera o lettore di schermo, premi Invio o Spazio ripetutamente per avanzare un tratto alla volta."
-                    title="Trascina lateralmente sulla fascia superiore"
+                    aria-label="Tocca un punto qualsiasi nella metà superiore della bustina e trascina verso destra o sinistra per strappare. Con tastiera o lettore di schermo, premi Invio o Spazio ripetutamente per avanzare."
+                    title="Trascina verso destra o sinistra nella metà superiore"
                     onPointerDown={handlePackTearPointerDown}
                     onPointerMove={handlePackTearPointerMove}
                     onPointerUp={handlePackTearPointerUp}
@@ -1520,7 +1545,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 </p>
                 <div className="collectible-pack-tear-instruction" aria-live="polite">
                   <span aria-hidden="true">←</span>
-                  <strong>{tearHint || "Trascina sulla saldatura superiore da sinistra verso destra"}</strong>
+                  <strong>{tearHint || "Trascina verso destra o sinistra dalla metà superiore"}</strong>
                   <span aria-hidden="true">→</span>
                 </div>
                 {openingError && <p className="collectible-pack-tear-error" role="alert">{openingError}</p>}
@@ -1550,8 +1575,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <div className="collectible-tear-shards" aria-hidden="true">
                   <i /><i /><i /><i /><i /><i /><i /><i />
                 </div>
+                <div className="collectible-tear-flare" aria-hidden="true" />
                 <h3>Strappo completato</h3>
-                <p>La saldatura si è aperta. Le carte stanno arrivando…</p>
+                <p>La saldatura si è aperta. La luce sta rivelando la prima carta…</p>
               </div>
             )}
 

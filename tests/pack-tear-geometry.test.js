@@ -6,24 +6,33 @@ import {
   PACK_TEAR_RESISTANCE_PX,
   buildPackTearMasks,
   calculateTearProgress,
+  getHorizontalTearDirection,
   isHorizontalTearIntent
 } from "../src/lib/packTearGeometry.js";
 
 test("touch intent accepts horizontal drags with ordinary vertical drift", () => {
   assert.equal(isHorizontalTearIntent(18, 12), true);
   assert.equal(isHorizontalTearIntent(28, -18), true);
-  assert.equal(isHorizontalTearIntent(5, 0), false);
+  assert.equal(isHorizontalTearIntent(4, 0), false);
   assert.equal(isHorizontalTearIntent(8, 24), false);
-  assert.equal(PACK_TEAR_HIT_BAND, 0.25);
+  assert.equal(PACK_TEAR_HIT_BAND, 0.5);
+});
+
+test("players can begin the tear from anywhere and swipe either direction", () => {
+  assert.equal(getHorizontalTearDirection(36, 8), 1);
+  assert.equal(getHorizontalTearDirection(-36, -8), -1);
+  assert.equal(getHorizontalTearDirection(4, 0), 0);
+  assert.equal(getHorizontalTearDirection(18, 28), 0);
 });
 
 test("foil resistance prevents a tap or tiny movement from opening the pack", () => {
   assert.equal(calculateTearProgress(0, 260), 0);
-  assert.equal(calculateTearProgress(8, 260), 0);
+  assert.equal(calculateTearProgress(5, 260), 0);
   assert.equal(calculateTearProgress(PACK_TEAR_RESISTANCE_PX, 260), 0);
   assert.ok(calculateTearProgress(40, 260) > 0);
   assert.equal(calculateTearProgress(999, 260), 1);
-  assert.equal(PACK_TEAR_COMPLETE_AT, 0.82);
+  assert.equal(PACK_TEAR_RESISTANCE_PX, 8);
+  assert.equal(PACK_TEAR_COMPLETE_AT, 0.7);
 });
 
 test("tear masks create a separated irregular flap and a matching opening", () => {
