@@ -8,6 +8,12 @@ import "./nostratopus-commander.css";
 import "./nostratopus-commander-layout.css";
 import "./navigation.css";
 
+const arcadePreviewEnabled = new URLSearchParams(window.location.search).get("arcadePreview") === "1";
+if (arcadePreviewEnabled) {
+  import("./arcade-preview.css");
+  document.documentElement.classList.add("arcade-comic-preview");
+}
+
 class AppErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
