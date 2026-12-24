@@ -283,22 +283,15 @@ export default function Bacheca({ session, onWalletUpdate }) {
   async function createTradeListing(event) {
     event.preventDefault();
     if (!tradeForm.card_id) {
-      setError(tradeMode === "outnumbered" ? "Seleziona una Profetica Outnumbered presente nel tuo album." : "Seleziona un doppione da proporre per lo scambio.");
+      setError("Seleziona un doppione da proporre per lo scambio.");
       return;
     }
-    const result = tradeMode === "outnumbered"
-      ? await runAction(
-          "create-outnumbered-trade-listing",
-          "create_collectible_outnumbered_trade_listing",
-          { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
-          "Annuncio Profetica Outnumbered pubblicato."
-        )
-      : await runAction(
-          "create-trade-listing",
-          "create_collectible_trade_listing",
-          { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
-          "Annuncio di scambio pubblicato."
-        );
+    const result = await runAction(
+      "create-trade-listing",
+      "create_collectible_trade_listing",
+      { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
+      "Annuncio di scambio pubblicato."
+    );
     if (result) {
       setShowTradeForm(false);
       setTradeForm({ card_id: "", note: "", rarity_key: "all" });
