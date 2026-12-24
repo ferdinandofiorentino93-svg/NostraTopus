@@ -57,3 +57,97 @@ html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-face {background:tra
 html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-icon {text-shadow:0 2px 4px rgba(0,0,0,.7) !important;}
 html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-item.is-active {filter:drop-shadow(0 0 10px #6deaff) !important;}
 @media(max-width:760px){html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link{padding:4px 5px !important;background-size:200% 100% !important;}}
+
+
+/* ───────────── FINAL LEGIBILITY PASS ─────────────
+   Keep cabinet depth on decorative surfaces. Never raster-transform text. */
+html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-arcade-console,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body .nt-home-shortcuts,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-cabinet,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-deck {
+  transform: none !important;
+  perspective: none !important;
+  transform-style: flat !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-copy h1,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-copy p,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-section-title,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-stat,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-stat *,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut-copy,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut-copy *,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link-copy,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link-copy *,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-control,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-face,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-icon,
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-label {
+  transform: none !important;
+  filter: none !important;
+  backface-visibility: visible !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-copy h1 {
+  line-height: 1.02 !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-copy p {
+  font-size: clamp(.66rem, 2.15vw, .82rem) !important;
+  line-height: 1.2 !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-stat small {
+  font-size: clamp(.54rem, 1.75vw, .66rem) !important;
+  line-height: 1.15 !important;
+  letter-spacing: .035em !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-stat strong {
+  font-size: clamp(1.08rem, 4vw, 1.48rem) !important;
+  line-height: 1.05 !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-section-title {
+  font-size: clamp(.92rem, 3.2vw, 1.16rem) !important;
+  line-height: 1.1 !important;
+  letter-spacing: .015em !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut-copy strong {
+  font-size: clamp(.66rem, 2.15vw, .82rem) !important;
+  line-height: 1.05 !important;
+  letter-spacing: 0 !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut-copy small {
+  font-size: clamp(.52rem, 1.7vw, .65rem) !important;
+  line-height: 1.16 !important;
+  letter-spacing: 0 !important;
+  overflow-wrap: anywhere !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link-copy strong {
+  font-size: clamp(.78rem, 2.7vw, 1.02rem) !important;
+  line-height: 1.05 !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link-copy small {
+  font-size: clamp(.58rem, 1.95vw, .72rem) !important;
+  line-height: 1.16 !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-label {
+  font-size: clamp(.56rem, 1.8vw, .68rem) !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-icon {
+  line-height: 1 !important;
+}
+@media (max-width: 420px) {
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut-copy strong {
+    font-size: .65rem !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut-copy small {
+    font-size: .51rem !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link-copy small {
+    font-size: .56rem !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-label {
+    font-size: .54rem !important;
+  }
+}
