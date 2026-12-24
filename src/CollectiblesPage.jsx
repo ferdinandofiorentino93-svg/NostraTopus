@@ -203,6 +203,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [adminMaryIntroPreview, setAdminMaryIntroPreview] = useState(false);
   const audioContextRef = useRef(null);
   const packBusyRef = useRef(false);
+  const packStatusRequestRef = useRef(null);
+  const packStatusLastLoadedAtRef = useRef(0);
+  const packStatusLastResultRef = useRef(null);
   const packImageObjectUrlsRef = useRef(new Set());
 
   function releasePackImageUrls() {
@@ -250,19 +253,38 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
   }
 
-  async function loadPackStatus() {
-    if (!supabase) return;
-    try {
-      const { data, error } = await supabase.rpc("get_collectible_pack_status");
-      if (error) throw error;
-      setPackStatus(data);
-      const nextWalletBalance = Number(data?.wallet_balance);
-      if (Number.isFinite(nextWalletBalance)) onWalletUpdate?.(nextWalletBalance);
-      return data;
-    } catch (error) {
-      console.warn("Non è stato possibile leggere le bustine disponibili.", error.message);
-      return null;
+  async function loadPackStatus(options = {}) {
+    if (!supabase) return null;
+    const force = options?.force === true;
+    const now = Date.now();
+
+    // Focus and visibility events often fire together. Reuse an in-flight
+    // request and suppress duplicate refreshes during the same short event burst.
+    if (packStatusRequestRef.current) return packStatusRequestRef.current;
+    if (!force && packStatusLastLoadedAtRef.current && now - packStatusLastLoadedAtRef.current < 15_000) {
+      return packStatusLastResultRef.current;
     }
+
+    let pending;
+    pending = (async () => {
+      try {
+        const { data, error } = await supabase.rpc("get_collectible_pack_status");
+        if (error) throw error;
+        packStatusLastLoadedAtRef.current = Date.now();
+        packStatusLastResultRef.current = data;
+        setPackStatus(data);
+        const nextWalletBalance = Number(data?.wallet_balance);
+        if (Number.isFinite(nextWalletBalance)) onWalletUpdate?.(nextWalletBalance);
+        return data;
+      } catch (error) {
+        console.warn("Non è stato possibile leggere le bustine disponibili.", error.message);
+        return null;
+      } finally {
+        if (packStatusRequestRef.current === pending) packStatusRequestRef.current = null;
+      }
+    })();
+    packStatusRequestRef.current = pending;
+    return pending;
   }
 
   async function loadCatalog() {
@@ -458,6 +480,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       console.warn("Sblocco delle illustrazioni cifrate dello sbusto non riuscito:", imageError);
     });
     setPackStatus(result);
+    packStatusLastLoadedAtRef.current = Date.now();
+    packStatusLastResultRef.current = result;
     setPackCollectionUnlocked(true);
     onWalletUpdate?.(result.wallet_balance);
     setRevealed(0);
@@ -494,7 +518,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       // The server may reject a pack because the current price or wallet
       // changed after the last status refresh. Update the displayed balance
       // and price without delaying the error or retrying the transaction.
-      void loadPackStatus();
+      void loadPackStatus({ force: true });
       if (document.fullscreenElement && document.exitFullscreen) {
         const exit = document.exitFullscreen();
         if (exit && typeof exit.catch === "function") exit.catch(() => {});
