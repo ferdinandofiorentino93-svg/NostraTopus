@@ -202,6 +202,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [maryIntroIndex, setMaryIntroIndex] = useState(0);
   const [adminMaryIntroPreview, setAdminMaryIntroPreview] = useState(false);
   const [isTearDragging, setIsTearDragging] = useState(false);
+  const [isTearReturning, setIsTearReturning] = useState(false);
   const [tearHint, setTearHint] = useState("");
   const audioContextRef = useRef(null);
   const packGestureRef = useRef(null);
@@ -561,8 +562,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       packGestureRef.current.style.setProperty("--tear-progress-pct", "0%");
       packGestureRef.current.style.setProperty("--tear-lift", "0px");
       packGestureRef.current.style.setProperty("--tear-tilt", "0deg");
+      packGestureRef.current.style.setProperty("--tear-tension", "0");
+      packGestureRef.current.classList.remove("is-returning");
     }
     setIsTearDragging(false);
+    setIsTearReturning(false);
     setTearHint("");
   }
 
@@ -666,8 +670,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     gesture.pointerId = null;
     gesture.progress = 0;
     setIsTearDragging(false);
+    setIsTearReturning(true);
     setTearHint("");
     setPackTearProgress(0);
+    window.setTimeout(() => setIsTearReturning(false), 260);
   }
 
   function handlePackTearPointerUp(event) {
@@ -1186,7 +1192,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
               <div className="collectible-fullscreen-sealed">
                 <div
                   ref={packGestureRef}
-                  className={isTearDragging ? "collectible-fullscreen-pack collectible-interactive-pack is-dragging" : "collectible-fullscreen-pack collectible-interactive-pack"}
+                  className={[
+                    "collectible-fullscreen-pack",
+                    "collectible-interactive-pack",
+                    isTearDragging ? "is-dragging" : "",
+                    isTearReturning ? "is-returning" : ""
+                  ].filter(Boolean).join(" ")}
                   aria-label="Bustina Before The K.O. con saldatura superiore da strappare"
                 >
                   <div className="collectible-pack-aura" />
