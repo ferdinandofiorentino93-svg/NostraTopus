@@ -1,7 +1,7 @@
 const TABLE = "nostratopus_client_traffic";
 const STORAGE_PREFIX = "nostratopus:traffic-counter:v1";
 const SUPABASE_ORIGIN = new URL(import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdqrxtlkpevf.supabase.co").origin;
-const MAX_FALLBACK_RESPONSE_BYTES = 5 * 1024 * 1024;
+const MAX_FALLBACK_RESPONSE_BYTES = 32 * 1024 * 1024;
 const FLUSH_INTERVAL_MS = 5 * 60_000;
 const encoder = new TextEncoder();
 
