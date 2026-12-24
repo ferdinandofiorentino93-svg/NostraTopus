@@ -2160,28 +2160,28 @@ function App() {
                 <h1>Bentornato, {profile?.username || "Topolone"}</h1>
                 <p>Il tuo regno ti aspetta. Scegli la prossima mossa.</p>
               </div>
-              <img className="nt-home-mascot" src={import.meta.env.BASE_URL + "mary-holmes.webp"} alt="Mary Holmes, mascotte di NostraTopus" loading="eager" />
+              <img className="nt-home-mascot" src={import.meta.env.BASE_URL + "arcade-mary.webp"} alt="Mary Holmes, detective del Circolo" loading="eager" />
             </section>
             <section className="nt-home-stats" aria-label="Riepilogo personale">
-              <div className="nt-home-stat"><small>Posizione</small><strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong></div>
-              <div className="nt-home-stat aura"><small>Aura disponibile</small><strong>{auraBalance}</strong></div>
-              <div className="nt-home-stat"><small>Da pronosticare</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
+              <div className="nt-home-stat stat-rank"><small>POSIZIONE</small><strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong></div>
+              <div className="nt-home-stat aura stat-aura"><small>AURA DISPONIBILE</small><strong>{auraBalance}</strong></div>
+              <div className="nt-home-stat stat-predictions"><small>DA PRONOSTICARE</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
             </section>
             <section>
               <h2 className="nt-home-section-title">ACCESSO RAPIDO <span>✦</span></h2>
               <div className="nt-home-shortcuts">
-                <button type="button" className="nt-home-shortcut" onClick={() => setTab("play")}><span className="nt-home-shortcut-icon">⚔</span><span className="nt-home-shortcut-copy"><strong>Gioca</strong><small>Sfide, Ruota, Bingo e JumanJi</small></span></button>
-                <button type="button" className="nt-home-shortcut" onClick={() => setTab("card-hub")}><span className="nt-home-shortcut-icon">▣</span><span className="nt-home-shortcut-copy"><strong>Carte</strong><small>La tua collezione e il TCG</small></span></button>
-                <button type="button" className="nt-home-shortcut" onClick={() => setTab("ranking")}><span className="nt-home-shortcut-icon">♛</span><span className="nt-home-shortcut-copy"><strong>Classifica</strong><small>Le posizioni del Circolo</small></span></button>
-                <button type="button" className="nt-home-shortcut" onClick={() => setTab("store")}><span className="nt-home-shortcut-icon">⚙</span><span className="nt-home-shortcut-copy"><strong>Strumenti</strong><small>Strumentopoli e Laboratorio</small></span></button>
+                <button type="button" className="nt-home-shortcut home-mode-play" onClick={() => setTab("play")}><span className="nt-home-shortcut-icon">⚔</span><span className="nt-home-shortcut-copy"><strong>Gioca</strong><small>Sfide, Ruota, Bingo e JumanJi</small></span></button>
+                <button type="button" className="nt-home-shortcut home-mode-cards" onClick={() => setTab("card-hub")}><span className="nt-home-shortcut-icon">▣</span><span className="nt-home-shortcut-copy"><strong>Carte</strong><small>La tua collezione e il TCG</small></span></button>
+                <button type="button" className="nt-home-shortcut home-mode-ranking" onClick={() => setTab("ranking")}><span className="nt-home-shortcut-icon">♛</span><span className="nt-home-shortcut-copy"><strong>Classifica</strong><small>Le posizioni del Circolo</small></span></button>
+                <button type="button" className="nt-home-shortcut home-mode-tools" onClick={() => setTab("store")}><span className="nt-home-shortcut-icon">⚙</span><span className="nt-home-shortcut-copy"><strong>Strumenti</strong><small>Strumentopoli e Laboratorio</small></span></button>
               </div>
             </section>
-            <button type="button" className="nt-home-wide-link" onClick={() => setTab("circolo")}>
+            <button type="button" className="nt-home-wide-link home-wide-circolo" onClick={() => setTab("circolo")}>
               <span className="nt-home-shortcut-icon">☏</span>
               <span className="nt-home-wide-link-copy"><strong>Il Circolo</strong><small>Apri la chat e parla con gli altri Topoloni</small></span>
               <span className="nt-live-indicator">● LIVE</span><span aria-hidden="true">›</span>
             </button>
-            <button type="button" className="nt-home-wide-link" onClick={() => setTab("special")}>
+            <button type="button" className="nt-home-wide-link home-wide-special" onClick={() => setTab("special")}>
               <span className="nt-home-shortcut-icon">✦</span>
               <span className="nt-home-wide-link-copy"><strong>Caccia alle Special</strong><small>Ultimo ritrovamento e classifica delle Special</small></span>
               <span aria-hidden="true">›</span>
