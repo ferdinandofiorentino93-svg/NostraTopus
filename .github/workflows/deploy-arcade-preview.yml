@@ -1,6 +1,6 @@
 name: Deploy NostraTopus arcade preview
 # Preview payload is sourced from preview/arcade-comic-redesign; main app bundle remains unchanged.
-# Publish after mobile layout adjustments reviewed on device.
+# Publish phase 1: compact Home arcade control deck and five-button navigation.
 
 on:
   push:
