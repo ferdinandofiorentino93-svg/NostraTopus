@@ -86,7 +86,7 @@ function base64ToBytes(value) {
   return bytes;
 }
 
-async function getPackBytes(pack) {
+async function loadPackBytes(pack) {
   let bytes = await readCachedPack(pack.id);
   if (bytes && await sha256Hex(bytes) === pack.sha256) return bytes;
 
@@ -105,6 +105,19 @@ async function getPackBytes(pack) {
   // the current opening still works using the bytes held in memory.
   await writeCachedPack(pack.id, bytes);
   return bytes;
+}
+
+const pendingPackByteLoads = new Map();
+
+async function getPackBytes(pack) {
+  const existing = pendingPackByteLoads.get(pack.id);
+  if (existing) return existing;
+  let pending;
+  pending = loadPackBytes(pack).finally(() => {
+    if (pendingPackByteLoads.get(pack.id) === pending) pendingPackByteLoads.delete(pack.id);
+  });
+  pendingPackByteLoads.set(pack.id, pending);
+  return pending;
 }
 
 function readPackManifest(bytes, expectedCardCount) {
@@ -218,6 +231,119 @@ function isSafeQ4ImagePath(path) {
     /\.(?:webp|avif|jpe?g|png)$/i.test(path);
 }
 
+
+function forgetDecryptedImageUrl(packId, path) {
+  const key = decryptedImageCacheKey(packId, path);
+  const cached = decryptedImageUrlCache.get(key);
+  if (!cached) return;
+  decryptedImageUrlCache.delete(key);
+  if (cached.url) URL.revokeObjectURL(cached.url);
+}
+
+async function loadEncryptedCardImageBatch(supabase, batch, options) {
+  const accessScope = options.accessScope;
+  const forceRefreshAll = options.forceRefreshAll;
+  const forceRefreshPaths = options.forceRefreshPaths;
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    const offlineResult = {};
+    if (activeEncryptedPackId) {
+      batch.forEach((path) => {
+        const url = getDecryptedImageUrl(activeEncryptedPackId, path);
+        if (url) offlineResult[path] = url;
+      });
+    }
+    return offlineResult;
+  }
+
+  const { data: issued, error: issueError } = await supabase.functions.invoke(
+    "issue-encrypted-card-image-tokens",
+    { body: { paths: batch, accessScope } }
+  );
+  if (issueError) throw issueError;
+  if (!issued?.ok) {
+    throw new Error(issued?.error || "Il server non ha autorizzato le immagini richieste.");
+  }
+
+  const tokens = (Array.isArray(issued.tokens) ? issued.tokens : [])
+    .filter((item) => item?.path && item?.cardId && item?.token);
+  const pack = issued.pack;
+
+  // No authorized keys means no package download and no attempt to decrypt.
+  if (!pack?.id || tokens.length === 0 || !pack.signedUrl) {
+    if (pack?.id) updateActiveEncryptedPack(pack.id);
+    return {};
+  }
+
+  updateActiveEncryptedPack(pack.id);
+  const packBytes = await getPackBytes(pack);
+  const { entries } = readPackManifest(packBytes, Number(pack.cardCount));
+
+  const tokensToRedeem = tokens.filter((item) =>
+    forceRefreshAll || forceRefreshPaths.has(item.path) || !getDecryptedImageUrl(pack.id, item.path)
+  );
+
+  if (tokensToRedeem.length) {
+    const { data: redeemed, error: redeemError } = await supabase.functions.invoke(
+      "redeem-encrypted-card-image-tokens",
+      { body: { tokens: tokensToRedeem.map((item) => item.token) } }
+    );
+    if (redeemError) throw redeemError;
+    if (!redeemed?.ok || !Array.isArray(redeemed.keys)) {
+      throw new Error(redeemed?.error || "Il server non ha restituito le chiavi delle carte autorizzate.");
+    }
+
+    const keyByCardId = new Map(
+      redeemed.keys
+        .filter((item) => item?.cardId && typeof item.key === "string" && item.key)
+        .map((item) => [String(item.cardId), item.key])
+    );
+
+    await Promise.all(tokensToRedeem.map(async (tokenRow) => {
+      const cardId = String(tokenRow.cardId);
+      const entry = entries.get(cardId);
+      const encodedKey = keyByCardId.get(cardId);
+      if (!entry || !encodedKey) return;
+
+      const rawKey = base64ToBytes(encodedKey);
+      const iv = base64ToBytes(entry.iv);
+      if (rawKey.byteLength !== 32 || iv.byteLength !== 12) {
+        throw new Error("Materiale di decifratura non valido per la carta " + cardId + ".");
+      }
+      const cryptoKey = await crypto.subtle.importKey(
+        "raw",
+        rawKey,
+        { name: "AES-GCM" },
+        false,
+        ["decrypt"]
+      );
+      const plaintext = await crypto.subtle.decrypt({
+        name: "AES-GCM",
+        iv,
+        additionalData: new TextEncoder().encode(cardId),
+        tagLength: 128
+      }, cryptoKey, packBytes.subarray(entry.start, entry.end));
+
+      if (plaintext.byteLength !== entry.plainBytes) {
+        throw new Error("Dimensione dell'immagine decifrata non valida per la carta " + cardId + ".");
+      }
+      if (forceRefreshAll || forceRefreshPaths.has(tokenRow.path)) {
+        forgetDecryptedImageUrl(pack.id, tokenRow.path);
+      }
+      rememberDecryptedImageUrl(pack.id, tokenRow.path, plaintext, entry.contentType);
+    }));
+  }
+
+  const result = {};
+  batch.forEach((path) => {
+    const url = getDecryptedImageUrl(pack.id, path);
+    if (url) result[path] = url;
+  });
+  return result;
+}
+
+const pendingEncryptedImageUrls = new Map();
+
 export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   if (!supabase || !Array.isArray(paths) || paths.length === 0) return {};
   const uniquePaths = [...new Set(paths.filter(isSafeQ4ImagePath))];
@@ -231,119 +357,58 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   );
   const forceRefreshAll = options?.forceRefresh === true;
 
-  const output = {};
-  const batchSize = 50;
+  const result = {};
+  const waits = [];
+  const toStart = [];
 
-  for (let offset = 0; offset < uniquePaths.length; offset += batchSize) {
-    const batch = uniquePaths.slice(offset, offset + batchSize);
-    const metadataFresh = activeEncryptedPackId &&
-      Date.now() - activeEncryptedPackCheckedAt < ACTIVE_PACK_METADATA_TTL_MS;
-    const pathsNeedingAuthorization = metadataFresh
-      ? batch.filter((path) =>
-          forceRefreshAll ||
-          forceRefreshPaths.has(path) ||
-          !getDecryptedImageUrl(activeEncryptedPackId, path)
-        )
-      : batch;
-
-    if (!pathsNeedingAuthorization.length) {
-      batch.forEach((path) => {
-        output[path] = getDecryptedImageUrl(activeEncryptedPackId, path);
-      });
-      continue;
+  uniquePaths.forEach((path) => {
+    const cachedUrl = activeEncryptedPackId &&
+      Date.now() - activeEncryptedPackCheckedAt < ACTIVE_PACK_METADATA_TTL_MS &&
+      !forceRefreshAll &&
+      !forceRefreshPaths.has(path)
+      ? getDecryptedImageUrl(activeEncryptedPackId, path)
+      : "";
+    if (cachedUrl) {
+      result[path] = cachedUrl;
+      return;
     }
 
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      if (activeEncryptedPackId) {
-        batch.forEach((path) => {
-          output[path] = getDecryptedImageUrl(activeEncryptedPackId, path);
-        });
-      }
-      continue;
-    }
-
-    const { data: issued, error: issueError } = await supabase.functions.invoke(
-      "issue-encrypted-card-image-tokens",
-      { body: { paths: pathsNeedingAuthorization, accessScope } }
-    );
-    if (issueError) throw issueError;
-    if (!issued?.ok) {
-      throw new Error(issued?.error || "Il server non ha autorizzato le immagini richieste.");
-    }
-
-    const pack = issued.pack;
-    if (!pack?.id) continue;
-
-    const packChanged = activeEncryptedPackId && activeEncryptedPackId !== String(pack.id);
-    updateActiveEncryptedPack(pack.id);
-
-    const packBytes = await getPackBytes(pack);
-    const { entries } = readPackManifest(packBytes, Number(pack.cardCount));
-
-    const tokensToRedeem = (Array.isArray(issued.tokens) ? issued.tokens : [])
-      .filter((item) => item?.path && item?.cardId && item?.token)
-      .filter((item) =>
-        forceRefreshAll ||
-        forceRefreshPaths.has(item.path) ||
-        !getDecryptedImageUrl(pack.id, item.path)
-      );
-
-    if (tokensToRedeem.length) {
-      const { data: redeemed, error: redeemError } = await supabase.functions.invoke(
-        "redeem-encrypted-card-image-tokens",
-        { body: { tokens: tokensToRedeem.map((item) => item.token) } }
-      );
-      if (redeemError) throw redeemError;
-      if (!redeemed?.ok || !Array.isArray(redeemed.keys)) {
-        throw new Error(redeemed?.error || "Il server non ha restituito le chiavi delle carte autorizzate.");
-      }
-
-      const keyByCardId = new Map(
-        redeemed.keys
-          .filter((item) => item?.cardId && typeof item.key === "string" && item.key)
-          .map((item) => [String(item.cardId), item.key])
-      );
-
-      await Promise.all(tokensToRedeem.map(async (tokenRow) => {
-        const cardId = String(tokenRow.cardId);
-        const entry = entries.get(cardId);
-        const encodedKey = keyByCardId.get(cardId);
-        if (!entry || !encodedKey) return;
-
-        const rawKey = base64ToBytes(encodedKey);
-        const iv = base64ToBytes(entry.iv);
-        if (rawKey.byteLength !== 32 || iv.byteLength !== 12) {
-          throw new Error("Materiale di decifratura non valido per la carta " + cardId + ".");
-        }
-        const cryptoKey = await crypto.subtle.importKey(
-          "raw",
-          rawKey,
-          { name: "AES-GCM" },
-          false,
-          ["decrypt"]
-        );
-        const plaintext = await crypto.subtle.decrypt({
-          name: "AES-GCM",
-          iv,
-          additionalData: new TextEncoder().encode(cardId),
-          tagLength: 128
-        }, cryptoKey, packBytes.subarray(entry.start, entry.end));
-
-        if (plaintext.byteLength !== entry.plainBytes) {
-          throw new Error("Dimensione dell'immagine decifrata non valida per la carta " + cardId + ".");
-        }
-        rememberDecryptedImageUrl(pack.id, tokenRow.path, plaintext, entry.contentType);
+    const pendingKey = accessScope + ":" + path;
+    const existing = pendingEncryptedImageUrls.get(pendingKey);
+    if (existing) {
+      waits.push(existing.then((url) => {
+        if (url) result[path] = url;
       }));
+      return;
     }
+    toStart.push(path);
+  });
+
+  for (let offset = 0; offset < toStart.length; offset += 50) {
+    const batch = toStart.slice(offset, offset + 50);
+    const batchPromise = loadEncryptedCardImageBatch(supabase, batch, {
+      accessScope,
+      forceRefreshAll,
+      forceRefreshPaths
+    });
 
     batch.forEach((path) => {
-      const url = getDecryptedImageUrl(pack.id, path);
-      if (url) output[path] = url;
+      const pendingKey = accessScope + ":" + path;
+      let pathPromise;
+      pathPromise = batchPromise.then((urls) => urls[path] || "").finally(() => {
+        if (pendingEncryptedImageUrls.get(pendingKey) === pathPromise) {
+          pendingEncryptedImageUrls.delete(pendingKey);
+        }
+      });
+      pendingEncryptedImageUrls.set(pendingKey, pathPromise);
+      waits.push(pathPromise.then((url) => {
+        if (url) result[path] = url;
+      }));
     });
-    if (packChanged) activeEncryptedPackCheckedAt = Date.now();
   }
 
-  return output;
+  await Promise.all(waits);
+  return result;
 }
 
 export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
