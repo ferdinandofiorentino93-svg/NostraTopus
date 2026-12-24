@@ -12,7 +12,7 @@
     "android:init": "npm run build:android && cap add android",
     "android:sync": "npm run build:android && cap sync android",
     "android:open": "cap open android",
-    "test:pack": "node --test tests/pack-tear-geometry.test.js"
+    "test:pack": "node --test tests/pack-tear-geometry.test.js tests/pack-range-protocol.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
