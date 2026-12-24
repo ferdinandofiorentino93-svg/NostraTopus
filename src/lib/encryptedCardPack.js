@@ -335,7 +335,7 @@ function readPackManifest(bytes, expectedCardCount, totalByteLength = bytes.byte
 }
 
 function parseContentRange(value) {
-  const match = /^bytes (\\d+)-(\\d+)\\/(\\d+)$/.exec(String(value || ""));
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(String(value || ""));
   if (!match) return null;
   const start = Number(match[1]);
   const end = Number(match[2]);
@@ -806,9 +806,15 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
   }));
   const tokensToRedeem = tokenRows.filter((token) => !cachedUrlBySlot.has(Number(token.slot)));
 
-  // Archive bytes and the remaining one-use keys are independent. If every
-  // image is already decoded for this user, skip both operations entirely.
-  const packBytesRequest = tokensToRedeem.length ? getPackBytes(issued.pack) : Promise.resolve(null);
+  // Fetch only the encrypted blocks for cards that are not already cached.
+  // The token redemption and the manifest/range reads run in parallel.
+  const payloadsRequest = tokensToRedeem.length
+    ? fetchPackCardPayloads(issued.pack, tokensToRedeem.map((token) => token.cardId))
+    : Promise.resolve({
+        entries: new Map(),
+        cipherBytesByCardId: new Map(),
+        fullPackBytes: null
+      });
   const redeemRequest = tokensToRedeem.length
     ? supabase.functions.invoke(
         "redeem-collectible-pack-unlock",
@@ -822,12 +828,10 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
       })
     : Promise.resolve({ keys: [] });
 
-  const [packBytes, redeemed] = await Promise.all([packBytesRequest, redeemRequest]);
+  const [payloads, redeemed] = await Promise.all([payloadsRequest, redeemRequest]);
   if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
 
-  const { entries } = packBytes
-    ? readPackManifest(packBytes, issued.pack.cardCount)
-    : { entries: new Map() };
+  const { entries, cipherBytesByCardId, fullPackBytes } = payloads;
   const keyBySlot = new Map(
     redeemed.keys
       .filter((item) => Number.isInteger(Number(item?.slot)) && typeof item?.key === "string" && item.key)
@@ -874,12 +878,18 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
           false,
           ["decrypt"]
         );
+        const ciphertext = fullPackBytes
+          ? fullPackBytes.subarray(entry.start, entry.end)
+          : cipherBytesByCardId.get(cardId);
+        if (!ciphertext || ciphertext.byteLength !== entry.cipherBytes) {
+          throw new Error("Blocco cifrato non disponibile per la carta " + cardId + ".");
+        }
         const plaintext = await crypto.subtle.decrypt({
           name: "AES-GCM",
           iv,
           additionalData: new TextEncoder().encode(cardId),
           tagLength: 128
-        }, cryptoKey, packBytes.subarray(entry.start, entry.end));
+        }, cryptoKey, ciphertext);
 
         if (plaintext.byteLength !== entry.plainBytes) {
           throw new Error("La dimensione dell'immagine decifrata non corrisponde al manifest.");
