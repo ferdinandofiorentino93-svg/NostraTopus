@@ -471,6 +471,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (typeof result.pack_open_id !== "string" || !result.pack_open_id) {
       throw new Error("Il server non ha rilasciato la ricevuta crittografica delle cinque carte.");
     }
+    const giftCreditWasUsed =
+      Number(packStatus?.free_packs_remaining ?? 0) <= 0 &&
+      Number(packStatus?.free_gift_packs_remaining ?? 0) > 0;
+    const nextPackStatus = {
+      ...result,
+      free_gift_packs_remaining: Math.max(
+        0,
+        Number(packStatus?.free_gift_packs_remaining ?? 0) - (giftCreditWasUsed ? 1 : 0)
+      )
+    };
     const preparedCards = buildPackCards(result.cards, result.new_card_ids || []);
     setPackReceipt(result);
     setPackCards(preparedCards);
@@ -479,9 +489,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     void loadPackCardImages(preparedCards, result.pack_open_id).catch((imageError) => {
       console.warn("Sblocco delle illustrazioni cifrate dello sbusto non riuscito:", imageError);
     });
-    setPackStatus(result);
+    setPackStatus(nextPackStatus);
     packStatusLastLoadedAtRef.current = Date.now();
-    packStatusLastResultRef.current = result;
+    packStatusLastResultRef.current = nextPackStatus;
     setPackCollectionUnlocked(true);
     onWalletUpdate?.(result.wallet_balance);
     setRevealed(0);
@@ -736,6 +746,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }));
   const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=90).length;
   const freePacksRemaining = Number(packStatus?.free_packs_remaining ?? 5);
+  const freeGiftPacksRemaining = Number(packStatus?.free_gift_packs_remaining ?? 0);
+  const hasGiftPackCredit = freeGiftPacksRemaining > 0;
   const freePackLimit = Number(packStatus?.free_pack_limit ?? 5);
   const lowAuraBonusActive = Boolean(packStatus?.low_balance_bonus_active);
   const packInflationActive = Boolean(packStatus?.inflation_active);
@@ -743,7 +755,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const walletBalance = Number(packStatus?.wallet_balance ?? 0);
   const lowBalancePaidPackLimit = Number(packStatus?.low_balance_paid_pack_limit ?? 12);
   const lowBalancePaidPacksRemaining = Number(packStatus?.low_balance_paid_packs_remaining ?? lowBalancePaidPackLimit);
-  const cannotAffordPack = Boolean(packStatus && freePacksRemaining <= 0 && walletBalance < currentPackPrice);
+  const cannotAffordPack = Boolean(
+    packStatus &&
+    freePacksRemaining <= 0 &&
+    !hasGiftPackCredit &&
+    walletBalance < currentPackPrice
+  );
 
   return (
     <section className="dashboard-section collectible-page">
@@ -778,9 +795,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 ? "Preparo la bustina…"
                 : freePacksRemaining > 0
                   ? `Apri gratis · ${freePacksRemaining} rimaste`
-                  : cannotAffordPack
-                    ? "Aura insufficiente"
-                    : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
+                  : hasGiftPackCredit
+                    ? `Apri regalo · ${freeGiftPacksRemaining} rimaste`
+                    : cannotAffordPack
+                      ? "Aura insufficiente"
+                      : `Apri per ${currentPackPrice} Aura`} <span aria-hidden="true">✦</span>
             </button>
             <span className="collectible-demo-note">
               {catalogCards.length} tue carte con immagine · catalogo numerato 1–90 + Forbidden #91 · Special fuori numerazione e non estraibili
@@ -788,7 +807,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             <span className="collectible-demo-note">
               {freePacksRemaining > 0
                 ? `PACCHETTI GRATUITI OGGI: ${freePacksRemaining} / ${freePackLimit}`
-                : `PREZZO ATTUALE: ${currentPackPrice} AURA`}
+                : hasGiftPackCredit
+                  ? `PACCHETTI REGALO DA APRIRE: ${freeGiftPacksRemaining}`
+                  : `PREZZO ATTUALE: ${currentPackPrice} AURA`}
+              {freePacksRemaining > 0 && hasGiftPackCredit
+                ? ` · REGALI DISPONIBILI DOPO LE GRATUITE: ${freeGiftPacksRemaining}`
+                : ""}
               {lowAuraBonusActive
                 ? lowBalancePaidPacksRemaining > 0
                   ? ` · BUSTINE DA 1 AURA: ${lowBalancePaidPacksRemaining}/${lowBalancePaidPackLimit} RIMASTE OGGI`
