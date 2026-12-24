@@ -2335,3 +2335,41 @@ html.arcade-comic-preview .nt-nav-deck .nt-nav-item:active .nt-nav-face {
     transition:none !important;
   }
 }
+
+
+/* Keep the unified dock within the existing mobile navigation footprint. */
+@media (max-width:680px) {
+  html.arcade-comic-preview .nt-bottom-nav {
+    padding:5px 6px 6px !important;
+  }
+  html.arcade-comic-preview .nt-nav-deck {
+    padding:3px 4px 4px !important;
+    gap:clamp(2px,.65vw,4px) !important;
+  }
+  html.arcade-comic-preview .nt-nav-deck .nt-nav-item {
+    height:clamp(56px,15vw,64px) !important;
+  }
+  html.arcade-comic-preview .nt-nav-deck .nt-nav-control {
+    padding:2px !important;
+    border-radius:11px !important;
+  }
+  html.arcade-comic-preview .nt-nav-deck .nt-nav-face {
+    padding:3px 1px 4px !important;
+    border-radius:7px !important;
+  }
+  html.arcade-comic-preview .nt-nav-deck .nt-nav-icon {
+    font-size:clamp(1.34rem,5.6vw,1.66rem) !important;
+  }
+  html.arcade-comic-preview .nt-nav-deck .nt-nav-label {
+    font-size:clamp(.48rem,1.9vw,.6rem) !important;
+  }
+}
+@media (max-width:380px) {
+  html.arcade-comic-preview .nt-nav-deck .nt-nav-item {
+    height:56px !important;
+  }
+  html.arcade-comic-preview .nt-nav-deck .nt-nav-label {
+    font-size:.47rem !important;
+    letter-spacing:-.06em !important;
+  }
+}
