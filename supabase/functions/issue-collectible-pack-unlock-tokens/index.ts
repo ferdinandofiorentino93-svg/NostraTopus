@@ -118,12 +118,21 @@ Deno.serve(async (request: Request) => {
       .eq("id", receipt.pack_id)
       .maybeSingle();
     if (packError) throw packError;
-    if (!pack || pack.card_count !== 126 || pack.format_version !== 1 || pack.algorithm !== "AES-256-GCM") {
+    if (!pack || Number(pack.card_count) < 1 || pack.format_version !== 1 || pack.algorithm !== "AES-256-GCM") {
       return json({ ok: false, error: "Archivio cifrato non disponibile o versione non compatibile." }, 503);
     }
 
     // Replace any earlier unredeemed set for this exact receipt. A token itself
     // remains one-use; only the owner of the actual draw can request a fresh set.
+    const { count: totalKeyCount, error: totalKeyCountError } = await serviceClient
+      .from("nostratopus_encrypted_card_image_keys")
+      .select("card_id", { count: "exact", head: true })
+      .eq("pack_id", receipt.pack_id);
+    if (totalKeyCountError) throw totalKeyCountError;
+    if (Number(totalKeyCount) !== Number(pack.card_count)) {
+      return json({ ok: false, error: "Le chiavi dell'archivio cifrato non sono complete." }, 503);
+    }
+
     const { error: deleteError } = await serviceClient
       .from("nostratopus_pack_unlock_tokens")
       .delete()
