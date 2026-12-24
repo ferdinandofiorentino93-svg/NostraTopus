@@ -1812,6 +1812,9 @@
   animation: none !important;
   transition: transform .24s cubic-bezier(.2, .75, .25, 1);
 }
+.collectible-interactive-pack.is-returning .collectible-pack-tension-folds {
+  transition: opacity .24s cubic-bezier(.2, .75, .25, 1);
+}
 .collectible-pack-tear-defs {
   position: absolute;
   z-index: -1;
@@ -1942,6 +1945,7 @@
   pointer-events: none;
   transform: skewY(-1deg);
   filter: drop-shadow(0 1px 1px rgba(255,255,255,.16));
+  transition: opacity .24s cubic-bezier(.2, .75, .25, 1);
 }
 .collectible-pack-tension-folds i {
   position: absolute;
