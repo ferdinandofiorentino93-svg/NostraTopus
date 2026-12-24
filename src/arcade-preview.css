@@ -1143,3 +1143,290 @@ html.arcade-comic-preview .content { padding-bottom:116px !important; }
     height:34px !important;
   }
 }
+
+
+/* ───────────── PHASE 1B: cabinet arcade in vera prospettiva 3D ─────────────
+   Un solo asse prospettico per entrambe le plance. I controlli sono composti
+   da corpo cilindrico, ghiera metallica, cupola e riflesso speculare. */
+
+html.arcade-comic-preview .nt-arcade-console {
+  --cabinet-tilt: 5.5deg;
+  position:relative !important;
+  isolation:isolate;
+  perspective:1050px !important;
+  transform-style:preserve-3d !important;
+  margin-top:0 !important;
+  padding:0 0 10px !important;
+}
+html.arcade-comic-preview .nt-arcade-console::before {
+  content:"";
+  position:absolute;
+  z-index:-2;
+  inset:13px 3px 7px;
+  border:5px solid #09050e;
+  border-radius:22px;
+  background:linear-gradient(145deg,#6e3c92 0%,#2b1247 44%,#120a22 100%);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.24),inset 0 -9px 13px rgba(0,0,0,.62),0 7px 0 #05030a,0 12px 0 #a92790,0 15px 0 #05030a,0 19px 22px rgba(0,0,0,.48);
+  transform:translateZ(-12px);
+}
+html.arcade-comic-preview .nt-arcade-console::after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  left:6%;
+  right:6%;
+  bottom:-1px;
+  height:13px;
+  border:2px solid #08050d;
+  border-top:0;
+  border-radius:0 0 14px 14px;
+  background:linear-gradient(90deg,#7c1d75 0%,#e83b83 20%,#551c77 50%,#e83b83 80%,#7c1d75 100%);
+  box-shadow:0 5px 0 #030208,0 8px 10px rgba(0,0,0,.5);
+  transform:perspective(420px) rotateX(-38deg);
+  transform-origin:top center;
+  pointer-events:none;
+}
+html.arcade-comic-preview .nt-home-section-title {
+  transform:perspective(700px) rotateX(5deg) skew(-9deg) rotate(-1deg) !important;
+  transform-origin:center bottom !important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.55),0 4px 0 #030208,0 7px 0 #08050d,0 0 0 2px #ef48cb,0 0 13px rgba(236,53,206,.45) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcuts {
+  position:relative !important;
+  transform:perspective(1050px) rotateX(var(--cabinet-tilt)) !important;
+  transform-origin:center bottom !important;
+  transform-style:preserve-3d !important;
+  backface-visibility:visible;
+  border:7px solid transparent !important;
+  border-radius:17px 17px 22px 22px !important;
+  background:linear-gradient(155deg,#5b327d 0%,#2a1247 48%,#10091d 100%) padding-box,linear-gradient(145deg,#ff738d 0%,#b82ed0 21%,#08050d 27%,#08050d 72%,#ff4a72 100%) border-box !important;
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -12px 18px rgba(0,0,0,.5),0 5px 0 #07040c,0 9px 0 #030208,0 12px 0 #9c237d,0 15px 0 #030208,0 18px 22px rgba(0,0,0,.38),0 0 18px rgba(243,44,194,.28) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcuts::after {
+  inset:8px 9px 10px !important;
+  border-radius:10px 10px 15px 15px !important;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.055) 0 1px,transparent 1px 5px),radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.18),transparent 65%) !important;
+  transform:translateZ(1px);
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcuts::before {
+  top:5px !important; left:5px !important; width:10px !important; height:10px !important;
+  background:radial-gradient(circle at 32% 28%,#fff 0 10%,#d1c6d6 19% 34%,#66586f 43%,#110b18 62%) !important;
+  box-shadow:calc(100% - 20px) 0 0 #8e849a,0 136px 0 #8e849a,calc(100% - 20px) 136px 0 #8e849a,0 1px 0 #fff !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut {
+  perspective:620px !important;
+  transform-style:preserve-3d !important;
+  overflow:visible !important;
+  transition:filter .14s ease !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face {
+  position:relative !important;
+  isolation:isolate;
+  transform-style:preserve-3d !important;
+  transform:translateZ(11px) !important;
+  width:clamp(53px,15.4vw,70px) !important;
+  height:clamp(53px,15.4vw,70px) !important;
+  padding:4px !important;
+  overflow:visible !important;
+  border:4px solid #08050d !important;
+  border-radius:50% !important;
+  background:linear-gradient(145deg,#fff6cf 0%,#bba68d 19%,#47384f 48%,#17101e 68%,#06040a 100%) !important;
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.92),inset 0 -5px 8px rgba(0,0,0,.72),0 0 0 2px #e7c77f,0 3px 0 #09060d,0 7px 0 #05030a,0 10px 0 #21152b,0 13px 12px rgba(0,0,0,.58) !important;
+  transition:transform .14s cubic-bezier(.2,.8,.25,1),box-shadow .14s ease !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:5px -5px -13px;
+  border:2px solid #08050d;
+  border-radius:50%;
+  background:linear-gradient(90deg,#08060c 0%,#71627a 12%,#21172b 24%,#08060d 52%,#48364f 80%,#07050b 100%);
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.24),inset 0 -5px 6px rgba(0,0,0,.82),0 4px 0 #030207,0 7px 9px rgba(0,0,0,.58);
+  transform:translateZ(-8px);
+  pointer-events:none;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face::after {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:-1px;
+  border:2px solid rgba(255,244,202,.72);
+  border-radius:50%;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.65),0 0 0 1px rgba(0,0,0,.7);
+  pointer-events:none;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-icon {
+  position:relative !important;
+  z-index:1;
+  transform:translateZ(7px) !important;
+  width:100% !important;
+  height:100% !important;
+  border:2px solid rgba(255,246,218,.88) !important;
+  border-radius:50% !important;
+  background:radial-gradient(ellipse at 31% 17%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.42) 9%,rgba(255,255,255,0) 27%),radial-gradient(circle at 43% 38%,#ff8793 0%,#ed274b 47%,#790c29 100%) !important;
+  box-shadow:inset 0 4px 7px rgba(255,255,255,.65),inset 0 -12px 15px rgba(0,0,0,.42),0 2px 3px rgba(0,0,0,.55) !important;
+  text-shadow:0 2px 3px rgba(0,0,0,.5) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-icon::after {
+  content:"";
+  position:absolute;
+  left:17%;
+  top:10%;
+  width:54%;
+  height:20%;
+  border-radius:100%;
+  background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,0));
+  filter:blur(1px);
+  transform:rotate(-18deg);
+  pointer-events:none;
+}
+html.arcade-comic-preview .nt-arcade-console .home-mode-cards .nt-home-shortcut-icon {
+  background:radial-gradient(ellipse at 31% 17%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.4) 9%,transparent 27%),radial-gradient(circle at 43% 38%,#fff1a0 0%,#ffbd2c 48%,#965009 100%) !important;
+  color:#fff9db !important;
+}
+html.arcade-comic-preview .nt-arcade-console .home-mode-ranking .nt-home-shortcut-icon {
+  background:radial-gradient(ellipse at 31% 17%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.4) 9%,transparent 27%),radial-gradient(circle at 43% 38%,#8fe2ff 0%,#287de9 48%,#0c2877 100%) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .home-mode-tools .nt-home-shortcut-icon {
+  background:radial-gradient(ellipse at 31% 17%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.4) 9%,transparent 27%),radial-gradient(circle at 43% 38%,#baff8c 0%,#35cb58 48%,#0d5e28 100%) !important;
+  color:#f3ffe5 !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy {
+  position:relative !important;
+  transform:translateZ(6px) !important;
+  border:3px solid #09050d !important;
+  border-radius:7px !important;
+  background:linear-gradient(155deg,#fff5db 0%,#eddbb6 55%,#c9a77c 100%) !important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.95),inset 0 -4px 0 rgba(99,60,35,.18),0 3px 0 #09060d,0 6px 0 #25162b,0 8px 9px rgba(0,0,0,.4) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut:active .nt-arcade-button-face {
+  transform:translateY(5px) translateZ(4px) scale(.97) !important;
+  box-shadow:inset 0 3px 7px rgba(0,0,0,.38),0 0 0 2px #e7c77f,0 2px 0 #09060d,0 4px 0 #05030a,0 6px 7px rgba(0,0,0,.48) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut:active .nt-home-shortcut-copy {
+  transform:translateY(2px) translateZ(3px) !important;
+}
+
+html.arcade-comic-preview .nt-bottom-nav {
+  perspective:920px !important;
+  transform:translateX(-50%) perspective(920px) rotateX(6deg) !important;
+  transform-origin:center bottom !important;
+  transform-style:preserve-3d !important;
+  border:5px solid #06040c !important;
+  border-bottom-width:8px !important;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.075) 0 1px,transparent 1px 5px),linear-gradient(180deg,#55236f 0%,#28113e 44%,#10091d 100%) !important;
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.3),inset 0 -10px 15px rgba(0,0,0,.62),0 -3px 0 #f044c7,0 5px 0 #08050d,0 10px 0 #030208,0 13px 18px rgba(0,0,0,.58),0 0 19px rgba(227,47,194,.42) !important;
+}
+html.arcade-comic-preview .nt-bottom-nav::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  left:9px;
+  right:9px;
+  bottom:-9px;
+  height:12px;
+  border:2px solid #08050d;
+  border-top:0;
+  border-radius:0 0 13px 13px;
+  background:linear-gradient(90deg,#5c1a6d,#d93dba 20%,#572078 50%,#d93dba 80%,#5c1a6d);
+  box-shadow:0 4px 0 #030208,0 6px 8px rgba(0,0,0,.48);
+  transform:perspective(360px) rotateX(-38deg);
+  transform-origin:top center;
+  pointer-events:none;
+}
+html.arcade-comic-preview .nt-nav-item {
+  transform-style:preserve-3d !important;
+  perspective:600px !important;
+  min-height:69px !important;
+}
+html.arcade-comic-preview .nt-nav-control {
+  position:relative !important;
+  isolation:isolate;
+  transform-style:preserve-3d !important;
+  transform:translateZ(8px) !important;
+  width:clamp(39px,12.4vw,52px) !important;
+  height:clamp(39px,12.4vw,52px) !important;
+  padding:3px !important;
+  border:4px solid #08050d !important;
+  border-radius:50% !important;
+  background:linear-gradient(145deg,#fff4c9 0%,#a99a9d 24%,#302638 56%,#08060d 100%) !important;
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.92),inset 0 -5px 7px rgba(0,0,0,.75),0 0 0 2px #e3c17b,0 3px 0 #07040b,0 6px 0 #05030a,0 9px 9px rgba(0,0,0,.58) !important;
+  transition:transform .14s cubic-bezier(.2,.8,.25,1),box-shadow .14s ease !important;
+}
+html.arcade-comic-preview .nt-nav-control::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:4px -4px -10px;
+  border:2px solid #07040b;
+  border-radius:50%;
+  background:linear-gradient(90deg,#08060c,#71627a 14%,#21172a 28%,#09060e 60%,#5f4b65 88%,#06040a);
+  box-shadow:inset 0 2px rgba(255,255,255,.2),0 4px 0 #030207,0 6px 8px rgba(0,0,0,.5);
+  transform:translateZ(-7px);
+}
+html.arcade-comic-preview .nt-nav-control::after {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:-1px;
+  border:2px solid rgba(255,245,207,.78);
+  border-radius:50%;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.55);
+  pointer-events:none;
+}
+html.arcade-comic-preview .nt-nav-icon {
+  position:relative !important;
+  transform:translateZ(7px) !important;
+  border:2px solid rgba(255,245,220,.9) !important;
+  background:radial-gradient(ellipse at 31% 17%,rgba(255,255,255,.96) 0%,rgba(255,255,255,.42) 10%,transparent 28%),radial-gradient(circle at 43% 38%,var(--nav-top),var(--nav-mid) 53%,var(--nav-bottom)) !important;
+  box-shadow:inset 0 4px 7px rgba(255,255,255,.62),inset 0 -10px 13px rgba(0,0,0,.42),0 2px 3px rgba(0,0,0,.48) !important;
+}
+html.arcade-comic-preview .nt-nav-label {
+  transform:translateZ(4px) !important;
+  text-shadow:0 2px 2px #05030a,0 0 4px rgba(255,255,255,.14) !important;
+}
+html.arcade-comic-preview .nt-nav-item.is-active .nt-nav-control {
+  transform:translateY(-3px) translateZ(12px) scale(1.02) !important;
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.9),0 0 0 2px #08050d,0 0 0 4px #ff8be9,0 0 11px 5px #f32dca,0 0 24px 8px rgba(243,45,202,.62),0 7px 10px rgba(0,0,0,.55) !important;
+}
+html.arcade-comic-preview .nt-nav-item:active .nt-nav-control {
+  transform:translateY(5px) translateZ(3px) scale(.96) !important;
+  box-shadow:inset 0 4px 8px rgba(0,0,0,.42),0 0 0 2px #e3c17b,0 2px 0 #07040b,0 4px 6px rgba(0,0,0,.45) !important;
+}
+
+@media (max-width:680px) {
+  html.arcade-comic-preview .nt-arcade-console { padding-bottom:8px !important; }
+  html.arcade-comic-preview .nt-arcade-console .nt-home-shortcuts {
+    transform:perspective(950px) rotateX(5deg) !important;
+    padding:23px 6px 10px !important;
+    gap:4px !important;
+  }
+  html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face {
+    width:clamp(51px,15vw,64px) !important;
+    height:clamp(51px,15vw,64px) !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav {
+    transform:translateX(-50%) perspective(850px) rotateX(6deg) !important;
+    width:calc(100% - 18px) !important;
+    bottom:max(8px,env(safe-area-inset-bottom)) !important;
+    padding:5px 5px 6px !important;
+  }
+  html.arcade-comic-preview .nt-nav-item { min-height:62px !important; gap:3px !important; }
+  html.arcade-comic-preview .nt-nav-control {
+    width:clamp(38px,11.8vw,47px) !important;
+    height:clamp(38px,11.8vw,47px) !important;
+  }
+}
+@media (max-width:380px) {
+  html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face {
+    width:50px !important;
+    height:50px !important;
+  }
+  html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy { min-height:57px !important; }
+  html.arcade-comic-preview .nt-nav-control { width:36px !important; height:36px !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html.arcade-comic-preview .nt-arcade-button-face,
+  html.arcade-comic-preview .nt-nav-control { transition:none !important; }
+}
