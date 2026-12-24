@@ -151,3 +151,127 @@ html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-icon {
     font-size: .54rem !important;
   }
 }
+
+
+/* ───────────── HOME DOCK — MOBILE FIT AND LEGIBILITY ─────────────
+   Keep the existing arcade cabinet artwork. Give the five page controls
+   enough vertical room and render their labels as normal sharp UI text. */
+@media (max-width: 760px) {
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body {
+    grid-template-rows:minmax(0,1.04fr) minmax(0,.58fr) clamp(64px,8.7dvh,72px) !important;
+    gap:4px !important;
+    padding:8px 9px 8px !important;
+    overflow:visible !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav,
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet,
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck {
+    min-height:0 !important;
+    overflow:visible !important;
+    transform:none !important;
+    perspective:none !important;
+    transform-style:flat !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet {
+    box-sizing:border-box !important;
+    height:100% !important;
+    padding:4px 6px 7px !important;
+    border-width:4px !important;
+    border-radius:17px 17px 14px 14px !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck {
+    box-sizing:border-box !important;
+    height:100% !important;
+    display:grid !important;
+    grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+    align-items:stretch !important;
+    gap:clamp(3px,.8vw,5px) !important;
+    padding:4px 4px 5px !important;
+    border-width:3px !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck .nt-nav-item {
+    box-sizing:border-box !important;
+    display:grid !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:100% !important;
+    padding:2px 1px 3px !important;
+    transform:none !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck .nt-nav-control,
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck .nt-nav-face {
+    box-sizing:border-box !important;
+    width:100% !important;
+    height:100% !important;
+    min-width:0 !important;
+    transform:none !important;
+    perspective:none !important;
+    backface-visibility:visible !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck .nt-nav-control {
+    padding:2px !important;
+    border-width:2px !important;
+    border-radius:9px !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck .nt-nav-face {
+    display:grid !important;
+    grid-template-rows:minmax(0,1fr) auto !important;
+    align-items:center !important;
+    justify-items:center !important;
+    gap:2px !important;
+    padding:4px 2px 4px !important;
+    border-radius:6px !important;
+    overflow:visible !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck .nt-nav-icon {
+    display:grid !important;
+    width:100% !important;
+    height:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    place-items:center !important;
+    margin:0 !important;
+    padding:0 !important;
+    transform:none !important;
+    font-size:clamp(1.05rem,4.2vw,1.3rem) !important;
+    line-height:1 !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck .nt-nav-label {
+    display:block !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    transform:none !important;
+    filter:none !important;
+    color:#fffdf1 !important;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif !important;
+    font-size:clamp(.54rem,2.15vw,.66rem) !important;
+    font-style:normal !important;
+    font-weight:850 !important;
+    line-height:1 !important;
+    letter-spacing:-.045em !important;
+    text-align:center !important;
+    text-transform:uppercase !important;
+    white-space:nowrap !important;
+    overflow:visible !important;
+    text-overflow:clip !important;
+    text-shadow:0 1px 2px rgba(0,0,0,.72) !important;
+    -webkit-font-smoothing:antialiased !important;
+    text-rendering:geometricPrecision !important;
+  }
+
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet .nt-nav-deck .nt-nav-item.is-active .nt-nav-control {
+    transform:none !important;
+  }
+}
