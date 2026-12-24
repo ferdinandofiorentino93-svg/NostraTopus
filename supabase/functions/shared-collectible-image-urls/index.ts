@@ -66,7 +66,7 @@ type RlsAuthorizationResult = {
 // Reuse successful exact-path RLS proofs briefly within a warm Edge isolate.
 // The cache is scoped to the SHA-256 of the caller JWT, never shared across users,
 // and kept short so ownership/authorization changes are reflected quickly.
-const RLS_AUTH_CACHE_TTL_MS = 20_000;
+const RLS_AUTH_CACHE_TTL_MS = 8_000;
 const RLS_AUTH_CACHE_MAX_ENTRIES = 2_500;
 const rlsAuthorizationCache = new Map<
   string,
