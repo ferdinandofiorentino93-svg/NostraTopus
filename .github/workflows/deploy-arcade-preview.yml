@@ -4,6 +4,7 @@ name: Deploy NostraTopus arcade preview
 # Deployment refresh: ensure the isolated /preview/ bundle is actually published to Pages.
 # 3D cabinet phase: publish shared perspective frames, cylindrical controls and domed button faces.
 # Phase 1C: compact squat button caps and dedicate a separate grid row to navigation labels.
+# Phase 1D: navigation labels are embedded in five compact coloured arcade command faces.
 
 on:
   push:
