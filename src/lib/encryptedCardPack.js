@@ -174,6 +174,7 @@ const ACTIVE_PACK_METADATA_TTL_MS = 5 * 60 * 1000;
 const decryptedImageUrlCache = new Map();
 let activeEncryptedPackId = "";
 let activeEncryptedPackCheckedAt = 0;
+let encryptedCardImageCacheGeneration = 0;
 
 function decryptedImageCacheKey(packId, path) {
   return String(packId) + ":" + String(path);
@@ -212,6 +213,7 @@ function updateActiveEncryptedPack(packId) {
 }
 
 export function clearEncryptedCardImageUrlCache() {
+  encryptedCardImageCacheGeneration += 1;
   decryptedImageUrlCache.forEach((value) => {
     if (value?.url) URL.revokeObjectURL(value.url);
   });
@@ -241,10 +243,13 @@ function forgetDecryptedImageUrl(packId, path) {
 }
 
 async function loadEncryptedCardImageBatch(supabase, batch, options) {
+  const generation = options.generation;
+  const isCurrentGeneration = () => generation === encryptedCardImageCacheGeneration;
   const accessScope = options.accessScope;
   const forceRefreshAll = options.forceRefreshAll;
   const forceRefreshPaths = options.forceRefreshPaths;
 
+  if (!isCurrentGeneration()) return {};
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     const offlineResult = {};
     if (activeEncryptedPackId) {
@@ -261,6 +266,7 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
     { body: { paths: batch, accessScope } }
   );
   if (issueError) throw issueError;
+  if (!isCurrentGeneration()) return {};
   if (!issued?.ok) {
     throw new Error(issued?.error || "Il server non ha autorizzato le immagini richieste.");
   }
@@ -271,12 +277,13 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
 
   // No authorized keys means no package download and no attempt to decrypt.
   if (!pack?.id || tokens.length === 0 || !pack.signedUrl) {
-    if (pack?.id) updateActiveEncryptedPack(pack.id);
+    if (pack?.id && isCurrentGeneration()) updateActiveEncryptedPack(pack.id);
     return {};
   }
 
   updateActiveEncryptedPack(pack.id);
   const packBytes = await getPackBytes(pack);
+  if (!isCurrentGeneration()) return {};
   const { entries } = readPackManifest(packBytes, Number(pack.cardCount));
 
   const tokensToRedeem = tokens.filter((item) =>
@@ -303,7 +310,7 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
       const cardId = String(tokenRow.cardId);
       const entry = entries.get(cardId);
       const encodedKey = keyByCardId.get(cardId);
-      if (!entry || !encodedKey) return;
+      if (!entry || !encodedKey || !isCurrentGeneration()) return;
 
       const rawKey = base64ToBytes(encodedKey);
       const iv = base64ToBytes(entry.iv);
@@ -330,7 +337,7 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
       if (forceRefreshAll || forceRefreshPaths.has(tokenRow.path)) {
         forgetDecryptedImageUrl(pack.id, tokenRow.path);
       }
-      rememberDecryptedImageUrl(pack.id, tokenRow.path, plaintext, entry.contentType);
+      if (isCurrentGeneration()) rememberDecryptedImageUrl(pack.id, tokenRow.path, plaintext, entry.contentType);
     }));
   }
 
@@ -357,6 +364,7 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   );
   const forceRefreshAll = options?.forceRefresh === true;
 
+  const generation = encryptedCardImageCacheGeneration;
   const result = {};
   const waits = [];
   const toStart = [];
@@ -373,7 +381,7 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
       return;
     }
 
-    const pendingKey = accessScope + ":" + path;
+    const pendingKey = generation + ":" + accessScope + ":" + path;
     const existing = pendingEncryptedImageUrls.get(pendingKey);
     if (existing) {
       waits.push(existing.then((url) => {
@@ -387,13 +395,14 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   for (let offset = 0; offset < toStart.length; offset += 50) {
     const batch = toStart.slice(offset, offset + 50);
     const batchPromise = loadEncryptedCardImageBatch(supabase, batch, {
+      generation,
       accessScope,
       forceRefreshAll,
       forceRefreshPaths
     });
 
     batch.forEach((path) => {
-      const pendingKey = accessScope + ":" + path;
+      const pendingKey = generation + ":" + accessScope + ":" + path;
       let pathPromise;
       pathPromise = batchPromise.then((urls) => urls[path] || "").finally(() => {
         if (pendingEncryptedImageUrls.get(pendingKey) === pathPromise) {
@@ -408,10 +417,12 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   }
 
   await Promise.all(waits);
+  if (generation !== encryptedCardImageCacheGeneration) return {};
   return result;
 }
 
 export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
+  const generation = encryptedCardImageCacheGeneration;
   if (!supabase || !packOpenId || !Array.isArray(cards) || cards.length !== 5) {
     throw new Error("Dati dello sbusto non sufficienti per autorizzare le immagini.");
   }
@@ -426,8 +437,10 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
     throw new Error(issued?.error || "Il server non ha rilasciato i cinque token di sblocco.");
   }
 
+  if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
   updateActiveEncryptedPack(issued.pack.id);
   const packBytes = await getPackBytes(issued.pack);
+  if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
   const { entries } = readPackManifest(packBytes, issued.pack.cardCount);
   const tokenRows = [...issued.tokens].sort((a, b) => Number(a.slot) - Number(b.slot));
   if (tokenRows.some((token, index) =>
@@ -485,7 +498,9 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
       const q4Path = cards[index]?.storage_path
         ? "game-q4/" + String(cards[index].storage_path).replace(/^\/+/, "")
         : "";
-      if (q4Path) rememberDecryptedImageUrl(issued.pack.id, q4Path, plaintext, entry.contentType);
+      if (q4Path && generation === encryptedCardImageCacheGeneration) {
+        rememberDecryptedImageUrl(issued.pack.id, q4Path, plaintext, entry.contentType);
+      }
       const objectUrl = URL.createObjectURL(new Blob([plaintext], { type: entry.contentType }));
       createdUrls.add(objectUrl);
       urlsByCardId.set(cardId, objectUrl);
