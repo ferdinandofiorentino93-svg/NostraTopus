@@ -286,12 +286,19 @@ export default function Bacheca({ session, onWalletUpdate }) {
       setError(tradeMode === "outnumbered" ? "Seleziona una Profetica Outnumbered presente nel tuo album." : "Seleziona un doppione da proporre per lo scambio.");
       return;
     }
-    const result = await runAction(
-      "create-trade-listing",
-      "create_collectible_trade_listing",
-      { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
-      "Annuncio di scambio pubblicato."
-    );
+    const result = tradeMode === "outnumbered"
+      ? await runAction(
+          "create-outnumbered-trade-listing",
+          "create_collectible_outnumbered_trade_listing",
+          { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
+          "Annuncio Profetica Outnumbered pubblicato."
+        )
+      : await runAction(
+          "create-trade-listing",
+          "create_collectible_trade_listing",
+          { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
+          "Annuncio di scambio pubblicato."
+        );
     if (result) {
       setShowTradeForm(false);
       setTradeForm({ card_id: "", note: "", rarity_key: "all" });
@@ -312,20 +319,22 @@ export default function Bacheca({ session, onWalletUpdate }) {
     }
     await runAction(
       `offer-${listing.id}`,
-      "propose_collectible_trade",
+      isOutnumbered ? "propose_collectible_outnumbered_trade" : "propose_collectible_trade",
       {
         p_listing_id: listing.id,
         p_card_id: cardId,
         p_note: (offerNotes[listing.id] || "").trim()
       },
-      "Proposta inviata. La copia offerta resta riservata fino alla risposta del proprietario."
+      isOutnumbered
+        ? "Proposta Outnumbered inviata. La carta resta riservata fino alla risposta del proprietario."
+        : "Proposta inviata. La copia offerta resta riservata fino alla risposta del proprietario."
     );
   }
 
   async function respondToOffer(offer, accept) {
     await runAction(
       `respond-${offer.id}`,
-      "respond_collectible_trade_offer",
+      offer.trade_type === "outnumbered" ? "respond_collectible_outnumbered_trade_offer" : "respond_collectible_trade_offer",
       { p_offer_id: offer.id, p_accept: accept },
       accept
         ? "Scambio completato: entrambe le carte sono state trasferite."
