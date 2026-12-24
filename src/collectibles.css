@@ -2746,3 +2746,53 @@
     animation: none !important;
   }
 }
+
+
+/* The sealed-pack screen offers the original automatic opening as an
+   alternative to the existing drag-to-tear interaction. */
+.collectible-sealed-actions {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: min(90vw, 340px);
+  margin: 8px auto 2px;
+}
+.collectible-sealed-actions .collectible-tear-button {
+  min-width: min(80vw, 260px);
+  min-height: 46px;
+  padding-inline: 24px;
+}
+.collectible-sealed-actions .collectible-tear-button:disabled {
+  cursor: wait;
+  opacity: .68;
+  transform: none;
+  filter: saturate(.72);
+}
+.collectible-sealed-actions > small {
+  max-width: 290px;
+  color: rgba(209, 198, 229, .76);
+  font-size: .62rem;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: .015em;
+  text-align: center;
+}
+@media (max-width: 620px) {
+  .collectible-sealed-actions {
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .collectible-sealed-actions .collectible-tear-button {
+    min-height: 42px;
+    font-size: .78rem;
+  }
+  .collectible-sealed-actions > small {
+    max-width: 260px;
+    font-size: .56rem;
+  }
+}
