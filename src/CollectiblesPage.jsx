@@ -945,7 +945,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       points: liveTrace,
       progress,
       tension,
-      glow: Math.min(1, 0.38 + progress * 0.62)
+      glow: Math.min(1, 0.62 + progress * 0.38)
     };
     schedulePackTearFrame(gesture.lastFrame);
     if (progress >= PACK_TEAR_COMPLETE_AT) finishPackTear();
