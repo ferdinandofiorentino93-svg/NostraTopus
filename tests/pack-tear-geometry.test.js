@@ -63,6 +63,45 @@ test("jagged edge samples stay stable as the tear segment extends", () => {
   assert.equal(extendedPoints, partialPoints);
 });
 
+test("tear masks follow every point traced by the finger", () => {
+  const masks = buildPackTearMasks({
+    startX: 80,
+    endX: 820,
+    startY: 80,
+    endY: 140,
+    points: [
+      { x: 80, y: 80 },
+      { x: 240, y: 124 },
+      { x: 430, y: 92 },
+      { x: 660, y: 150 },
+      { x: 820, y: 140 }
+    ],
+    amplitude: 0
+  });
+  assert.match(masks.edge, /^M80 80/);
+  assert.ok(masks.edge.includes("L240 124"));
+  assert.ok(masks.edge.includes("L430 92"));
+  assert.ok(masks.edge.includes("L660 150"));
+  assert.match(masks.edge, /L820 140$/);
+  assert.match(masks.flap, /^M80 0 H820/);
+});
+
+test("a reversed pointer trace is normalized without losing its curve", () => {
+  const masks = buildPackTearMasks({
+    points: [
+      { x: 820, y: 160 },
+      { x: 610, y: 135 },
+      { x: 360, y: 95 },
+      { x: 80, y: 120 }
+    ],
+    amplitude: 0
+  });
+  assert.match(masks.edge, /^M80 120/);
+  assert.ok(masks.edge.includes("L360 95"));
+  assert.ok(masks.edge.includes("L610 135"));
+  assert.match(masks.edge, /L820 160$/);
+});
+
 test("tear masks support a drag that travels right-to-left", () => {
   const masks = buildPackTearMasks({ startX: 780, endX: 250, startY: 116, endY: 101 });
   assert.match(masks.flap, /^M250 0 H780/);
