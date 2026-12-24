@@ -5,7 +5,7 @@ import { loadEncryptedPackImages, clearEncryptedCardImageUrl, getCachedEncrypted
 import {
   PACK_ART_HEIGHT,
   PACK_ART_WIDTH,
-  PACK_OUTER_SILHOUETTE_PATH,
+  PACK_FULL_ART_CANVAS_PATH,
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
   PACK_TEAR_TRACE_Y_RANGE,
@@ -1818,7 +1818,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                           ref={packBodyMaskRef}
                           clipRule="evenodd"
                           fillRule="evenodd"
-                          d={toPackObjectBoundingBoxPath(PACK_OUTER_SILHOUETTE_PATH)}
+                          d={toPackObjectBoundingBoxPath(PACK_FULL_ART_CANVAS_PATH)}
                         />
                       </clipPath>
                       <clipPath id="nt-pack-flap-clip" clipPathUnits="objectBoundingBox">
