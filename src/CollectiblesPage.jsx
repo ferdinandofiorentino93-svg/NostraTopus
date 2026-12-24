@@ -8,10 +8,17 @@ import {
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
   PACK_TEAR_TRACE_Y_RANGE,
+  PACK_ART_EDGE_LEFT,
+  PACK_ART_EDGE_RIGHT,
   calculateTearProgress,
   getHorizontalTearDirection,
   buildPackTearMasks
 } from "./lib/packTearGeometry";
+import {
+  PACK_ENERGY_PARTICLE_LIMIT,
+  appendPackEnergyTrailPoints,
+  createPackEnergyParticles
+} from "./lib/packEnergyTrail";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -220,6 +227,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const packFlapMaskRef = useRef(null);
   const packInteriorMaskRef = useRef(null);
   const packTearEdgeRef = useRef(null);
+  const packEnergyTrailCanvasRef = useRef(null);
+  const packEnergyTrailRafRef = useRef(0);
+  const packEnergyTrailPointsRef = useRef([]);
+  const packEnergyParticlesRef = useRef([]);
+  const packEnergyParticleSeedRef = useRef(1);
   const tearRafRef = useRef(0);
   const tearReturnTimerRef = useRef(0);
   const pendingTearFrameRef = useRef(null);
