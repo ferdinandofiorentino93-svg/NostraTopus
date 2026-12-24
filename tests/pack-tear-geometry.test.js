@@ -32,7 +32,7 @@ test("touch intent accepts horizontal drags with ordinary vertical drift", () =>
   assert.equal(isHorizontalTearIntent(28, -18), true);
   assert.equal(isHorizontalTearIntent(4, 0), false);
   assert.equal(isHorizontalTearIntent(8, 24), false);
-  assert.equal(PACK_TEAR_HIT_BAND, 0.5);
+  assert.equal(PACK_TEAR_HIT_BAND, 0.88);
 });
 
 test("players can begin the tear from anywhere and swipe either direction", () => {
