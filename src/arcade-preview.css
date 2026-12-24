@@ -3684,3 +3684,356 @@ html.arcade-comic-preview .nt-home-feature-row > .nt-home-wide-link {
     line-height:1.04 !important;
   }
 }
+
+
+/* ───────────── PHASE 2: physical lower cabinet shell ─────────────
+   One load-bearing cabinet body contains the quick-control deck, the twin
+   central bays and the lower navigation fascia. All controls remain real
+   buttons with their original handlers; decorative hardware never catches taps. */
+@media (max-width:760px) {
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home {
+    grid-template-rows:minmax(0,1.12fr) minmax(48px,.46fr) minmax(0,2.12fr) !important;
+    gap:clamp(4px,.65dvh,7px) !important;
+    min-height:0 !important;
+    height:100% !important;
+    max-height:100% !important;
+  }
+  /* A single structural body replaces the visual gap between independent modules. */
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body {
+    --cabinet-outer:#07040c;
+    --cabinet-magenta:#e744b8;
+    --cabinet-violet:#65247e;
+    position:relative !important;
+    isolation:isolate !important;
+    display:grid !important;
+    grid-template-rows:minmax(0,1.12fr) minmax(0,.62fr) clamp(58px,7.4dvh,68px) !important;
+    align-content:stretch !important;
+    align-items:stretch !important;
+    gap:clamp(4px,.65dvh,7px) !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:100% !important;
+    margin:0 !important;
+    padding:clamp(10px,1.6vw,14px) clamp(12px,2.3vw,17px) clamp(13px,1.8vw,17px) !important;
+    border:6px solid var(--cabinet-outer) !important;
+    border-radius:25px 25px 22px 22px !important;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 8%),
+      linear-gradient(90deg,rgba(255,86,207,.12),transparent 8%,transparent 92%,rgba(255,86,207,.12)),
+      repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 7px),
+      linear-gradient(180deg,#29133f 0%,#180c29 42%,#0d0718 100%) !important;
+    box-shadow:
+      inset 0 3px 0 rgba(255,255,255,.35),
+      inset 0 -12px 18px rgba(0,0,0,.72),
+      inset 7px 0 9px rgba(0,0,0,.34),
+      inset -7px 0 9px rgba(0,0,0,.34),
+      0 0 0 2px #e744b8,
+      0 3px 0 #07040c,
+      0 7px 0 #030208,
+      0 11px 0 #76205f,
+      0 15px 0 #030208,
+      0 19px 22px rgba(0,0,0,.62),
+      0 0 17px rgba(229,53,190,.22) !important;
+    transform:perspective(1150px) rotateX(2.6deg) !important;
+    transform-origin:center bottom !important;
+    transform-style:preserve-3d !important;
+    overflow:visible !important;
+  }
+  /* A real rear carcass: a second, offset shell surface visible around the body. */
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body::before {
+    content:"";
+    position:absolute;
+    z-index:-3;
+    inset:6px -5px -13px;
+    border:4px solid #050309;
+    border-radius:24px 24px 20px 20px;
+    background:
+      linear-gradient(90deg,#09060e 0%,#4a2858 7%,#160d22 17%,#0a0712 50%,#1b0e28 83%,#55305d 94%,#08050d 100%);
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.2),
+      inset 0 -9px 12px rgba(0,0,0,.8),
+      0 5px 0 #020106,
+      0 10px 15px rgba(0,0,0,.58);
+    transform:translateZ(-8px);
+    pointer-events:none;
+  }
+  /* The front-facing metal lip catches light; the fascia below it exposes thickness. */
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body::after {
+    content:"";
+    position:absolute;
+    z-index:5;
+    inset:3px 4px 5px;
+    border:2px solid rgba(255,190,242,.5);
+    border-radius:18px 18px 15px 15px;
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.22),
+      inset 0 -4px 7px rgba(0,0,0,.5),
+      0 1px 0 rgba(255,255,255,.1);
+    pointer-events:none;
+  }
+  /* Continuous side cheeks are separate geometry, not painted vertical borders. */
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-wall {
+    position:absolute !important;
+    z-index:4 !important;
+    top:10px !important;
+    bottom:12px !important;
+    width:clamp(9px,2.25vw,15px) !important;
+    border:2px solid #08050d !important;
+    background:
+      linear-gradient(90deg,#08060c 0%,#6a3d79 19%,#321642 42%,#100a19 76%,#08050c 100%) !important;
+    box-shadow:
+      inset 1px 0 0 rgba(255,255,255,.28),
+      inset -2px 0 3px rgba(0,0,0,.62),
+      0 2px 3px rgba(0,0,0,.42) !important;
+    pointer-events:none !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-wall--left {
+    left:1px !important;
+    clip-path:polygon(32% 0,100% 2%,100% 98%,0 100%,0 7%) !important;
+    transform:translateZ(4px) skewY(-1deg) !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-wall--right {
+    right:1px !important;
+    clip-path:polygon(0 2%,68% 0,100% 7%,100% 100%,0 98%) !important;
+    transform:translateZ(4px) skewY(1deg) !important;
+  }
+  /* Rear cross-member and lower front fascia connect the three hardware levels. */
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-rear-rail {
+    position:absolute !important;
+    z-index:4 !important;
+    top:2px !important;
+    left:17px !important;
+    right:17px !important;
+    height:5px !important;
+    border:1px solid #08050c !important;
+    border-radius:50% !important;
+    background:linear-gradient(90deg,transparent,#f4a8e8 12%,#fff0fb 50%,#ec99df 88%,transparent) !important;
+    box-shadow:0 0 8px rgba(248,157,232,.28),0 2px 0 #05030a !important;
+    pointer-events:none !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-front-fascia {
+    position:absolute !important;
+    z-index:6 !important;
+    left:14px !important;
+    right:14px !important;
+    bottom:1px !important;
+    height:11px !important;
+    border:2px solid #06040a !important;
+    border-top:1px solid rgba(255,210,247,.7) !important;
+    border-radius:3px 3px 13px 13px !important;
+    background:linear-gradient(180deg,#d94cae 0%,#77236e 28%,#291438 66%,#08060e 100%) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 0 #030208,0 7px 8px rgba(0,0,0,.48) !important;
+    transform:perspective(330px) rotateX(-20deg) translateZ(5px) !important;
+    transform-origin:top center !important;
+    pointer-events:none !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-rivet {
+    position:absolute !important;
+    z-index:7 !important;
+    width:8px !important;
+    height:8px !important;
+    border:1px solid #06040a !important;
+    border-radius:50% !important;
+    background:radial-gradient(circle at 30% 25%,#fff 0%,#d0c2d5 24%,#756780 49%,#17101e 82%) !important;
+    box-shadow:0 1px 0 rgba(255,255,255,.35),0 2px 3px rgba(0,0,0,.7) !important;
+    pointer-events:none !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-rivet--tl { top:9px !important; left:8px !important; }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-rivet--tr { top:9px !important; right:8px !important; }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-rivet--bl { bottom:7px !important; left:8px !important; }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-rivet--br { bottom:7px !important; right:8px !important; }
+
+  /* Control deck is bolted into the upper half of the same chassis. */
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-arcade-console {
+    position:relative !important;
+    z-index:1 !important;
+    display:grid !important;
+    grid-template-rows:auto minmax(0,1fr) !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    width:100% !important;
+    height:100% !important;
+    max-height:100% !important;
+    margin:0 !important;
+    padding:clamp(14px,1.9dvh,19px) 5px 6px !important;
+    border:5px solid #09060f !important;
+    border-radius:18px !important;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.16),transparent 11%),
+      linear-gradient(90deg,rgba(248,69,199,.16),transparent 10%,transparent 90%,rgba(248,69,199,.16)),
+      linear-gradient(180deg,#462060 0%,#27113f 57%,#11091e 100%) !important;
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.34),
+      inset 0 -10px 12px rgba(0,0,0,.56),
+      0 3px 0 #05030a,
+      0 6px 0 #9c2c88,
+      0 9px 0 #05030a,
+      0 11px 14px rgba(0,0,0,.46) !important;
+    transform:perspective(1100px) rotateX(4deg) translateZ(5px) !important;
+    transform-origin:center bottom !important;
+    transform-style:preserve-3d !important;
+    overflow:visible !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body .nt-home-section-title {
+    margin:-13px auto -4px !important;
+    padding:4px 14px 5px !important;
+    font-size:clamp(.65rem,2.35vw,.8rem) !important;
+    line-height:1 !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body .nt-home-shortcuts {
+    min-height:0 !important;
+    height:100% !important;
+    padding:clamp(12px,1.6dvh,16px) 4px 4px !important;
+    border-width:4px !important;
+    background:
+      repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 1px,transparent 1px 5px),
+      linear-gradient(180deg,#2c1744 0%,#190e2d 100%) !important;
+    transform:perspective(1000px) rotateX(4deg) !important;
+  }
+
+  /* Central bay: a single machined cross-member with two inset service plates. */
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row {
+    position:relative !important;
+    z-index:1 !important;
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    align-items:stretch !important;
+    gap:clamp(5px,1vw,8px) !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:100% !important;
+    padding:clamp(5px,.9vw,8px) !important;
+    border:4px solid #08050d !important;
+    border-radius:15px !important;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.16),transparent 12%),
+      repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 1px,transparent 1px 6px),
+      linear-gradient(180deg,#221132 0%,#100a1d 100%) !important;
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.24),
+      inset 0 -7px 9px rgba(0,0,0,.75),
+      0 2px 0 #05030a,
+      0 5px 0 #7d236f,
+      0 7px 0 #040208 !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row > .nt-home-wide-link {
+    min-width:0 !important;
+    min-height:0 !important;
+    width:100% !important;
+    height:100% !important;
+    margin:0 !important;
+    border-width:4px !important;
+    border-radius:10px !important;
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.4),
+      inset 0 -8px 11px rgba(0,0,0,.42),
+      0 3px 0 #05030a,
+      0 5px 0 #030208,
+      0 7px 0 #922776 !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row > .home-wide-special {
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.4),
+      inset 0 -8px 11px rgba(0,0,0,.42),
+      0 3px 0 #05030a,
+      0 5px 0 #030208,
+      0 7px 0 #b56e1d !important;
+  }
+
+  /* Navigation becomes the cabinet's own bottom fascia, not a floating sibling. */
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav {
+    position:relative !important;
+    inset:auto !important;
+    left:auto !important;
+    right:auto !important;
+    bottom:auto !important;
+    z-index:2 !important;
+    display:block !important;
+    flex:none !important;
+    align-self:stretch !important;
+    width:100% !important;
+    max-width:none !important;
+    min-width:0 !important;
+    height:100% !important;
+    margin:0 !important;
+    padding:0 !important;
+    transform:translateZ(4px) !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-cabinet {
+    width:100% !important;
+    height:100% !important;
+    box-sizing:border-box !important;
+    padding:4px 7px 9px !important;
+    border-width:4px !important;
+    border-radius:17px 17px 14px 14px !important;
+    transform:perspective(1050px) rotateX(5deg) !important;
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.42),
+      inset 0 -9px 12px rgba(0,0,0,.72),
+      0 3px 0 #05030a,
+      0 6px 0 #922579,
+      0 8px 0 #030208,
+      0 11px 14px rgba(0,0,0,.48) !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-deck {
+    height:100% !important;
+    min-height:0 !important;
+    gap:clamp(2px,.55vw,5px) !important;
+    padding:4px 4px 5px !important;
+    border-width:3px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-bottom-nav .nt-nav-deck .nt-nav-item {
+    height:100% !important;
+    min-height:0 !important;
+    padding:2px 1px 3px !important;
+  }
+}
+/* Preserve a readable control body on the narrowest phones without stacking modules. */
+@media (max-width:380px) {
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body {
+    grid-template-rows:minmax(0,1.08fr) minmax(0,.62fr) 56px !important;
+    gap:4px !important;
+    padding:9px 10px 12px !important;
+    border-width:5px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-arcade-console {
+    padding:13px 4px 5px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row {
+    gap:4px !important;
+    padding:4px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row > .nt-home-wide-link {
+    padding:3px !important;
+  }
+}
+@media (max-width:760px) and (max-height:700px) {
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home {
+    grid-template-rows:minmax(0,1.08fr) minmax(44px,.44fr) minmax(0,2.06fr) !important;
+    gap:4px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body {
+    grid-template-rows:minmax(0,1.06fr) minmax(0,.6fr) 54px !important;
+    gap:3px !important;
+    padding:8px 9px 11px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-arcade-console {
+    padding:12px 4px 4px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-arcade-console .nt-home-shortcut-copy small {
+    font-size:.39rem !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row > .nt-home-wide-link {
+    grid-template-columns:22px minmax(0,1fr) auto 5px !important;
+    gap:3px !important;
+    padding:3px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row > .nt-home-wide-link .nt-home-wide-link-copy strong {
+    font-size:.43rem !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row > .nt-home-wide-link .nt-home-wide-link-copy small {
+    font-size:.36rem !important;
+  }
+}
