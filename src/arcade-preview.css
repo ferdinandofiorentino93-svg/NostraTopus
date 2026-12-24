@@ -1,0 +1,122 @@
+/* Isolated NostraTopus arcade-comic preview theme.
+   Enabled only by ?arcadePreview=1. Existing behavior and routing are untouched. */
+:root {
+  --arcade-ink:#090817; --arcade-panel:#17102e; --arcade-purple:#6420a8;
+  --arcade-magenta:#ed2d9d; --arcade-gold:#ffc94f; --arcade-paper:#fff0d3;
+  --arcade-cyan:#74e9ff; --arcade-line:#a95bff;
+}
+html.arcade-comic-preview, html.arcade-comic-preview body {
+  background:#090817 !important; color:var(--arcade-paper) !important;
+}
+html.arcade-comic-preview body {
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(153,35,211,.34),transparent 42rem),
+    repeating-radial-gradient(circle at 20% 30%,rgba(255,255,255,.025) 0 1px,transparent 1px 5px),
+    linear-gradient(160deg,#110924,#080716 70%) !important;
+}
+html.arcade-comic-preview body::before {
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.12;
+  background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(255,255,255,.08) 8px 9px);
+}
+html.arcade-comic-preview .app-shell { position:relative; isolation:isolate; }
+html.arcade-comic-preview .dashboard-topbar {
+  background:linear-gradient(100deg,#10081f,#35105a 58%,#160b2b) !important;
+  border-bottom:3px solid var(--arcade-magenta) !important;
+  box-shadow:0 6px 0 #070510,0 0 22px rgba(230,40,179,.35) !important;
+}
+html.arcade-comic-preview .dashboard-brand strong {
+  color:#fff0c8 !important; font-family:Georgia,serif !important;
+  text-shadow:2px 2px #6d208b,0 0 13px #f4a8ff;
+}
+html.arcade-comic-preview .dashboard-mark {
+  border:2px solid var(--arcade-gold) !important; box-shadow:0 0 0 3px #4c1b73,0 0 16px #f0adff;
+}
+html.arcade-comic-preview .user-pill,
+html.arcade-comic-preview .notification-bell,
+html.arcade-comic-preview .topbar .ghost {
+  border:2px solid #7952a8 !important; border-radius:12px !important;
+  background:linear-gradient(145deg,#24113e,#100b22) !important;
+  box-shadow:inset 0 2px rgba(255,255,255,.13),0 4px 0 #070510 !important;
+}
+html.arcade-comic-preview .content { position:relative; z-index:1; }
+html.arcade-comic-preview .nt-hub-intro,
+html.arcade-comic-preview .nt-hub-group,
+html.arcade-comic-preview .dashboard-section,
+html.arcade-comic-preview .panel,
+html.arcade-comic-preview .home-hub-group {
+  border:2px solid #8e42c8 !important; border-radius:16px !important;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(222,50,184,.18),transparent 55%),
+    linear-gradient(145deg,#25103e,#100b25 72%) !important;
+  box-shadow:inset 0 2px rgba(255,255,255,.09),0 5px 0 #06040e,0 0 18px rgba(164,55,255,.15) !important;
+}
+html.arcade-comic-preview .nt-hub-intro {
+  position:relative; overflow:hidden; border-color:#d94cb5 !important;
+  background:radial-gradient(circle at 90% 30%,rgba(255,198,75,.18),transparent 16rem),linear-gradient(120deg,#40105d,#160d2b) !important;
+}
+html.arcade-comic-preview .nt-hub-intro h2,
+html.arcade-comic-preview .dashboard-section h2 {
+  color:#fff0d5 !important; text-shadow:2px 3px #5c1e79,0 0 16px rgba(255,86,199,.35);
+  font-family:Georgia,serif !important;
+}
+html.arcade-comic-preview .nt-eyebrow,
+html.arcade-comic-preview .section-kicker { color:var(--arcade-cyan) !important; }
+html.arcade-comic-preview .nt-hub-group h2 {
+  color:#fff0d5 !important; font-family:Georgia,serif !important; text-shadow:1px 2px #5c1e79;
+}
+html.arcade-comic-preview .nt-hub-link,
+html.arcade-comic-preview .nt-home-shortcut,
+html.arcade-comic-preview .nt-home-wide-link,
+html.arcade-comic-preview .ghost,
+html.arcade-comic-preview button.primary,
+html.arcade-comic-preview .section-title-actions button {
+  border:2px solid #ab68e2 !important; border-radius:13px !important;
+  background:linear-gradient(145deg,#48206f,#201039) !important;
+  color:#fff2df !important; box-shadow:inset 0 2px rgba(255,255,255,.16),0 4px 0 #070510,0 0 12px rgba(182,65,255,.18) !important;
+  transition:transform .12s ease,filter .12s ease,box-shadow .12s ease;
+}
+html.arcade-comic-preview .nt-hub-link:active,
+html.arcade-comic-preview .nt-home-shortcut:active,
+html.arcade-comic-preview button.primary:active { transform:translateY(3px); box-shadow:inset 0 2px 6px #080310 !important; }
+html.arcade-comic-preview .nt-hub-icon,
+html.arcade-comic-preview .nt-home-shortcut-icon {
+  border:2px solid var(--arcade-gold) !important; background:linear-gradient(145deg,#6f2ba2,#29103e) !important;
+  color:#ffe08b !important; box-shadow:0 0 12px rgba(253,194,88,.23);
+}
+html.arcade-comic-preview .nt-hub-copy strong,
+html.arcade-comic-preview .nt-home-shortcut-copy strong { color:#fff1d7 !important; }
+html.arcade-comic-preview .nt-hub-copy small,
+html.arcade-comic-preview .nt-home-shortcut-copy small { color:#d5c4ed !important; }
+html.arcade-comic-preview .tone-blue .nt-hub-link { background:linear-gradient(145deg,#174d83,#171038) !important; border-color:#55c8ff !important; }
+html.arcade-comic-preview .tone-cyan .nt-hub-link { background:linear-gradient(145deg,#165c64,#171038) !important; border-color:#60eadb !important; }
+html.arcade-comic-preview .tone-gold .nt-hub-link { background:linear-gradient(145deg,#67421b,#21102f) !important; border-color:#f6cb64 !important; }
+html.arcade-comic-preview .tone-violet .nt-hub-link { background:linear-gradient(145deg,#572079,#1d1036) !important; }
+html.arcade-comic-preview .nt-bottom-nav {
+  border:2px solid #a34ce0 !important; border-radius:22px !important;
+  background:linear-gradient(180deg,#1d1035,#090716) !important;
+  box-shadow:0 -4px 0 #05030b,0 0 25px rgba(199,55,232,.23) !important;
+}
+html.arcade-comic-preview .nt-nav-item { color:#d7c8ec !important; }
+html.arcade-comic-preview .nt-nav-item.is-active {
+  border:2px solid #fa5ed5 !important; border-radius:13px !important;
+  background:linear-gradient(145deg,#7025ad,#291044) !important;
+  color:#fff0ce !important; box-shadow:0 0 9px #ed42d1,0 0 20px rgba(235,50,203,.45),inset 0 2px rgba(255,255,255,.2) !important;
+}
+html.arcade-comic-preview .nt-nav-icon { color:#8ceaff !important; }
+html.arcade-comic-preview .nt-hub-chevron { color:#ffd46f !important; }
+html.arcade-comic-preview .nt-restricted { border-color:#e8c15d !important; color:#ffe39a !important; }
+html.arcade-comic-preview .section-count,
+html.arcade-comic-preview .section-symbol { border-color:#b15ce9 !important; background:#32174f !important; color:#f3c7ff !important; }
+html.arcade-comic-preview .prediction-card,
+html.arcade-comic-preview .answered-card,
+html.arcade-comic-preview .bet-card,
+html.arcade-comic-preview .review-card,
+html.arcade-comic-preview .empty-state { border-color:#7843a5 !important; background:#17102c !important; color:#fff0dc !important; }
+html.arcade-comic-preview input,
+html.arcade-comic-preview textarea,
+html.arcade-comic-preview select { border-color:#8f57bd !important; background:#0d091b !important; color:#fff0dc !important; }
+html.arcade-comic-preview .primary { background:linear-gradient(135deg,#a72dba,#5a22a0) !important; border-color:#f4a4ff !important; }
+@media(max-width:640px) {
+  html.arcade-comic-preview .nt-hub-group { padding:14px !important; }
+  html.arcade-comic-preview .nt-bottom-nav { backdrop-filter:none !important; }
+}
