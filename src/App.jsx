@@ -62,6 +62,7 @@ function lazyWithChunkRecovery(importer, pageKey) {
 const TopoloniGoatPage = lazyWithChunkRecovery(() => import("./TopoloniGoatPage.jsx"), "topoloni-goat");
 const LoungeChat = lazy(() => import("./LoungeChat.jsx"));
 const JumanJiPage = lazy(() => import("./JumanJiPage.jsx"));
+const CrosswordPage = lazy(() => import("./CrosswordPage.jsx"));
 const SupabaseUsageMonitor = lazy(() => import("./SupabaseUsageMonitor.jsx"));
 
 function PageLoadingFallback() {
@@ -268,7 +269,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "topoloni-goat", "admin", "preview", "play", "card-hub", "more", "circolo", "special"].includes(requestedTab)) {
+    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "crosswords", "topoloni-goat", "admin", "preview", "play", "card-hub", "more", "circolo", "special"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -2059,6 +2060,11 @@ function App() {
         {!loading && tab === "jumanji" && (
           <Suspense fallback={<PageLoadingFallback />}>
             <JumanJiPage session={session} onWalletUpdate={refreshDashboardData} />
+          </Suspense>
+        )}
+        {!loading && tab === "crosswords" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <CrosswordPage session={session} onWalletUpdate={refreshDashboardData} />
           </Suspense>
         )}
         {!loading && tab === "topoloni-goat" && (profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") && (
