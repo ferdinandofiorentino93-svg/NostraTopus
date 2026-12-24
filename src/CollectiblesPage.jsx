@@ -689,8 +689,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const pack = packGestureRef.current;
     if (!pack) return;
     pack.style.setProperty("--tear-progress", frame.progress.toFixed(4));
-    pack.style.setProperty("--tear-lift", `${(-frame.progress * 34 - frame.tension * 3).toFixed(2)}px`);
-    pack.style.setProperty("--tear-fold", `${(-frame.progress * 116 - frame.tension * 2).toFixed(2)}deg`);
+    pack.style.setProperty("--tear-lift", `${(-frame.progress * 24 - frame.tension * 3).toFixed(2)}px`);
+    pack.style.setProperty("--tear-fold", `${(-frame.progress * 78 - frame.tension * 2).toFixed(2)}deg`);
     pack.style.setProperty("--tear-tension", frame.tension.toFixed(3));
     const pivotX = Number.isFinite(frame.pivotX) ? frame.pivotX : (frame.startX + frame.endX) / 2;
     const pivotY = Number.isFinite(frame.pivotY) ? frame.pivotY : (frame.startY + frame.endY) / 2;
