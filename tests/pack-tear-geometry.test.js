@@ -10,15 +10,29 @@ import {
   calculateTearProgress,
   getHorizontalTearDirection,
   isHorizontalTearIntent,
+  isPackTearGrabPoint,
   toPackObjectBoundingBoxPath
 } from "../src/lib/packTearGeometry.js";
+
+test("the tear can start across almost the entire pouch, not only the top strip", () => {
+  const height = 400;
+  assert.equal(isPackTearGrabPoint(-10, height), true);
+  assert.equal(isPackTearGrabPoint(0, height), true);
+  assert.equal(isPackTearGrabPoint(height * 0.25, height), true);
+  assert.equal(isPackTearGrabPoint(height * 0.5, height), true);
+  assert.equal(isPackTearGrabPoint(height * 0.72, height), true);
+  assert.equal(isPackTearGrabPoint(height * 0.88, height), true);
+  assert.equal(isPackTearGrabPoint(height * 0.9, height), false);
+  assert.equal(isPackTearGrabPoint(-height * 0.05, height), false);
+  assert.equal(isPackTearGrabPoint(Number.NaN, height), false);
+});
 
 test("touch intent accepts horizontal drags with ordinary vertical drift", () => {
   assert.equal(isHorizontalTearIntent(18, 12), true);
   assert.equal(isHorizontalTearIntent(28, -18), true);
   assert.equal(isHorizontalTearIntent(4, 0), false);
   assert.equal(isHorizontalTearIntent(8, 24), false);
-  assert.equal(PACK_TEAR_HIT_BAND, 0.5);
+  assert.equal(PACK_TEAR_HIT_BAND, 0.88);
 });
 
 test("players can begin the tear from anywhere and swipe either direction", () => {

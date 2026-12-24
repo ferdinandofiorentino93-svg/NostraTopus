@@ -9,6 +9,7 @@ import {
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
   PACK_TEAR_TRACE_Y_RANGE,
+  isPackTearGrabPoint,
   PACK_ART_EDGE_LEFT,
   PACK_ART_EDGE_RIGHT,
   calculateTearProgress,
@@ -1027,8 +1028,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const rect = pack.getBoundingClientRect();
     const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
     const localY = event.clientY - rect.top;
-    const withinGripBand = localY >= -rect.height * 0.035 && localY <= rect.height * PACK_TEAR_HIT_BAND;
-    if (!withinGripBand) return;
+    if (!isPackTearGrabPoint(localY, rect.height)) return;
     clearPackEnergyTrail();
 
     // The local hit area reserves this contact for the pack gesture.
@@ -1871,8 +1871,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <button
                     type="button"
                     className="collectible-pack-tear-zone"
-                    aria-label="Tocca un punto qualsiasi nella metà superiore della bustina e trascina verso destra o sinistra per strappare. Con tastiera o lettore di schermo, premi Invio o Spazio ripetutamente per avanzare."
-                    title="Trascina verso destra o sinistra nella metà superiore"
+                    aria-label="Tocca quasi ovunque sulla bustina, dalla metà superiore fino vicino al bordo inferiore, e trascina verso destra o sinistra per strappare. Con tastiera o lettore di schermo, premi Invio o Spazio ripetutamente per avanzare."
+                    title="Puoi iniziare quasi ovunque sulla bustina e trascinare verso destra o sinistra"
                     onPointerDown={handlePackTearPointerDown}
                     onPointerMove={handlePackTearPointerMove}
                     onPointerUp={handlePackTearPointerUp}
