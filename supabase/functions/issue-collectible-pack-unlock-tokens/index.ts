@@ -87,37 +87,41 @@ Deno.serve(async (request: Request) => {
       return json({ ok: false, error: "La ricevuta non appartiene a questo account o non è valida." }, 404);
     }
 
-    const { data: slots, error: slotsError } = await serviceClient
-      .from("nostratopus_pack_open_cards")
-      .select("slot,card_id")
-      .eq("receipt_id", packOpenId)
-      .eq("user_id", userId)
-      .eq("pack_id", receipt.pack_id)
-      .order("slot", { ascending: true });
+    // These reads are independent once the signed receipt has supplied pack_id.
+    // Keep every check, but avoid three serial PostgREST round-trips on a cold reveal.
+    const [slotsResult, packResult, keysResult] = await Promise.all([
+      serviceClient
+        .from("nostratopus_pack_open_cards")
+        .select("slot,card_id")
+        .eq("receipt_id", packOpenId)
+        .eq("user_id", userId)
+        .eq("pack_id", receipt.pack_id)
+        .order("slot", { ascending: true }),
+      serviceClient
+        .from("nostratopus_encrypted_card_packs")
+        .select("id,object_path,sha256,size_bytes,card_count,format_version,algorithm")
+        .eq("id", receipt.pack_id)
+        .maybeSingle(),
+      serviceClient
+        .from("nostratopus_encrypted_card_image_keys")
+        .select("card_id")
+        .eq("pack_id", receipt.pack_id)
+    ]);
+    const { data: slots, error: slotsError } = slotsResult;
+    const { data: pack, error: packError } = packResult;
+    const { data: keyRows, error: keysError } = keysResult;
     if (slotsError) throw slotsError;
+    if (packError) throw packError;
+    if (keysError) throw keysError;
     if (!Array.isArray(slots) || slots.length !== 5 ||
         slots.some((row: any, index: number) => row.slot !== index + 1 || !row.card_id)) {
       return json({ ok: false, error: "Le cinque assegnazioni della bustina non sono complete." }, 409);
     }
-
-    const cardIds = [...new Set(slots.map((row: any) => String(row.card_id)))];
-    const { data: pack, error: packError } = await serviceClient
-      .from("nostratopus_encrypted_card_packs")
-      .select("id,object_path,sha256,size_bytes,card_count,format_version,algorithm")
-      .eq("id", receipt.pack_id)
-      .maybeSingle();
-    if (packError) throw packError;
     if (!pack || Number(pack.card_count) < 1 || pack.format_version !== 1 || pack.algorithm !== "AES-256-GCM") {
       return json({ ok: false, error: "Archivio cifrato non disponibile o versione non compatibile." }, 503);
     }
 
-    // One bounded read validates both the five drawn cards and the archive's
-    // complete key index, replacing a per-card lookup plus a separate count query.
-    const { data: keyRows, error: keysError } = await serviceClient
-      .from("nostratopus_encrypted_card_image_keys")
-      .select("card_id")
-      .eq("pack_id", receipt.pack_id);
-    if (keysError) throw keysError;
+    const cardIds = [...new Set(slots.map((row: any) => String(row.card_id)))];
     const availableKeys = new Set((keyRows || []).map((row: any) => String(row.card_id)));
     if (cardIds.some((cardId) => !availableKeys.has(cardId))) {
       return json({ ok: false, error: "Materiale di decifratura non disponibile per questa bustina." }, 503);
@@ -138,30 +142,41 @@ Deno.serve(async (request: Request) => {
 
     const expiresAt = new Date(Date.now() + TOKEN_TTL_SECONDS * 1000).toISOString();
     const encoder = new TextEncoder();
-    const tokenRows = [];
-    const clientTokens = [];
-    for (const row of slots) {
+    const generatedTokens = await Promise.all(slots.map(async (row: any) => {
       const rawToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
       const tokenHash = await sha256Hex(rawToken);
-      tokenRows.push({
-        token_hash: tokenHash,
-        receipt_id: packOpenId,
-        user_id: userId,
-        pack_id: receipt.pack_id,
-        card_id: row.card_id,
-        slot: row.slot,
-        expires_at: expiresAt
-      });
-      clientTokens.push({ slot: row.slot, cardId: row.card_id, token: rawToken, expiresAt });
-    }
+      return {
+        row,
+        rawToken,
+        tokenHash
+      };
+    }));
+    const tokenRows = generatedTokens.map(({ row, tokenHash }) => ({
+      token_hash: tokenHash,
+      receipt_id: packOpenId,
+      user_id: userId,
+      pack_id: receipt.pack_id,
+      card_id: row.card_id,
+      slot: row.slot,
+      expires_at: expiresAt
+    }));
+    const clientTokens = generatedTokens.map(({ row, rawToken }) => ({
+      slot: row.slot,
+      cardId: row.card_id,
+      token: rawToken,
+      expiresAt
+    }));
+
+    // URL signing is independent of the token insert and can run alongside it.
+    const signedRequest = serviceClient.storage
+      .from("collectible-card-packs")
+      .createSignedUrl(pack.object_path, TOKEN_TTL_SECONDS);
     const { error: insertError } = await serviceClient
       .from("nostratopus_pack_unlock_tokens")
       .insert(tokenRows);
     if (insertError) throw insertError;
 
-    const { data: signed, error: signedError } = await serviceClient.storage
-      .from("collectible-card-packs")
-      .createSignedUrl(pack.object_path, TOKEN_TTL_SECONDS);
+    const { data: signed, error: signedError } = await signedRequest;
     if (signedError || !signed?.signedUrl) throw signedError || new Error("URL temporanea dell'archivio non disponibile.");
 
     return json({
