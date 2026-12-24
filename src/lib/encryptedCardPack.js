@@ -421,8 +421,11 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   return result;
 }
 
-export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
+export async function loadEncryptedPackImages(supabase, packOpenId, cards, options = {}) {
   const generation = encryptedCardImageCacheGeneration;
+  const onImageReady = typeof options?.onImageReady === "function" ? options.onImageReady : null;
+  const onImageError = typeof options?.onImageError === "function" ? options.onImageError : null;
+
   if (!supabase || !packOpenId || !Array.isArray(cards) || cards.length !== 5) {
     throw new Error("Dati dello sbusto non sufficienti per autorizzare le immagini.");
   }
@@ -439,9 +442,7 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
 
   if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
   updateActiveEncryptedPack(issued.pack.id);
-  const packBytes = await getPackBytes(issued.pack);
-  if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
-  const { entries } = readPackManifest(packBytes, issued.pack.cardCount);
+
   const tokenRows = [...issued.tokens].sort((a, b) => Number(a.slot) - Number(b.slot));
   if (tokenRows.some((token, index) =>
     Number(token.slot) !== index + 1 ||
@@ -450,15 +451,25 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
     throw new Error("I token ricevuti non corrispondono alle cinque carte assegnate.");
   }
 
-  const { data: redeemed, error: redeemError } = await supabase.functions.invoke(
+  // The encrypted archive download and the one-use key redemption are
+  // independent after token issuance. Run them together so a cold device
+  // does not wait for a 6 MB download before starting the key request.
+  const packBytesRequest = getPackBytes(issued.pack);
+  const redeemRequest = supabase.functions.invoke(
     "redeem-collectible-pack-unlock",
     { body: { tokens: tokenRows.map((token) => token.token) } }
-  );
-  if (redeemError) throw redeemError;
-  if (!redeemed?.ok || !Array.isArray(redeemed.keys) || redeemed.keys.length !== tokenRows.length) {
-    throw new Error(redeemed?.error || "Il server non ha restituito le cinque chiavi delle carte autorizzate.");
-  }
+  ).then(({ data, error }) => {
+    if (error) throw error;
+    if (!data?.ok || !Array.isArray(data.keys) || data.keys.length !== tokenRows.length) {
+      throw new Error(data?.error || "Il server non ha restituito le cinque chiavi delle carte autorizzate.");
+    }
+    return data;
+  });
 
+  const [packBytes, redeemed] = await Promise.all([packBytesRequest, redeemRequest]);
+  if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
+
+  const { entries } = readPackManifest(packBytes, issued.pack.cardCount);
   const keyBySlot = new Map(
     redeemed.keys
       .filter((item) => Number.isInteger(Number(item?.slot)) && typeof item?.key === "string" && item.key)
@@ -471,21 +482,26 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
     }
   }
 
-  // Every token is still consumed separately on the server, but one batched
-  // redemption request authenticates once and performs one database round-trip per check.
-  // Duplicate card copies share the same decrypted object URL in this opening.
-  const createdUrls = new Set();
+  // Decrypt independently and publish each image as soon as it is ready.
+  // The first revealed card no longer waits for the other four decryptions.
+  // Repeated copies share the same in-flight decryption and cached Blob URL.
   const decryptedUrlByCardId = new Map();
-  try {
-    const imageUrls = await Promise.all(cards.map((card, index) => {
-      const cardId = String(card.id);
-      const existing = decryptedUrlByCardId.get(cardId);
-      if (existing) return existing;
+  const imageTasks = cards.map((card, index) => {
+    const cardId = String(card.id);
+    let pending = decryptedUrlByCardId.get(cardId);
 
-      const keyRow = keyBySlot.get(index + 1);
-      const pending = (async () => {
+    if (!pending) {
+      pending = (async () => {
         const entry = entries.get(cardId);
         if (!entry) throw new Error("La carta assegnata non è presente nell'archivio cifrato.");
+
+        const q4Path = card.storage_path
+          ? "game-q4/" + String(card.storage_path).replace(/^\\/+/, "")
+          : "";
+        const cachedUrl = q4Path ? getDecryptedImageUrl(issued.pack.id, q4Path) : "";
+        if (cachedUrl) return cachedUrl;
+
+        const keyRow = keyBySlot.get(index + 1);
         const rawKey = base64ToBytes(keyRow.key);
         const iv = base64ToBytes(entry.iv);
         if (rawKey.byteLength !== 32 || iv.byteLength !== 12) {
@@ -509,24 +525,38 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
         if (plaintext.byteLength !== entry.plainBytes) {
           throw new Error("La dimensione dell'immagine decifrata non corrisponde al manifest.");
         }
-        const q4Path = card.storage_path
-          ? "game-q4/" + String(card.storage_path).replace(/^\/+/, "")
-          : "";
-        if (q4Path && generation === encryptedCardImageCacheGeneration) {
-          rememberDecryptedImageUrl(issued.pack.id, q4Path, plaintext, entry.contentType);
+        if (generation !== encryptedCardImageCacheGeneration) return "";
+
+        if (q4Path) {
+          const cachedOrNewUrl = rememberDecryptedImageUrl(
+            issued.pack.id,
+            q4Path,
+            plaintext,
+            entry.contentType
+          );
+          if (cachedOrNewUrl) return cachedOrNewUrl;
         }
-        const objectUrl = URL.createObjectURL(new Blob([plaintext], { type: entry.contentType }));
-        createdUrls.add(objectUrl);
-        decryptedUrlByCardId.set(cardId, objectUrl);
-        return objectUrl;
+
+        return URL.createObjectURL(new Blob([plaintext], { type: entry.contentType }));
       })();
-      // Store the promise immediately so duplicate slots never decrypt the same card twice.
       decryptedUrlByCardId.set(cardId, pending);
-      return pending;
-    }));
-    return { imageUrls, objectUrls: [...createdUrls], packId: issued.pack.id };
-  } catch (error) {
-    createdUrls.forEach((url) => URL.revokeObjectURL(url));
-    throw error;
-  }
+    }
+
+    return pending.then((imageUrl) => {
+      if (generation !== encryptedCardImageCacheGeneration) return "";
+      if (imageUrl && onImageReady) {
+        try { onImageReady(index, imageUrl); } catch { /* UI callbacks must not break decryption. */ }
+      }
+      return imageUrl || "";
+    }).catch((error) => {
+      if (onImageError && generation === encryptedCardImageCacheGeneration) {
+        try { onImageError(index, error); } catch { /* UI callbacks must not break other cards. */ }
+      }
+      return "";
+    });
+  });
+
+  const imageUrls = await Promise.all(imageTasks);
+  if (generation !== encryptedCardImageCacheGeneration) return { imageUrls: [], objectUrls: [], packId: issued.pack.id };
+  return { imageUrls, objectUrls: [], packId: issued.pack.id };
 }
