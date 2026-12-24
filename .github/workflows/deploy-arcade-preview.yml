@@ -8,6 +8,7 @@ name: Deploy NostraTopus arcade preview
 # Phase 1E: publish the unified red-magenta cabinet frame, recessed violet deck and five vivid integrated controls.
 # Phase 1F: publish the cabinet carcass, visible side returns, front fascia, recessed plane and five mounted sockets.
 # Phase 1G: publish the responsive single-viewport Home with its bottom arcade dock reserved in layout flow.
+# Phase 1H: publish the unified arcade cabinet shell and side-by-side Circolo / Special modules.
 
 on:
   push:
