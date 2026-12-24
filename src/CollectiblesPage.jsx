@@ -428,6 +428,23 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const preserveExisting = options?.preserveExisting === true;
     if (!preserveExisting) releasePackImageUrls();
 
+    const q4Paths = cards.map((card) => getGameImagePath(card.storage_path, "q4"));
+    const cachedUrls = getCachedEncryptedCardImageUrls(q4Paths);
+    const allCached = cards.every((card, index) => Boolean(cachedUrls[q4Paths[index]]));
+
+    if (allCached) {
+      const imageUrls = cards.map((card, index) => cachedUrls[q4Paths[index]] || "");
+      if (requestId === packImageRequestIdRef.current) {
+        setPackCards((current) => current.map((card, index) => ({
+          ...card,
+          imageUrl: imageUrls[index] || card.imageUrl,
+          imageLoading: false,
+          imageError: false
+        })));
+      }
+      return imageUrls;
+    }
+
     setPackCards((current) => current.map((card) => {
       if (preserveExisting && card.imageUrl) return card;
       return { ...card, imageLoading: true, imageError: false };
@@ -440,14 +457,30 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         cards,
         {
           onImageReady: (index, imageUrl) => {
-            if (requestId !== packImageRequestIdRef.current) return;
-            setPackCards((current) => current.map((card, currentIndex) => {
-              if (currentIndex !== index) return card;
-              if (preserveExisting && card.imageUrl) {
-                return { ...card, imageLoading: false, imageError: false };
+            const publishImage = () => {
+              if (requestId !== packImageRequestIdRef.current) return;
+              setPackCards((current) => current.map((card, currentIndex) => {
+                if (currentIndex !== index) return card;
+                if (preserveExisting && card.imageUrl) {
+                  return { ...card, imageLoading: false, imageError: false };
+                }
+                return { ...card, imageUrl, imageLoading: false, imageError: false };
+              }));
+            };
+
+            // Decode only the first card before publishing it. The remaining
+            // four continue progressively and never delay the first reveal.
+            if (index === 0 && typeof Image !== "undefined") {
+              const preload = new Image();
+              preload.decoding = "async";
+              preload.fetchPriority = "high";
+              preload.src = imageUrl;
+              if (typeof preload.decode === "function") {
+                void preload.decode().catch(() => undefined).finally(publishImage);
+                return;
               }
-              return { ...card, imageUrl, imageLoading: false, imageError: false };
-            }));
+            }
+            publishImage();
           },
           onImageError: (index, imageError) => {
             console.warn("Illustrazione della carta non decifrabile:", imageError);
@@ -1546,6 +1579,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       <img
                         className="collectible-single-card-image"
                         src={currentCard.imageUrl}
+                        decoding="async"
+                        fetchPriority={revealed === 0 ? "high" : "auto"}
                         alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
                         onError={(event) => {
                           if (event.currentTarget.dataset.ntRetry === "1") return;
