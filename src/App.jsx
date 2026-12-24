@@ -66,6 +66,48 @@ const JumanJiPage = lazy(() => import("./JumanJiPage.jsx"));
 const CrosswordPage = lazy(() => import("./CrosswordPage.jsx"));
 const SupabaseUsageMonitor = lazy(() => import("./SupabaseUsageMonitor.jsx"));
 
+const GENERAL_IS_COMING_AT = new Date("2027-01-06T00:00:00+01:00").getTime();
+
+function GeneralsComingPage() {
+  const [remainingMs, setRemainingMs] = useState(() => Math.max(0, GENERAL_IS_COMING_AT - Date.now()));
+
+  useEffect(() => {
+    const updateCountdown = () => setRemainingMs(Math.max(0, GENERAL_IS_COMING_AT - Date.now()));
+    updateCountdown();
+    const intervalId = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const seconds = totalSeconds % 60;
+
+  return (
+    <section className="nt-generals-page" aria-label="THE GENERAL IS COMING">
+      <div className="nt-generals-grain" aria-hidden="true" />
+      <div className="nt-generals-scanlines" aria-hidden="true" />
+      <div className="nt-generals-content">
+        <p className="nt-generals-overline"><span /> TRASMISSIONE INTERCETTATA <span /></p>
+        <div className="nt-generals-sigil" aria-hidden="true">☠</div>
+        <p className="nt-generals-warning">IL GENERALE STA ARRIVANDO.</p>
+        <h1><span className="nt-generals-the-general">THE GENERAL</span><span>IS COMING</span></h1>
+        <p className="nt-generals-copy">Il conto alla rovescia è iniziato. Non ci sarà un secondo avvertimento.</p>
+        <div className="nt-generals-countdown" role="timer" aria-live="off" aria-label={days + " giorni, " + hours + " ore, " + seconds + " secondi"}>
+          <div className="nt-generals-unit nt-generals-days"><strong>{String(days).padStart(2, "0")}</strong><span>GIORNI</span></div>
+          <div className="nt-generals-separator" aria-hidden="true">:</div>
+          <div className="nt-generals-unit"><strong>{String(hours).padStart(2, "0")}</strong><span>ORE</span></div>
+          <div className="nt-generals-separator" aria-hidden="true">:</div>
+          <div className="nt-generals-unit"><strong>{String(seconds).padStart(2, "0")}</strong><span>SECONDI</span></div>
+        </div>
+        <p className="nt-generals-date">06 · 01 · 2027 — 00:00</p>
+        {remainingMs === 0 && <p className="nt-generals-reached">IL MOMENTO È ARRIVATO.</p>}
+        <div className="nt-generals-footer"><span>SEGNALE N° 0006</span><span>NON DISTOGLIERE LO SGUARDO</span></div>
+      </div>
+    </section>
+  );
+}
+
 function PageLoadingFallback() {
   return (
     <div className="loading-panel" role="status">
@@ -2181,9 +2223,10 @@ function App() {
               <span className="nt-home-wide-link-copy"><strong>Il Circolo</strong><small>Apri la chat e parla con gli altri Topoloni</small></span>
               <span className="nt-live-indicator">● LIVE</span><span aria-hidden="true">›</span>
             </button>
-            <button type="button" className="nt-home-wide-link" onClick={() => setTab("special")}>
-              <span className="nt-home-shortcut-icon">✦</span>
-              <span className="nt-home-wide-link-copy"><strong>Caccia alle Special</strong><small>Ultimo ritrovamento e classifica delle Special</small></span>
+            <button type="button" className="nt-home-wide-link nt-home-generals-link" onClick={() => setTab("generals-coming")}>
+              <span className="nt-home-shortcut-icon">☠</span>
+              <span className="nt-home-wide-link-copy"><strong>THE GENERAL IS COMING</strong><small>Il Generale sta arrivando.</small></span>
+              <span className="nt-general-home-status" aria-hidden="true">COMING</span>
               <span aria-hidden="true">›</span>
             </button>
           </section>
@@ -2197,7 +2240,7 @@ function App() {
             <LoungeChat session={session} profile={profile} />
           </Suspense>
         )}
-        {!loading && tab === "special" && <SpecialFindHub latestSpecialFind={latestSpecialFind} specialFindLeaderboard={specialFindLeaderboard} />}
+        {!loading && tab === "generals-coming" && <GeneralsComingPage />}
         {!loading && tab === "predictions" && (
           <>
             <section className="dashboard-section topo-previsione-page">
