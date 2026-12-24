@@ -2167,13 +2167,25 @@ function App() {
               <div className="nt-home-stat aura"><small>Aura disponibile</small><strong>{auraBalance}</strong></div>
               <div className="nt-home-stat"><small>Da pronosticare</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
             </section>
-            <section>
-              <h2 className="nt-home-section-title">ACCESSO RAPIDO <span>✦</span></h2>
+            <section className="nt-arcade-console" aria-label="Accesso rapido">
+              <h2 className="nt-home-section-title"><span>ACCESSO RAPIDO</span></h2>
               <div className="nt-home-shortcuts">
-                <button type="button" className="nt-home-shortcut" onClick={() => setTab("play")}><span className="nt-home-shortcut-icon">⚔</span><span className="nt-home-shortcut-copy"><strong>Gioca</strong><small>Sfide, Ruota, Bingo e JumanJi</small></span></button>
-                <button type="button" className="nt-home-shortcut" onClick={() => setTab("card-hub")}><span className="nt-home-shortcut-icon">▣</span><span className="nt-home-shortcut-copy"><strong>Carte</strong><small>La tua collezione e il TCG</small></span></button>
-                <button type="button" className="nt-home-shortcut" onClick={() => setTab("ranking")}><span className="nt-home-shortcut-icon">♛</span><span className="nt-home-shortcut-copy"><strong>Classifica</strong><small>Le posizioni del Circolo</small></span></button>
-                <button type="button" className="nt-home-shortcut" onClick={() => setTab("store")}><span className="nt-home-shortcut-icon">⚙</span><span className="nt-home-shortcut-copy"><strong>Strumenti</strong><small>Strumentopoli e Laboratorio</small></span></button>
+                <button type="button" className="nt-home-shortcut tone-red" onClick={() => setTab("play")} aria-label="Gioca: sfide, Ruota, Bingo e JumanJi">
+                  <span className="nt-arcade-button-face"><span className="nt-home-shortcut-icon" aria-hidden="true">⚔</span></span>
+                  <span className="nt-home-shortcut-copy"><strong>GIOCA</strong><small>Sfide, Ruota, Bingo e JumanJi</small></span>
+                </button>
+                <button type="button" className="nt-home-shortcut tone-gold" onClick={() => setTab("card-hub")} aria-label="Carte: la tua collezione e il TCG">
+                  <span className="nt-arcade-button-face"><span className="nt-home-shortcut-icon" aria-hidden="true">▣</span></span>
+                  <span className="nt-home-shortcut-copy"><strong>CARTE</strong><small>La tua collezione e il TCG</small></span>
+                </button>
+                <button type="button" className="nt-home-shortcut tone-blue" onClick={() => setTab("ranking")} aria-label="Classifica: le posizioni del Circolo">
+                  <span className="nt-arcade-button-face"><span className="nt-home-shortcut-icon" aria-hidden="true">♛</span></span>
+                  <span className="nt-home-shortcut-copy"><strong>CLASSIFICA</strong><small>Le posizioni del Circolo</small></span>
+                </button>
+                <button type="button" className="nt-home-shortcut tone-green" onClick={() => setTab("store")} aria-label="Strumenti: Strumentopoli e Laboratorio">
+                  <span className="nt-arcade-button-face"><span className="nt-home-shortcut-icon" aria-hidden="true">⚙</span></span>
+                  <span className="nt-home-shortcut-copy"><strong>STRUMENTI</strong><small>Strumentopoli e Laboratorio</small></span>
+                </button>
               </div>
             </section>
             <button type="button" className="nt-home-wide-link" onClick={() => setTab("circolo")}>
