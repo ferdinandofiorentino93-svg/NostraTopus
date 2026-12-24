@@ -762,8 +762,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const withinGripBand = localY >= -rect.height * 0.035 && localY <= rect.height * PACK_TEAR_HIT_BAND;
     if (!withinGripBand || localX < rect.width * 0.035 || localX > rect.width * 0.965) return;
 
-    // The hit target covers the full top quarter of the package, not just its printed seal.
-    event.preventDefault();
+    // Capture the pointer but do not cancel the press yet: a vertical gesture
+    // remains a normal page scroll; touch-action: pan-y reserves horizontal drags.
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
