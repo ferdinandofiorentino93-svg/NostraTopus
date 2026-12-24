@@ -1,5 +1,6 @@
 export const PACK_ENERGY_TRAIL_MAX_POINTS = 600;
-export const PACK_ENERGY_TRAIL_MIN_DISTANCE = 1.25;
+export const PACK_ENERGY_TRAIL_MIN_DISTANCE = 0.2;
+export const PACK_ENERGY_TRAIL_SIMPLIFY_TOLERANCE = 0.85;
 export const PACK_ENERGY_PARTICLE_LIMIT = 220;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
@@ -8,15 +9,74 @@ function distanceBetween(first, second) {
   return Math.hypot(second.x - first.x, second.y - first.y);
 }
 
+function distanceToSegment(point, start, end) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared < 0.0001) return distanceBetween(point, start);
+  const projection = clamp(
+    ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared,
+    0,
+    1
+  );
+  return Math.hypot(
+    point.x - (start.x + projection * dx),
+    point.y - (start.y + projection * dy)
+  );
+}
+
 /**
- * Adds actual pointer samples without sorting by X or trimming a previously
- * crossed area. This is intentionally separate from the tear mask's monotonic
- * profile: energy remains visible even when the finger reverses direction.
+ * Ramer-Douglas-Peucker simplification keeps the shape of fast/coalesced
+ * pointer traces without rendering hundreds of almost-collinear sub-pixels.
+ * Start/end and high-curvature points are preserved.
+ */
+function simplifyTrail(points, tolerance) {
+  if (points.length <= 2) return points;
+  const keep = new Uint8Array(points.length);
+  keep[0] = 1;
+  keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+
+  while (stack.length) {
+    const [firstIndex, lastIndex] = stack.pop();
+    const first = points[firstIndex];
+    const last = points[lastIndex];
+    let bestDistance = tolerance;
+    let bestIndex = -1;
+
+    for (let index = firstIndex + 1; index < lastIndex; index += 1) {
+      const distance = distanceToSegment(points[index], first, last);
+      if (distance > bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    }
+
+    if (bestIndex !== -1) {
+      keep[bestIndex] = 1;
+      stack.push([firstIndex, bestIndex], [bestIndex, lastIndex]);
+    }
+  }
+
+  return points.filter((point, index) => keep[index] === 1);
+}
+
+/**
+ * Adds actual pointer samples in temporal order. The path may reverse X/Y;
+ * only nearly identical consecutive samples are suppressed. When it grows
+ * beyond the fixed budget, geometric simplification preserves its visible
+ * curvature rather than selecting every Nth sample (which can flatten peaks).
  */
 export function appendPackEnergyTrailPoints(existing = [], additions = [], options = {}) {
   const maxPoints = Math.max(2, Number(options.maxPoints) || PACK_ENERGY_TRAIL_MAX_POINTS);
   const minDistance = Math.max(0, Number(options.minDistance) || PACK_ENERGY_TRAIL_MIN_DISTANCE);
-  const points = Array.isArray(existing) ? existing.map((point) => ({ x: point.x, y: point.y })) : [];
+  const tolerance = Math.max(
+    0,
+    Number(options.tolerance) || PACK_ENERGY_TRAIL_SIMPLIFY_TOLERANCE
+  );
+  const points = Array.isArray(existing)
+    ? existing.map((point) => ({ x: point.x, y: point.y }))
+    : [];
 
   for (const rawPoint of Array.isArray(additions) ? additions : [additions]) {
     const point = {
@@ -24,29 +84,22 @@ export function appendPackEnergyTrailPoints(existing = [], additions = [], optio
       y: clamp(rawPoint?.y, 36, 340)
     };
     const previous = points[points.length - 1];
-    if (!previous) {
-      points.push(point);
-      continue;
-    }
-    if (distanceBetween(previous, point) < minDistance) {
-      // Never move the initial incision point: rapid sub-pixel samples can
-      // otherwise overwrite it before the trail has a second stored point.
-      // Once the trail has length, keep the latest fine movement on its tail.
-      if (points.length > 1) {
-        previous.x = point.x;
-        previous.y = point.y;
-      }
-      continue;
-    }
+    if (previous && distanceBetween(previous, point) < minDistance) continue;
     points.push(point);
   }
 
   if (points.length <= maxPoints) return points;
 
-  const stride = Math.ceil((points.length - 2) / (maxPoints - 2));
-  return points.filter((point, index) =>
-    index === 0 || index === points.length - 1 || index % stride === 0
-  );
+  let simplified = simplifyTrail(points, tolerance);
+  if (simplified.length > maxPoints) {
+    const bounded = [];
+    for (let index = 0; index < maxPoints; index += 1) {
+      const sourceIndex = Math.round(index * (simplified.length - 1) / (maxPoints - 1));
+      bounded.push(simplified[sourceIndex]);
+    }
+    simplified = bounded;
+  }
+  return simplified;
 }
 
 /**
