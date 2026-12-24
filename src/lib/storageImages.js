@@ -659,13 +659,18 @@ export function clearSignedImageUrlCache() {
 supabase?.auth.onAuthStateChange((event, session) => {
   const nextUserId = session?.user?.id || null;
   const previousUserId = activeUserId;
+  // INITIAL_SESSION is the normal page-reload event, not an account switch.
+  // Preserve the per-user decrypted Q4 IndexedDB cache when the same session
+  // is restored; only clear it on an explicit sign-out or known account change.
+  const hadKnownPreviousUser = previousUserId !== undefined;
+  const accountChanged = hadKnownPreviousUser && previousUserId !== nextUserId;
 
-  if (event === "SIGNED_OUT" || (previousUserId && previousUserId !== nextUserId)) {
+  if (event === "SIGNED_OUT" || (accountChanged && previousUserId)) {
     clearPersistentUserCache(previousUserId);
     clearServiceWorkerImageCacheUser(previousUserId);
   }
 
-  if (event === "SIGNED_IN" || event === "SIGNED_OUT" || previousUserId !== nextUserId) {
+  if (event === "SIGNED_IN" || event === "SIGNED_OUT" || accountChanged) {
     clearSignedImageUrlCache();
     clearSharedImageUrlCache();
   }
