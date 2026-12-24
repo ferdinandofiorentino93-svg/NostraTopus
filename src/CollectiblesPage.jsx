@@ -712,6 +712,42 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     setOpeningStage("tearing");
   }
 
+  function advancePackTearAccessibly(event) {
+    // Assistive-technology synthesized clicks have detail === 0. Pointer taps
+    // are intentionally ignored so a tap can never consume/open a pack.
+    if (event?.detail !== 0 || openingStage !== "sealed" ||
+        packBusyRef.current || tearGestureRef.current.completed) return;
+    event.preventDefault();
+    const previous = tearGestureRef.current.progress || 0;
+    const progress = Math.min(1, previous + 0.2);
+    tearGestureRef.current = {
+      ...tearGestureRef.current,
+      candidate: false,
+      active: false,
+      pointerId: null,
+      progress,
+      completed: false,
+      seamY: 82
+    };
+    applyPackTearFrame({
+      startX: 54,
+      endX: 54 + (PACK_ART_WIDTH - 108) * progress,
+      startY: 82,
+      endY: 85,
+      progress,
+      tension: progress < 0.2 ? 0.65 : 0
+    });
+    setTearHint("Apertura accessibile: " + Math.round(progress * 100) + "%");
+    if (progress >= PACK_TEAR_COMPLETE_AT) finishPackTear();
+  }
+
+  function handlePackTearKeyDown(event) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    if (event.repeat) return;
+    event.preventDefault();
+    advancePackTearAccessibly({ detail: 0, preventDefault: () => {} });
+  }
+
   function handlePackTearPointerDown(event) {
     if (openingStage !== "sealed" || packBusyRef.current || tearGestureRef.current.completed || isTearReturning) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -1423,13 +1459,15 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <button
                     type="button"
                     className="collectible-pack-tear-zone"
-                    aria-label="Afferra qualunque punto della fascia superiore e trascina lateralmente per strappare la bustina"
+                    aria-label="Afferra qualunque punto della fascia superiore e trascina lateralmente per strappare la bustina. Con tastiera o lettore di schermo, premi Invio o Spazio ripetutamente per avanzare un tratto alla volta."
                     title="Trascina lateralmente sulla fascia superiore"
                     onPointerDown={handlePackTearPointerDown}
                     onPointerMove={handlePackTearPointerMove}
                     onPointerUp={handlePackTearPointerUp}
                     onPointerCancel={handlePackTearPointerCancel}
                     onLostPointerCapture={handlePackTearPointerCancel}
+                    onKeyDown={handlePackTearKeyDown}
+                    onClick={advancePackTearAccessibly}
                     onContextMenu={(event) => event.preventDefault()}
                   />
                 </div>
@@ -1574,7 +1612,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <div className="collectible-rarity-announcement">
                     <span>{RARITY_REVEAL_LABELS[currentCard.rarity.id] || currentCard.rarity.name}</span>
                   </div>
-                  <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
+                  <div className="collectible-card-emergence">
+                    <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
                     {currentCard.imageUrl ? (
                       <img
                         className="collectible-single-card-image"
@@ -1613,7 +1652,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                         </button>
                       </div>
                     )}
-                  </article>
+                    </article>
+                  </div>
                 </div>
 
                 <div className="collectible-single-actions">
