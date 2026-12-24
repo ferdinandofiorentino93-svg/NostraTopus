@@ -87,7 +87,6 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const [offerRarityFilters, setOfferRarityFilters] = useState({});
   const [bidDrafts, setBidDrafts] = useState({});
   const [offerSelections, setOfferSelections] = useState({});
-  const [offerRarityFilters, setOfferRarityFilters] = useState({});
   const [offerNotes, setOfferNotes] = useState({});
   const [now, setNow] = useState(Date.now());
   const [previewCard, setPreviewCard] = useState(null);
@@ -170,15 +169,11 @@ export default function Bacheca({ session, onWalletUpdate }) {
 
   const inventory = board?.my_inventory || [];
   const availableInventory = useMemo(
-    () => inventory.filter((card) => Number(card.available_duplicates) > 0),
+    () => inventory.filter((card) => Number(card.available_duplicates) > 0 && !(card.rarity_key === "profetica" && card.public_number == null)),
     [inventory]
   );
   const outnumberedInventory = useMemo(
-    () => inventory.filter((card) => card.rarity_key === "profetica" && card.public_number == null && Number(card.quantity) > 0),
-    [inventory]
-  );
-  const outnumberedInventory = useMemo(
-    () => inventory.filter((card) => card.rarity_key === "profetica" && card.public_number == null && Number(card.quantity) > 0),
+    () => inventory.filter((card) => card.rarity_key === "profetica" && card.public_number == null && Number(card.quantity) - Number(card.reserved || 0) > 0),
     [inventory]
   );
   const auctions = board?.auctions || [];
@@ -283,7 +278,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
   async function createTradeListing(event) {
     event.preventDefault();
     if (!tradeForm.card_id) {
-      setError("Seleziona un doppione da proporre per lo scambio.");
+      setError(tradeMode === "outnumbered" ? "Seleziona una Profetica Outnumbered libera." : "Seleziona un doppione da proporre per lo scambio.");
       return;
     }
     const result = await runAction(
@@ -312,7 +307,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
     }
     await runAction(
       `offer-${listing.id}`,
-      isOutnumbered ? "propose_collectible_outnumbered_trade" : "propose_collectible_trade",
+      "propose_collectible_trade",
       {
         p_listing_id: listing.id,
         p_card_id: cardId,
@@ -327,7 +322,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
   async function respondToOffer(offer, accept) {
     await runAction(
       `respond-${offer.id}`,
-      offer.requested_trade_type === "outnumbered" ? "respond_collectible_outnumbered_trade_offer" : "respond_collectible_trade_offer",
+      "respond_collectible_trade_offer",
       { p_offer_id: offer.id, p_accept: accept },
       accept
         ? "Scambio completato: entrambe le carte sono state trasferite."
