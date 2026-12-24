@@ -2041,3 +2041,8 @@
   .collectible-fullscreen-tearing .collectible-torn-pack.collectible-final-pack,
   .collectible-final-pack-flap { animation-duration: .01ms !important; }
 }
+
+.collectible-interactive-pack.is-returning {
+  animation: none !important;
+  transition: transform .24s cubic-bezier(.2, .75, .25, 1);
+}
