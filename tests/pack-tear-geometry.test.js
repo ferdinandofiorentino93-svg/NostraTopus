@@ -144,7 +144,7 @@ test("SVG clip paths scale to responsive element bounds instead of CSS pixel uni
   const responsiveFlap = toPackObjectBoundingBoxPath(masks.flap);
   const responsiveInterior = toPackObjectBoundingBoxPath(masks.interior);
 
-  const coordinatePairs = [...responsiveBody.matchAll(/[ML](-?\\d+\\.\\d+) (-?\\d+\\.\\d+)/g)];
+  const coordinatePairs = [...responsiveBody.matchAll(/[ML](-?\d+\.\d+) (-?\d+\.\d+)/g)];
   assert.ok(coordinatePairs.length > 10, "il corpo mantiene il contorno e il foro dello strappo");
   for (const match of coordinatePairs) {
     const x = Number(match[1]);
@@ -153,8 +153,8 @@ test("SVG clip paths scale to responsive element bounds instead of CSS pixel uni
     assert.ok(y >= 0 && y <= 1, "Y deve essere normalizzata nel bounding box");
   }
   assert.equal(responsiveInterior, responsiveFlap);
-  assert.match(responsiveFlap, /^M0\\.133333 0\\.027143/);
-  assert.match(responsiveBody, /^M0\\.100000 0\\.027143/);
+  assert.match(responsiveFlap, /^M0\.133333 0\.027143/);
+  assert.match(responsiveBody, /^M0\.100000 0\.027143/);
 });
 
 test("zero-distance geometry is a safe closed state", () => {
