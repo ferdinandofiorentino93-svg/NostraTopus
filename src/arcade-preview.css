@@ -4037,3 +4037,19 @@ html.arcade-comic-preview .nt-home-feature-row > .nt-home-wide-link {
     font-size:.36rem !important;
   }
 }
+
+
+/* Let the cabinet's real side faces and cast shadows remain visible; the fixed
+   flex shell still owns the viewport, so this does not create document scroll. */
+@media (max-width:760px) {
+  html.arcade-comic-preview .app-shell.nt-single-home > .dashboard-content.nt-home-cabinet-main {
+    overflow:visible !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body {
+    contain:layout style !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body > .nt-home-feature-row > .nt-home-wide-link .nt-home-wide-link-copy small {
+    font-size:clamp(.44rem,1.65vw,.56rem) !important;
+    line-height:1.04 !important;
+  }
+}
