@@ -555,7 +555,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     } catch (error) {
       setOpeningStage("mary-intro");
       setOpeningError(error.message || "Non è stato possibile preparare la bustina. Riprova.");
-      void loadPackStatus();
+      void loadPackStatus({ force: true });
     } finally {
       packBusyRef.current = false;
       setPackBusy(false);
