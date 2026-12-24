@@ -201,7 +201,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [adminPreviewNotice, setAdminPreviewNotice] = useState("");
   const [maryIntroIndex, setMaryIntroIndex] = useState(0);
   const [adminMaryIntroPreview, setAdminMaryIntroPreview] = useState(false);
+  const [isTearDragging, setIsTearDragging] = useState(false);
+  const [tearHint, setTearHint] = useState("");
   const audioContextRef = useRef(null);
+  const packGestureRef = useRef(null);
+  const tearGestureRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    progress: 0,
+    completed: false
+  });
   const packBusyRef = useRef(false);
   const packStatusRequestRef = useRef(null);
   const packStatusLastLoadedAtRef = useRef(0);
@@ -331,12 +341,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }, [packBusy]);
 
   useEffect(() => {
-    if (openingStage === "tearing") {
-      const timer = window.setTimeout(() => setOpeningStage("card"), 1420);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [openingStage]);
+    if (openingStage !== "tearing") return undefined;
+    // The short elastic finish is the final part of the user's physical tear.
+    // Only after it has completed do we call the existing transactional RPC.
+    const timer = window.setTimeout(() => {
+      void completePackAfterTear();
+    }, 620);
+    return () => window.clearTimeout(timer);
+  }, [openingStage, adminForcedPreview]);
 
   useEffect(() => {
     if (!showOpening) return undefined;
@@ -528,26 +540,157 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     setPackCollectionUnlocked(true);
     onWalletUpdate?.(result.wallet_balance);
     setRevealed(0);
-    setOpeningStage("sealed");
+    // The physical tear has already completed before this function is called.
+    // Start the existing one-card-at-a-time reveal without another sealed stage.
+    setOpeningStage("card");
     setShowOpening(true);
     requestPackFullscreen();
     return { showIntro: false };
   }
 
-  async function startPackOpening() {
-    // Ref guard blocks a second RPC even before React has rendered the disabled button.
+  function resetPackTearGesture() {
+    tearGestureRef.current = {
+      active: false,
+      pointerId: null,
+      startX: 0,
+      progress: 0,
+      completed: false
+    };
+    if (packGestureRef.current) {
+      packGestureRef.current.style.setProperty("--tear-progress", "0");
+      packGestureRef.current.style.setProperty("--tear-progress-pct", "0%");
+      packGestureRef.current.style.setProperty("--tear-lift", "0px");
+      packGestureRef.current.style.setProperty("--tear-tilt", "0deg");
+    }
+    setIsTearDragging(false);
+    setTearHint("");
+  }
+
+  function startPackOpening() {
+    // Opening the fullscreen scene is local-only. No pack is drawn, charged,
+    // or assigned until the user completes the physical tear gesture.
     if (packBusyRef.current || packBusy || showOpening) return;
-    packBusyRef.current = true;
+    resetPackTearGesture();
     setOpeningError("");
     setPackReceipt(null);
     setAdminForcedPreview(false);
     setAdminMaryIntroPreview(false);
     setAdminPreviewNotice("");
-    setPackBusy(true);
-    setPackCollectionUnlocked(true);
-    setOpeningStage("preparing");
+    setRevealed(0);
+    setOpeningStage("sealed");
     setShowOpening(true);
     requestPackFullscreen();
+  }
+
+  function setPackTearProgress(progress) {
+    const safeProgress = Math.max(0, Math.min(1, progress));
+    const pack = packGestureRef.current;
+    tearGestureRef.current.progress = safeProgress;
+    if (!pack) return;
+    pack.style.setProperty("--tear-progress", safeProgress.toFixed(4));
+    pack.style.setProperty("--tear-progress-pct", `${(safeProgress * 100).toFixed(2)}%`);
+    pack.style.setProperty("--tear-lift", `${(-safeProgress * 13).toFixed(2)}px`);
+    pack.style.setProperty("--tear-tilt", `${(-safeProgress * 2.6).toFixed(2)}deg`);
+  }
+
+  function finishPackTear() {
+    const gesture = tearGestureRef.current;
+    if (gesture.completed) return;
+    gesture.active = false;
+    gesture.completed = true;
+    setPackTearProgress(1);
+    setIsTearDragging(false);
+    setTearHint("Strappo completato");
+    if (soundEnabled) {
+      const context = getAudioContext(audioContextRef);
+      if (context) playTearSound(context);
+    }
+    setOpeningStage("tearing");
+  }
+
+  function handlePackTearPointerDown(event) {
+    if (openingStage !== "sealed" || packBusyRef.current || tearGestureRef.current.completed) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const pack = packGestureRef.current;
+    if (!pack) return;
+    const rect = pack.getBoundingClientRect();
+    const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+    // The tear starts at the left end of the horizontal factory seal.
+    if (localX > rect.width * 0.22) {
+      setTearHint("Inizia dal bordo sinistro della saldatura.");
+      return;
+    }
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is not available in a few embedded browsers.
+    }
+    tearGestureRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startX: localX,
+      progress: localX / rect.width,
+      completed: false
+    };
+    setIsTearDragging(true);
+    setTearHint("La plastica è in tensione… continua a trascinare");
+    setPackTearProgress(localX / rect.width);
+    if (soundEnabled) getAudioContext(audioContextRef);
+  }
+
+  function handlePackTearPointerMove(event) {
+    const gesture = tearGestureRef.current;
+    if (!gesture.active || gesture.pointerId !== event.pointerId) return;
+    if (event.cancelable) event.preventDefault();
+    const pack = packGestureRef.current;
+    if (!pack) return;
+    const rect = pack.getBoundingClientRect();
+    const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+    const rawProgress = localX / rect.width;
+    const travel = Math.max(0, (localX - gesture.startX) / rect.width);
+    // A few pixels of initial resistance make the foil feel taut before it yields.
+    const resistance = Math.min(0.035, travel * 0.045);
+    const progress = Math.max(0, rawProgress - resistance);
+    setPackTearProgress(progress);
+    if (progress >= 0.82) finishPackTear();
+  }
+
+  function returnPackTearToStart() {
+    const gesture = tearGestureRef.current;
+    gesture.active = false;
+    gesture.pointerId = null;
+    gesture.progress = 0;
+    setIsTearDragging(false);
+    setTearHint("");
+    setPackTearProgress(0);
+  }
+
+  function handlePackTearPointerUp(event) {
+    const gesture = tearGestureRef.current;
+    if (!gesture.active || gesture.pointerId !== event.pointerId) return;
+    if (event.cancelable) event.preventDefault();
+    if (gesture.progress >= 0.80) finishPackTear();
+    else returnPackTearToStart();
+  }
+
+  function handlePackTearPointerCancel(event) {
+    const gesture = tearGestureRef.current;
+    if (!gesture.active || (event?.pointerId != null && gesture.pointerId !== event.pointerId)) return;
+    if (gesture.progress >= 0.80) finishPackTear();
+    else returnPackTearToStart();
+  }
+
+  async function completePackAfterTear() {
+    if (adminForcedPreview) {
+      setOpeningStage("card");
+      return;
+    }
+    if (packBusyRef.current || packBusy) return;
+    packBusyRef.current = true;
+    setOpeningError("");
+    setPackBusy(true);
+    setOpeningStage("preparing");
     try {
       const result = await prepareOfficialPack();
       if (result.showIntro) {
@@ -555,17 +698,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         setOpeningStage("mary-intro");
       }
     } catch (error) {
-      setShowOpening(false);
       setOpeningStage("sealed");
-      setOpeningError(error.message || "Non è stato possibile preparare la bustina.");
-      // The server may reject a pack because the current price or wallet
-      // changed after the last status refresh. Update the displayed balance
-      // and price without delaying the error or retrying the transaction.
+      resetPackTearGesture();
+      setOpeningError(error.message || "Non è stato possibile preparare la bustina. Trascina di nuovo la saldatura per riprovare.");
+      // Keep the existing server-side validation and refresh its displayed status.
       void loadPackStatus({ force: true });
-      if (document.fullscreenElement && document.exitFullscreen) {
-        const exit = document.exitFullscreen();
-        if (exit && typeof exit.catch === "function") exit.catch(() => {});
-      }
     } finally {
       packBusyRef.current = false;
       setPackBusy(false);
@@ -699,14 +836,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       setOpeningError(error.message || "Non è stato possibile caricare l'anteprima amministratore.");
     }
   }
-  function beginPackOpening() {
-    setRevealed(0);
-    if (soundEnabled) {
-      const context = getAudioContext(audioContextRef);
-      if (context) playTearSound(context);
-    }
-    setOpeningStage("tearing");
-  }
+  // The old tap-to-open action is replaced by pointer-driven seal tearing above.
 
   function toggleOpeningSound() {
     const nextEnabled = !soundEnabled;
@@ -732,12 +862,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     // Replay the same pack: reopening the reveal must not grant a second set of cards.
     setShowCardFullscreen(false);
     setRevealed(0);
+    resetPackTearGesture();
     setOpeningStage("sealed");
     setOpeningError("");
   }
 
   function closeOpening() {
     if (packBusyRef.current) return;
+    resetPackTearGesture();
     releasePackImageUrls();
     setShowCardFullscreen(false);
     setShowOpening(false);
@@ -954,7 +1086,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <span aria-hidden="true">{soundEnabled ? "♫" : "♪̸"}</span>
                 {soundEnabled ? "AUDIO ON" : "AUDIO OFF"}
               </button>
-              {!isComplete && openingStage !== "sealed" && openingStage !== "mary-intro" && (
+              {!isComplete && openingStage === "card" && (
                 <button type="button" className="collectible-skip-button" onClick={skipOpening}>Salta rivelazione <span>»</span></button>
               )}
               <button type="button" className="collectible-close-button" onClick={closeOpening} aria-label="Chiudi sbusto">×</button>
@@ -1048,16 +1180,45 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
             {openingStage === "sealed" && (
               <div className="collectible-fullscreen-sealed">
-                <div className="collectible-fullscreen-pack">
+                <div
+                  ref={packGestureRef}
+                  className={isTearDragging ? "collectible-fullscreen-pack collectible-interactive-pack is-dragging" : "collectible-fullscreen-pack collectible-interactive-pack"}
+                  aria-label="Bustina Before The K.O. con saldatura superiore da strappare"
+                >
                   <div className="collectible-pack-aura" />
-                  <img src={packImageUrl} alt="Pacchetto Base Before The K.O." />
+                  <img className="collectible-pack-base" src={packImageUrl} alt="Pacchetto Base Before The K.O." draggable="false" />
+                  <div className="collectible-pack-interior" aria-hidden="true" />
+                  <div className="collectible-pack-flap" aria-hidden="true">
+                    <img src={packImageUrl} alt="" draggable="false" />
+                  </div>
+                  <div className="collectible-pack-torn-edge" aria-hidden="true" />
+                  <div className="collectible-pack-rip-point" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className="collectible-pack-tear-zone"
+                    aria-label="Tieni premuto sulla saldatura superiore a sinistra e trascina verso destra per strappare la bustina"
+                    title="Trascina da sinistra verso destra"
+                    onPointerDown={handlePackTearPointerDown}
+                    onPointerMove={handlePackTearPointerMove}
+                    onPointerUp={handlePackTearPointerUp}
+                    onPointerCancel={handlePackTearPointerCancel}
+                    onLostPointerCapture={handlePackTearPointerCancel}
+                    onContextMenu={(event) => event.preventDefault()}
+                  />
                 </div>
-                <p className="collectible-fullscreen-prompt">{adminForcedPreview ? "Questa è una simulazione: la prima carta mostrerà la rarità selezionata." : "La bustina è sigillata. Il contenuto aspetta solo te."}</p>
+                <p className="collectible-fullscreen-prompt">
+                  {adminForcedPreview
+                    ? "Questa è una simulazione: strappa la saldatura per vedere l'anteprima."
+                    : "La bustina è sigillata. Il contenuto aspetta solo te."}
+                </p>
+                <div className="collectible-pack-tear-instruction" aria-live="polite">
+                  <span aria-hidden="true">←</span>
+                  <strong>{tearHint || "Trascina sulla saldatura superiore da sinistra verso destra"}</strong>
+                  <span aria-hidden="true">→</span>
+                </div>
+                {openingError && <p className="collectible-pack-tear-error" role="alert">{openingError}</p>}
                 {adminForcedPreview && <small className="collectible-admin-preview-notice">{adminPreviewNotice}</small>}
-                <button type="button" className="collectible-tear-button" onClick={beginPackOpening}>
-                  <span aria-hidden="true">✦</span> Apri la bustina
-                </button>
-                <small className="collectible-fullscreen-disclaimer">{adminForcedPreview ? "SIMULAZIONE AMMINISTRATORE · NESSUNA CARTA VIENE ESTRATTA O ASSEGNATA" : "SBUSTO DAL CATALOGO · NESSUN PUNTO AURA VERRÀ UTILIZZATO"}</small>
+                <small className="collectible-fullscreen-disclaimer">{adminForcedPreview ? "SIMULAZIONE AMMINISTRATORE · NESSUNA CARTA VIENE ESTRATTA O ASSEGNATA" : "SBUSTO UFFICIALE · L'ASSEGNAZIONE PARTE SOLO DOPO LO STRAPPO"}</small>
               </div>
             )}
 
@@ -1074,8 +1235,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <div className="collectible-tear-shards" aria-hidden="true">
                   <i /><i /><i /><i /><i /><i /><i /><i />
                 </div>
-                <h3>La bustina si apre…</h3>
-                <p>Qualcosa sta per uscire allo scoperto.</p>
+                <h3>Strappo completato</h3>
+                <p>La saldatura si è aperta. Le carte stanno arrivando…</p>
               </div>
             )}
 
