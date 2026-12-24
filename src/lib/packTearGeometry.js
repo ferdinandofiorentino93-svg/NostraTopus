@@ -5,7 +5,8 @@ export const PACK_ART_EDGE_RIGHT = 846;
 export const PACK_TEAR_RESISTANCE_PX = 8;
 export const PACK_TEAR_INTENT_PX = 5;
 export const PACK_TEAR_COMPLETE_AT = 0.7;
-export const PACK_TEAR_HIT_BAND = 0.5;
+// Capture almost the whole pouch; only the lowest 12% remains outside the grab zone.
+export const PACK_TEAR_HIT_BAND = 0.88;
 export const PACK_TEAR_TRACE_Y_RANGE = 156;
 
 /**
@@ -49,6 +50,13 @@ export function toPackObjectBoundingBoxPath(pathData) {
       return command + x.toFixed(6) + " " + y.toFixed(6);
     }
   );
+}
+
+export function isPackTearGrabPoint(localY, packHeight, band = PACK_TEAR_HIT_BAND, topTolerance = 0.035) {
+  const height = Math.max(1, Number(packHeight) || 1);
+  const y = Number(localY);
+  if (!Number.isFinite(y)) return false;
+  return y >= -height * topTolerance && y <= height * band;
 }
 
 export function isHorizontalTearIntent(dx, dy, threshold = PACK_TEAR_INTENT_PX) {
