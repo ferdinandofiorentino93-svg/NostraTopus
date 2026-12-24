@@ -220,6 +220,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const packInteriorMaskRef = useRef(null);
   const packTearEdgeRef = useRef(null);
   const tearRafRef = useRef(0);
+  const tearReturnTimerRef = useRef(0);
   const pendingTearFrameRef = useRef(null);
   const tearGestureRef = useRef({
     candidate: false,
@@ -602,6 +603,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   function resetPackTearGesture() {
     if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
+    if (tearReturnTimerRef.current) window.clearTimeout(tearReturnTimerRef.current);
+    tearReturnTimerRef.current = 0;
     tearRafRef.current = 0;
     pendingTearFrameRef.current = null;
     tearGestureRef.current = {
@@ -781,7 +784,18 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       lastY: localY,
       completed: false
     };
-    setTearHint("Afferra la fascia superiore e trascina lateralmente");
+    // Contact itself flexes the foil immediately; no tear or card draw occurs.
+    const artX = localX / rect.width * PACK_ART_WIDTH;
+    applyPackTearFrame({
+      startX: artX,
+      endX: artX,
+      startY: seamY,
+      endY: seamY,
+      progress: 0,
+      tension: 1
+    });
+    setIsTearDragging(true);
+    setTearHint("La plastica reagisce al contatto… trascina lateralmente");
   }
 
   function handlePackTearPointerMove(event) {
@@ -798,11 +812,25 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
     if (!gesture.active) {
       if (!isHorizontalTearIntent(directedDx, rawDy)) {
-        // Ignore small motion and vertical drift; a plain tap can never open a pack.
+        // Before the tear starts, the sealed foil still follows small movements
+        // as a tension/fold response. A tap never crosses the tear threshold.
+        const artX = gesture.startX / rect.width * PACK_ART_WIDTH;
+        const seamY = gesture.seamY || 82;
+        const verticalInfluence = Math.max(-10, Math.min(10, rawDy / Math.max(1, rect.height) * 24));
+        const preTension = Math.max(0.18, 1 - Math.max(0, directedDx) / 34);
+        schedulePackTearFrame({
+          startX: artX,
+          endX: artX,
+          startY: seamY,
+          endY: seamY + verticalInfluence,
+          progress: 0,
+          tension: preTension
+        });
+        // Ignore only a clearly vertical scroll-like movement; slight drift remains captured.
         if (Math.abs(rawDy) > rect.height * 0.16 && Math.abs(rawDy) > Math.abs(rawDx) * 1.25) {
           gesture.candidate = false;
           gesture.pointerId = null;
-          setTearHint("");
+          returnPackTearToStart();
         }
         return;
       }
@@ -849,7 +877,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     setIsTearReturning(true);
     setTearHint("");
     if (!lastFrame || gesture.progress <= 0) {
-      resetPackTearGesture();
+      if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
+      tearRafRef.current = 0;
+      pendingTearFrameRef.current = null;
+      // Let the tension folds and wrapper elasticity settle back over 240 ms.
+      window.requestAnimationFrame(() => {
+        packGestureRef.current?.style.setProperty("--tear-tension", "0");
+      });
+      tearReturnTimerRef.current = window.setTimeout(() => {
+        tearReturnTimerRef.current = 0;
+        resetPackTearGesture();
+      }, 260);
       return;
     }
 
