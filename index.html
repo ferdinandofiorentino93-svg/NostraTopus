@@ -80,13 +80,7 @@
         window.addEventListener("unhandledrejection", function () { showBootFailure(); });
         window.setTimeout(showBootFailure, 12000);
 
-        if ("serviceWorker" in navigator) {
-          navigator.serviceWorker.getRegistrations().then(function (registrations) {
-            registrations.forEach(function (registration) {
-              registration.update().catch(function () {});
-            });
-          }).catch(function () {});
-        }
+        // The app registers the service worker once after React mounts.
       })();
     </script>
     <script type="module" src="/src/main.jsx"></script>
