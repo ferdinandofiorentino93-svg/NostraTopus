@@ -2373,3 +2373,452 @@ html.arcade-comic-preview .nt-nav-deck .nt-nav-item:active .nt-nav-face {
     letter-spacing:-.06em !important;
   }
 }
+
+
+/* ───────────── PHASE 1F: cabinet body, sidewalls and recessed control deck ─────────────
+   Build the dock as a cabinet module: structural body, visible side returns,
+   metal bezel, recessed purple plane and five controls seated into the plane. */
+html.arcade-comic-preview .nt-bottom-nav {
+  position:fixed !important;
+  z-index:120 !important;
+  left:50% !important;
+  right:auto !important;
+  bottom:max(5px,env(safe-area-inset-bottom)) !important;
+  display:block !important;
+  width:calc(100% - 18px) !important;
+  max-width:840px !important;
+  min-height:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  transform:translateX(-50%) !important;
+  perspective:1100px !important;
+  transform-style:preserve-3d !important;
+  backdrop-filter:none !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet {
+  position:relative !important;
+  isolation:isolate !important;
+  display:block !important;
+  box-sizing:border-box !important;
+  width:100% !important;
+  padding:10px 11px 17px !important;
+  border:5px solid #07040c !important;
+  border-radius:25px 25px 20px 20px !important;
+  background:
+    linear-gradient(180deg,#f36c9d 0%,#bf3588 8%,#57205f 19%,#251038 38%,#10091c 100%) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.62),
+    inset 0 -7px 12px rgba(0,0,0,.76),
+    0 0 0 2px #e541b9,
+    0 3px 0 #07040c,
+    0 8px 0 #030208,
+    0 12px 0 #a92782,
+    0 16px 0 #030208,
+    0 19px 24px rgba(0,0,0,.62),
+    0 0 19px rgba(224,45,190,.25) !important;
+  transform:perspective(1050px) rotateX(6.5deg) !important;
+  transform-origin:center bottom !important;
+  transform-style:preserve-3d !important;
+}
+/* Deep black structural carcass offset behind the visible front shell. */
+html.arcade-comic-preview .nt-nav-cabinet::before {
+  content:"" !important;
+  position:absolute !important;
+  z-index:-2 !important;
+  inset:7px -3px -13px !important;
+  border:3px solid #050309 !important;
+  border-radius:22px 22px 18px 18px !important;
+  background:
+    linear-gradient(90deg,#09070d 0%,#34233e 8%,#100b18 18%,#08060d 50%,#2c1a34 92%,#06040a 100%) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.22),
+    inset 0 -7px 9px rgba(0,0,0,.85),
+    0 5px 0 #020106,
+    0 9px 13px rgba(0,0,0,.55) !important;
+  transform:translateZ(-10px) !important;
+  pointer-events:none !important;
+}
+/* Raised outer metal lip, catching the light along the back edge. */
+html.arcade-comic-preview .nt-nav-cabinet::after {
+  content:"" !important;
+  position:absolute !important;
+  z-index:4 !important;
+  inset:2px 3px 5px !important;
+  border:2px solid rgba(249,183,239,.58) !important;
+  border-radius:18px 18px 14px 14px !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.32),
+    inset 0 -3px 6px rgba(0,0,0,.42),
+    0 1px 0 rgba(255,255,255,.12) !important;
+  pointer-events:none !important;
+}
+/* Left and right side returns are separate faces, not just cast shadows. */
+html.arcade-comic-preview .nt-nav-side {
+  position:absolute !important;
+  z-index:1 !important;
+  top:15px !important;
+  bottom:15px !important;
+  width:10px !important;
+  border:1px solid #09060d !important;
+  background:linear-gradient(90deg,#08060c 0%,#74617c 28%,#21162c 62%,#09060d 100%) !important;
+  box-shadow:inset 1px 0 0 rgba(255,255,255,.28),0 2px 3px rgba(0,0,0,.58) !important;
+  pointer-events:none !important;
+}
+html.arcade-comic-preview .nt-nav-side--left {
+  left:1px !important;
+  transform:skewY(-5deg) translateZ(2px) !important;
+  transform-origin:right center !important;
+  border-radius:8px 2px 2px 8px !important;
+}
+html.arcade-comic-preview .nt-nav-side--right {
+  right:1px !important;
+  transform:skewY(5deg) translateZ(2px) !important;
+  transform-origin:left center !important;
+  border-radius:2px 8px 8px 2px !important;
+}
+/* Front fascia projects toward the player and exposes the cabinet thickness. */
+html.arcade-comic-preview .nt-nav-front-fascia {
+  position:absolute !important;
+  z-index:2 !important;
+  left:12px !important;
+  right:12px !important;
+  bottom:2px !important;
+  height:11px !important;
+  border:2px solid #07040b !important;
+  border-top:1px solid rgba(255,205,245,.55) !important;
+  border-radius:3px 3px 12px 12px !important;
+  background:
+    linear-gradient(180deg,#e44bad 0%,#8d267e 24%,#291438 60%,#08060e 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.36),
+    inset 0 -3px 4px rgba(0,0,0,.72),
+    0 4px 0 #030208,
+    0 7px 9px rgba(0,0,0,.48) !important;
+  transform:perspective(320px) rotateX(-24deg) translateZ(4px) !important;
+  transform-origin:top center !important;
+  pointer-events:none !important;
+}
+html.arcade-comic-preview .nt-nav-top-rail {
+  position:absolute !important;
+  z-index:2 !important;
+  left:17px !important;
+  right:17px !important;
+  top:3px !important;
+  height:4px !important;
+  border-radius:50% !important;
+  background:linear-gradient(90deg,transparent 0%,rgba(255,228,251,.44) 13%,rgba(255,255,255,.7) 50%,rgba(255,228,251,.38) 87%,transparent 100%) !important;
+  box-shadow:0 0 8px rgba(255,183,244,.28) !important;
+  pointer-events:none !important;
+}
+/* Four recessed bolts fasten the frame into the cabinet body. */
+html.arcade-comic-preview .nt-nav-fastener {
+  position:absolute !important;
+  z-index:5 !important;
+  width:7px !important;
+  height:7px !important;
+  border:1px solid #06040a !important;
+  border-radius:50% !important;
+  background:radial-gradient(circle at 30% 25%,#fff 0%,#c9bdcf 24%,#71647d 48%,#17101f 78%) !important;
+  box-shadow:0 1px 0 rgba(255,255,255,.4),0 2px 2px rgba(0,0,0,.65) !important;
+  pointer-events:none !important;
+}
+html.arcade-comic-preview .nt-nav-fastener--tl { top:7px !important; left:8px !important; }
+html.arcade-comic-preview .nt-nav-fastener--tr { top:7px !important; right:8px !important; }
+html.arcade-comic-preview .nt-nav-fastener--bl { bottom:7px !important; left:8px !important; }
+html.arcade-comic-preview .nt-nav-fastener--br { bottom:7px !important; right:8px !important; }
+/* Recessed inner bezel and common operating plane. */
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck {
+  position:relative !important;
+  z-index:3 !important;
+  display:grid !important;
+  grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+  align-items:stretch !important;
+  gap:clamp(3px,.85vw,7px) !important;
+  box-sizing:border-box !important;
+  width:100% !important;
+  min-width:0 !important;
+  padding:7px 7px 9px !important;
+  border:4px solid #08050d !important;
+  border-radius:14px !important;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.12),transparent 13%),
+    repeating-linear-gradient(90deg,rgba(210,172,255,.09) 0 1px,transparent 1px 5px),
+    radial-gradient(ellipse at 50% 0%,rgba(166,95,218,.25),transparent 70%),
+    linear-gradient(180deg,#291443 0%,#160c26 56%,#090711 100%) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.28),
+    inset 0 -8px 11px rgba(0,0,0,.82),
+    0 2px 0 #040207,
+    0 4px 0 #8e287c,
+    0 6px 0 #030208,
+    0 8px 10px rgba(0,0,0,.5) !important;
+  transform:translateZ(5px) rotateX(1.7deg) !important;
+  transform-origin:center center !important;
+  transform-style:preserve-3d !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck::before {
+  content:"" !important;
+  position:absolute !important;
+  z-index:0 !important;
+  inset:4px !important;
+  border:1px solid rgba(232,190,255,.22) !important;
+  border-radius:8px !important;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.055),transparent 30%,rgba(0,0,0,.14)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12) !important;
+  pointer-events:none !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck::after {
+  content:"" !important;
+  position:absolute !important;
+  z-index:0 !important;
+  top:3px !important;
+  left:12px !important;
+  right:12px !important;
+  height:2px !important;
+  border-radius:50% !important;
+  background:linear-gradient(90deg,transparent,rgba(255,245,255,.46),transparent) !important;
+  box-shadow:0 0 6px rgba(239,206,255,.22) !important;
+  pointer-events:none !important;
+}
+/* Five machined sockets are recessed into the same shared deck. */
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item {
+  position:relative !important;
+  z-index:1 !important;
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  grid-template-rows:minmax(0,1fr) !important;
+  align-items:stretch !important;
+  justify-items:stretch !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  height:clamp(64px,17vw,73px) !important;
+  margin:0 !important;
+  padding:4px 2px 5px !important;
+  border:0 !important;
+  border-radius:13px !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  transform-style:preserve-3d !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item::before {
+  content:"" !important;
+  position:absolute !important;
+  z-index:0 !important;
+  inset:1px 1px 2px !important;
+  border:2px solid #08050d !important;
+  border-radius:13px !important;
+  background:
+    linear-gradient(145deg,#07050c 0%,#30243a 42%,#08060d 100%) !important;
+  box-shadow:
+    inset 0 3px 5px rgba(0,0,0,.88),
+    inset 0 -1px 0 rgba(255,255,255,.12),
+    0 1px 0 rgba(255,255,255,.1) !important;
+  pointer-events:none !important;
+}
+/* Recessed black mounting cup with a thin chromed shoulder. */
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-control {
+  position:relative !important;
+  z-index:1 !important;
+  isolation:isolate !important;
+  display:block !important;
+  width:100% !important;
+  height:100% !important;
+  min-width:0 !important;
+  padding:3px !important;
+  border:2px solid #08050c !important;
+  border-radius:11px !important;
+  background:linear-gradient(180deg,#a99aaa 0%,#382b42 21%,#08060d 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.66),
+    inset 0 -4px 5px rgba(0,0,0,.82),
+    0 2px 0 #030207,
+    0 4px 0 #020106,
+    0 5px 7px rgba(0,0,0,.55) !important;
+  transform:translateZ(3px) !important;
+  transition:transform .13s ease,box-shadow .13s ease !important;
+}
+/* The underside lip is visible around the button, seated inside the socket. */
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-control::before {
+  content:"" !important;
+  position:absolute !important;
+  z-index:-1 !important;
+  inset:4px -3px -5px !important;
+  border:1px solid #050309 !important;
+  border-radius:10px !important;
+  background:linear-gradient(90deg,#05040a,#66576f 13%,#24192d 34%,#08060d 69%,#61516b 92%,#050309) !important;
+  box-shadow:0 2px 0 #020106,0 4px 5px rgba(0,0,0,.48) !important;
+  pointer-events:none !important;
+}
+/* Solid enamel, not translucent glass: the colour fills the entire control. */
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-face {
+  position:relative !important;
+  isolation:isolate !important;
+  display:grid !important;
+  grid-template-rows:minmax(0,1fr) auto !important;
+  align-items:center !important;
+  justify-items:center !important;
+  gap:1px !important;
+  box-sizing:border-box !important;
+  width:100% !important;
+  height:100% !important;
+  min-width:0 !important;
+  padding:5px 2px 5px !important;
+  border:1px solid rgba(255,247,218,.92) !important;
+  border-radius:7px !important;
+  background:
+    radial-gradient(ellipse at 28% 7%,rgba(255,255,255,.8) 0%,rgba(255,255,255,.2) 17%,transparent 42%),
+    linear-gradient(180deg,rgba(255,255,255,.13),transparent 25%),
+    linear-gradient(145deg,var(--nav-hi) 0%,var(--nav-mid) 48%,var(--nav-low) 100%) !important;
+  box-shadow:
+    inset 0 2px 4px rgba(255,255,255,.62),
+    inset 0 -7px 9px rgba(0,0,0,.34),
+    0 0 0 1px rgba(0,0,0,.6) !important;
+  overflow:hidden !important;
+  transform:translateZ(4px) perspective(480px) rotateX(4deg) !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-face::before {
+  content:"" !important;
+  position:absolute !important;
+  z-index:0 !important;
+  top:3px !important;
+  left:13% !important;
+  width:54% !important;
+  height:14% !important;
+  border-radius:50% !important;
+  background:linear-gradient(180deg,rgba(255,255,255,.48),rgba(255,255,255,0)) !important;
+  filter:blur(1px) !important;
+  transform:rotate(-8deg) !important;
+  pointer-events:none !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-icon {
+  position:relative !important;
+  z-index:1 !important;
+  display:grid !important;
+  place-items:center !important;
+  width:100% !important;
+  height:100% !important;
+  min-width:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  color:#fffdf1 !important;
+  font-size:clamp(1.45rem,6.1vw,1.9rem) !important;
+  line-height:1 !important;
+  text-shadow:0 2px 3px rgba(0,0,0,.46) !important;
+  box-shadow:none !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-label {
+  position:relative !important;
+  z-index:1 !important;
+  display:block !important;
+  width:100% !important;
+  min-width:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  color:#fffdf1 !important;
+  font-family:Impact,"Arial Narrow","Arial Black",system-ui,sans-serif !important;
+  font-size:clamp(.53rem,2.1vw,.67rem) !important;
+  font-style:italic !important;
+  font-weight:1000 !important;
+  line-height:1.02 !important;
+  letter-spacing:-.045em !important;
+  text-align:center !important;
+  text-transform:uppercase !important;
+  white-space:nowrap !important;
+  text-shadow:0 2px 2px rgba(0,0,0,.54) !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nav-gold .nt-nav-face {
+  box-shadow:inset 0 2px 4px rgba(255,255,255,.66),inset 0 -7px 9px rgba(0,0,0,.3),0 0 0 1px rgba(0,0,0,.58) !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item.is-active .nt-nav-control {
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.68),
+    inset 0 -4px 5px rgba(0,0,0,.82),
+    0 2px 0 #030207,
+    0 4px 0 #020106,
+    0 5px 7px rgba(0,0,0,.55),
+    0 0 0 1px rgba(132,244,255,.96),
+    0 0 10px 3px rgba(40,218,255,.56) !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item.is-active .nt-nav-face {
+  border-color:#efffff !important;
+  background:
+    radial-gradient(ellipse at 28% 7%,rgba(255,255,255,.92) 0%,rgba(255,255,255,.28) 16%,transparent 40%),
+    linear-gradient(180deg,rgba(255,255,255,.16),transparent 24%),
+    linear-gradient(145deg,#c8ffff 0%,#39dfff 46%,#087bbf 100%) !important;
+  box-shadow:
+    inset 0 2px 4px rgba(255,255,255,.7),
+    inset 0 -7px 9px rgba(0,0,0,.28),
+    0 0 8px rgba(42,220,255,.26) !important;
+}
+html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item:active .nt-nav-control {
+  transform:translateY(3px) translateZ(1px) !important;
+  box-shadow:inset 0 3px 6px rgba(0,0,0,.5),0 1px 0 #030207,0 2px 3px rgba(0,0,0,.44) !important;
+}
+@media (max-width:680px) {
+  html.arcade-comic-preview .nt-nav-cabinet {
+    padding:9px 9px 16px !important;
+    border-width:4px !important;
+    border-radius:22px 22px 18px 18px !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck {
+    gap:clamp(2px,.7vw,5px) !important;
+    padding:6px 5px 7px !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item {
+    height:clamp(62px,16.5vw,71px) !important;
+    padding:3px 1px 4px !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-face {
+    padding:4px 1px 4px !important;
+    border-radius:6px !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-icon {
+    font-size:clamp(1.38rem,5.8vw,1.72rem) !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-label {
+    font-size:clamp(.5rem,1.95vw,.62rem) !important;
+  }
+  html.arcade-comic-preview .nt-nav-front-fascia {
+    height:9px !important;
+    bottom:1px !important;
+  }
+  html.arcade-comic-preview .nt-nav-side {
+    top:13px !important;
+    bottom:13px !important;
+    width:8px !important;
+  }
+}
+@media (max-width:380px) {
+  html.arcade-comic-preview .nt-nav-cabinet {
+    padding:8px 7px 15px !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck {
+    gap:2px !important;
+    padding:5px 4px 6px !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item {
+    height:60px !important;
+    padding:2px 1px 3px !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-label {
+    font-size:.47rem !important;
+    letter-spacing:-.06em !important;
+  }
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-icon {
+    font-size:1.3rem !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-control,
+  html.arcade-comic-preview .nt-nav-cabinet .nt-nav-face {
+    transition:none !important;
+  }
+}
