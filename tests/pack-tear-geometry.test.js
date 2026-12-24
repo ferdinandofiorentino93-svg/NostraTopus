@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  PACK_TEAR_COMPLETE_AT,
+  PACK_TEAR_HIT_BAND,
+  PACK_TEAR_RESISTANCE_PX,
+  buildPackTearMasks,
+  calculateTearProgress,
+  isHorizontalTearIntent
+} from "../src/lib/packTearGeometry.js";
+
+test("touch intent accepts horizontal drags with ordinary vertical drift", () => {
+  assert.equal(isHorizontalTearIntent(18, 12), true);
+  assert.equal(isHorizontalTearIntent(28, -18), true);
+  assert.equal(isHorizontalTearIntent(5, 0), false);
+  assert.equal(isHorizontalTearIntent(8, 24), false);
+  assert.equal(PACK_TEAR_HIT_BAND, 0.25);
+});
+
+test("foil resistance prevents a tap or tiny movement from opening the pack", () => {
+  assert.equal(calculateTearProgress(0, 260), 0);
+  assert.equal(calculateTearProgress(8, 260), 0);
+  assert.equal(calculateTearProgress(PACK_TEAR_RESISTANCE_PX, 260), 0);
+  assert.ok(calculateTearProgress(40, 260) > 0);
+  assert.equal(calculateTearProgress(999, 260), 1);
+  assert.equal(PACK_TEAR_COMPLETE_AT, 0.82);
+});
+
+test("tear masks create a separated irregular flap and a matching opening", () => {
+  const masks = buildPackTearMasks({
+    startX: 120,
+    endX: 680,
+    startY: 94,
+    endY: 108,
+    amplitude: 10
+  });
+  assert.match(masks.body, /^M0 0 H120/);
+  assert.match(masks.flap, /^M120 0 H680/);
+  assert.match(masks.interior, /^M120 0 H680/);
+  assert.match(masks.edge, /^M120/);
+  assert.match(masks.edge, /L680 108$/);
+  assert.notEqual(masks.body, masks.flap);
+});
+
+test("tear masks support a drag that travels right-to-left", () => {
+  const masks = buildPackTearMasks({ startX: 780, endX: 250, startY: 116, endY: 101 });
+  assert.match(masks.flap, /^M250 0 H780/);
+  assert.match(masks.edge, /^M250/);
+  assert.match(masks.edge, /L780 116$/);
+});
+
+test("zero-distance geometry is a safe closed state", () => {
+  const masks = buildPackTearMasks({ startX: 340, endX: 340 });
+  assert.match(masks.body, /^M0 0 H900 V1400/);
+  assert.equal(masks.flap, "M0 0");
+  assert.equal(masks.interior, "M0 0");
+});
