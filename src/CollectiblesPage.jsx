@@ -7,6 +7,7 @@ import {
   PACK_ART_WIDTH,
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
+  PACK_TEAR_TRACE_Y_RANGE,
   calculateTearProgress,
   getHorizontalTearDirection,
   buildPackTearMasks
@@ -631,8 +632,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       pointerId: null,
       startX: 0,
       startY: 0,
-      direction: 1,
+      direction: 0,
       progress: 0,
+      tracePoints: [],
       completed: false
     };
     const closedMasks = buildPackTearMasks({ startX: 0, endX: 0 });
@@ -645,6 +647,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       packGestureRef.current.style.setProperty("--tear-lift", "0px");
       packGestureRef.current.style.setProperty("--tear-fold", "0deg");
       packGestureRef.current.style.setProperty("--tear-tension", "0");
+      packGestureRef.current.style.setProperty("--tear-flash", "0");
       packGestureRef.current.style.setProperty("--tear-rip-x", "0%");
       packGestureRef.current.style.setProperty("--tear-rip-y", "6%");
       packGestureRef.current.classList.remove("is-returning");
@@ -660,6 +663,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       endX: frame.endX,
       startY: frame.startY,
       endY: frame.endY,
+      points: frame.points,
       amplitude: 5 + frame.progress * 8
     });
     packBodyMaskRef.current?.setAttribute("d", masks.body);
@@ -673,6 +677,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     pack.style.setProperty("--tear-lift", `${(-frame.progress * 34 - frame.tension * 3).toFixed(2)}px`);
     pack.style.setProperty("--tear-fold", `${(-frame.progress * 116 - frame.tension * 2).toFixed(2)}deg`);
     pack.style.setProperty("--tear-tension", frame.tension.toFixed(3));
+    const tearFlash = typeof frame.glow === "number"
+      ? Math.max(0, Math.min(1, frame.glow))
+      : Math.max(frame.progress * 0.9, frame.tension * 0.18);
+    pack.style.setProperty("--tear-flash", tearFlash.toFixed(3));
     pack.style.setProperty("--tear-rip-x", `${(frame.endX / PACK_ART_WIDTH * 100).toFixed(2)}%`);
     pack.style.setProperty("--tear-rip-y", `${(frame.endY / PACK_ART_HEIGHT * 100).toFixed(2)}%`);
   }
@@ -715,14 +723,37 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (tearRafRef.current) window.cancelAnimationFrame(tearRafRef.current);
     tearRafRef.current = 0;
     pendingTearFrameRef.current = null;
-    // The final elastic release closes the last short section of the top seal.
+    // Carry the exact finger path through the final seal release. The untouched
+    // side is extended smoothly to the foil edge rather than replacing the
+    // player's trace with a new straight horizontal cut.
+    const fingerTrace = Array.isArray(gesture.tracePoints) && gesture.tracePoints.length > 1
+      ? gesture.tracePoints
+      : null;
+    const completeTrace = fingerTrace
+      ? gesture.direction > 0
+        ? [
+            { x: 0, y: fingerTrace[0].y },
+            ...fingerTrace,
+            { x: PACK_ART_WIDTH, y: fingerTrace[fingerTrace.length - 1].y }
+          ]
+        : [
+            { x: 0, y: fingerTrace[fingerTrace.length - 1].y },
+            ...[...fingerTrace].reverse(),
+            { x: PACK_ART_WIDTH, y: fingerTrace[0].y }
+          ]
+      : [
+          { x: 0, y: gesture.seamY || 82 },
+          { x: PACK_ART_WIDTH, y: (gesture.seamY || 82) + 4 }
+        ];
     applyPackTearFrame({
-      startX: 54,
-      endX: PACK_ART_WIDTH - 54,
-      startY: gesture.seamY || 82,
-      endY: (gesture.seamY || 82) + 4,
+      startX: 0,
+      endX: PACK_ART_WIDTH,
+      startY: completeTrace[0].y,
+      endY: completeTrace[completeTrace.length - 1].y,
+      points: completeTrace,
       progress: 1,
-      tension: 0
+      tension: 0,
+      glow: 1
     });
     setIsTearDragging(false);
     setTearHint("Strappo completato");
@@ -782,7 +813,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
     // The first meaningful horizontal movement chooses the tear direction.
     // Players can begin anywhere across the upper half and swipe either way.
-    const seamY = 66 + Math.max(0, Math.min(1, localY / Math.max(1, rect.height))) * 78;
+    const seamY = 66 + Math.max(0, Math.min(1, localY / Math.max(1, rect.height))) * PACK_TEAR_TRACE_Y_RANGE;
     tearGestureRef.current = {
       candidate: true,
       active: false,
@@ -798,13 +829,15 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     };
     // Contact itself flexes the foil immediately; no tear or card draw occurs.
     const artX = localX / rect.width * PACK_ART_WIDTH;
+    tearGestureRef.current.tracePoints = [{ x: artX, y: seamY }];
     applyPackTearFrame({
       startX: artX,
       endX: artX,
       startY: seamY,
       endY: seamY,
       progress: 0,
-      tension: 1
+      tension: 1,
+      glow: 0.18
     });
     setIsTearDragging(true);
     setTearHint("La plastica reagisce al contatto… trascina lateralmente");
@@ -828,15 +861,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         // as a tension/fold response. A tap never crosses the tear threshold.
         const artX = gesture.startX / rect.width * PACK_ART_WIDTH;
         const seamY = gesture.seamY || 82;
-        const verticalInfluence = Math.max(-10, Math.min(10, rawDy / Math.max(1, rect.height) * 24));
+        const verticalInfluence = rawDy / Math.max(1, rect.height) * PACK_TEAR_TRACE_Y_RANGE;
         const preTension = Math.max(0.18, 1 - Math.abs(rawDx) / 34);
         schedulePackTearFrame({
           startX: artX,
           endX: artX,
           startY: seamY,
-          endY: seamY + verticalInfluence,
+          endY: Math.max(36, Math.min(340, seamY + verticalInfluence)),
           progress: 0,
-          tension: preTension
+          tension: preTension,
+          glow: Math.min(0.34, 0.12 + preTension * 0.2)
         });
         // Ignore only a clearly vertical scroll-like movement; slight drift remains captured.
         if (Math.abs(rawDy) > rect.height * 0.16 && Math.abs(rawDy) > Math.abs(rawDx) * 1.25) {
@@ -848,6 +882,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       }
       gesture.direction = direction;
       gesture.active = true;
+      const artStartX = gesture.startX / rect.width * PACK_ART_WIDTH;
+      gesture.tracePoints = [{ x: artStartX, y: gesture.seamY || 82 }];
       setIsTearDragging(true);
       setTearHint("La pellicola è in tensione… continua a strappare");
       if (soundEnabled) getAudioContext(audioContextRef);
@@ -860,22 +896,56 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       : gesture.startX - 4;
     const progress = calculateTearProgress(directedDx, availableTravel);
     const artStartX = gesture.startX / rect.width * PACK_ART_WIDTH;
-    const artEndX = localX / rect.width * PACK_ART_WIDTH;
+    const rawArtEndX = localX / rect.width * PACK_ART_WIDTH;
     const seamY = gesture.seamY || 82;
-    const verticalInfluence = Math.max(-12, Math.min(12, rawDy / Math.max(1, rect.height) * 38));
-    const endY = Math.max(48, Math.min(190, seamY + verticalInfluence));
+    const endY = Math.max(
+      36,
+      Math.min(340, seamY + rawDy / Math.max(1, rect.height) * PACK_TEAR_TRACE_Y_RANGE)
+    );
     const tension = Math.max(0, 1 - directedDx / 22);
+    const tracePoints = Array.isArray(gesture.tracePoints) && gesture.tracePoints.length
+      ? gesture.tracePoints
+      : [{ x: artStartX, y: seamY }];
+
+    // Keep the live edge anchored to the finger. If the user eases backward,
+    // trim the no-longer-covered tail before recording the new endpoint.
+    while (tracePoints.length > 1 && (
+      (gesture.direction > 0 && tracePoints[tracePoints.length - 1].x > rawArtEndX) ||
+      (gesture.direction < 0 && tracePoints[tracePoints.length - 1].x < rawArtEndX)
+    )) {
+      tracePoints.pop();
+    }
+    const lastPoint = tracePoints[tracePoints.length - 1];
+    const endX = gesture.direction > 0
+      ? Math.max(lastPoint.x, rawArtEndX)
+      : Math.min(lastPoint.x, rawArtEndX);
+    const nextPoint = { x: endX, y: endY };
+    if (Math.hypot(nextPoint.x - lastPoint.x, nextPoint.y - lastPoint.y) >= 1.4) {
+      tracePoints.push(nextPoint);
+    } else {
+      lastPoint.x = nextPoint.x;
+      lastPoint.y = nextPoint.y;
+    }
+    if (tracePoints.length > 240) {
+      const compressed = tracePoints.filter((point, index) => index === 0 || index === tracePoints.length - 1 || index % 2 === 0);
+      gesture.tracePoints = compressed;
+    } else {
+      gesture.tracePoints = tracePoints;
+    }
+    const liveTrace = [...gesture.tracePoints];
 
     gesture.progress = progress;
     gesture.lastX = localX;
     gesture.lastY = localY;
     gesture.lastFrame = {
       startX: artStartX,
-      endX: artEndX,
-      startY: seamY,
+      endX,
+      startY: liveTrace[0].y,
       endY,
+      points: liveTrace,
       progress,
-      tension
+      tension,
+      glow: Math.min(1, 0.38 + progress * 0.62)
     };
     schedulePackTearFrame(gesture.lastFrame);
     if (progress >= PACK_TEAR_COMPLETE_AT) finishPackTear();
@@ -923,7 +993,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         endX,
         endY: fromFrame.startY + (fromFrame.endY - fromFrame.startY) * (remaining / Math.max(0.001, fromProgress)),
         progress: remaining,
-        tension: 0
+        tension: 0,
+        points: Array.isArray(fromFrame.points)
+          ? fromFrame.points.map((point, index) => ({
+              x: fromFrame.points[0].x + (point.x - fromFrame.points[0].x) * (remaining / Math.max(0.001, fromProgress)),
+              y: fromFrame.points[0].y + (point.y - fromFrame.points[0].y) * (remaining / Math.max(0.001, fromProgress))
+            }))
+          : undefined,
+        glow: (fromFrame.glow || 0) * (remaining / Math.max(0.001, fromProgress))
       });
       if (ratio < 1) {
         tearRafRef.current = window.requestAnimationFrame(returnFrame);
