@@ -1430,3 +1430,318 @@ html.arcade-comic-preview .nt-nav-item:active .nt-nav-control {
   html.arcade-comic-preview .nt-arcade-button-face,
   html.arcade-comic-preview .nt-nav-control { transition:none !important; }
 }
+
+
+/* ───────────── PHASE 1C: profilo basso dei tasti + etichette protette ─────────────
+   La calotta colorata torna dominante; il fusto resta corto e aderente al pannello.
+   La navigazione ha una riga icone e una riga etichette in normale flusso. */
+
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut {
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:clamp(6px,1.4vw,9px) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face {
+  width:clamp(57px,15.5vw,70px) !important;
+  height:clamp(47px,12.8vw,58px) !important;
+  aspect-ratio:1.2 / 1 !important;
+  padding:3px !important;
+  border:3px solid #08050d !important;
+  border-radius:50% / 47% !important;
+  transform:translateY(2px) translateZ(6px) rotateX(5deg) !important;
+  background:linear-gradient(150deg,#fff7d4 0%,#d1b987 18%,#55465a 47%,#17101e 68%,#06040a 100%) !important;
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,.92),
+    inset 0 -4px 6px rgba(0,0,0,.68),
+    0 0 0 2px #e8c987,
+    0 2px 0 #09060d,
+    0 4px 0 #05030a,
+    0 6px 8px rgba(0,0,0,.5) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face::before {
+  inset:4px -3px -6px !important;
+  border-width:2px !important;
+  border-radius:50% / 45% !important;
+  background:linear-gradient(90deg,#09070d 0%,#75687a 13%,#241a2d 27%,#08060d 54%,#58465c 86%,#07050b 100%) !important;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.24),
+    inset 0 -3px 4px rgba(0,0,0,.76),
+    0 2px 0 #030207,
+    0 4px 5px rgba(0,0,0,.48) !important;
+  transform:translateZ(-4px) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face::after {
+  inset:-1px !important;
+  border:2px solid rgba(255,244,204,.82) !important;
+  border-radius:50% / 47% !important;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.75),0 0 0 1px rgba(0,0,0,.7) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-icon {
+  width:100% !important;
+  height:100% !important;
+  border-radius:50% / 46% !important;
+  transform:translateZ(4px) !important;
+  font-size:clamp(1.45rem,5vw,2rem) !important;
+  box-shadow:
+    inset 0 4px 7px rgba(255,255,255,.68),
+    inset 0 -9px 12px rgba(0,0,0,.38),
+    0 1px 2px rgba(0,0,0,.48) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy {
+  display:grid !important;
+  grid-template-rows:auto minmax(0,1fr) !important;
+  justify-items:center !important;
+  align-content:center !important;
+  gap:4px !important;
+  width:100% !important;
+  min-height:64px !important;
+  padding:7px 4px 6px !important;
+  transform:translateZ(4px) !important;
+  overflow:visible !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.96),
+    inset 0 -3px 0 rgba(99,60,35,.18),
+    0 2px 0 #09060d,
+    0 4px 0 #25162b,
+    0 6px 7px rgba(0,0,0,.34) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy strong {
+  display:block !important;
+  width:100% !important;
+  font-size:clamp(.59rem,2.2vw,.72rem) !important;
+  line-height:1.02 !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  letter-spacing:-.035em !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy small {
+  display:block !important;
+  width:100% !important;
+  font-size:clamp(.49rem,1.85vw,.61rem) !important;
+  line-height:1.12 !important;
+  font-weight:700 !important;
+  text-wrap:balance;
+  overflow-wrap:anywhere !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut:active .nt-arcade-button-face {
+  transform:translateY(4px) translateZ(3px) scale(.98) rotateX(5deg) !important;
+  box-shadow:
+    inset 0 3px 7px rgba(0,0,0,.36),
+    0 0 0 2px #e8c987,
+    0 1px 0 #09060d,
+    0 3px 0 #05030a,
+    0 4px 6px rgba(0,0,0,.4) !important;
+}
+html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut:active .nt-home-shortcut-copy {
+  transform:translateY(1px) translateZ(3px) !important;
+}
+
+/* Five-control dock: compact oval buttons above a separate, never-overlapped label row. */
+html.arcade-comic-preview .nt-bottom-nav {
+  box-sizing:border-box !important;
+  grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+  align-items:stretch !important;
+  gap:clamp(2px,.7vw,5px) !important;
+  min-height:0 !important;
+  padding:7px 8px 9px !important;
+  border-bottom-width:7px !important;
+  transform:translateX(-50%) perspective(900px) rotateX(5deg) !important;
+  transform-origin:center bottom !important;
+  box-shadow:
+    inset 0 3px 0 rgba(255,255,255,.3),
+    inset 0 -8px 12px rgba(0,0,0,.58),
+    0 -3px 0 #f044c7,
+    0 4px 0 #08050d,
+    0 8px 0 #030208,
+    0 11px 15px rgba(0,0,0,.52),
+    0 0 17px rgba(227,47,194,.36) !important;
+}
+html.arcade-comic-preview .nt-bottom-nav::before {
+  bottom:-7px !important;
+  height:8px !important;
+  transform:perspective(360px) rotateX(-30deg) !important;
+}
+html.arcade-comic-preview .nt-nav-item {
+  display:grid !important;
+  grid-template-rows:clamp(32px,8.8vw,38px) minmax(12px,auto) !important;
+  justify-items:center !important;
+  align-content:center !important;
+  align-items:center !important;
+  gap:4px !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  height:100% !important;
+  padding:2px 0 !important;
+  overflow:visible !important;
+  transform:none !important;
+  border:0 !important;
+  background:transparent !important;
+}
+html.arcade-comic-preview .nt-nav-control {
+  display:grid !important;
+  place-items:center !important;
+  position:relative !important;
+  isolation:isolate !important;
+  box-sizing:border-box !important;
+  width:clamp(37px,11vw,47px) !important;
+  height:clamp(32px,8.8vw,38px) !important;
+  padding:2px !important;
+  border:3px solid #08050d !important;
+  border-radius:50% / 47% !important;
+  transform:translateY(1px) translateZ(5px) rotateX(5deg) !important;
+  background:linear-gradient(145deg,#fff4c9 0%,#a99a9d 24%,#302638 56%,#08060d 100%) !important;
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,.92),
+    inset 0 -4px 6px rgba(0,0,0,.7),
+    0 0 0 2px #e3c17b,
+    0 2px 0 #07040b,
+    0 4px 0 #05030a,
+    0 6px 7px rgba(0,0,0,.48) !important;
+  transition:transform .14s cubic-bezier(.2,.8,.25,1),box-shadow .14s ease !important;
+}
+html.arcade-comic-preview .nt-nav-control::before {
+  inset:3px -3px -5px !important;
+  border-width:2px !important;
+  border-radius:50% / 44% !important;
+  transform:translateZ(-3px) !important;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.2),
+    0 2px 0 #030207,
+    0 4px 5px rgba(0,0,0,.48) !important;
+}
+html.arcade-comic-preview .nt-nav-control::after {
+  border-radius:50% / 47% !important;
+  border-width:1px !important;
+}
+html.arcade-comic-preview .nt-nav-icon {
+  width:100% !important;
+  height:100% !important;
+  display:grid !important;
+  place-items:center !important;
+  border-radius:50% / 45% !important;
+  transform:translateZ(3px) !important;
+  font-size:clamp(1.05rem,3.8vw,1.35rem) !important;
+  line-height:1 !important;
+  box-shadow:
+    inset 0 3px 5px rgba(255,255,255,.62),
+    inset 0 -7px 9px rgba(0,0,0,.4) !important;
+}
+html.arcade-comic-preview .nt-nav-label {
+  display:block !important;
+  position:static !important;
+  align-self:center !important;
+  justify-self:center !important;
+  width:100% !important;
+  max-width:100% !important;
+  min-width:0 !important;
+  min-height:12px !important;
+  margin:0 !important;
+  padding:0 !important;
+  transform:none !important;
+  color:#fff0cf !important;
+  font-size:clamp(.47rem,1.75vw,.57rem) !important;
+  font-weight:1000 !important;
+  font-style:italic !important;
+  line-height:1.05 !important;
+  letter-spacing:-.035em !important;
+  text-align:center !important;
+  white-space:nowrap !important;
+  overflow:visible !important;
+  text-overflow:clip !important;
+  text-shadow:1px 2px #05030a,0 0 3px rgba(255,255,255,.12) !important;
+}
+html.arcade-comic-preview .nt-nav-item.is-active {
+  transform:none !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  border:0 !important;
+}
+html.arcade-comic-preview .nt-nav-item.is-active .nt-nav-control {
+  transform:translateY(-1px) translateZ(6px) scale(1.015) rotateX(5deg) !important;
+  box-shadow:
+    inset 0 2px 3px rgba(255,255,255,.92),
+    0 0 0 2px #08050d,
+    0 0 0 3px #ff8be9,
+    0 0 9px 4px #f32dca,
+    0 0 17px 5px rgba(243,45,202,.55),
+    0 5px 7px rgba(0,0,0,.48) !important;
+}
+html.arcade-comic-preview .nt-nav-item.is-active .nt-nav-label {
+  color:#fffbe8 !important;
+  text-shadow:0 0 5px #ff69de,1px 2px #05030a !important;
+}
+html.arcade-comic-preview .nt-nav-item:active .nt-nav-control {
+  transform:translateY(3px) translateZ(2px) scale(.97) rotateX(5deg) !important;
+  box-shadow:inset 0 3px 6px rgba(0,0,0,.42),0 0 0 2px #e3c17b,0 2px 4px rgba(0,0,0,.45) !important;
+}
+
+@media (max-width:680px) {
+  html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face {
+    width:clamp(55px,15.1vw,65px) !important;
+    height:clamp(46px,12.5vw,55px) !important;
+  }
+  html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy {
+    min-height:62px !important;
+    padding:6px 3px 5px !important;
+  }
+  html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy strong {
+    font-size:clamp(.56rem,2vw,.68rem) !important;
+  }
+  html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy small {
+    font-size:clamp(.47rem,1.72vw,.58rem) !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav {
+    width:calc(100% - 18px) !important;
+    bottom:max(6px,env(safe-area-inset-bottom)) !important;
+    padding:6px 6px 8px !important;
+    transform:translateX(-50%) perspective(850px) rotateX(5deg) !important;
+  }
+  html.arcade-comic-preview .nt-nav-item {
+    grid-template-rows:clamp(30px,8.4vw,36px) minmax(12px,auto) !important;
+    gap:4px !important;
+  }
+  html.arcade-comic-preview .nt-nav-control {
+    width:clamp(35px,10.6vw,45px) !important;
+    height:clamp(30px,8.4vw,36px) !important;
+  }
+  html.arcade-comic-preview .nt-nav-label {
+    font-size:clamp(.46rem,1.75vw,.55rem) !important;
+  }
+}
+@media (max-width:380px) {
+  html.arcade-comic-preview .nt-arcade-console .nt-arcade-button-face {
+    width:53px !important;
+    height:45px !important;
+  }
+  html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy {
+    min-height:59px !important;
+    padding:5px 2px 4px !important;
+  }
+  html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy strong {
+    font-size:.55rem !important;
+  }
+  html.arcade-comic-preview .nt-arcade-console .nt-home-shortcut-copy small {
+    font-size:.46rem !important;
+  }
+  html.arcade-comic-preview .nt-bottom-nav {
+    padding:5px 5px 7px !important;
+    gap:2px !important;
+  }
+  html.arcade-comic-preview .nt-nav-item {
+    grid-template-rows:29px 12px !important;
+    gap:3px !important;
+  }
+  html.arcade-comic-preview .nt-nav-control {
+    width:34px !important;
+    height:29px !important;
+  }
+  html.arcade-comic-preview .nt-nav-label {
+    font-size:.44rem !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html.arcade-comic-preview .nt-arcade-button-face,
+  html.arcade-comic-preview .nt-nav-control {
+    transition:none !important;
+  }
+}
