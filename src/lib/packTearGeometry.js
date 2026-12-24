@@ -1,9 +1,9 @@
 export const PACK_ART_WIDTH = 900;
 export const PACK_ART_HEIGHT = 1400;
-export const PACK_TEAR_RESISTANCE_PX = 12;
-export const PACK_TEAR_INTENT_PX = 7;
-export const PACK_TEAR_COMPLETE_AT = 0.82;
-export const PACK_TEAR_HIT_BAND = 0.25;
+export const PACK_TEAR_RESISTANCE_PX = 8;
+export const PACK_TEAR_INTENT_PX = 5;
+export const PACK_TEAR_COMPLETE_AT = 0.7;
+export const PACK_TEAR_HIT_BAND = 0.5;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
 const fmt = (value) => Number(value.toFixed(1));
@@ -12,6 +12,12 @@ export function isHorizontalTearIntent(dx, dy, threshold = PACK_TEAR_INTENT_PX) 
   const horizontal = Number(dx) || 0;
   const vertical = Math.abs(Number(dy) || 0);
   return horizontal > 0 && horizontal >= threshold && horizontal >= vertical * 0.68;
+}
+
+export function getHorizontalTearDirection(dx, dy, threshold = PACK_TEAR_INTENT_PX) {
+  const horizontal = Number(dx) || 0;
+  if (!isHorizontalTearIntent(Math.abs(horizontal), dy, threshold)) return 0;
+  return horizontal > 0 ? 1 : -1;
 }
 
 export function calculateTearProgress(travelPx, availablePx, resistancePx = PACK_TEAR_RESISTANCE_PX) {
