@@ -44,6 +44,8 @@ jobs:
         run: npm install
       - name: Test Topoloni Goat game engine
         run: npm run test:goat
+      - name: Test interactive collectible pack tear geometry
+        run: npm run test:pack
       - name: Test 300 crossword grids and crossing consistency
         run: node --test tests/crossword-game.test.js
       - name: Test Cloudflare tiered image cache
