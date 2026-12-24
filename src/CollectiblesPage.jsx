@@ -1035,7 +1035,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
     // The first meaningful horizontal movement chooses the tear direction.
     // Players can begin anywhere across the upper half and swipe either way.
-    const seamY = 66 + Math.max(0, Math.min(1, localY / Math.max(1, rect.height))) * PACK_TEAR_TRACE_Y_RANGE;
+    const seamY = Math.max(82, 66 + Math.max(0, Math.min(1, localY / Math.max(1, rect.height))) * PACK_TEAR_TRACE_Y_RANGE);
     tearGestureRef.current = {
       candidate: true,
       active: false,
@@ -1122,7 +1122,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const rawArtEndX = localX / rect.width * PACK_ART_WIDTH;
     const seamY = gesture.seamY || 82;
     const endY = Math.max(
-      36,
+      82,
       Math.min(340, seamY + rawDy / Math.max(1, rect.height) * PACK_TEAR_TRACE_Y_RANGE)
     );
 
@@ -1141,7 +1141,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
     const energySamples = pointerSamples.map((sample) => ({
       x: (sample.clientX - rect.left) / Math.max(1, rect.width) * PACK_ART_WIDTH,
-      y: Math.max(36, Math.min(340,
+      y: Math.max(82, Math.min(340,
         seamY + (sample.clientY - (rect.top + gesture.startY)) /
           Math.max(1, rect.height) * PACK_TEAR_TRACE_Y_RANGE
       ))
