@@ -249,6 +249,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     completed: false
   });
   const packBusyRef = useRef(false);
+  // "finger" uses the live pointer-driven tear; "button" replays the
+  // pre-interactive automatic opening animation after the official pack RPC.
+  const openingMethodRef = useRef("finger");
   const packStatusRequestRef = useRef(null);
   const packStatusLastLoadedAtRef = useRef(0);
   const packStatusLastResultRef = useRef(null);
@@ -382,9 +385,20 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   useEffect(() => {
     if (openingStage !== "tearing") return undefined;
-    // Start the existing server transaction as soon as the user's tear reaches
-    // its completion threshold. The 620 ms foil settle runs concurrently, so
-    // its latency is hidden behind the final physical release.
+
+    if (openingMethodRef.current === "button") {
+      // This is the original automatic opening path: the button has already
+      // prepared the official pack, and the original 1.42 s opening animation
+      // runs before the existing one-card-at-a-time reveal begins.
+      const timer = window.setTimeout(() => {
+        openingMethodRef.current = "finger";
+        setOpeningStage("card");
+      }, 1420);
+      return () => window.clearTimeout(timer);
+    }
+
+    // The finger path starts the official transaction only after the tear
+    // reaches its completion threshold; preparation overlaps the foil settle.
     void completePackAfterTear();
     return undefined;
   }, [openingStage, adminForcedPreview]);
@@ -920,8 +934,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   function startPackOpening() {
     // Opening the fullscreen scene is local-only. No pack is drawn, charged,
-    // or assigned until the user completes the physical tear gesture.
+    // or assigned until the user completes the physical tear or presses the
+    // explicit "Apri pacchetto" alternative.
     if (packBusyRef.current || packBusy || showOpening) return;
+    openingMethodRef.current = "finger";
     resetPackTearGesture();
     setOpeningError("");
     setPackReceipt(null);
@@ -934,7 +950,55 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     requestPackFullscreen();
   }
 
+  async function startPackOpeningWithButton() {
+    if (openingStage !== "sealed" || packBusyRef.current || packBusy) return;
+
+    openingMethodRef.current = "button";
+    clearPackEnergyTrail();
+    setOpeningError("");
+
+    // Admin previews stay local: they replay the old automatic animation but
+    // never call the official draw RPC or consume Aura/cards.
+    if (adminForcedPreview) {
+      if (soundEnabled) {
+        const context = getAudioContext(audioContextRef);
+        if (context) playTearSound(context);
+      }
+      setOpeningStage("tearing");
+      return;
+    }
+
+    // Match the former button flow: prepare/claim the official pack first,
+    // then play the automatic opening sequence without requiring pointer input.
+    packBusyRef.current = true;
+    setPackBusy(true);
+    setOpeningStage("preparing");
+    try {
+      const result = await prepareOfficialPack({ deferReveal: true });
+      if (result.showIntro) {
+        setMaryIntroIndex(0);
+        setOpeningStage("mary-intro");
+        return;
+      }
+
+      if (soundEnabled) {
+        const context = getAudioContext(audioContextRef);
+        if (context) playTearSound(context);
+      }
+      setOpeningStage("tearing");
+    } catch (error) {
+      openingMethodRef.current = "finger";
+      setOpeningStage("sealed");
+      setOpeningError(error.message || "Non è stato possibile preparare la bustina. Riprova con il pulsante o trascinando il dito.");
+      void loadPackStatus({ force: true });
+    } finally {
+      packBusyRef.current = false;
+      setPackBusy(false);
+    }
+  }
+
   function finishPackTear() {
+    openingMethodRef.current = "finger";
     const gesture = tearGestureRef.current;
     if (gesture.completed) return;
     gesture.active = false;
@@ -1889,10 +1953,22 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 </p>
                 <div className="collectible-pack-tear-instruction" aria-live="polite">
                   <span aria-hidden="true">←</span>
-                  <strong>{tearHint || "Trascina verso destra o sinistra dalla metà superiore"}</strong>
+                  <strong>{tearHint || "Trascina con il dito per strappare, oppure usa il pulsante qui sotto"}</strong>
                   <span aria-hidden="true">→</span>
                 </div>
                 {openingError && <p className="collectible-pack-tear-error" role="alert">{openingError}</p>}
+                <div className="collectible-sealed-actions">
+                  <button
+                    type="button"
+                    className="collectible-tear-button"
+                    onClick={startPackOpeningWithButton}
+                    disabled={packBusy}
+                  >
+                    <span aria-hidden="true">✦</span>
+                    {packBusy ? "Preparo la bustina…" : "Apri pacchetto"}
+                  </button>
+                  <small>Oppure trascina il dito sulla bustina per strappare manualmente.</small>
+                </div>
                 {adminForcedPreview && <small className="collectible-admin-preview-notice">{adminPreviewNotice}</small>}
                 <small className="collectible-fullscreen-disclaimer">{adminForcedPreview ? "SIMULAZIONE AMMINISTRATORE · NESSUNA CARTA VIENE ESTRATTA O ASSEGNATA" : "SBUSTO UFFICIALE · L'ASSEGNAZIONE PARTE SOLO DOPO LO STRAPPO"}</small>
               </div>
