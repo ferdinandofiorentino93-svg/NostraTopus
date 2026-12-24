@@ -3342,6 +3342,20 @@ html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item:active .nt-n
 }
 
 
+/* The two feature modules share one cross-member at every viewport. */
+html.arcade-comic-preview .nt-home-feature-row {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  align-items:stretch !important;
+  gap:clamp(8px,1.4vw,14px) !important;
+  width:100% !important;
+  min-width:0 !important;
+}
+html.arcade-comic-preview .nt-home-feature-row > .nt-home-wide-link {
+  min-width:0 !important;
+  width:100% !important;
+}
+
 /* ───────────── HOME CABINET: shared chassis and integrated control modules ─────────────
    The header, dashboard plate and lower control deck now mount to one shared cabinet.
    Individual modules retain their data, labels and click handlers. */
@@ -3645,5 +3659,28 @@ html.arcade-comic-preview .nt-nav-cabinet .nt-nav-deck .nt-nav-item:active .nt-n
   }
   html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link-copy small {
     font-size:.39rem !important;
+  }
+}
+
+
+/* Reflow the new four-row Home below 700px; supersedes the former five-row layout. */
+@media (max-width:760px) and (max-height:700px) {
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home {
+    grid-template-rows:minmax(0,1.05fr) minmax(42px,.42fr) minmax(0,.95fr) minmax(58px,.58fr) !important;
+    gap:4px !important;
+    padding-bottom:0 !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home-feature-row {
+    min-height:58px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link {
+    padding:4px !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link-copy strong {
+    font-size:.45rem !important;
+  }
+  html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link-copy small {
+    font-size:.39rem !important;
+    line-height:1.04 !important;
   }
 }
