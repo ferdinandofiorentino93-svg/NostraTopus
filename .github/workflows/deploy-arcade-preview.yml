@@ -7,6 +7,7 @@ name: Deploy NostraTopus arcade preview
 # Phase 1D: navigation labels are embedded in five compact coloured arcade command faces.
 # Phase 1E: publish the unified red-magenta cabinet frame, recessed violet deck and five vivid integrated controls.
 # Phase 1F: publish the cabinet carcass, visible side returns, front fascia, recessed plane and five mounted sockets.
+# Phase 1G: publish the responsive single-viewport Home with its bottom arcade dock reserved in layout flow.
 
 on:
   push:
