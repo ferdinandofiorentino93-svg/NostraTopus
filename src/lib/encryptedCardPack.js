@@ -786,8 +786,8 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
     throw new Error("I token ricevuti non corrispondono alle cinque carte assegnate.");
   }
 
-  // Reuse already-decrypted Q4 artwork before downloading the archive or
-  // redeeming another one-use key. The cache is memory-only and cleared on auth changes.
+  // Reuse already-decrypted Q4 artwork before retrieving card blocks or
+  // redeeming another one-use key. The persistent cache is partitioned by user and pack.
   const q4Paths = cards.map((card) =>
     card.storage_path
       ? ["game-q4", ...String(card.storage_path).split("/").filter(Boolean)].join("/")
