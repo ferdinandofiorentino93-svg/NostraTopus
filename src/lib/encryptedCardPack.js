@@ -510,7 +510,7 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
           throw new Error("La dimensione dell'immagine decifrata non corrisponde al manifest.");
         }
         const q4Path = card.storage_path
-          ? "game-q4/" + String(card.storage_path).replace(/^\\/+/, "")
+          ? "game-q4/" + String(card.storage_path).replace(/^\/+/, "")
           : "";
         if (q4Path && generation === encryptedCardImageCacheGeneration) {
           rememberDecryptedImageUrl(issued.pack.id, q4Path, plaintext, entry.contentType);
