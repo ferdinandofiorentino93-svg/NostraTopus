@@ -231,6 +231,42 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
     }
   }
 
+  async function saveProgress() {
+    if (!game?.game?.id || isCompleted) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const answers = buildAnswers(puzzle, grid);
+      const result = await callRpc("crossword_submit_answers", {
+        p_game_id: game.game.id,
+        p_answers: answers
+      });
+      setGame(current => ({
+        ...current,
+        game: {
+          ...current.game,
+          answers,
+          status: result?.completed ? "completed" : current.game.status,
+          reward_amount: result?.completed ? 100 : current.game.reward_amount
+        }
+      }));
+      if (result?.completed) {
+        setNotice(result?.message || "Cruciverba completato! Hai conquistato 100 Aura.");
+        setNoticeTone("success");
+        await onWalletUpdate?.();
+        await refreshStatus();
+      } else {
+        setNotice("Progressi salvati: potrai riprendere questa griglia in seguito.");
+        setNoticeTone("success");
+      }
+    } catch (error) {
+      setNotice(errorMessage(error, "Non è stato possibile salvare i progressi."));
+      setNoticeTone("error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function closeBoard() {
     setGame(null);
     setGrid([]);
@@ -355,8 +391,11 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
                     </div>
                   ) : (
                     <div className="crossword-actions">
+                      <button type="button" className="crossword-secondary" onClick={saveProgress} disabled={busy}>
+                        {busy ? "Salvataggio…" : "Salva progressi"}
+                      </button>
                       <button type="button" className="crossword-primary" onClick={submitGrid} disabled={busy}>
-                        {busy ? "Verifica…" : "Salva e controlla"}
+                        {busy ? "Verifica…" : "Controlla soluzione"}
                       </button>
                     </div>
                   )}
