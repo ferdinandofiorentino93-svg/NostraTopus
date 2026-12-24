@@ -73,8 +73,10 @@ export function BottomNavigation({ tab, onNavigate }) {
         return (
           <button key={item.id} type="button" className={`nt-nav-item nav-${item.tone}${active ? " is-active" : ""}`}
             aria-current={active ? "page" : undefined} onClick={() => onNavigate(item.id)}>
-            <span className="nt-nav-control" aria-hidden="true"><span className="nt-nav-icon">{item.icon}</span></span>
-            <span className="nt-nav-label">{item.label}</span>
+            <span className="nt-nav-control">
+              <span className="nt-nav-icon" aria-hidden="true">{item.icon}</span>
+              <span className="nt-nav-label">{item.label}</span>
+            </span>
           </button>
         );
       })}
