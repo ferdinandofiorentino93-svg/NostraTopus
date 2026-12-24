@@ -295,7 +295,8 @@ export default function Bacheca({ session, onWalletUpdate }) {
 
   async function proposeTrade(listing) {
     const isOutnumbered = listing.trade_type === "outnumbered";
-    const eligibleInventory = isOutnumbered ? outnumberedInventory : availableInventory;
+    const selectedRarity = offerRarityFilters[listing.id] || "all";
+    const eligibleInventory = isOutnumbered ? outnumberedInventory : availableInventory.filter(card => selectedRarity === "all" || card.rarity_key === selectedRarity);
     const cardId = offerSelections[listing.id]
       || eligibleInventory.find((card) =>
         (isOutnumbered ? card.public_number == null && card.rarity_key === "profetica" : card.rarity_key === listing.rarity_key) && card.card_id !== listing.card_id
@@ -356,7 +357,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
         <div>
           <p className="section-kicker">BEFORE THE K.O. · MERCATO DEI TOPOLONI</p>
           <h2>La Bacheca</h2>
-          <p className="section-hint">Metti all'asta i doppioni o trova un Topolone con cui scambiare carte della stessa rarità.</p>
+          <p className="section-hint">Metti all'asta i doppioni, scambia carte per rarità o proponi uno scambio speciale tra Profetiche Outnumbered.</p>
         </div>
         <div className="market-wallet">
           <span>AURA DISPONIBILE</span>
@@ -565,7 +566,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                   type="button"
                   className="primary market-create-button"
                   onClick={() => setShowTradeForm((value) => !value)}
-                  disabled={!unlocked || availableInventory.length === 0 || busyAction !== ""}
+                  disabled={!unlocked || (availableInventory.length === 0 && outnumberedInventory.length === 0) || busyAction !== ""}
                 >
                   {showTradeForm ? "Chiudi" : "+ Proponi uno scambio"}
                 </button>
@@ -645,8 +646,9 @@ export default function Bacheca({ session, onWalletUpdate }) {
                 {tradeListings.map((listing) => {
                   const mine = listing.owner_id === userId;
                   const isOutnumberedListing = listing.trade_type === "outnumbered";
+                  const rarityFilter = offerRarityFilters[listing.id] || "all";
                   const matchingCards = (isOutnumberedListing ? outnumberedInventory : availableInventory).filter((card) =>
-                    (isOutnumberedListing ? card.rarity_key === "profetica" && card.public_number == null : card.rarity_key === listing.rarity_key) && card.card_id !== listing.card_id
+                    (isOutnumberedListing ? card.rarity_key === "profetica" && card.public_number == null : card.rarity_key === listing.rarity_key && (rarityFilter === "all" || card.rarity_key === rarityFilter)) && card.card_id !== listing.card_id
                   );
                   const selectedCard = offerSelections[listing.id] || matchingCards[0]?.card_id || "";
                   const ownPendingOffers = incomingOffers.filter((offer) => offer.listing_id === listing.id);
@@ -672,6 +674,12 @@ export default function Bacheca({ session, onWalletUpdate }) {
                           <details className="market-proposal-details">
                             <summary>Proponi la tua carta</summary>
                             <div>
+                              {!isOutnumberedListing && <label>Filtra la tua collezione per rarità
+                                <select value={rarityFilter} onChange={(event) => setOfferRarityFilters(old => ({ ...old, [listing.id]: event.target.value }))}>
+                                  <option value="all">Tutte le rarità</option>
+                                  {Object.entries(RARITY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                                </select>
+                              </label>}
                               <label>
                                 {isOutnumberedListing ? "La tua Profetica Outnumbered (anche copia singola)" : "Il tuo doppione della stessa rarità"}
                                 <select value={selectedCard} onChange={(event) => setOfferSelections((old) => ({ ...old, [listing.id]: event.target.value }))}>
