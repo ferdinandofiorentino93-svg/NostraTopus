@@ -1,5 +1,3 @@
-BEGIN;
-
 ALTER TABLE public.collectible_trade_listings
   ADD COLUMN IF NOT EXISTS trade_type text NOT NULL DEFAULT 'standard';
 
@@ -559,4 +557,3 @@ GRANT EXECUTE ON FUNCTION private.nt_api_secdef_impl_19173(uuid, uuid, text) TO 
 GRANT EXECUTE ON FUNCTION private.nt_api_secdef_impl_19174(uuid, boolean) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.nt_api_secdef_impl_19177() TO authenticated, service_role;
 
-COMMIT;
