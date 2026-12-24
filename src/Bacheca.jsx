@@ -293,7 +293,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
   }
 
   async function proposeTrade(listing) {
-    const isOutnumbered = listing.trade_type === "outnumbered";
+    const isOutnumbered = listing.trade_type === "outnumbered" || (listing.rarity_key === "profetica" && listing.public_number == null);
     const eligibleInventory = isOutnumbered ? outnumberedInventory : availableInventory.filter(card => card.rarity_key === listing.rarity_key);
     const cardId = offerSelections[listing.id]
       || eligibleInventory.find((card) =>
@@ -644,7 +644,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
               <div className="market-trade-grid">
                 {tradeListings.map((listing) => {
                   const mine = listing.owner_id === userId;
-                  const isOutnumberedListing = listing.trade_type === "outnumbered";
+                  const isOutnumberedListing = listing.trade_type === "outnumbered" || (listing.rarity_key === "profetica" && listing.public_number == null);
                   const matchingCards = (isOutnumberedListing ? outnumberedInventory : availableInventory).filter((card) =>
                     (isOutnumberedListing ? card.rarity_key === "profetica" && card.public_number == null : card.rarity_key === listing.rarity_key) && card.card_id !== listing.card_id
                   );
