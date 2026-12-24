@@ -3,6 +3,7 @@ name: Deploy NostraTopus arcade preview
 # Publish phase 1: compact Home arcade control deck, bottom navigation and one-screen mobile sizing.
 # Deployment refresh: ensure the isolated /preview/ bundle is actually published to Pages.
 # 3D cabinet phase: publish shared perspective frames, cylindrical controls and domed button faces.
+# Phase 1C: compact squat button caps and dedicate a separate grid row to navigation labels.
 
 on:
   push:
