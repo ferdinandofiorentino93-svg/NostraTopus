@@ -496,7 +496,7 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
         if (!entry) throw new Error("La carta assegnata non è presente nell'archivio cifrato.");
 
         const q4Path = card.storage_path
-          ? "game-q4/" + String(card.storage_path).replace(/^\\/+/, "")
+          ? ["game-q4", ...String(card.storage_path).split("/").filter(Boolean)].join("/")
           : "";
         const cachedUrl = q4Path ? getDecryptedImageUrl(issued.pack.id, q4Path) : "";
         if (cachedUrl) return cachedUrl;
