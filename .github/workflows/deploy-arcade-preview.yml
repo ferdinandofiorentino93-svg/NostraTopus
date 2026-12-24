@@ -1,0 +1,66 @@
+name: Deploy NostraTopus Arcade Preview
+
+on:
+  push:
+    branches:
+      - "preview/arcade-comic-redesign"
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "scripts/assemble-arcade-assets.mjs"
+      - ".github/workflows/deploy-arcade-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nostratopus-arcade-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    name: Build and publish isolated Cloudflare Pages preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_BASE_PATH: /
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://fwnayovvcdqrxtlkpevf.supabase.co' }}
+      VITE_SUPABASE_EGRESS_GATEWAY_URL: ${{ vars.VITE_SUPABASE_EGRESS_GATEWAY_URL || 'https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev' }}
+      VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL || 'https://nostratopus-image-cache.ferdinandofiorentino93.workers.dev' }}
+    steps:
+      - name: Checkout Preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check Cloudflare credentials
+        shell: bash
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret"; exit 1; }
+      - name: Install dependencies
+        run: npm ci
+      - name: Build isolated preview
+        run: npm run build
+      - name: Create isolated Pages project if needed
+        shell: bash
+        run: |
+          PROJECT="nostratopus-arcade-preview"
+          if npx --yes wrangler@4.177.0 pages project list 2>/dev/null | grep -q "$PROJECT"; then
+            echo "Cloudflare Pages project $PROJECT already exists."
+          else
+            npx --yes wrangler@4.177.0 pages project create "$PROJECT" --production-branch preview
+          fi
+      - name: Publish preview branch
+        run: npx --yes wrangler@4.177.0 pages deploy dist --project-name nostratopus-arcade-preview --branch preview --commit-dirty=true
