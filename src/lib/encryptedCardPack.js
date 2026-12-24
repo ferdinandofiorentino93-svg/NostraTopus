@@ -70,7 +70,7 @@ async function readCachedPack(packId) {
 
 const DECRYPTED_IMAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const DECRYPTED_IMAGE_CACHE_MAX_BYTES = 128 * 1024 * 1024;
-const DECRYPTED_IMAGE_CACHE_MAX_ENTRIES = 180;
+const PERSISTED_DECRYPTED_IMAGE_CACHE_MAX_ENTRIES = 180;
 
 function decryptedImageRecordId(userId, packId, path) {
   return [userId, packId, path].map((part) => encodeURIComponent(String(part))).join(":");
@@ -129,7 +129,7 @@ async function trimDecryptedImageCache(database) {
         retained.sort((a, b) => Number(a.lastAccessAt || a.cachedAt) - Number(b.lastAccessAt || b.cachedAt));
         let totalBytes = retained.reduce((sum, record) => sum + record.bytes.byteLength, 0);
         let totalEntries = retained.length;
-        while (totalBytes > DECRYPTED_IMAGE_CACHE_MAX_BYTES || totalEntries > DECRYPTED_IMAGE_CACHE_MAX_ENTRIES) {
+        while (totalBytes > DECRYPTED_IMAGE_CACHE_MAX_BYTES || totalEntries > PERSISTED_DECRYPTED_IMAGE_CACHE_MAX_ENTRIES) {
           const oldest = retained.shift();
           if (!oldest) break;
           store.delete(oldest.id);
@@ -481,7 +481,7 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
 }
 
 
-const DECRYPTED_IMAGE_CACHE_MAX_ENTRIES = 180;
+const PERSISTED_DECRYPTED_IMAGE_CACHE_MAX_ENTRIES = 180;
 const ACTIVE_PACK_METADATA_TTL_MS = 5 * 60 * 1000;
 const decryptedImageUrlCache = new Map();
 let activeEncryptedPackId = "";
@@ -510,7 +510,7 @@ function rememberDecryptedImageUrl(packId, path, bytes, contentType) {
 
   const url = URL.createObjectURL(new Blob([bytes], { type: contentType || "image/webp" }));
   decryptedImageUrlCache.set(key, { url, cachedAt: Date.now() });
-  while (decryptedImageUrlCache.size > DECRYPTED_IMAGE_CACHE_MAX_ENTRIES) {
+  while (decryptedImageUrlCache.size > PERSISTED_DECRYPTED_IMAGE_CACHE_MAX_ENTRIES) {
     const oldestKey = decryptedImageUrlCache.keys().next().value;
     if (!oldestKey) break;
     const oldest = decryptedImageUrlCache.get(oldestKey);
