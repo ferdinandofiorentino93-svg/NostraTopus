@@ -201,11 +201,12 @@ Deno.serve(async (request: Request) => {
     }
 
     const cardIds = [...new Set(authorizedCards.map((item) => String(item.card.id)))];
+    // One bounded key-index read replaces the per-requested-card lookup plus
+    // a separate exact-count query. No decryption key material leaves this function.
     const { data: keyRows, error: keysError } = await serviceClient
       .from("nostratopus_encrypted_card_image_keys")
       .select("card_id")
-      .eq("pack_id", pack.id)
-      .in("card_id", cardIds);
+      .eq("pack_id", pack.id);
     if (keysError) throw keysError;
     const availableIds = new Set((keyRows || []).map((row: any) => String(row.card_id)));
     const availableCards = authorizedCards.filter((item) => availableIds.has(String(item.card.id)));
@@ -223,12 +224,7 @@ Deno.serve(async (request: Request) => {
       });
     }
 
-    const { count: totalKeyCount, error: totalKeyCountError } = await serviceClient
-      .from("nostratopus_encrypted_card_image_keys")
-      .select("card_id", { count: "exact", head: true })
-      .eq("pack_id", pack.id);
-    if (totalKeyCountError) throw totalKeyCountError;
-    if (Number(totalKeyCount) !== Number(pack.card_count)) {
+    if (availableIds.size !== Number(pack.card_count)) {
       return json({ ok: false, error: "L'indice delle chiavi del pacchetto non è completo." }, 503);
     }
 
