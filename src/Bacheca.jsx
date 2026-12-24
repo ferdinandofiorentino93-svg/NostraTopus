@@ -602,7 +602,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                       ))}
                     </select>
                   </label>
-                  {tradeMode === "outnumbered" && <p className="market-form-note">Attenzione: se accetti una proposta, la tua Profetica Outnumbered viene trasferita anche quando è la tua unica copia. La carta sparirà dal tuo catalogo personale.</p>}
+                  {tradeMode === "outnumbered" && <p className="market-form-note">Scambio simmetrico: puoi mettere in gioco la tua Profetica Outnumbered anche se è l'unica copia. Se accetti una proposta, la tua carta passa all'altro utente e sparisce dal tuo catalogo.</p>}
                   <label>
                     Nota (facoltativa)
                     <input type="text" maxLength="240" value={tradeForm.note} placeholder="Es. Cerco un personaggio della stessa rarità…" onChange={(event) => setTradeForm((old) => ({ ...old, note: event.target.value }))} />
@@ -682,6 +682,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                                   ))}
                                 </select>
                               </label>
+                              {isOutnumberedListing && <p className="market-form-note">Anche tu puoi offrire la tua unica Profetica Outnumbered: se il proprietario accetta, la carta passa a lui e viene rimossa dal tuo catalogo.</p>}
                               <label>
                                 Nota (facoltativa)
                                 <input type="text" maxLength="240" value={offerNotes[listing.id] || ""} onChange={(event) => setOfferNotes((old) => ({ ...old, [listing.id]: event.target.value }))} placeholder="Aggiungi un messaggio…" />
