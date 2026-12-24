@@ -1,9 +1,21 @@
-name: Deploy NostraTopus Arcade Preview
+name: Deploy NostraTopus arcade preview from Preview branch
+# Preview payload is sourced from preview/arcade-comic-redesign; main app bundle remains unchanged.
+# Publish phase 1: compact Home arcade control deck, bottom navigation and one-screen mobile sizing.
+# Deployment refresh: ensure the isolated /preview/ bundle is actually published to Pages.
+# 3D cabinet phase: publish shared perspective frames, cylindrical controls and domed button faces.
+# Phase 1C: compact squat button caps and dedicate a separate grid row to navigation labels.
+# Phase 1D: navigation labels are embedded in five compact coloured arcade command faces.
+# Phase 1E: publish the unified red-magenta cabinet frame, recessed violet deck and five vivid integrated controls.
+# Phase 1F: publish the cabinet carcass, visible side returns, front fascia, recessed plane and five mounted sockets.
+# Phase 1G: publish the responsive single-viewport Home with its bottom arcade dock reserved in layout flow.
+# Phase 1H: publish the unified arcade cabinet shell and side-by-side Circolo / Special modules.
+# Phase 1I: refresh preview with the final paired-module rules and compact short-height layout.
+# Phase 2A: publish the structural lower cabinet body wrapping the quick deck, central bay and navigation fascia.
+# Phase 2B: refresh the Pages artifact with the final cabinet sidewall and fascia visibility refinements.
 
 on:
   push:
-    branches:
-      - "preview/arcade-comic-redesign"
+    branches: [preview/arcade-comic-redesign]
     paths:
       - "src/**"
       - "public/**"
@@ -17,50 +29,114 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+  deployments: write
 
 concurrency:
-  group: nostratopus-arcade-preview
+  group: pages-home-redesign
   cancel-in-progress: true
 
 jobs:
-  deploy-preview:
-    name: Build and publish isolated Cloudflare Pages preview
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      VITE_BASE_PATH: /
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://fwnayovvcdqrxtlkpevf.supabase.co' }}
-      VITE_SUPABASE_EGRESS_GATEWAY_URL: ${{ vars.VITE_SUPABASE_EGRESS_GATEWAY_URL || 'https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev' }}
-      VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL || 'https://nostratopus-image-cache.ferdinandofiorentino93.workers.dev' }}
     steps:
-      - name: Checkout Preview branch
+      - name: Checkout unchanged production main
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: main
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - name: Check Cloudflare credentials
-        shell: bash
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret"; exit 1; }
-      - name: Install dependencies
-        run: npm ci
-      - name: Build isolated preview
+
+      - name: Install production dependencies
+        run: npm install
+
+      - name: Build unchanged production main
         run: npm run build
-      - name: Create isolated Pages project if needed
-        shell: bash
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://fwnayovvcdqrxtlkpevf.supabase.co' }}
+          VITE_SUPABASE_EGRESS_GATEWAY_URL: ${{ vars.VITE_SUPABASE_EGRESS_GATEWAY_URL || 'https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev' }}
+          VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL || 'https://nostratopus-image-cache.ferdinandofiorentino93.workers.dev' }}
+
+      - name: Preserve production build
+        run: mv dist production-dist
+
+      - name: Checkout arcade redesign branch
+        uses: actions/checkout@v4
+        with:
+          ref: preview/arcade-comic-redesign
+          path: preview-source
+
+      - name: Install preview dependencies
+        run: npm install --prefix preview-source
+
+      - name: Build arcade preview
+        run: npm run build --prefix preview-source
+        env:
+          VITE_BASE_PATH: /NostraTopus/preview/
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://fwnayovvcdqrxtlkpevf.supabase.co' }}
+          VITE_SUPABASE_EGRESS_GATEWAY_URL: ${{ vars.VITE_SUPABASE_EGRESS_GATEWAY_URL || 'https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev' }}
+          VITE_IMAGE_CACHE_WORKER_URL: ${{ vars.VITE_IMAGE_CACHE_WORKER_URL || 'https://nostratopus-image-cache.ferdinandofiorentino93.workers.dev' }}
+
+      - name: Assemble production root and isolated preview path
         run: |
-          PROJECT="nostratopus-arcade-preview"
-          if npx --yes wrangler@4.177.0 pages project list 2>/dev/null | grep -q "$PROJECT"; then
-            echo "Cloudflare Pages project $PROJECT already exists."
-          else
-            npx --yes wrangler@4.177.0 pages project create "$PROJECT" --production-branch preview
-          fi
-      - name: Publish preview branch
-        run: npx --yes wrangler@4.177.0 pages deploy dist --project-name nostratopus-arcade-preview --branch preview --commit-dirty=true
+          mv production-dist dist
+          mkdir -p dist/preview
+          cp -R preview-source/dist/. dist/preview/
+
+      - name: Upload combined Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Release stale GitHub Pages deployment lock
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const currentSha = context.sha;
+            const { data: deployments } = await github.rest.repos.listDeployments({
+              owner,
+              repo,
+              environment: "github-pages",
+              per_page: 20
+            });
+
+            const previousDeployments = deployments.filter((deployment) => deployment.sha !== currentSha);
+            const recentStatuses = await Promise.all(previousDeployments.map(async (deployment) => {
+              const { data: statuses } = await github.rest.repos.listDeploymentStatuses({
+                owner,
+                repo,
+                deployment_id: deployment.id,
+                per_page: 1
+              });
+              return { deployment, state: statuses[0]?.state };
+            }));
+
+            const abandoned = recentStatuses.filter(({ state }) =>
+              state === "in_progress" || state === "queued" || state === "pending"
+            );
+            await Promise.all(abandoned.map(({ deployment }) =>
+              github.rest.repos.createDeploymentStatus({
+                owner,
+                repo,
+                deployment_id: deployment.id,
+                state: "inactive",
+                description: "Released an abandoned Pages deployment before the new NostraTopus preview."
+              })
+            ));
+            core.info(`Released ${abandoned.length} abandoned Pages deployment(s).`);
+
+      - name: Deploy production plus arcade preview
+        id: deployment
+        uses: actions/deploy-pages@v4
