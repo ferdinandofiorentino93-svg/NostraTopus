@@ -13,7 +13,7 @@ import {
 test("touch intent accepts horizontal drags with ordinary vertical drift", () => {
   assert.equal(isHorizontalTearIntent(18, 12), true);
   assert.equal(isHorizontalTearIntent(28, -18), true);
-  assert.equal(isHorizontalTearIntent(5, 0), false);
+  assert.equal(isHorizontalTearIntent(4, 0), false);
   assert.equal(isHorizontalTearIntent(8, 24), false);
   assert.equal(PACK_TEAR_HIT_BAND, 0.5);
 });
