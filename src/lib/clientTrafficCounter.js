@@ -460,6 +460,33 @@ export function configureClientTrafficCounter(client) {
     navigator.serviceWorker.addEventListener("message", handleServiceWorkerMessage);
   }
 
+  // Do not compete with authentication and the first screen for network time.
+  // Both the auth event and getSession can report the same initial user, so share
+  // one delayed counter initialization instead of issuing duplicate epoch RPCs.
+  let initializationTimer = null;
+  let queuedInitializationUserId = null;
+  const scheduleTrafficInitialization = (userId) => {
+    if (!userId) return;
+    queuedInitializationUserId = userId;
+    if (initializationTimer !== null) return;
+
+    initializationTimer = window.setTimeout(async () => {
+      initializationTimer = null;
+      const targetUserId = queuedInitializationUserId;
+      queuedInitializationUserId = null;
+      if (!targetUserId || currentUserId !== targetUserId) return;
+
+      try {
+        const epoch = await readCurrentCounterEpoch();
+        if (epoch && queue.counterEpoch !== epoch) replaceQueueForEpoch(targetUserId, epoch);
+        if (epoch) await flushOrphanedTabQueues(targetUserId, epoch);
+        await flushTraffic();
+      } catch (error) {
+        console.warn("Contatore traffico NostraTopus: inizializzazione rinviata.", error?.message || error);
+      }
+    }, 1800);
+  };
+
   client.auth.onAuthStateChange((_event, session) => {
     const nextUserId = session?.user?.id || null;
     if (nextUserId && queue.ownerUserId && queue.ownerUserId !== nextUserId) {
@@ -469,16 +496,7 @@ export function configureClientTrafficCounter(client) {
     if (nextUserId) queue.ownerUserId = nextUserId;
     currentUserId = nextUserId;
     scheduleSave();
-    if (nextUserId) window.setTimeout(async () => {
-      try {
-        const epoch = await readCurrentCounterEpoch();
-        if (epoch && queue.counterEpoch !== epoch) replaceQueueForEpoch(nextUserId, epoch);
-        if (epoch) await flushOrphanedTabQueues(nextUserId, epoch);
-        await flushTraffic();
-      } catch (error) {
-        console.warn("Contatore traffico NostraTopus: inizializzazione rinviata.", error?.message || error);
-      }
-    }, 1000);
+    scheduleTrafficInitialization(nextUserId);
   });
 
   void client.auth.getSession().then(({ data, error }) => {
@@ -490,16 +508,7 @@ export function configureClientTrafficCounter(client) {
     }
     if (currentUserId) {
       queue.ownerUserId = currentUserId;
-      void (async () => {
-        try {
-          const epoch = await readCurrentCounterEpoch();
-          if (epoch && queue.counterEpoch !== epoch) replaceQueueForEpoch(currentUserId, epoch);
-          if (epoch) await flushOrphanedTabQueues(currentUserId, epoch);
-          await flushTraffic();
-        } catch (counterError) {
-          console.warn("Contatore traffico NostraTopus: inizializzazione rinviata.", counterError?.message || counterError);
-        }
-      })();
+      scheduleTrafficInitialization(currentUserId);
     }
     scheduleSave();
   }).catch(() => undefined);
