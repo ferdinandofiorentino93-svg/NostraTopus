@@ -2558,13 +2558,13 @@
   content: "";
   position: absolute;
   z-index: 0;
+  inset: auto;
   top: 24%;
   left: 50%;
   right: auto;
   bottom: auto;
   width: min(78vw, 430px);
   height: min(52vw, 250px);
-  inset: auto;
   border-radius: 50%;
   clip-path: ellipse(50% 50% at 50% 50%);
   background:
