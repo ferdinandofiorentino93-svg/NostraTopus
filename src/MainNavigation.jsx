@@ -58,11 +58,11 @@ export function NavigationPageHeader({ tab, onHome, onNavigate }) {
 }
 
 const destinations = [
-  { id: "home", label: "Home", icon: "⌂", matches: ["home"] },
-  { id: "play", label: "Gioca", icon: "⚔", matches: ["play", "bets", "challenges", "wheel", "bingo", "jumanji", "crosswords"] },
-  { id: "card-hub", label: "Carte", icon: "▣", matches: ["card-hub", "cards", "collection", "preview", "topoloni-goat", "special"] },
-  { id: "ranking", label: "Classifica", icon: "♛", matches: ["ranking"] },
-  { id: "more", label: "Altro", icon: "•••", matches: ["more", "predictions", "archive", "bacheca", "circolo", "store", "lab", "watch", "topoloni", "admin"] }
+  { id: "home", label: "Home", icon: "⌂", tone: "cyan", matches: ["home"] },
+  { id: "play", label: "Gioca", icon: "⚔", tone: "red", matches: ["play", "bets", "challenges", "wheel", "bingo", "jumanji", "crosswords"] },
+  { id: "card-hub", label: "Carte", icon: "▣", tone: "gold", matches: ["card-hub", "cards", "collection", "preview", "topoloni-goat", "special"] },
+  { id: "ranking", label: "Classifica", icon: "♛", tone: "blue", matches: ["ranking"] },
+  { id: "more", label: "Altro", icon: "•••", tone: "violet", matches: ["more", "predictions", "archive", "bacheca", "circolo", "store", "lab", "watch", "topoloni", "admin"] }
 ];
 
 export function BottomNavigation({ tab, onNavigate }) {
@@ -71,9 +71,9 @@ export function BottomNavigation({ tab, onNavigate }) {
       {destinations.map((item) => {
         const active = item.matches.includes(tab);
         return (
-          <button key={item.id} type="button" className={active ? "nt-nav-item is-active" : "nt-nav-item"}
+          <button key={item.id} type="button" className={`nt-nav-item nav-${item.tone}${active ? " is-active" : ""}`}
             aria-current={active ? "page" : undefined} onClick={() => onNavigate(item.id)}>
-            <span className="nt-nav-icon" aria-hidden="true">{item.icon}</span>
+            <span className="nt-nav-control" aria-hidden="true"><span className="nt-nav-icon">{item.icon}</span></span>
             <span className="nt-nav-label">{item.label}</span>
           </button>
         );
