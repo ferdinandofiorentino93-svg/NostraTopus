@@ -586,14 +586,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     requestPackFullscreen();
   }
 
-  function setPackTearProgress(progress, tension = 0) {
+  function setPackTearProgress(progress, tension = 0, pointerPosition = 0) {
     const safeProgress = Math.max(0, Math.min(1, progress));
     const safeTension = Math.max(0, Math.min(1, tension));
+    const safePointerPosition = Math.max(0, Math.min(1, pointerPosition));
     const pack = packGestureRef.current;
     tearGestureRef.current.progress = safeProgress;
     if (!pack) return;
     pack.style.setProperty("--tear-progress", safeProgress.toFixed(4));
-    pack.style.setProperty("--tear-progress-pct", `${(safeProgress * 100).toFixed(2)}%`);
+    // The visible rip edge is tied to the pointer's actual X coordinate, not
+    // to elapsed time or a normalized animation percentage.
+    pack.style.setProperty("--tear-progress-pct", `${(safePointerPosition * 100).toFixed(2)}%`);
     pack.style.setProperty("--tear-lift", `${(-safeProgress * 13).toFixed(2)}px`);
     pack.style.setProperty("--tear-tilt", `${(-safeProgress * 2.6).toFixed(2)}deg`);
     pack.style.setProperty("--tear-tension", safeTension.toFixed(3));
@@ -604,7 +607,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (gesture.completed) return;
     gesture.active = false;
     gesture.completed = true;
-    setPackTearProgress(1);
+    setPackTearProgress(1, 0, 1);
     setIsTearDragging(false);
     setTearHint("Strappo completato");
     if (soundEnabled) {
@@ -660,7 +663,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     // then the visible tear follows the pointer one-to-one with no timed playback.
     const progress = Math.max(0, Math.min(1, (travelPx - 8) / availableTravel));
     const tension = Math.max(0, 1 - travelPx / 8);
-    setPackTearProgress(progress, tension);
+    setPackTearProgress(progress, tension, localX / rect.width);
     if (progress >= 0.82) finishPackTear();
   }
 
