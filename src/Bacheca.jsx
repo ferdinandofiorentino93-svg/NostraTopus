@@ -81,7 +81,10 @@ export default function Bacheca({ session, onWalletUpdate }) {
     starting_price: "1",
     duration_hours: "24"
   });
-  const [tradeForm, setTradeForm] = useState({ card_id: "", note: "" });
+  const [tradeForm, setTradeForm] = useState({ card_id: "", note: "", rarity_key: "all" });
+  const [tradeMode, setTradeMode] = useState("standard");
+  const [tradeRarityFilter, setTradeRarityFilter] = useState("all");
+  const [offerRarityFilters, setOfferRarityFilters] = useState({});
   const [bidDrafts, setBidDrafts] = useState({});
   const [offerSelections, setOfferSelections] = useState({});
   const [offerNotes, setOfferNotes] = useState({});
@@ -167,6 +170,10 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const inventory = board?.my_inventory || [];
   const availableInventory = useMemo(
     () => inventory.filter((card) => Number(card.available_duplicates) > 0),
+    [inventory]
+  );
+  const outnumberedInventory = useMemo(
+    () => inventory.filter((card) => card.rarity_key === "profetica" && card.public_number == null && Number(card.quantity) > 0),
     [inventory]
   );
   const auctions = board?.auctions || [];
@@ -271,28 +278,30 @@ export default function Bacheca({ session, onWalletUpdate }) {
   async function createTradeListing(event) {
     event.preventDefault();
     if (!tradeForm.card_id) {
-      setError("Seleziona un doppione da proporre per lo scambio.");
+      setError(tradeMode === "outnumbered" ? "Seleziona una Profetica Outnumbered presente nel tuo album." : "Seleziona un doppione da proporre per lo scambio.");
       return;
     }
     const result = await runAction(
       "create-trade-listing",
       "create_collectible_trade_listing",
-      { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
-      "Annuncio di scambio pubblicato."
+      { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim(), p_trade_type: tradeMode },
+      tradeMode === "outnumbered" ? "Annuncio Profetica Outnumbered pubblicato: è possibile scambiare anche una copia singola." : "Annuncio di scambio pubblicato."
     );
     if (result) {
       setShowTradeForm(false);
-      setTradeForm({ card_id: "", note: "" });
+      setTradeForm({ card_id: "", note: "", rarity_key: "all" });
     }
   }
 
   async function proposeTrade(listing) {
+    const isOutnumbered = listing.trade_type === "outnumbered";
+    const eligibleInventory = isOutnumbered ? outnumberedInventory : availableInventory;
     const cardId = offerSelections[listing.id]
-      || availableInventory.find((card) =>
-        card.rarity_key === listing.rarity_key && card.card_id !== listing.card_id
+      || eligibleInventory.find((card) =>
+        (isOutnumbered ? card.public_number == null && card.rarity_key === "profetica" : card.rarity_key === listing.rarity_key) && card.card_id !== listing.card_id
       )?.card_id;
     if (!cardId) {
-      setError("Non hai un doppione libero della stessa rarità da proporre.");
+      setError(isOutnumbered ? "Non hai una Profetica Outnumbered disponibile da offrire." : "Non hai un doppione libero della stessa rarità da proporre.");
       return;
     }
     await runAction(
@@ -301,7 +310,8 @@ export default function Bacheca({ session, onWalletUpdate }) {
       {
         p_listing_id: listing.id,
         p_card_id: cardId,
-        p_note: (offerNotes[listing.id] || "").trim()
+        p_note: (offerNotes[listing.id] || "").trim(),
+        p_allow_single_copy: isOutnumbered
       },
       "Proposta inviata. La copia offerta resta riservata fino alla risposta del proprietario."
     );
@@ -565,19 +575,34 @@ export default function Bacheca({ session, onWalletUpdate }) {
                 <form className="market-form" onSubmit={createTradeListing}>
                   <div className="market-form-heading">
                     <strong>Nuovo annuncio di scambio</strong>
-                    <span>Un altro utente potrà offrirti un suo doppione della stessa rarità.</span>
+                    <span>Puoi pubblicare uno scambio normale oppure uno dedicato alle Profetiche Outnumbered.</span>
                   </div>
+                  <label>
+                    Tipo di scambio
+                    <select value={tradeMode} onChange={(event) => { setTradeMode(event.target.value); setTradeForm((old) => ({ ...old, card_id: "" })); }}>
+                      <option value="standard">Scambio normale · solo doppioni</option>
+                      <option value="outnumbered">Profetiche Outnumbered · anche copia singola</option>
+                    </select>
+                  </label>
+                  {tradeMode === "standard" && <label>
+                    Filtra le carte per rarità
+                    <select value={tradeRarityFilter} onChange={(event) => { setTradeRarityFilter(event.target.value); setTradeForm((old) => ({ ...old, card_id: "" })); }}>
+                      <option value="all">Tutte le rarità</option>
+                      {Object.entries(RARITY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                  </label>}
                   <label>
                     Carta che vuoi scambiare
                     <select value={tradeForm.card_id} onChange={(event) => setTradeForm((old) => ({ ...old, card_id: event.target.value }))} required>
-                      <option value="">Seleziona un doppione libero</option>
-                      {availableInventory.map((card) => (
+                      <option value="">{tradeMode === "outnumbered" ? "Seleziona una Profetica Outnumbered" : "Seleziona un doppione libero"}</option>
+                      {(tradeMode === "outnumbered" ? outnumberedInventory : availableInventory.filter(card => tradeRarityFilter === "all" || card.rarity_key === tradeRarityFilter)).map((card) => (
                         <option key={card.card_id} value={card.card_id}>
-                          {card.name} · {RARITY_LABELS[card.rarity_key]} · disponibili {card.available_duplicates}
+                          {card.name} · {RARITY_LABELS[card.rarity_key]} · {tradeMode === "outnumbered" ? `copie possedute ${card.quantity}` : `copie libere ${card.available_duplicates}`}
                         </option>
                       ))}
                     </select>
                   </label>
+                  {tradeMode === "outnumbered" && <p className="market-form-note">Attenzione: se accetti una proposta, la tua Profetica Outnumbered viene trasferita anche quando è la tua unica copia. La carta sparirà dal tuo catalogo personale.</p>}
                   <label>
                     Nota (facoltativa)
                     <input type="text" maxLength="240" value={tradeForm.note} placeholder="Es. Cerco un personaggio della stessa rarità…" onChange={(event) => setTradeForm((old) => ({ ...old, note: event.target.value }))} />
@@ -619,8 +644,9 @@ export default function Bacheca({ session, onWalletUpdate }) {
               <div className="market-trade-grid">
                 {tradeListings.map((listing) => {
                   const mine = listing.owner_id === userId;
-                  const matchingCards = availableInventory.filter((card) =>
-                    card.rarity_key === listing.rarity_key && card.card_id !== listing.card_id
+                  const isOutnumberedListing = listing.trade_type === "outnumbered";
+                  const matchingCards = (isOutnumberedListing ? outnumberedInventory : availableInventory).filter((card) =>
+                    (isOutnumberedListing ? card.rarity_key === "profetica" && card.public_number == null : card.rarity_key === listing.rarity_key) && card.card_id !== listing.card_id
                   );
                   const selectedCard = offerSelections[listing.id] || matchingCards[0]?.card_id || "";
                   const ownPendingOffers = incomingOffers.filter((offer) => offer.listing_id === listing.id);
@@ -630,6 +656,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                         <CardThumb path={listing.storage_path} name={listing.card_name} onClick={() => setPreviewCard({ path: listing.storage_path, name: listing.card_name, public_number: listing.public_number, rarity_key: listing.rarity_key })} />
                         <div className="market-card-headline">
                           <Rarity value={listing.rarity_key} />
+                          {isOutnumberedListing && <span className="market-outnumbered-tag">SCAMBIO OUTNUMBERED · COPIA SINGOLA</span>}
                           <h4>{listing.card_name}</h4>
                           <small>Proprietario: {listing.owner_name}{mine ? " · tu" : ""}</small>
                         </div>
@@ -646,11 +673,11 @@ export default function Bacheca({ session, onWalletUpdate }) {
                             <summary>Proponi la tua carta</summary>
                             <div>
                               <label>
-                                Il tuo doppione della stessa rarità
+                                {isOutnumberedListing ? "La tua Profetica Outnumbered (anche copia singola)" : "Il tuo doppione della stessa rarità"}
                                 <select value={selectedCard} onChange={(event) => setOfferSelections((old) => ({ ...old, [listing.id]: event.target.value }))}>
                                   {matchingCards.map((card) => (
                                     <option key={card.card_id} value={card.card_id}>
-                                      {card.name} · copie libere {card.available_duplicates}
+                                      {card.name} · {isOutnumberedListing ? `copie possedute ${card.quantity}` : `copie libere ${card.available_duplicates}`}
                                     </option>
                                   ))}
                                 </select>
@@ -664,7 +691,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
                               </button>
                             </div>
                           </details>
-                        ) : <small>Non hai un doppione libero di questa rarità.</small>}
+                        ) : <small>{isOutnumberedListing ? "Non possiedi altre Profetiche Outnumbered da offrire." : "Non hai un doppione libero di questa rarità."}</small>}
                       </div>
                       {ownPendingOffers.length > 0 && <small className="market-own-offer-count">{ownPendingOffers.length} proposte da valutare qui sopra.</small>}
                     </article>
