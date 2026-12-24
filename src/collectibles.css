@@ -1853,7 +1853,8 @@
   inset: 0;
   overflow: visible;
   clip-path: inset(2.5% calc(100% - var(--tear-progress-pct)) 88.5% 6%);
-  transform: translateY(var(--tear-lift)) rotate(var(--tear-tilt));
+  transform: translateY(calc(var(--tear-lift) - var(--tear-tension) * 2px))
+    rotate(calc(var(--tear-tilt) + var(--tear-tension) * .5deg));
   transform-origin: 8% 7%;
   filter: drop-shadow(0 3px 4px rgba(7, 4, 17, .72));
   will-change: clip-path, transform;
