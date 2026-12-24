@@ -1,6 +1,7 @@
 name: Deploy NostraTopus arcade preview
 # Preview payload is sourced from preview/arcade-comic-redesign; main app bundle remains unchanged.
 # Publish phase 1: compact Home arcade control deck, bottom navigation and one-screen mobile sizing.
+# Deployment refresh: ensure the isolated /preview/ bundle is actually published to Pages.
 
 on:
   push:
