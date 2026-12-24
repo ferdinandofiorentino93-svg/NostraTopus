@@ -5,7 +5,7 @@ import { loadEncryptedPackImages, clearEncryptedCardImageUrl, getCachedEncrypted
 import {
   PACK_ART_HEIGHT,
   PACK_ART_WIDTH,
-  PACK_OUTER_SILHOUETTE_PATH,
+  PACK_FULL_ART_CANVAS_PATH,
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
   PACK_TEAR_TRACE_Y_RANGE,
@@ -1818,7 +1818,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                           ref={packBodyMaskRef}
                           clipRule="evenodd"
                           fillRule="evenodd"
-                          d={toPackObjectBoundingBoxPath(PACK_OUTER_SILHOUETTE_PATH)}
+                          d={toPackObjectBoundingBoxPath(PACK_FULL_ART_CANVAS_PATH)}
                         />
                       </clipPath>
                       <clipPath id="nt-pack-flap-clip" clipPathUnits="objectBoundingBox">
@@ -1903,10 +1903,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <div className="collectible-tear-light" />
                 <div className="collectible-torn-pack collectible-final-pack" aria-hidden="true">
                   <div className="collectible-final-pack-back" />
-                  <img className="collectible-final-pack-front" src={packImageUrl} alt="" draggable="false" decoding="async" />
-                  <div className="collectible-final-pack-interior">
-                    <span className="collectible-final-pack-light" />
+                  <div className="collectible-final-pack-light" aria-hidden="true" />
+                  <div className="collectible-final-pack-card-fan" aria-hidden="true">
+                    <span className="collectible-final-pack-card card-left" />
+                    <span className="collectible-final-pack-card card-center" />
+                    <span className="collectible-final-pack-card card-right" />
                   </div>
+                  <img className="collectible-final-pack-front" src={packImageUrl} alt="" draggable="false" decoding="async" />
                   <div className="collectible-final-pack-side-fold left" />
                   <div className="collectible-final-pack-side-fold right" />
                   <div className="collectible-final-pack-flap-back" />

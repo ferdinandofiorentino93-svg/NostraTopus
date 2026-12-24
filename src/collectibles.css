@@ -2540,3 +2540,209 @@
     transition-duration: .01ms;
   }
 }
+
+
+/* Keep the sealed pouch artwork intact; apply the tear cut only while a
+   physical drag is active or returning to its sealed state. */
+.collectible-interactive-pack .collectible-pack-base {
+  clip-path: none !important;
+}
+.collectible-interactive-pack.is-dragging .collectible-pack-base,
+.collectible-interactive-pack.is-returning .collectible-pack-base {
+  clip-path: url(#nt-pack-body-clip) !important;
+}
+
+/* The finished opening is a real foil mouth with card backs behind the front
+   film, never a blurred/translucent rectangle over the contents. */
+.collectible-fullscreen-tearing::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: auto;
+  top: 24%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  width: min(78vw, 430px);
+  height: min(52vw, 250px);
+  border-radius: 50%;
+  clip-path: ellipse(50% 50% at 50% 50%);
+  background:
+    radial-gradient(ellipse at 50% 50%,
+      rgba(232,190,255,.28) 0%,
+      rgba(183,125,255,.16) 34%,
+      rgba(255,215,173,.09) 53%,
+      transparent 76%);
+  filter: blur(25px);
+  transform: translateX(-50%);
+  animation: collectibleMouthAura 1.15s ease-out both;
+}
+@keyframes collectibleMouthAura {
+  0% { opacity: 0; transform: translateX(-50%) scale(.52); }
+  28% { opacity: .9; transform: translateX(-50%) scale(1); }
+  72% { opacity: .56; transform: translateX(-50%) scale(1.13); }
+  100% { opacity: .24; transform: translateX(-50%) scale(1.22); }
+}
+.collectible-fullscreen-tearing > .collectible-tear-light {
+  width: min(82vw, 420px);
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle,
+      rgba(255,242,219,.48) 0%,
+      rgba(242,190,255,.28) 24%,
+      rgba(161,128,255,.1) 54%,
+      transparent 76%);
+  filter: blur(26px);
+  animation: collectibleTearFlash 1.1s cubic-bezier(.12,.7,.18,1) both;
+}
+
+.collectible-final-pack-back {
+  z-index: 0;
+  clip-path: polygon(
+    10% 2.71%, 90% 2.71%, 94% 5.14%, 94% 94.86%,
+    90% 97.28%, 10% 97.28%, 6% 94.86%, 6% 5.14%
+  );
+  background: linear-gradient(145deg, #33234f, #19152d 68%, #65436f);
+  box-shadow: inset 0 0 0 2px rgba(255,225,183,.2);
+}
+.collectible-final-pack-light {
+  position: absolute;
+  z-index: 1;
+  top: 3%;
+  left: 12%;
+  width: 76%;
+  height: 24%;
+  pointer-events: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 65%,
+      rgba(255,244,218,.36) 0%,
+      rgba(244,192,255,.28) 28%,
+      rgba(173,132,255,.12) 56%,
+      transparent 80%);
+  filter: blur(13px);
+  mix-blend-mode: screen;
+  animation: collectibleMouthAura .95s ease-out both;
+}
+.collectible-final-pack-interior {
+  display: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.collectible-final-pack-card-fan {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 43%;
+  pointer-events: none;
+  perspective: 700px;
+  animation: collectibleCardsInside 1.05s cubic-bezier(.16,.76,.2,1) both;
+}
+.collectible-final-pack-card {
+  position: absolute;
+  top: 0;
+  width: 31%;
+  height: 100%;
+  overflow: hidden;
+  border: 1.5px solid rgba(246,218,170,.94);
+  border-radius: 7px;
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(196,133,255,.44), transparent 54%),
+    linear-gradient(155deg, #4a2d70 0%, #211a42 48%, #10172e 100%);
+  box-shadow:
+    0 0 0 2px rgba(32,20,54,.85),
+    0 5px 16px rgba(5,4,20,.62),
+    inset 0 0 0 3px rgba(244,204,150,.13);
+  transform-origin: 50% 100%;
+}
+.collectible-final-pack-card::before {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border: 1px solid rgba(247,220,175,.72);
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(236,187,255,.22), transparent 55%),
+    repeating-linear-gradient(135deg, transparent 0 9px, rgba(246,214,178,.05) 10px 11px);
+  box-shadow: inset 0 0 14px rgba(223,170,255,.16);
+}
+.collectible-final-pack-card::after {
+  content: "✦";
+  position: absolute;
+  top: 32%;
+  left: 0;
+  width: 100%;
+  color: #f7dca8;
+  font: 700 clamp(1.1rem, 3.8vw, 1.8rem)/1 Georgia,serif;
+  text-align: center;
+  text-shadow: 0 0 11px rgba(238,188,255,.9), 0 0 20px rgba(182,129,255,.64);
+}
+.collectible-final-pack-card.card-left {
+  left: 14%;
+  transform: rotate(-15deg) translateY(7%) scale(.91);
+}
+.collectible-final-pack-card.card-center {
+  left: 34.5%;
+  transform: rotate(0) translateY(-2%) scale(1.04);
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(246,191,255,.58), transparent 56%),
+    linear-gradient(155deg, #624083 0%, #261a49 49%, #13182f 100%);
+}
+.collectible-final-pack-card.card-right {
+  left: 55%;
+  transform: rotate(14deg) translateY(9%) scale(.9);
+}
+.collectible-final-pack-front {
+  z-index: 3;
+  clip-path: polygon(
+    4% 14%,
+    15% 14%,
+    21% 18%,
+    28% 15%,
+    36% 20%,
+    44% 16%,
+    52% 20%,
+    60% 16%,
+    68% 19%,
+    76% 15%,
+    83% 18%,
+    88% 14%,
+    96% 14%,
+    96% 95%,
+    90% 98%,
+    10% 98%,
+    4% 95%
+  );
+}
+.collectible-final-pack-side-fold {
+  z-index: 4;
+  top: 11%;
+  height: 18%;
+  background: linear-gradient(90deg, rgba(255,228,190,.72), rgba(107,73,137,.86), rgba(27,20,45,.96));
+}
+.collectible-final-pack-flap-back,
+.collectible-final-pack-flap {
+  z-index: 5;
+}
+.collectible-final-pack-edge {
+  z-index: 6;
+  top: 17%;
+  height: 4px;
+  opacity: .86;
+}
+@keyframes collectibleCardsInside {
+  0% { opacity: .45; transform: translateY(12%) scale(.94); }
+  55% { opacity: 1; transform: translateY(-2%) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .collectible-final-pack-card-fan,
+  .collectible-final-pack-light,
+  .collectible-fullscreen-tearing::before {
+    animation: none !important;
+  }
+}
