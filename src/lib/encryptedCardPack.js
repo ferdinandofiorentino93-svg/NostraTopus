@@ -432,9 +432,17 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
       headers: { Range: buildByteRangeHeader(0, payloadStart - 1) },
       cache: "no-store"
     });
+    if (manifestResponse.status === 200) {
+      // Some Storage/CDN layers ignore the larger manifest Range. Reuse this
+      // full response instead of issuing another complete archive download.
+      const fullPackBytes = await verifyAndCacheFullPack(
+        pack,
+        new Uint8Array(await manifestResponse.arrayBuffer())
+      );
+      const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
+      return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
+    }
     if (manifestResponse.status !== 206) {
-      // If the server stops honoring ranges, preserve compatibility via the
-      // verified full-archive loader.
       const fullPackBytes = await getPackBytes(pack);
       const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
       return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
