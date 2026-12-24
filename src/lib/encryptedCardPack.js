@@ -1,8 +1,4 @@
 import { supabaseTrafficFetch } from "./supabase";
-import {
-  buildByteRangeHeader,
-  parseByteContentRange
-} from "./packRangeProtocol";
 
 const DATABASE_NAME = "nostratopus-encrypted-card-pack-cache";
 const DATABASE_VERSION = 2;
@@ -256,9 +252,12 @@ async function loadPackBytes(pack) {
   if (await sha256Hex(bytes) !== pack.sha256) {
     throw new Error("Controllo d'integrità SHA-256 dell'archivio non superato.");
   }
-  // IndexedDB is a device-local cache. If storage is unavailable or full,
-  // the current opening still works using the bytes held in memory.
-  await writeCachedPack(pack.id, bytes);
+  // A successful first download must be persisted. Otherwise the next visit
+  // would silently download the same encrypted archive again.
+  const persisted = await writeCachedPack(pack.id, bytes);
+  if (!persisted) {
+    throw new Error("Il pacchetto cifrato è stato scaricato ma non può essere salvato nell'archivio locale del dispositivo. Per evitare nuovi download, libera spazio o abilita IndexedDB e riprova.");
+  }
   rememberVerifiedPackBytes(pack.id, bytes);
   return bytes;
 }
@@ -337,157 +336,6 @@ function readPackManifest(bytes, expectedCardCount, totalByteLength = bytes.byte
   }
   return { entries, payloadStart };
 }
-
-async function verifyAndCacheFullPack(pack, bytes) {
-  if (bytes.byteLength !== Number(pack.sizeBytes)) {
-    throw new Error("Dimensione dell'archivio cifrato non valida.");
-  }
-  if (await sha256Hex(bytes) !== pack.sha256) {
-    throw new Error("Controllo d'integrità SHA-256 dell'archivio non superato.");
-  }
-  await writeCachedPack(pack.id, bytes);
-  rememberVerifiedPackBytes(pack.id, bytes);
-  return bytes;
-}
-
-/**
- * Fetch only the authenticated encrypted blocks needed for the five drawn cards.
- * If Storage ignores Range, its 200 response is reused as the full archive so
- * the legacy path remains compatible without an extra download.
- */
-async function fetchPackCardPayloads(pack, requestedCardIds) {
-  const uniqueCardIds = [...new Set((requestedCardIds || []).map(String).filter(Boolean))];
-  if (!uniqueCardIds.length) {
-    return { entries: new Map(), cipherBytesByCardId: new Map(), fullPackBytes: null };
-  }
-
-  // Reuse a previously verified full archive when it is already on this device.
-  let cachedPackBytes = verifiedPackBytesCache.get(pack.id) || null;
-  if (!cachedPackBytes) {
-    const persistedPackBytes = await readCachedPack(pack.id);
-    if (persistedPackBytes && await sha256Hex(persistedPackBytes) === pack.sha256) {
-      cachedPackBytes = persistedPackBytes;
-      rememberVerifiedPackBytes(pack.id, persistedPackBytes);
-    }
-  }
-  if (cachedPackBytes) {
-    const { entries } = readPackManifest(cachedPackBytes, pack.cardCount);
-    return { entries, cipherBytesByCardId: new Map(), fullPackBytes: cachedPackBytes };
-  }
-
-  const firstResponse = await supabaseTrafficFetch(pack.signedUrl, {
-    method: "GET",
-    headers: { Range: buildByteRangeHeader(0, 65535) },
-    cache: "no-store"
-  });
-
-  if (firstResponse.status === 200) {
-    const fullPackBytes = await verifyAndCacheFullPack(
-      pack,
-      new Uint8Array(await firstResponse.arrayBuffer())
-    );
-    const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
-    return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
-  }
-
-  if (firstResponse.status !== 206) {
-    throw new Error("Storage non ha restituito un intervallo valido per il pacchetto cifrato.");
-  }
-
-  const firstRangeHeader = firstResponse.headers.get("content-range");
-  const firstRange = parseByteContentRange(firstRangeHeader);
-  const expectedSize = Number(pack.sizeBytes);
-  let manifestBytes = new Uint8Array(await firstResponse.arrayBuffer());
-  if ((firstRangeHeader && (!firstRange || firstRange.start !== 0 ||
-       firstRange.total !== expectedSize ||
-       firstRange.end - firstRange.start + 1 !== manifestBytes.byteLength)) ||
-      (!firstRangeHeader && manifestBytes.byteLength > 65536)) {
-    // A malformed partial response is not trusted. Use the existing full
-    // archive path, which performs the SHA-256 check before decryption.
-    const fullPackBytes = await getPackBytes(pack);
-    const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
-    return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
-  }
-  let manifestLength = 0;
-  let payloadStart = 0;
-  if (manifestBytes.byteLength < 8 ||
-      manifestBytes[0] !== 0x4e || manifestBytes[1] !== 0x54 ||
-      manifestBytes[2] !== 0x50 || manifestBytes[3] !== 0x4b) {
-    throw new Error("Intestazione dell'archivio cifrato non valida.");
-  }
-  manifestLength = new DataView(
-    manifestBytes.buffer,
-    manifestBytes.byteOffset,
-    manifestBytes.byteLength
-  ).getUint32(4, false);
-  payloadStart = 8 + manifestLength;
-
-  if (!manifestLength || payloadStart > expectedSize) {
-    throw new Error("Lunghezza del manifest cifrato non valida.");
-  }
-
-  if (manifestBytes.byteLength < payloadStart) {
-    const manifestResponse = await supabaseTrafficFetch(pack.signedUrl, {
-      method: "GET",
-      headers: { Range: buildByteRangeHeader(0, payloadStart - 1) },
-      cache: "no-store"
-    });
-    if (manifestResponse.status === 200) {
-      // Some Storage/CDN layers ignore the larger manifest Range. Reuse this
-      // full response instead of issuing another complete archive download.
-      const fullPackBytes = await verifyAndCacheFullPack(
-        pack,
-        new Uint8Array(await manifestResponse.arrayBuffer())
-      );
-      const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
-      return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
-    }
-    if (manifestResponse.status !== 206) {
-      const fullPackBytes = await getPackBytes(pack);
-      const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
-      return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
-    }
-    const rangeHeader = manifestResponse.headers.get("content-range");
-    const range = parseByteContentRange(rangeHeader);
-    const returnedManifestBytes = new Uint8Array(await manifestResponse.arrayBuffer());
-    if (returnedManifestBytes.byteLength < payloadStart ||
-        (rangeHeader && (!range || range.start !== 0 ||
-          range.end + 1 !== returnedManifestBytes.byteLength ||
-          range.total !== expectedSize))) {
-      throw new Error("Intervallo del manifest cifrato incompleto.");
-    }
-    manifestBytes = returnedManifestBytes;
-  }
-
-  const { entries } = readPackManifest(manifestBytes, pack.cardCount, expectedSize);
-  const cipherBytesByCardId = new Map();
-
-  await Promise.all(uniqueCardIds.map(async (cardId) => {
-    const entry = entries.get(cardId);
-    if (!entry) throw new Error("La carta richiesta non è presente nel manifest cifrato.");
-    const response = await supabaseTrafficFetch(pack.signedUrl, {
-      method: "GET",
-      headers: { Range: buildByteRangeHeader(entry.start, entry.end - 1) },
-      cache: "no-store"
-    });
-    if (response.status !== 206) {
-      throw new Error("Storage non ha rispettato l'intervallo della carta " + cardId + ".");
-    }
-    const rangeHeader = response.headers.get("content-range");
-    const range = parseByteContentRange(rangeHeader);
-    const ciphertext = new Uint8Array(await response.arrayBuffer());
-    if (ciphertext.byteLength !== entry.cipherBytes ||
-        (rangeHeader && (!range || range.start !== entry.start ||
-          range.end !== entry.end - 1 || range.total !== expectedSize ||
-          range.end - range.start + 1 !== ciphertext.byteLength))) {
-      throw new Error("Intervallo o dimensione del blocco cifrato non coerente per la carta " + cardId + ".");
-    }
-    cipherBytesByCardId.set(cardId, ciphertext);
-  }));
-
-  return { entries, cipherBytesByCardId, fullPackBytes: null };
-}
-
 
 const DECRYPTED_IMAGE_CACHE_MAX_ENTRIES = 180;
 const ACTIVE_PACK_METADATA_TTL_MS = 5 * 60 * 1000;
@@ -829,15 +677,12 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
   }));
   const tokensToRedeem = tokenRows.filter((token) => !cachedUrlBySlot.has(Number(token.slot)));
 
-  // Fetch only the encrypted blocks for cards that are not already cached.
-  // The token redemption and the manifest/range reads run in parallel.
-  const payloadsRequest = tokensToRedeem.length
-    ? fetchPackCardPayloads(issued.pack, tokensToRedeem.map((token) => token.cardId))
-    : Promise.resolve({
-        entries: new Map(),
-        cipherBytesByCardId: new Map(),
-        fullPackBytes: null
-      });
+  // The complete encrypted archive is downloaded only on a cache miss.
+  // Once saved in IndexedDB, every later opening reads the same local copy;
+  // Supabase still issues the authorization tokens and one-use decryption keys.
+  const packBytesRequest = tokensToRedeem.length
+    ? getPackBytes(issued.pack)
+    : Promise.resolve(null);
   const redeemRequest = tokensToRedeem.length
     ? supabase.functions.invoke(
         "redeem-collectible-pack-unlock",
@@ -851,10 +696,13 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
       })
     : Promise.resolve({ keys: [] });
 
-  const [payloads, redeemed] = await Promise.all([payloadsRequest, redeemRequest]);
+  const [packBytes, redeemed] = await Promise.all([packBytesRequest, redeemRequest]);
   if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
 
-  const { entries, cipherBytesByCardId, fullPackBytes } = payloads;
+  const entries = packBytes
+    ? readPackManifest(packBytes, Number(issued.pack.cardCount)).entries
+    : new Map();
+  const fullPackBytes = packBytes;
   const keyBySlot = new Map(
     redeemed.keys
       .filter((item) => Number.isInteger(Number(item?.slot)) && typeof item?.key === "string" && item.key)
@@ -901,9 +749,7 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
           false,
           ["decrypt"]
         );
-        const ciphertext = fullPackBytes
-          ? fullPackBytes.subarray(entry.start, entry.end)
-          : cipherBytesByCardId.get(cardId);
+        const ciphertext = fullPackBytes?.subarray(entry.start, entry.end);
         if (!ciphertext || ciphertext.byteLength !== entry.cipherBytes) {
           throw new Error("Blocco cifrato non disponibile per la carta " + cardId + ".");
         }
