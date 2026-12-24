@@ -18,6 +18,10 @@ import {
   toPackObjectBoundingBoxPath
 } from "./lib/packTearGeometry";
 import {
+  PACK_BUTTON_OPENING_DURATION_MS,
+  resolvePackButtonOpeningMode
+} from "./lib/packOpeningMode";
+import {
   PACK_ENERGY_PARTICLE_LIMIT,
   appendPackEnergyTrailPoints,
   createPackEnergyParticles
@@ -393,7 +397,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const timer = window.setTimeout(() => {
         openingMethodRef.current = "finger";
         setOpeningStage("card");
-      }, 1420);
+      }, PACK_BUTTON_OPENING_DURATION_MS);
       return () => window.clearTimeout(timer);
     }
 
@@ -959,7 +963,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
     // Admin previews and replaying an already-opened pack stay local. The
     // latter must never claim or charge a second pack.
-    if (adminForcedPreview || packReceipt?.pack_open_id) {
+    const buttonOpeningMode = resolvePackButtonOpeningMode({
+      adminForcedPreview,
+      packOpenId: packReceipt?.pack_open_id
+    });
+    if (buttonOpeningMode !== "official") {
       if (soundEnabled) {
         const context = getAudioContext(audioContextRef);
         if (context) playTearSound(context);
