@@ -207,6 +207,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const packStatusLastLoadedAtRef = useRef(0);
   const packStatusLastResultRef = useRef(null);
   const packImageObjectUrlsRef = useRef(new Set());
+  const packImageRequestIdRef = useRef(0);
 
   function releasePackImageUrls() {
     packImageObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
@@ -385,36 +386,61 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const cardId = String(card.id);
       const isNew = newIds.has(cardId) && !seenCardIds.has(cardId);
       seenCardIds.add(cardId);
-      return { ...card, rarity, isNew, imageUrl: "" };
+      return { ...card, rarity, isNew, imageUrl: "", imageLoading: true, imageError: false };
     });
   }
 
-  async function loadPackCardImages(cards, packOpenId) {
+  async function loadPackCardImages(cards, packOpenId, options = {}) {
     if (!packOpenId) throw new Error("La ricevuta server dello sbusto non è disponibile.");
 
-    releasePackImageUrls();
-    const { imageUrls, objectUrls } = await loadEncryptedPackImages(
-      supabase,
-      packOpenId,
-      cards
-    );
-    objectUrls.forEach((url) => packImageObjectUrlsRef.current.add(url));
+    const requestId = ++packImageRequestIdRef.current;
+    const preserveExisting = options?.preserveExisting === true;
+    if (!preserveExisting) releasePackImageUrls();
 
-    setPackCards((current) => current.map((card, index) => {
-      const imageUrl = imageUrls[index] || "";
-      return imageUrl ? { ...card, imageUrl } : card;
+    setPackCards((current) => current.map((card) => {
+      if (preserveExisting && card.imageUrl) return card;
+      return { ...card, imageLoading: true, imageError: false };
     }));
 
-    if (typeof Image !== "undefined") {
-      imageUrls.forEach((imageUrl, index) => {
-        if (!imageUrl) return;
-        const image = new Image();
-        image.decoding = "async";
-        if ("fetchPriority" in image) image.fetchPriority = index === 0 ? "high" : "low";
-        image.src = imageUrl;
-      });
+    try {
+      const { imageUrls, objectUrls } = await loadEncryptedPackImages(
+        supabase,
+        packOpenId,
+        cards,
+        {
+          onImageReady: (index, imageUrl) => {
+            if (requestId !== packImageRequestIdRef.current) return;
+            setPackCards((current) => current.map((card, currentIndex) => {
+              if (currentIndex !== index) return card;
+              if (preserveExisting && card.imageUrl) {
+                return { ...card, imageLoading: false, imageError: false };
+              }
+              return { ...card, imageUrl, imageLoading: false, imageError: false };
+            }));
+          },
+          onImageError: (index, imageError) => {
+            console.warn("Illustrazione della carta non decifrabile:", imageError);
+            if (requestId !== packImageRequestIdRef.current) return;
+            setPackCards((current) => current.map((card, currentIndex) => {
+              if (currentIndex !== index || card.imageUrl) return card;
+              return { ...card, imageLoading: false, imageError: true };
+            }));
+          }
+        }
+      );
+      if (requestId !== packImageRequestIdRef.current) return imageUrls;
+      objectUrls.forEach((url) => packImageObjectUrlsRef.current.add(url));
+      return imageUrls;
+    } catch (error) {
+      if (requestId === packImageRequestIdRef.current) {
+        setPackCards((current) => current.map((card) =>
+          card.imageUrl
+            ? { ...card, imageLoading: false, imageError: false }
+            : { ...card, imageLoading: false, imageError: true }
+        ));
+      }
+      throw error;
     }
-    return imageUrls;
   }
 
   async function refreshPackCardImage(card) {
@@ -426,7 +452,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const receiptId = packReceipt?.pack_open_id;
       if (!receiptId || packCards.length !== 5) return "";
       try {
-        const imageUrls = await loadPackCardImages(packCards, receiptId);
+        const imageUrls = await loadPackCardImages(packCards, receiptId, { preserveExisting: true });
         const index = packCards.findIndex((item) => String(item.id) === String(card.id));
         return index >= 0 ? imageUrls[index] || "" : "";
       } catch (error) {
@@ -1148,11 +1174,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                           void refreshPackCardImage(currentCard);
                         }}
                       />
+                    ) : currentCard.imageLoading ? (
+                      <div className="collectible-card-art-loading" role="status" aria-live="polite">
+                        <span className="collectible-card-art-spinner" aria-hidden="true" />
+                        <strong>{currentCard.name}</strong>
+                        <small>Sto caricando l'illustrazione…</small>
+                      </div>
                     ) : (
                       <div className="collectible-card-art-unavailable" role="status">
                         <span>✦</span>
                         <strong>{currentCard.name}</strong>
-                        <small>Illustrazione non disponibile al momento. La carta resta nel tuo album.</small>
+                        <small>Non siamo riusciti a caricarla. La carta resta nel tuo album.</small>
                         <button
                           type="button"
                           className="collectible-card-view-button"
@@ -1205,11 +1237,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                         void refreshPackCardImage(currentCard);
                       }}
                     />
+                  ) : currentCard.imageLoading ? (
+                    <div className="collectible-card-art-loading" role="status" aria-live="polite">
+                      <span className="collectible-card-art-spinner" aria-hidden="true" />
+                      <strong>{currentCard.name}</strong>
+                      <small>Sto caricando l'illustrazione…</small>
+                    </div>
                   ) : (
                     <div className="collectible-card-art-unavailable" role="status">
                       <span>✦</span>
                       <strong>{currentCard.name}</strong>
-                      <small>Illustrazione non disponibile al momento. La carta resta nella tua collezione.</small>
+                      <small>Non siamo riusciti a caricarla. La carta resta nella tua collezione.</small>
                       <button
                         type="button"
                         className="collectible-card-view-button"
