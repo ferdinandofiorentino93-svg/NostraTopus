@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { getSignedImageUrl, getSignedImageUrls, getGameImagePath } from "./lib/storageImages";
+import { loadEncryptedPackImages } from "./lib/encryptedCardPack";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
@@ -202,6 +203,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [adminMaryIntroPreview, setAdminMaryIntroPreview] = useState(false);
   const audioContextRef = useRef(null);
   const packBusyRef = useRef(false);
+  const packImageObjectUrlsRef = useRef(new Set());
+
+  function releasePackImageUrls() {
+    packImageObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    packImageObjectUrlsRef.current.clear();
+  }
+
+  useEffect(() => () => {
+    packImageObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    packImageObjectUrlsRef.current.clear();
+  }, []);
 
   async function signedCardImageUrl(path) {
     if (!path || !supabase) return "";
@@ -355,91 +367,73 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     });
   }
 
-  async function loadPackCardImages(cards) {
-    const gamePaths = [...new Set(
-      cards.map((card) => getGameImagePath(card.storage_path, "q4")).filter(Boolean)
-    )];
-    if (!gamePaths.length) return;
+  async function loadPackCardImages(cards, packOpenId) {
+    if (!packOpenId) throw new Error("La ricevuta server dello sbusto non è disponibile.");
 
-    const applyImageUrls = (urlByPath) => {
-      setPackCards((current) => current.map((card) => {
-        const gamePath = getGameImagePath(card.storage_path, "q4");
-        const imageUrl = urlByPath[gamePath] || "";
-        return imageUrl ? { ...card, imageUrl } : card;
-      }));
+    releasePackImageUrls();
+    const { imageUrls, objectUrls } = await loadEncryptedPackImages(
+      supabase,
+      packOpenId,
+      cards
+    );
+    objectUrls.forEach((url) => packImageObjectUrlsRef.current.add(url));
 
-      if (typeof Image !== "undefined") {
-        cards.forEach((card, index) => {
-          const imageUrl = urlByPath[getGameImagePath(card.storage_path, "q4")];
-          if (!imageUrl) return;
-          const image = new Image();
-          image.decoding = "async";
-          if ("fetchPriority" in image) image.fetchPriority = index === 0 ? "high" : "low";
-          image.src = imageUrl;
-        });
-      }
-    };
+    setPackCards((current) => current.map((card, index) => {
+      const imageUrl = imageUrls[index] || "";
+      return imageUrl ? { ...card, imageUrl } : card;
+    }));
 
-    let q4Urls = await getSignedImageUrls(gamePaths);
-    applyImageUrls(q4Urls);
-
-    const missingQ4Paths = gamePaths.filter((path) => !q4Urls[path]);
-    if (missingQ4Paths.length) {
-      try {
-        const refreshedUrls = await getSignedImageUrls(missingQ4Paths, {
-          forceRefreshPaths: missingQ4Paths
-        });
-        q4Urls = { ...q4Urls, ...refreshedUrls };
-        applyImageUrls(refreshedUrls);
-      } catch (retryError) {
-        console.warn("Nuovo tentativo di caricamento immagini Q4 non riuscito:", retryError);
-      }
+    if (typeof Image !== "undefined") {
+      imageUrls.forEach((imageUrl, index) => {
+        if (!imageUrl) return;
+        const image = new Image();
+        image.decoding = "async";
+        if ("fetchPriority" in image) image.fetchPriority = index === 0 ? "high" : "low";
+        image.src = imageUrl;
+      });
     }
-
-    const unavailable = gamePaths.filter((path) => !q4Urls[path]);
-    if (unavailable.length) {
-      console.warn("Immagini Q4 non disponibili; nessun fallback a originali o varianti diverse:", unavailable);
-    }
+    return imageUrls;
   }
 
   async function refreshPackCardImage(card) {
-    const storagePath = card?.storage_path;
-    if (!storagePath || !supabase) return "";
-    const q4Path = getGameImagePath(storagePath, "q4");
+    if (!card?.storage_path || !supabase) return "";
+
+    // The local admin-only rarity simulator is intentionally separate from
+    // official pulls. Real pack images must be reopened through their receipt.
+    if (!adminForcedPreview && !card.isAdminRarityPlaceholder) {
+      const receiptId = packReceipt?.pack_open_id;
+      if (!receiptId || packCards.length !== 5) return "";
+      try {
+        const imageUrls = await loadPackCardImages(packCards, receiptId);
+        const index = packCards.findIndex((item) => String(item.id) === String(card.id));
+        return index >= 0 ? imageUrls[index] || "" : "";
+      } catch (error) {
+        console.warn("Nuovo sblocco dell'immagine cifrata non riuscito:", error);
+        return "";
+      }
+    }
+
+    const q4Path = getGameImagePath(card.storage_path, "q4");
     try {
-      const urls = await getSignedImageUrls([q4Path], {
-        forceRefreshPaths: [q4Path]
-      });
+      const urls = await getSignedImageUrls([q4Path], { forceRefreshPaths: [q4Path] });
       const freshUrl = urls[q4Path] || "";
       if (freshUrl) {
         setPackCards((current) => current.map((item) =>
           String(item.id) === String(card.id) ? { ...item, imageUrl: freshUrl } : item
         ));
-        setFullCardImageUrls((current) => ({ ...current, [storagePath]: freshUrl }));
+        setFullCardImageUrls((current) => ({ ...current, [card.storage_path]: freshUrl }));
       }
       return freshUrl;
     } catch (error) {
-      console.warn("Rinnovo immagine Q4 della carta non riuscito:", error);
+      console.warn("Immagine Q4 dell'anteprima non disponibile:", error);
       return "";
     }
   }
 
   async function openCurrentCardFullscreen() {
-    if (!currentCard?.storage_path) {
-      setShowCardFullscreen(true);
-      return;
-    }
-
-    const storagePath = currentCard.storage_path;
     setShowCardFullscreen(true);
-    try {
-      const q4Path = getGameImagePath(storagePath, "q4");
-      const imageUrl = await getSignedImageUrl(q4Path);
-      if (imageUrl) {
-        setFullCardImageUrls((current) => ({ ...current, [storagePath]: imageUrl }));
-      }
-    } catch (error) {
-      console.warn("Immagine Q4 ingrandita non disponibile:", error);
+    if (!currentCard?.imageUrl && !adminForcedPreview && packReceipt?.pack_open_id) {
+      await refreshPackCardImage(currentCard);
     }
   }
 
@@ -452,14 +446,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!Array.isArray(result?.cards)) {
       throw new Error("Il database non ha restituito le cinque carte della bustina.");
     }
+    if (typeof result.pack_open_id !== "string" || !result.pack_open_id) {
+      throw new Error("Il server non ha rilasciato la ricevuta crittografica delle cinque carte.");
+    }
     const preparedCards = buildPackCards(result.cards, result.new_card_ids || []);
-    setPackCards(preparedCards);
-    // Do not wait for Storage signing: the pack and its five cards are already
-    // committed in the database. Reveal art is hydrated asynchronously.
-    void loadPackCardImages(preparedCards).catch((imageError) => {
-      console.warn("Caricamento delle illustrazioni dello sbusto non riuscito:", imageError);
-    });
     setPackReceipt(result);
+    setPackCards(preparedCards);
+    // The encrypted archive is downloaded once per pack version on this device.
+    // The server then authorizes and releases only the five drawn image keys.
+    void loadPackCardImages(preparedCards, result.pack_open_id).catch((imageError) => {
+      console.warn("Sblocco delle illustrazioni cifrate dello sbusto non riuscito:", imageError);
+    });
     setPackStatus(result);
     setPackCollectionUnlocked(true);
     onWalletUpdate?.(result.wallet_balance);
@@ -674,6 +671,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   function closeOpening() {
     if (packBusyRef.current) return;
+    releasePackImageUrls();
     setShowCardFullscreen(false);
     setShowOpening(false);
     setAdminMaryIntroPreview(false);
