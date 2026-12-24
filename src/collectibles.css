@@ -1794,6 +1794,7 @@
   aspect-ratio: 9 / 14;
   overflow: visible !important;
   isolation: isolate;
+  animation: none !important;
   perspective: 1100px;
   transform-style: preserve-3d;
   transform: translateX(calc(var(--tear-tension) * -1.6px))
