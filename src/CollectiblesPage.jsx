@@ -1903,10 +1903,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 <div className="collectible-tear-light" />
                 <div className="collectible-torn-pack collectible-final-pack" aria-hidden="true">
                   <div className="collectible-final-pack-back" />
-                  <img className="collectible-final-pack-front" src={packImageUrl} alt="" draggable="false" decoding="async" />
-                  <div className="collectible-final-pack-interior">
-                    <span className="collectible-final-pack-light" />
+                  <div className="collectible-final-pack-light" aria-hidden="true" />
+                  <div className="collectible-final-pack-card-fan" aria-hidden="true">
+                    <span className="collectible-final-pack-card card-left" />
+                    <span className="collectible-final-pack-card card-center" />
+                    <span className="collectible-final-pack-card card-right" />
                   </div>
+                  <img className="collectible-final-pack-front" src={packImageUrl} alt="" draggable="false" decoding="async" />
                   <div className="collectible-final-pack-side-fold left" />
                   <div className="collectible-final-pack-side-fold right" />
                   <div className="collectible-final-pack-flap-back" />
