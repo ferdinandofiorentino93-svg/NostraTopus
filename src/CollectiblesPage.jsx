@@ -948,18 +948,18 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const completeTrace = fingerTrace
       ? gesture.direction > 0
         ? [
-            { x: 0, y: fingerTrace[0].y },
+            { x: PACK_ART_EDGE_LEFT, y: fingerTrace[0].y },
             ...fingerTrace,
-            { x: PACK_ART_WIDTH, y: fingerTrace[fingerTrace.length - 1].y }
+            { x: PACK_ART_EDGE_RIGHT, y: fingerTrace[fingerTrace.length - 1].y }
           ]
         : [
-            { x: 0, y: fingerTrace[fingerTrace.length - 1].y },
+            { x: PACK_ART_EDGE_LEFT, y: fingerTrace[fingerTrace.length - 1].y },
             ...[...fingerTrace].reverse(),
-            { x: PACK_ART_WIDTH, y: fingerTrace[0].y }
+            { x: PACK_ART_EDGE_RIGHT, y: fingerTrace[0].y }
           ]
       : [
-          { x: 0, y: gesture.seamY || 82 },
-          { x: PACK_ART_WIDTH, y: (gesture.seamY || 82) + 4 }
+          { x: PACK_ART_EDGE_LEFT, y: gesture.seamY || 82 },
+          { x: PACK_ART_EDGE_RIGHT, y: (gesture.seamY || 82) + 4 }
         ];
     applyPackTearFrame({
       startX: 0,
@@ -977,6 +977,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const context = getAudioContext(audioContextRef);
       if (context) playTearSound(context);
     }
+    completePackEnergyTrail(gesture.direction);
     setOpeningStage("tearing");
   }
 
@@ -997,9 +998,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       completed: false,
       seamY: 82
     };
+    appendPackEnergyTrailSamples([
+      { x: PACK_ART_EDGE_LEFT, y: 82 },
+      { x: PACK_ART_EDGE_LEFT + (PACK_ART_EDGE_RIGHT - PACK_ART_EDGE_LEFT) * progress, y: 85 }
+    ]);
     applyPackTearFrame({
-      startX: 54,
-      endX: 54 + (PACK_ART_WIDTH - 108) * progress,
+      startX: PACK_ART_EDGE_LEFT,
+      endX: PACK_ART_EDGE_LEFT + (PACK_ART_EDGE_RIGHT - PACK_ART_EDGE_LEFT) * progress,
       startY: 82,
       endY: 85,
       progress,
@@ -1019,6 +1024,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const localY = event.clientY - rect.top;
     const withinGripBand = localY >= -rect.height * 0.035 && localY <= rect.height * PACK_TEAR_HIT_BAND;
     if (!withinGripBand) return;
+    clearPackEnergyTrail();
 
     // The local hit area reserves this contact for the pack gesture.
     // Page scrolling remains available everywhere outside the upper grab band.
@@ -1100,6 +1106,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       gesture.active = true;
       const artStartX = gesture.startX / rect.width * PACK_ART_WIDTH;
       gesture.tracePoints = [{ x: artStartX, y: gesture.seamY || 82 }];
+      appendPackEnergyTrailSamples([{ x: artStartX, y: gesture.seamY || 82 }]);
       setIsTearDragging(true);
       setTearHint("La pellicola è in tensione… continua a strappare");
       if (soundEnabled) getAudioContext(audioContextRef);
@@ -1118,6 +1125,29 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       36,
       Math.min(340, seamY + rawDy / Math.max(1, rect.height) * PACK_TEAR_TRACE_Y_RANGE)
     );
+
+    // Prefer coalesced pointer samples on Android/desktop so fast drags do not
+    // leave gaps between input events. Keep samples in temporal order, including
+    // a reversal, independently from the mask's monotonic cut profile.
+    const coalescedSamples = typeof event.getCoalescedEvents === "function"
+      ? event.getCoalescedEvents()
+      : [];
+    const pointerSamples = coalescedSamples.length ? [...coalescedSamples] : [];
+    const lastSample = pointerSamples[pointerSamples.length - 1];
+    if (!lastSample ||
+        lastSample.clientX !== event.clientX ||
+        lastSample.clientY !== event.clientY) {
+      pointerSamples.push(event);
+    }
+    const energySamples = pointerSamples.map((sample) => ({
+      x: (sample.clientX - rect.left) / Math.max(1, rect.width) * PACK_ART_WIDTH,
+      y: Math.max(36, Math.min(340,
+        seamY + (sample.clientY - (rect.top + gesture.startY)) /
+          Math.max(1, rect.height) * PACK_TEAR_TRACE_Y_RANGE
+      ))
+    }));
+    if (energySamples.length) appendPackEnergyTrailSamples(energySamples);
+
     const tension = Math.max(0, 1 - directedDx / 22);
     const tracePoints = Array.isArray(gesture.tracePoints) && gesture.tracePoints.length
       ? gesture.tracePoints
@@ -1170,6 +1200,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   function returnPackTearToStart() {
     const gesture = tearGestureRef.current;
     const lastFrame = gesture.lastFrame;
+    const energyCanvas = packEnergyTrailCanvasRef.current;
+    if (energyCanvas) {
+      energyCanvas.style.transition = "opacity .24s cubic-bezier(.2,.75,.25,1)";
+      energyCanvas.style.opacity = "0";
+    }
     gesture.candidate = false;
     gesture.active = false;
     gesture.pointerId = null;
@@ -1204,6 +1239,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       const eased = 1 - Math.pow(1 - ratio, 3);
       const remaining = fromProgress * (1 - eased);
       const endX = fromFrame.startX + (fromFrame.endX - fromFrame.startX) * (remaining / Math.max(0.001, fromProgress));
+      if (energyCanvas) energyCanvas.style.opacity = String(Math.max(0, 1 - eased));
       applyPackTearFrame({
         ...fromFrame,
         endX,
@@ -1773,7 +1809,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <svg className="collectible-pack-tear-defs" viewBox="0 0 900 1400" aria-hidden="true">
                     <defs>
                       <clipPath id="nt-pack-body-clip" clipPathUnits="userSpaceOnUse">
-                        <path ref={packBodyMaskRef} d="M0 0 H900 V1400 H0 Z" />
+                        <path ref={packBodyMaskRef} clipRule="evenodd" d="M90 38 L810 38 L846 72 L846 1328 L810 1362 L90 1362 L54 1328 L54 72 Z" />
                       </clipPath>
                       <clipPath id="nt-pack-flap-clip" clipPathUnits="userSpaceOnUse">
                         <path ref={packFlapMaskRef} d="M0 0" />
@@ -1781,10 +1817,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       <clipPath id="nt-pack-interior-clip" clipPathUnits="userSpaceOnUse">
                         <path ref={packInteriorMaskRef} d="M0 0" />
                       </clipPath>
-                      <linearGradient id="nt-pack-torn-edge-gradient" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0" stopColor="#fff8df" />
-                        <stop offset=".48" stopColor="#dca4ff" />
-                        <stop offset="1" stopColor="#5b326e" />
+                      <linearGradient id="nt-pack-torn-edge-gradient" x1="0" x2="1" y1="0" y2="0">
+                        <stop offset="0" stopColor="#f4caff" />
+                        <stop offset=".46" stopColor="#fff5ff" />
+                        <stop offset="1" stopColor="#d78bff" />
                       </linearGradient>
                     </defs>
                   </svg>
@@ -1808,11 +1844,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                       d="M0 0"
                       fill="none"
                       stroke="url(#nt-pack-torn-edge-gradient)"
-                      strokeWidth="9"
+                      strokeWidth="5.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
                   </svg>
+                  <canvas
+                    ref={packEnergyTrailCanvasRef}
+                    className="collectible-pack-energy-trail"
+                    aria-hidden="true"
+                  />
                   <div className="collectible-pack-tension-folds" aria-hidden="true">
                     <i /><i /><i /><i />
                   </div>
