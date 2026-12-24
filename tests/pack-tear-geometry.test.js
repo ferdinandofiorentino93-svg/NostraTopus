@@ -42,6 +42,18 @@ test("tear masks create a separated irregular flap and a matching opening", () =
   assert.notEqual(masks.body, masks.flap);
 });
 
+test("jagged edge samples stay stable as the tear segment extends", () => {
+  const partial = buildPackTearMasks({
+    startX: 100, endX: 420, startY: 90, endY: 90, amplitude: 8
+  });
+  const extended = buildPackTearMasks({
+    startX: 100, endX: 680, startY: 90, endY: 90, amplitude: 8
+  });
+  const partialPoints = partial.edge.split(" ").slice(0, 7).join(" ");
+  const extendedPoints = extended.edge.split(" ").slice(0, 7).join(" ");
+  assert.equal(extendedPoints, partialPoints);
+});
+
 test("tear masks support a drag that travels right-to-left", () => {
   const masks = buildPackTearMasks({ startX: 780, endX: 250, startY: 116, endY: 101 });
   assert.match(masks.flap, /^M250 0 H780/);
