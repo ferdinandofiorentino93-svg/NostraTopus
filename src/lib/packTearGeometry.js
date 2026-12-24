@@ -9,8 +9,9 @@ export const PACK_TEAR_HIT_BAND = 0.5;
 export const PACK_TEAR_TRACE_Y_RANGE = 156;
 
 /**
- * Original outer pack contour from before-the-ko-pack-hd.svg.
- * Both the static body and moving flap remain clipped to this exact silhouette.
+ * Original outer foil contour from before-the-ko-pack-hd.svg.
+ * Used to anchor the irregular top edge of the moving foil flap; the complete
+ * artwork itself is never clipped to this inner contour.
  */
 export const PACK_OUTER_SILHOUETTE_PATH =
   "M90 38 L810 38 L846 72 L846 1328 L810 1362 L90 1362 L54 1328 L54 72 Z";
@@ -92,9 +93,10 @@ function buildTopBoundary(left, right) {
 /**
  * Builds an organic tear mask that never changes the original outer silhouette.
  *
- * The body uses an even-odd compound path: the fixed foil outline is the outer
- * contour and the torn flap is a hole. The detached flap uses that same
- * silhouette-bounded opening as its clip path.
+ * The body uses an even-odd compound path: the complete 900×1400 artwork
+ * canvas is the outer contour and the torn flap is a hole. This keeps the foil
+ * border and sealed crimped edges in the image. The moving flap uses the actual
+ * package top profile and the traced tear edge.
  *
  * points are artwork-space samples collected from the actual pointer trace.
  * Without them, the legacy endpoints define a gently curved line.
