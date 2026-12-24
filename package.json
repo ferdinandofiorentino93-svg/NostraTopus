@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/assemble-arcade-assets.mjs && vite build",
     "test:goat": "node --test tests/topoloni-goat-engine.test.js tests/topoloni-goat-simulation.test.js",
     "preview": "vite preview",
     "build:android": "node scripts/build-android.mjs",
