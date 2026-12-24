@@ -1,0 +1,180 @@
+{
+  "title": "NostraTopus Arcade Asset Library",
+  "version": 1,
+  "branch": "preview/arcade-comic-redesign",
+  "format": "SVG",
+  "note": "Asset vettoriali nativi registrati come Git Blobs UTF-8. Sono ricostruzioni originali ispirate alla reference, non estrazioni pixel-perfect della reference raster. Le etichette, i dati e i controlli restano HTML/React.",
+  "assets": [
+    {
+      "name": "arcade-environment",
+      "path": "public/assets/arcade/background/arcade-environment.svg",
+      "width": 900,
+      "height": 1200,
+      "format": "svg",
+      "transparent": false,
+      "function": "Fondale urbano viola e vicolo",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 0,
+      "recommendedRatio": "3:4"
+    },
+    {
+      "name": "shell-back",
+      "path": "public/assets/arcade/cabinet/shell-back.svg",
+      "width": 900,
+      "height": 900,
+      "format": "svg",
+      "transparent": true,
+      "function": "Scocca posteriore continua",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 10,
+      "recommendedRatio": "1:1"
+    },
+    {
+      "name": "shell-side",
+      "path": "public/assets/arcade/cabinet/shell-side.svg",
+      "width": 180,
+      "height": 760,
+      "format": "svg",
+      "transparent": true,
+      "function": "Fianco sinistro/destro speculare",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 20,
+      "recommendedRatio": "9:38"
+    },
+    {
+      "name": "shell-front",
+      "path": "public/assets/arcade/cabinet/shell-front.svg",
+      "width": 900,
+      "height": 140,
+      "format": "svg",
+      "transparent": true,
+      "function": "Fascia frontale inferiore",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 70,
+      "recommendedRatio": "45:7"
+    },
+    {
+      "name": "deck-surface",
+      "path": "public/assets/arcade/control-deck/deck-surface.svg",
+      "width": 900,
+      "height": 400,
+      "format": "svg",
+      "transparent": false,
+      "function": "Superficie della plancia",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 30,
+      "recommendedRatio": "9:4"
+    },
+    {
+      "name": "deck-frame",
+      "path": "public/assets/arcade/control-deck/deck-frame.svg",
+      "width": 900,
+      "height": 410,
+      "format": "svg",
+      "transparent": true,
+      "function": "Cornice della plancia",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 31,
+      "recommendedRatio": "9:4"
+    },
+    {
+      "name": "button-sprite",
+      "path": "public/assets/arcade/buttons/button-sprite.svg",
+      "width": 1040,
+      "height": 260,
+      "format": "svg",
+      "transparent": true,
+      "function": "Quattro pulsanti colorati; sprite 4x1",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 40,
+      "recommendedRatio": "1:1"
+    },
+    {
+      "name": "label-plaque",
+      "path": "public/assets/arcade/buttons/label-plaque.svg",
+      "width": 600,
+      "height": 210,
+      "format": "svg",
+      "transparent": true,
+      "function": "Targhetta beige dei comandi",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 45,
+      "recommendedRatio": "20:7"
+    },
+    {
+      "name": "panel-sprite",
+      "path": "public/assets/arcade/panels/panel-sprite.svg",
+      "width": 1600,
+      "height": 320,
+      "format": "svg",
+      "transparent": true,
+      "function": "Cornici Circolo e Special; sprite 2x1",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 50,
+      "recommendedRatio": "5:2"
+    },
+    {
+      "name": "lower-console",
+      "path": "public/assets/arcade/navigation/lower-console.svg",
+      "width": 900,
+      "height": 230,
+      "format": "svg",
+      "transparent": false,
+      "function": "Scocca barra navigazione",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 60,
+      "recommendedRatio": "4:1"
+    },
+    {
+      "name": "nav-sprite",
+      "path": "public/assets/arcade/navigation/nav-sprite.svg",
+      "width": 900,
+      "height": 180,
+      "format": "svg",
+      "transparent": true,
+      "function": "Cinque basi pulsanti navigazione; sprite 5x1",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 65,
+      "recommendedRatio": "1:1"
+    },
+    {
+      "name": "detail-sprite",
+      "path": "public/assets/arcade/details/detail-sprite.svg",
+      "width": 768,
+      "height": 160,
+      "format": "svg",
+      "transparent": true,
+      "function": "Dettagli riutilizzabili; sprite 6x1",
+      "source": "ricostruito_vettorialmente",
+      "zIndex": 85,
+      "recommendedRatio": "1:1"
+    }
+  ],
+  "spriteMaps": {
+    "button-sprite.svg": [
+      "red",
+      "yellow",
+      "blue",
+      "green"
+    ],
+    "panel-sprite.svg": [
+      "circle-frame",
+      "special-frame"
+    ],
+    "nav-sprite.svg": [
+      "home",
+      "game",
+      "cards",
+      "ranking",
+      "more"
+    ],
+    "detail-sprite.svg": [
+      "screw",
+      "metal-rivet",
+      "neon-trim",
+      "star",
+      "chat",
+      "aura"
+    ]
+  }
+}

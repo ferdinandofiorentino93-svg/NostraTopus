@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="760" viewBox="0 0 180 760" fill="none"><defs>
+<linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5df"/><stop offset=".22" stop-color="#b99fc4"/><stop offset=".55" stop-color="#382944"/><stop offset="1" stop-color="#08050d"/></linearGradient>
+<linearGradient id="pink" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb5e9"/><stop offset=".18" stop-color="#f42bae"/><stop offset=".62" stop-color="#8f176e"/><stop offset="1" stop-color="#280a37"/></linearGradient>
+<linearGradient id="purple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9f48d4"/><stop offset=".5" stop-color="#512176"/><stop offset="1" stop-color="#160a2c"/></linearGradient>
+<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.25" fill="#ffb9e8" opacity=".3"/><circle cx="8" cy="8" r="1" fill="#080313" opacity=".35"/></pattern>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".6"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+ <path d="M172 8L104 29L15 120V700L82 750L175 700Z" fill="#08050d" stroke="#06030a" stroke-width="10"/>
+ <path d="M157 22L95 45L32 130V686L87 716L157 677Z" fill="url(#pink)" stroke="#ffd1f0" stroke-width="4"/>
+ <path d="M140 47L95 63L54 140V675L92 690L140 661Z" fill="url(#metal)" stroke="#10091a" stroke-width="8"/>
+ <path d="M118 90L82 144V620L118 650Z" fill="#311346" stroke="#f34ac0" stroke-width="4"/>
+ <g transform="translate(92 100)"><circle r="11" fill="#09050f" stroke="#010108" stroke-width="3"/><circle r="8" fill="url(#metal)" stroke="#f8caff" stroke-width="1.5"/><path d="M-3.84 -4Q0 -8 3.84 -3.44" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><g transform="translate(92 655)"><circle r="11" fill="#09050f" stroke="#010108" stroke-width="3"/><circle r="8" fill="url(#metal)" stroke="#f8caff" stroke-width="1.5"/><path d="M-3.84 -4Q0 -8 3.84 -3.44" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g></svg>

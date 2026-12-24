@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900" fill="none"><defs>
+<linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5df"/><stop offset=".22" stop-color="#b99fc4"/><stop offset=".55" stop-color="#382944"/><stop offset="1" stop-color="#08050d"/></linearGradient>
+<linearGradient id="pink" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb5e9"/><stop offset=".18" stop-color="#f42bae"/><stop offset=".62" stop-color="#8f176e"/><stop offset="1" stop-color="#280a37"/></linearGradient>
+<linearGradient id="purple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9f48d4"/><stop offset=".5" stop-color="#512176"/><stop offset="1" stop-color="#160a2c"/></linearGradient>
+<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.25" fill="#ffb9e8" opacity=".3"/><circle cx="8" cy="8" r="1" fill="#080313" opacity=".35"/></pattern>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".6"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+ <path d="M94 8H806L891 90V810L820 892H80L9 810V90Z" fill="#08050f" stroke="#020107" stroke-width="14" filter="url(#shadow)"/>
+ <path d="M100 24H800L870 100V790L805 868H95L30 790V100Z" fill="#291039" stroke="url(#pink)" stroke-width="18"/>
+ <path d="M121 55H779L840 121V765L780 835H120L60 765V121Z" fill="url(#purple)" stroke="#ffd1f2" stroke-width="5"/>
+ <path d="M121 55H779L840 121V765L780 835H120L60 765V121Z" fill="url(#dots)"/>
+ <path d="M38 115L98 65L86 820L26 770ZM862 115L802 65L814 820L874 770Z" fill="#0b0615" stroke="#e83aaa" stroke-width="5"/>
+ <path d="M90 852H810L780 890H120Z" fill="url(#metal)" stroke="#07040b" stroke-width="8"/></svg>

@@ -10,8 +10,27 @@ import "./navigation.css";
 
 const arcadePreviewEnabled = new URLSearchParams(window.location.search).get("arcadePreview") === "1";
 if (arcadePreviewEnabled) {
-  import("./arcade-preview.css");
-  document.documentElement.classList.add("arcade-comic-preview");
+  const root = document.documentElement;
+  root.classList.add("arcade-comic-preview");
+  const assetBase = import.meta.env.BASE_URL + "assets/arcade/";
+  const assetVars = {
+  "environment": "background/arcade-environment.svg",
+  "shell-back": "cabinet/shell-back.svg",
+  "shell-side": "cabinet/shell-side.svg",
+  "shell-front": "cabinet/shell-front.svg",
+  "deck-surface": "control-deck/deck-surface.svg",
+  "deck-frame": "control-deck/deck-frame.svg",
+  "button-sprite": "buttons/button-sprite.svg",
+  "label-plaque": "buttons/label-plaque.svg",
+  "panel-sprite": "panels/panel-sprite.svg",
+  "lower-console": "navigation/lower-console.svg",
+  "nav-sprite": "navigation/nav-sprite.svg",
+  "detail-sprite": "details/detail-sprite.svg"
+};
+  for (const [name, path] of Object.entries(assetVars)) {
+    root.style.setProperty(`--nt-arcade-${name}`, `url("${assetBase}${path}")`);
+  }
+  import("./arcade-preview.css").then(() => import("./arcade-assets.css"));
 }
 
 class AppErrorBoundary extends React.Component {

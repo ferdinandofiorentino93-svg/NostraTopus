@@ -1,0 +1,59 @@
+
+/* NostraTopus Arcade asset skin — enabled only with ?arcadePreview=1. */
+html.arcade-comic-preview body {
+ background-image:var(--nt-arcade-environment),radial-gradient(ellipse at 50% 0,rgba(174,35,221,.35),transparent 55%),linear-gradient(180deg,#170529,#080611) !important;
+ background-size:cover,auto,auto !important;background-position:center top,center,center !important;background-attachment:fixed !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-control-body {
+ background-image:var(--nt-arcade-shell-back) !important;background-size:100% 100% !important;background-position:center !important;background-repeat:no-repeat !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-wall {
+ background-image:var(--nt-arcade-shell-side) !important;background-size:100% 100% !important;background-repeat:no-repeat !important;border:0 !important;box-shadow:none !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-wall--right {transform:translateZ(4px) skewY(1deg) scaleX(-1) !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-cabinet-front-fascia {
+ background:var(--nt-arcade-shell-front) center / 100% 100% no-repeat !important;border:0 !important;box-shadow:none !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-arcade-console::before {
+ inset:0 0 3px !important;border:0 !important;border-radius:0 !important;background:var(--nt-arcade-deck-surface) center / 100% 100% no-repeat !important;box-shadow:none !important;transform:none !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-arcade-console::after {
+ left:0 !important;right:0 !important;bottom:-2px !important;height:100% !important;border:0 !important;border-radius:0 !important;
+ background:var(--nt-arcade-deck-frame) center / 100% 100% no-repeat !important;box-shadow:none !important;transform:none !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut .nt-arcade-button-face {
+ width:clamp(54px,15vw,80px) !important;height:clamp(54px,15vw,80px) !important;border:0 !important;border-radius:0 !important;padding:0 !important;
+ background-image:var(--nt-arcade-button-sprite) !important;background-size:400% 100% !important;background-repeat:no-repeat !important;box-shadow:none !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .home-mode-play .nt-arcade-button-face {background-position:0 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .home-mode-cards .nt-arcade-button-face {background-position:33.333% 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .home-mode-ranking .nt-arcade-button-face {background-position:66.667% 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .home-mode-tools .nt-arcade-button-face {background-position:100% 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut .nt-home-shortcut-icon {
+ width:84% !important;height:84% !important;border:0 !important;border-radius:50% !important;background:transparent !important;box-shadow:none !important;text-shadow:0 2px 3px rgba(0,0,0,.65) !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-shortcut-copy {
+ background-image:var(--nt-arcade-label-plaque) !important;background-size:100% 100% !important;background-position:center !important;background-repeat:no-repeat !important;padding:8px 7px !important;min-height:44px !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link {
+ border:0 !important;border-radius:0 !important;box-shadow:none !important;background-color:transparent !important;background-image:var(--nt-arcade-panel-sprite) !important;
+ background-size:200% 100% !important;background-repeat:no-repeat !important;background-position:0 0 !important;padding:clamp(10px,2vw,17px) !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .home-wide-special {background-position:100% 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-cabinet {
+ background:var(--nt-arcade-lower-console) center / 100% 100% no-repeat !important;border:0 !important;box-shadow:none !important;padding:17px 18px 22px !important;transform:none !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-deck {background:transparent !important;border:0 !important;box-shadow:none !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-control {
+ width:clamp(43px,11vw,62px) !important;height:clamp(43px,11vw,62px) !important;border:0 !important;border-radius:0 !important;padding:0 !important;
+ background-image:var(--nt-arcade-nav-sprite) !important;background-size:500% 100% !important;background-repeat:no-repeat !important;box-shadow:none !important;
+}
+html.arcade-comic-preview .app-shell.nt-single-home .nav-cyan .nt-nav-control {background-position:0 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nav-red .nt-nav-control {background-position:25% 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nav-gold .nt-nav-control {background-position:50% 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nav-blue .nt-nav-control {background-position:75% 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nav-violet .nt-nav-control {background-position:100% 0 !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-face {background:transparent !important;border:0 !important;box-shadow:none !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-icon {text-shadow:0 2px 4px rgba(0,0,0,.7) !important;}
+html.arcade-comic-preview .app-shell.nt-single-home .nt-nav-item.is-active {filter:drop-shadow(0 0 10px #6deaff) !important;}
+@media(max-width:760px){html.arcade-comic-preview .app-shell.nt-single-home .nt-home-wide-link{padding:4px 5px !important;background-size:200% 100% !important;}}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="140" viewBox="0 0 900 140" fill="none"><defs>
+<linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5df"/><stop offset=".22" stop-color="#b99fc4"/><stop offset=".55" stop-color="#382944"/><stop offset="1" stop-color="#08050d"/></linearGradient>
+<linearGradient id="pink" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb5e9"/><stop offset=".18" stop-color="#f42bae"/><stop offset=".62" stop-color="#8f176e"/><stop offset="1" stop-color="#280a37"/></linearGradient>
+<linearGradient id="purple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9f48d4"/><stop offset=".5" stop-color="#512176"/><stop offset="1" stop-color="#160a2c"/></linearGradient>
+<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.25" fill="#ffb9e8" opacity=".3"/><circle cx="8" cy="8" r="1" fill="#080313" opacity=".35"/></pattern>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".6"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+ <path d="M10 15H890L866 130H34Z" fill="#05030a" stroke="#06020a" stroke-width="12"/>
+ <path d="M33 18H867L850 110H50Z" fill="url(#pink)" stroke="#ffd2ef" stroke-width="5"/>
+ <path d="M52 32H848L833 92H67Z" fill="url(#metal)" stroke="#13091a" stroke-width="8"/>
+ <path d="M80 47H820L812 80H88Z" fill="url(#purple)" stroke="#e84bbd" stroke-width="3"/>
+ <g transform="translate(38 42)"><circle r="10" fill="#09050f" stroke="#010108" stroke-width="3"/><circle r="7" fill="url(#metal)" stroke="#f8caff" stroke-width="1.5"/><path d="M-3.36 -3.5Q0 -7 3.36 -3.01" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g><g transform="translate(862 42)"><circle r="10" fill="#09050f" stroke="#010108" stroke-width="3"/><circle r="7" fill="url(#metal)" stroke="#f8caff" stroke-width="1.5"/><path d="M-3.36 -3.5Q0 -7 3.36 -3.01" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g></svg>
