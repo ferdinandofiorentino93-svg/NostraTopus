@@ -553,6 +553,9 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
       .map((item) => [Number(item.slot), item])
   );
   for (let index = 0; index < cards.length; index += 1) {
+    // A cached image has already passed authorization and decryption in this
+    // session; it intentionally has no newly redeemed one-use key.
+    if (cachedUrlBySlot.has(index + 1)) continue;
     const keyRow = keyBySlot.get(index + 1);
     if (!keyRow || String(keyRow.cardId) !== String(cards[index]?.id)) {
       throw new Error("Le chiavi ricevute non corrispondono alle cinque carte assegnate.");
