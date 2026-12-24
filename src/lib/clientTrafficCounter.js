@@ -49,13 +49,14 @@ function loadQueue() {
     if (saved && typeof saved === "object" && saved.buckets && typeof saved.buckets === "object") {
       return {
         ownerUserId: typeof saved.ownerUserId === "string" ? saved.ownerUserId : null,
+        counterEpoch: typeof saved.counterEpoch === "string" ? saved.counterEpoch : null,
         buckets: saved.buckets
       };
     }
   } catch {
     // A corrupt local queue must never prevent the application from starting.
   }
-  return { ownerUserId: null, buckets: {} };
+  return { ownerUserId: null, counterEpoch: null, buckets: {} };
 }
 
 let queue = loadQueue();
@@ -97,7 +98,10 @@ function serviceForUrl(value) {
     if (url.origin !== SUPABASE_ORIGIN) return "";
     if (url.pathname === `/rest/v1/${TABLE}` ||
         url.pathname.startsWith(`/rest/v1/${TABLE}/`) ||
-        url.pathname === "/rest/v1/rpc/nostratopus_admin_client_traffic_summary") return "";
+        url.pathname === "/rest/v1/rpc/nostratopus_admin_client_traffic_summary" ||
+        url.pathname === "/rest/v1/rpc/nostratopus_client_traffic_epoch" ||
+        url.pathname === "/rest/v1/rpc/nostratopus_submit_client_traffic" ||
+        url.pathname === "/rest/v1/rpc/nostratopus_admin_client_traffic_reset") return "";
     if (url.pathname.startsWith("/rest/v1") || url.pathname.startsWith("/graphql/v1")) return "database";
     if (url.pathname.startsWith("/storage/v1")) return "storage";
     if (url.pathname.startsWith("/auth/v1")) return "auth";
@@ -275,15 +279,41 @@ export function createTrafficCountingFetch(nativeFetch = fetch) {
   };
 }
 
+async function readCurrentCounterEpoch() {
+  if (!supabaseClient) return null;
+  const { data, error } = await supabaseClient.rpc("nostratopus_client_traffic_epoch");
+  if (error) throw error;
+  return typeof data?.epoch === "string" && data.epoch ? data.epoch : null;
+}
+
+function replaceQueueForEpoch(userId, epoch) {
+  queue = { ownerUserId: userId, counterEpoch: epoch, buckets: {} };
+  dirtyKeys.clear();
+  scheduleSave();
+}
+
 async function flushTraffic() {
-  if (!supabaseClient || !currentUserId || flushPromise || dirtyKeys.size === 0) return;
+  if (!supabaseClient || !currentUserId || flushPromise) return;
   if (queue.ownerUserId && queue.ownerUserId !== currentUserId) {
     // Never attribute another account's unsent measurements to the current user.
-    queue = { ownerUserId: currentUserId, buckets: {} };
-    dirtyKeys.clear();
-    scheduleSave();
+    replaceQueueForEpoch(currentUserId, null);
+  }
+
+  let currentEpoch;
+  try {
+    currentEpoch = await readCurrentCounterEpoch();
+  } catch (error) {
+    console.warn("Contatore traffico NostraTopus: impossibile verificare la generazione corrente.", error?.message || error);
     return;
   }
+  if (!currentEpoch) return;
+  if (queue.counterEpoch !== currentEpoch) {
+    // Drop every pending hourly bucket from the previous generation. Inactive
+    // devices cannot replay pre-reset bytes after the admin presses Reset.
+    replaceQueueForEpoch(currentUserId, currentEpoch);
+    return;
+  }
+  if (dirtyKeys.size === 0) return;
 
   queue.ownerUserId = currentUserId;
   const keys = [...dirtyKeys];
@@ -291,7 +321,6 @@ async function flushTraffic() {
   if (!snapshot.length) return;
 
   const rows = snapshot.map((item) => ({
-    user_id: currentUserId,
     device_id: deviceId,
     tab_id: tabId,
     hour_start: item.hourStart,
@@ -304,12 +333,17 @@ async function flushTraffic() {
   }));
 
   flushPromise = (async () => {
-    const { error } = await supabaseClient
-      .from(TABLE)
-      .upsert(rows, {
-        onConflict: "user_id,device_id,tab_id,hour_start,service,direction,source"
-      });
+    const { data, error } = await supabaseClient.rpc("nostratopus_submit_client_traffic", {
+      p_epoch: currentEpoch,
+      p_rows: rows
+    });
     if (error) throw error;
+    if (data?.stale_epoch) {
+      const refreshedEpoch = await readCurrentCounterEpoch();
+      if (refreshedEpoch) replaceQueueForEpoch(currentUserId, refreshedEpoch);
+      return;
+    }
+    if (data?.ok !== true) throw new Error("Il server non ha accettato il batch del contatore.");
 
     snapshot.forEach((item) => {
       const current = queue.buckets[item.key];
@@ -343,7 +377,7 @@ function handleServiceWorkerMessage(event) {
   recordTraffic({ service, direction, source, bytes });
 }
 
-async function flushOrphanedTabQueues(userId) {
+async function flushOrphanedTabQueues(userId, currentEpoch) {
   if (!supabaseClient || !userId || typeof localStorage === "undefined") return;
   const keys = [];
   try {
@@ -370,6 +404,11 @@ async function flushOrphanedTabQueues(userId) {
       localStorage.removeItem(key);
       continue;
     }
+    if (!currentEpoch || saved.counterEpoch !== currentEpoch) {
+      // Old or legacy queues are intentionally discarded after a counter reset.
+      localStorage.removeItem(key);
+      continue;
+    }
     const lastHeartbeatAt = Number(saved.lastHeartbeatAt) || 0;
     const queueStillActive = saved.active !== false &&
       lastHeartbeatAt > 0 &&
@@ -384,7 +423,6 @@ async function flushOrphanedTabQueues(userId) {
     const rows = Object.values(saved.buckets).filter((item) =>
       item?.hourStart && item?.service && item?.direction && item?.source
     ).map((item) => ({
-      user_id: userId,
       device_id: deviceId,
       tab_id: savedTabId,
       hour_start: item.hourStart,
@@ -402,10 +440,11 @@ async function flushOrphanedTabQueues(userId) {
     }
 
     try {
-      const { error } = await supabaseClient.from(TABLE).upsert(rows, {
-        onConflict: "user_id,device_id,tab_id,hour_start,service,direction,source"
+      const { data, error } = await supabaseClient.rpc("nostratopus_submit_client_traffic", {
+        p_epoch: currentEpoch,
+        p_rows: rows
       });
-      if (!error) localStorage.removeItem(key);
+      if (!error && (data?.ok === true || data?.stale_epoch === true)) localStorage.removeItem(key);
     } catch {
       // Keep the orphaned queue and retry next time the app opens.
     }
@@ -424,26 +463,43 @@ export function configureClientTrafficCounter(client) {
   client.auth.onAuthStateChange((_event, session) => {
     const nextUserId = session?.user?.id || null;
     if (nextUserId && queue.ownerUserId && queue.ownerUserId !== nextUserId) {
-      queue = { ownerUserId: nextUserId, buckets: {} };
+      queue = { ownerUserId: nextUserId, counterEpoch: null, buckets: {} };
       dirtyKeys.clear();
     }
     if (nextUserId) queue.ownerUserId = nextUserId;
     currentUserId = nextUserId;
     scheduleSave();
-    if (nextUserId) window.setTimeout(() => { void flushOrphanedTabQueues(nextUserId); void flushTraffic(); }, 1000);
+    if (nextUserId) window.setTimeout(async () => {
+      try {
+        const epoch = await readCurrentCounterEpoch();
+        if (epoch && queue.counterEpoch !== epoch) replaceQueueForEpoch(nextUserId, epoch);
+        if (epoch) await flushOrphanedTabQueues(nextUserId, epoch);
+        await flushTraffic();
+      } catch (error) {
+        console.warn("Contatore traffico NostraTopus: inizializzazione rinviata.", error?.message || error);
+      }
+    }, 1000);
   });
 
   void client.auth.getSession().then(({ data, error }) => {
     if (error) return;
     currentUserId = data?.session?.user?.id || null;
     if (currentUserId && queue.ownerUserId && queue.ownerUserId !== currentUserId) {
-      queue = { ownerUserId: currentUserId, buckets: {} };
+      queue = { ownerUserId: currentUserId, counterEpoch: null, buckets: {} };
       dirtyKeys.clear();
     }
     if (currentUserId) {
       queue.ownerUserId = currentUserId;
-      void flushOrphanedTabQueues(currentUserId);
-      void flushTraffic();
+      void (async () => {
+        try {
+          const epoch = await readCurrentCounterEpoch();
+          if (epoch && queue.counterEpoch !== epoch) replaceQueueForEpoch(currentUserId, epoch);
+          if (epoch) await flushOrphanedTabQueues(currentUserId, epoch);
+          await flushTraffic();
+        } catch (counterError) {
+          console.warn("Contatore traffico NostraTopus: inizializzazione rinviata.", counterError?.message || counterError);
+        }
+      })();
     }
     scheduleSave();
   }).catch(() => undefined);
