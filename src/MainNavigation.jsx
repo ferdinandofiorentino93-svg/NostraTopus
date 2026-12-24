@@ -1,3 +1,4 @@
+// Preview branch: dedicated comic character assets are assembled before Vite builds.
 import React from "react";
 
 const PAGE_CONTEXT = {
