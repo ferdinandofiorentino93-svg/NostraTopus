@@ -84,7 +84,7 @@ test("tear masks follow every point traced by the finger", () => {
   assert.ok(masks.edge.includes("L430 92"));
   assert.ok(masks.edge.includes("L660 150"));
   assert.match(masks.edge, /L820 140$/);
-  assert.match(masks.flap, /^M80 0 H820/);
+  assert.match(masks.flap, /^M80 47\\.4 L90 38/);
 });
 
 test("a reversed pointer trace is normalized without losing its curve", () => {
