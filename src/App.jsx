@@ -1991,7 +1991,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={tab === "home" ? "app-shell nt-single-home" : "app-shell"}>
       <header className="topbar dashboard-topbar">
         <a className="brand dashboard-brand" href="#home" onClick={() => setTab("home")}>
           <span className="brand-mark dashboard-mark"><img src={import.meta.env.BASE_URL + "nostratopus-icon-v2-192.png?v=3"} alt="" /></span>
