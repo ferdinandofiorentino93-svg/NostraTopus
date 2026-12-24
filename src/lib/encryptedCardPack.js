@@ -382,8 +382,10 @@ function updateActiveEncryptedPack(packId, userId = "") {
 
 // A same-session fast path: these Blob URLs were already authorized and
 // decrypted for this signed-in user. No new token or network request is needed.
-export function getCachedEncryptedCardImageUrls(paths) {
+export function getCachedEncryptedCardImageUrls(paths, userId) {
   if (!activeEncryptedPackId ||
+      !userId ||
+      activeEncryptedImageCacheUserId !== String(userId) ||
       Date.now() - activeEncryptedPackCheckedAt >= ACTIVE_PACK_METADATA_TTL_MS ||
       !Array.isArray(paths)) return {};
 
@@ -631,9 +633,10 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
   }
 
   if (generation !== encryptedCardImageCacheGeneration) throw new Error("Sessione cambiata durante lo sblocco delle immagini.");
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const imageCacheUserId = String(sessionData?.session?.user?.id || "");
+  const providedUserId = String(options?.userId || "");
+  const imageCacheUserId = providedUserId || String(
+    (await supabase.auth.getSession()).data?.session?.user?.id || ""
+  );
   if (!imageCacheUserId) throw new Error("Sessione utente non disponibile per la cache privata delle illustrazioni.");
   updateActiveEncryptedPack(issued.pack.id, imageCacheUserId);
 
