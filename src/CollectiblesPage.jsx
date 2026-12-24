@@ -582,8 +582,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     requestPackFullscreen();
   }
 
-  function setPackTearProgress(progress) {
+  function setPackTearProgress(progress, tension = 0) {
     const safeProgress = Math.max(0, Math.min(1, progress));
+    const safeTension = Math.max(0, Math.min(1, tension));
     const pack = packGestureRef.current;
     tearGestureRef.current.progress = safeProgress;
     if (!pack) return;
@@ -591,6 +592,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     pack.style.setProperty("--tear-progress-pct", `${(safeProgress * 100).toFixed(2)}%`);
     pack.style.setProperty("--tear-lift", `${(-safeProgress * 13).toFixed(2)}px`);
     pack.style.setProperty("--tear-tilt", `${(-safeProgress * 2.6).toFixed(2)}deg`);
+    pack.style.setProperty("--tear-tension", safeTension.toFixed(3));
   }
 
   function finishPackTear() {
@@ -615,9 +617,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!pack) return;
     const rect = pack.getBoundingClientRect();
     const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
-    // The tear starts at the left end of the horizontal factory seal.
-    if (localX > rect.width * 0.22) {
-      setTearHint("Inizia dal bordo sinistro della saldatura.");
+    // The first touch must land on the visible left portion of the horizontal seal.
+    if (localX < rect.width * 0.045 || localX > rect.width * 0.24) {
+      setTearHint("Appoggia il dito sul bordo sinistro della saldatura.");
       return;
     }
     event.preventDefault();
@@ -630,12 +632,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       active: true,
       pointerId: event.pointerId,
       startX: localX,
-      progress: localX / rect.width,
+      progress: 0,
       completed: false
     };
     setIsTearDragging(true);
     setTearHint("La plastica è in tensione… continua a trascinare");
-    setPackTearProgress(localX / rect.width);
+    // A small initial pull flexes the foil before the tear starts to travel.
+    setPackTearProgress(0, 1);
     if (soundEnabled) getAudioContext(audioContextRef);
   }
 
@@ -647,12 +650,13 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!pack) return;
     const rect = pack.getBoundingClientRect();
     const localX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
-    const rawProgress = localX / rect.width;
-    const travel = Math.max(0, (localX - gesture.startX) / rect.width);
-    // A few pixels of initial resistance make the foil feel taut before it yields.
-    const resistance = Math.min(0.035, travel * 0.045);
-    const progress = Math.max(0, rawProgress - resistance);
-    setPackTearProgress(progress);
+    const travelPx = Math.max(0, localX - gesture.startX);
+    const availableTravel = Math.max(1, rect.width - gesture.startX - 8);
+    // The first 8 px are elastic resistance: the wrapper stretches slightly,
+    // then the visible tear follows the pointer one-to-one with no timed playback.
+    const progress = Math.max(0, Math.min(1, (travelPx - 8) / availableTravel));
+    const tension = Math.max(0, 1 - travelPx / 8);
+    setPackTearProgress(progress, tension);
     if (progress >= 0.82) finishPackTear();
   }
 
@@ -670,14 +674,14 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const gesture = tearGestureRef.current;
     if (!gesture.active || gesture.pointerId !== event.pointerId) return;
     if (event.cancelable) event.preventDefault();
-    if (gesture.progress >= 0.80) finishPackTear();
+    if (gesture.progress >= 0.82) finishPackTear();
     else returnPackTearToStart();
   }
 
   function handlePackTearPointerCancel(event) {
     const gesture = tearGestureRef.current;
     if (!gesture.active || (event?.pointerId != null && gesture.pointerId !== event.pointerId)) return;
-    if (gesture.progress >= 0.80) finishPackTear();
+    if (gesture.progress >= 0.82) finishPackTear();
     else returnPackTearToStart();
   }
 
@@ -1186,6 +1190,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   aria-label="Bustina Before The K.O. con saldatura superiore da strappare"
                 >
                   <div className="collectible-pack-aura" />
+                  <div className="collectible-pack-back" aria-hidden="true" />
                   <img className="collectible-pack-base" src={packImageUrl} alt="Pacchetto Base Before The K.O." draggable="false" />
                   <div className="collectible-pack-interior" aria-hidden="true" />
                   <div className="collectible-pack-flap" aria-hidden="true">
@@ -1225,10 +1230,12 @@ export default function CollectiblesPage({ onWalletUpdate }) {
             {openingStage === "tearing" && (
               <div className="collectible-fullscreen-tearing">
                 <div className="collectible-tear-light" />
-                <div className="collectible-torn-pack" aria-hidden="true">
-                  <div className="collectible-torn-pack-half left"><img src={packImageUrl} alt="" /></div>
-                  <div className="collectible-torn-pack-half right"><img src={packImageUrl} alt="" /></div>
-                  <div className="collectible-torn-pack-seam" />
+                <div className="collectible-torn-pack collectible-final-pack" aria-hidden="true">
+                  <div className="collectible-final-pack-back" />
+                  <img className="collectible-final-pack-front" src={packImageUrl} alt="" draggable="false" />
+                  <div className="collectible-final-pack-interior" />
+                  <div className="collectible-final-pack-flap"><img src={packImageUrl} alt="" draggable="false" /></div>
+                  <div className="collectible-final-pack-edge" />
                 </div>
                 <div className="collectible-tear-shockwave" aria-hidden="true" />
                 <div className="collectible-tear-particles" aria-hidden="true">✦　✧　✦</div>
