@@ -362,9 +362,9 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
             <section className="crossword-history">
               <div className="crossword-section-heading"><div><p className="section-kicker">IL TUO PERCORSO</p><h3>Partite giocate</h3></div><span>{summary.used_count}/{GAME_LIMIT}</span></div>
               <div className="crossword-game-list">
-                {summary.games.map((item) => (
+                {summary.games.map((item, index) => (
                   <article className="crossword-game-card" key={item.id}>
-                    <div className="crossword-game-index">#{item.game_number}</div>
+                    <div className="crossword-game-index">#{Math.max(1, summary.used_count - index)}</div>
                     <div className="crossword-game-copy"><strong>Schema {item.puzzle_number}</strong><small>{item.status === "completed" ? "Completato · premio già assegnato" : "In corso · riprendi da dove eri rimasto"}</small></div>
                     <button type="button" className="crossword-secondary" onClick={() => resumeGame(item.id)} disabled={busy}>
                       {item.status === "active" ? "Riprendi" : "Rivedi"}
