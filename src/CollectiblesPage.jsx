@@ -362,12 +362,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   useEffect(() => {
     if (openingStage !== "tearing") return undefined;
-    // The short elastic finish is the final part of the user's physical tear.
-    // Only after it has completed do we call the existing transactional RPC.
-    const timer = window.setTimeout(() => {
-      void completePackAfterTear();
-    }, 620);
-    return () => window.clearTimeout(timer);
+    // Start the existing server transaction as soon as the user's tear reaches
+    // its completion threshold. The 620 ms foil settle runs concurrently, so
+    // its latency is hidden behind the final physical release.
+    void completePackAfterTear();
+    return undefined;
   }, [openingStage, adminForcedPreview]);
 
   useEffect(() => {
@@ -557,7 +556,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
   }
 
-  async function prepareOfficialPack() {
+  async function prepareOfficialPack({ deferReveal = false } = {}) {
     // One transactional RPC claims the first-opening story (when needed),
     // snapshots the album before granting cards, and opens the pack.
     const { data: result, error } = await supabase.rpc("open_collectible_pack_with_intro");
@@ -594,8 +593,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     onWalletUpdate?.(result.wallet_balance);
     setRevealed(0);
     // The physical tear has already completed before this function is called.
-    // Start the existing one-card-at-a-time reveal without another sealed stage.
-    setOpeningStage("card");
+    // When the final foil release is still visible, its caller defers the reveal
+    // until the 620 ms visual settle finishes, while the pack request runs now.
+    if (!deferReveal) setOpeningStage("card");
     setShowOpening(true);
     requestPackFullscreen();
     return { showIntro: false };
@@ -938,7 +938,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   async function completePackAfterTear() {
+    // Preserve the short physical settle while overlapping it with the existing
+    // RPC and image authorization. This does not start until the tear is complete.
+    const visualSettle = new Promise((resolve) => window.setTimeout(resolve, 620));
     if (adminForcedPreview) {
+      await visualSettle;
       setOpeningStage("card");
       return;
     }
@@ -946,12 +950,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     packBusyRef.current = true;
     setOpeningError("");
     setPackBusy(true);
-    setOpeningStage("preparing");
     try {
-      const result = await prepareOfficialPack();
+      const [result] = await Promise.all([
+        prepareOfficialPack({ deferReveal: true }),
+        visualSettle
+      ]);
       if (result.showIntro) {
         setMaryIntroIndex(0);
         setOpeningStage("mary-intro");
+      } else {
+        setOpeningStage("card");
       }
     } catch (error) {
       setOpeningStage("sealed");
