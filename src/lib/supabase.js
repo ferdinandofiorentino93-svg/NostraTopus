@@ -15,10 +15,11 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.m
 
 export const supabasePublishableKey = publishableKey;
 export const isSupabaseConfigured = Boolean(apiUrl && publishableKey);
+export const supabaseTrafficFetch = createTrafficCountingFetch(fetch);
 export const supabase = isSupabaseConfigured
   ? createClient(apiUrl, publishableKey, {
       global: {
-        fetch: createTrafficCountingFetch(fetch),
+        fetch: supabaseTrafficFetch,
         headers: {
           "X-NostraTopus-Client": "web"
         }
