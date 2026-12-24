@@ -39,6 +39,8 @@ html.arcade-comic-preview .topbar .ghost {
   box-shadow:inset 0 2px rgba(255,255,255,.13),0 4px 0 #070510 !important;
 }
 html.arcade-comic-preview .content { position:relative; z-index:1; }
+
+/* Shared comic panels and halftone-metal surfaces. */
 html.arcade-comic-preview .nt-hub-intro,
 html.arcade-comic-preview .nt-hub-group,
 html.arcade-comic-preview .dashboard-section,
@@ -51,9 +53,22 @@ html.arcade-comic-preview .home-hub-group {
   box-shadow:inset 0 2px rgba(255,255,255,.09),0 5px 0 #06040e,0 0 18px rgba(164,55,255,.15) !important;
 }
 html.arcade-comic-preview .nt-hub-intro {
-  position:relative; overflow:hidden; border-color:#d94cb5 !important;
+  position:relative; isolation:isolate; overflow:hidden; min-height:250px;
+  padding-right:42% !important; border-color:#d94cb5 !important;
   background:radial-gradient(circle at 90% 30%,rgba(255,198,75,.18),transparent 16rem),linear-gradient(120deg,#40105d,#160d2b) !important;
 }
+html.arcade-comic-preview .nt-hub-intro::after {
+  content:""; position:absolute; z-index:-1; right:0; bottom:0; width:45%; height:100%;
+  background-image:url("/NostraTopus/preview/characters-sprite.webp");
+  background-repeat:no-repeat; background-size:200% 300%;
+  background-position:0 0; opacity:.98; pointer-events:none;
+  filter:drop-shadow(0 0 12px rgba(245,116,255,.38));
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 24%);
+  mask-image:linear-gradient(90deg,transparent 0%,#000 24%);
+}
+html.arcade-comic-preview .nt-play-page .nt-hub-intro::after { background-position:0 0; }
+html.arcade-comic-preview .nt-cards-page .nt-hub-intro::after { background-position:100% 0; }
+html.arcade-comic-preview .nt-more-page .nt-hub-intro::after { background-position:100% 50%; }
 html.arcade-comic-preview .nt-hub-intro h2,
 html.arcade-comic-preview .dashboard-section h2 {
   color:#fff0d5 !important; text-shadow:2px 3px #5c1e79,0 0 16px rgba(255,86,199,.35);
@@ -63,6 +78,11 @@ html.arcade-comic-preview .nt-eyebrow,
 html.arcade-comic-preview .section-kicker { color:var(--arcade-cyan) !important; }
 html.arcade-comic-preview .nt-hub-group h2 {
   color:#fff0d5 !important; font-family:Georgia,serif !important; text-shadow:1px 2px #5c1e79;
+}
+
+/* Real hub actions become chunky cabinet tiles. Every existing handler stays wired. */
+html.arcade-comic-preview .nt-hub-items {
+  display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:12px !important;
 }
 html.arcade-comic-preview .nt-hub-link,
 html.arcade-comic-preview .nt-home-shortcut,
@@ -75,6 +95,11 @@ html.arcade-comic-preview .section-title-actions button {
   color:#fff2df !important; box-shadow:inset 0 2px rgba(255,255,255,.16),0 4px 0 #070510,0 0 12px rgba(182,65,255,.18) !important;
   transition:transform .12s ease,filter .12s ease,box-shadow .12s ease;
 }
+html.arcade-comic-preview .nt-hub-link {
+  display:grid !important; grid-template-columns:44px minmax(0,1fr) 12px !important;
+  gap:8px !important; align-items:center !important; min-width:0; min-height:112px;
+  padding:12px 10px !important; text-align:left;
+}
 html.arcade-comic-preview .nt-hub-link:active,
 html.arcade-comic-preview .nt-home-shortcut:active,
 html.arcade-comic-preview button.primary:active { transform:translateY(3px); box-shadow:inset 0 2px 6px #080310 !important; }
@@ -83,14 +108,50 @@ html.arcade-comic-preview .nt-home-shortcut-icon {
   border:2px solid var(--arcade-gold) !important; background:linear-gradient(145deg,#6f2ba2,#29103e) !important;
   color:#ffe08b !important; box-shadow:0 0 12px rgba(253,194,88,.23);
 }
+html.arcade-comic-preview .nt-hub-icon { width:42px; height:42px; display:grid; place-items:center; }
+html.arcade-comic-preview .nt-hub-copy { min-width:0; }
 html.arcade-comic-preview .nt-hub-copy strong,
 html.arcade-comic-preview .nt-home-shortcut-copy strong { color:#fff1d7 !important; }
 html.arcade-comic-preview .nt-hub-copy small,
 html.arcade-comic-preview .nt-home-shortcut-copy small { color:#d5c4ed !important; }
+html.arcade-comic-preview .nt-hub-chevron { justify-self:end; }
 html.arcade-comic-preview .tone-blue .nt-hub-link { background:linear-gradient(145deg,#174d83,#171038) !important; border-color:#55c8ff !important; }
 html.arcade-comic-preview .tone-cyan .nt-hub-link { background:linear-gradient(145deg,#165c64,#171038) !important; border-color:#60eadb !important; }
 html.arcade-comic-preview .tone-gold .nt-hub-link { background:linear-gradient(145deg,#67421b,#21102f) !important; border-color:#f6cb64 !important; }
 html.arcade-comic-preview .tone-violet .nt-hub-link { background:linear-gradient(145deg,#572079,#1d1036) !important; }
+
+/* Page-specific protagonists. Each sits behind the working page content. */
+html.arcade-comic-preview .ranking-page {
+  position:relative; isolation:isolate; overflow:hidden;
+}
+html.arcade-comic-preview .ranking-page::before {
+  content:""; position:absolute; z-index:-1; top:4px; right:0; width:42%; height:300px;
+  background-image:url("/NostraTopus/preview/characters-sprite.webp");
+  background-size:200% 300%; background-repeat:no-repeat; background-position:0 50%;
+  opacity:.9; filter:drop-shadow(0 0 14px rgba(192,91,255,.5));
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 38%);
+  mask-image:linear-gradient(90deg,transparent,#000 38%);
+}
+html.arcade-comic-preview .ranking-page .section-title-row { padding-right:35%; }
+html.arcade-comic-preview .topo-previsione-page {
+  position:relative; isolation:isolate; overflow:hidden; min-height:245px;
+  padding-right:34% !important;
+}
+html.arcade-comic-preview .topo-previsione-page::before {
+  content:""; position:absolute; z-index:-1; top:0; right:0; width:40%; height:100%;
+  background-image:url("/NostraTopus/preview/characters-sprite.webp");
+  background-size:200% 300%; background-repeat:no-repeat; background-position:0 100%;
+  opacity:.95; filter:drop-shadow(0 0 14px rgba(169,91,255,.5));
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 35%);
+  mask-image:linear-gradient(90deg,transparent,#000 35%);
+}
+html.arcade-comic-preview .nt-home-hero {
+  border:2px solid #e34fbb !important; background:linear-gradient(115deg,#371056,#120a28) !important;
+  box-shadow:inset 0 2px rgba(255,255,255,.14),0 5px 0 #080512,0 0 22px rgba(217,53,208,.26) !important;
+}
+html.arcade-comic-preview .nt-home-mascot { filter:drop-shadow(0 0 13px rgba(255,204,108,.38)); }
+
+/* The persistent bottom navigation is a physical illuminated control panel. */
 html.arcade-comic-preview .nt-bottom-nav {
   border:2px solid #a34ce0 !important; border-radius:22px !important;
   background:linear-gradient(180deg,#1d1035,#090716) !important;
@@ -117,6 +178,18 @@ html.arcade-comic-preview textarea,
 html.arcade-comic-preview select { border-color:#8f57bd !important; background:#0d091b !important; color:#fff0dc !important; }
 html.arcade-comic-preview .primary { background:linear-gradient(135deg,#a72dba,#5a22a0) !important; border-color:#f4a4ff !important; }
 @media(max-width:640px) {
+  html.arcade-comic-preview .nt-hub-intro { min-height:245px; padding-right:38% !important; }
+  html.arcade-comic-preview .nt-hub-intro::after { width:48%; }
   html.arcade-comic-preview .nt-hub-group { padding:14px !important; }
+  html.arcade-comic-preview .nt-hub-link { grid-template-columns:38px minmax(0,1fr) 10px !important; gap:6px !important; padding:10px 8px !important; min-height:108px; }
+  html.arcade-comic-preview .nt-hub-icon { width:36px; height:36px; }
+  html.arcade-comic-preview .nt-hub-copy strong { font-size:.88rem; line-height:1.15; }
+  html.arcade-comic-preview .nt-hub-copy small { font-size:.72rem; line-height:1.25; }
+  html.arcade-comic-preview .ranking-page::before { width:42%; height:250px; }
+  html.arcade-comic-preview .topo-previsione-page::before { width:37%; }
   html.arcade-comic-preview .nt-bottom-nav { backdrop-filter:none !important; }
+}
+@media(max-width:360px) {
+  html.arcade-comic-preview .nt-hub-items { grid-template-columns:1fr !important; }
+  html.arcade-comic-preview .nt-hub-link { min-height:78px; }
 }
