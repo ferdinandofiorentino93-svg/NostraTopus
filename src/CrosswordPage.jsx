@@ -151,6 +151,32 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
     }
   }
 
+  async function abandonGame() {
+    const gameId = gameState?.game?.id;
+    if (!gameId || gameState?.game?.status !== "active" || busy) return;
+
+    const confirmed = window.confirm(
+      "Vuoi davvero abbandonare questa partita?\n\nLa partita conterà tra le 5 disponibili, i 5 Aura di ingresso non verranno rimborsati e non riceverai il premio. Questa azione non può essere annullata."
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await rpc("crossword_abandon_game", { p_game_id: gameId });
+      setGameState(null);
+      setAnswers({});
+      setIncorrectIds([]);
+      const nextStatus = await rpc("crossword_get_my_status");
+      setStatus(nextStatus);
+      setNotice(result?.message || "Partita abbandonata. I 5 Aura di ingresso non vengono rimborsati.");
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile abbandonare la partita.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function updateAnswer(clue, value) {
     setAnswers((current) => ({ ...current, [clue.id]: normalizeAnswer(value, clue.length) }));
     setIncorrectIds((current) => current.filter((id) => id !== clue.id));
@@ -231,11 +257,20 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
         <>
           <div className="crossword-game-heading">
             <div>
-              <p className="section-kicker">GRIGLIA {String(puzzle.id).padStart(3, "0")} · {gameState.game.status === "completed" ? "COMPLETATA" : "IN CORSO"}</p>
+              <p className="section-kicker">GRIGLIA {String(puzzle.id).padStart(3, "0")} · {gameState.game.status === "completed" ? "COMPLETATA" : gameState.game.status === "abandoned" ? "ABBANDONATA" : "IN CORSO"}</p>
               <h3>{puzzle.title}</h3>
             </div>
-            {gameState.game.status === "active" && <span className="crossword-live-pill">IN GIOCO</span>}
-            {gameState.game.status === "completed" && <span className="crossword-won-pill">+100 AURA</span>}
+            <div className="crossword-game-heading-actions">
+              {gameState.game.status === "active" && (
+                <>
+                  <span className="crossword-live-pill">IN GIOCO</span>
+                  <button type="button" className="crossword-abandon-button" onClick={abandonGame} disabled={busy}>
+                    {busy ? "Attendere…" : "Abbandona partita"}
+                  </button>
+                </>
+              )}
+              {gameState.game.status === "completed" && <span className="crossword-won-pill">+100 AURA</span>}
+            </div>
           </div>
 
           <div className="crossword-board-shell">
