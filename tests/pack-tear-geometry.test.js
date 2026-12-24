@@ -5,6 +5,7 @@ import {
   PACK_TEAR_HIT_BAND,
   PACK_TEAR_RESISTANCE_PX,
   PACK_OUTER_SILHOUETTE_PATH,
+  PACK_FULL_ART_CANVAS_PATH,
   buildPackTearMasks,
   calculateTearProgress,
   getHorizontalTearDirection,
@@ -45,7 +46,7 @@ test("tear masks create a separated irregular flap and a matching opening", () =
     endY: 108,
     amplitude: 10
   });
-  assert.ok(masks.body.startsWith(PACK_OUTER_SILHOUETTE_PATH));
+  assert.ok(masks.body.startsWith(PACK_FULL_ART_CANVAS_PATH));
   assert.match(masks.flap, /^M120 38/);
   assert.equal(masks.interior, masks.flap);
   assert.match(masks.edge, /^M120/);
@@ -120,10 +121,10 @@ test("completed masks preserve the original angled top corners and package sides
     endY: 102,
     amplitude: 0
   });
-  assert.ok(masks.body.startsWith(PACK_OUTER_SILHOUETTE_PATH));
+  assert.ok(masks.body.startsWith(PACK_FULL_ART_CANVAS_PATH));
   assert.match(masks.flap, /^M54 72 L90 38 L810 38 L846 72/);
   assert.doesNotMatch(masks.flap, /H900|V1400/);
-  assert.doesNotMatch(masks.body, /^M0 0/);
+  assert.ok(masks.body.includes(" " + masks.flap));
 });
 
 test("SVG clip paths scale to responsive element bounds instead of CSS pixel units", () => {
@@ -154,12 +155,12 @@ test("SVG clip paths scale to responsive element bounds instead of CSS pixel uni
   }
   assert.equal(responsiveInterior, responsiveFlap);
   assert.match(responsiveFlap, /^M0\.133333 0\.027143/);
-  assert.match(responsiveBody, /^M0\.100000 0\.027143/);
+  assert.match(responsiveBody, /^M0\.000000 0\.000000 L1\.000000 0\.000000 L1\.000000 1\.000000 L0\.000000 1\.000000 Z/);
 });
 
 test("zero-distance geometry is a safe closed state", () => {
   const masks = buildPackTearMasks({ startX: 340, endX: 340 });
-  assert.equal(masks.body, PACK_OUTER_SILHOUETTE_PATH);
+  assert.equal(masks.body, PACK_FULL_ART_CANVAS_PATH);
   assert.equal(masks.flap, "M0 0");
   assert.equal(masks.interior, "M0 0");
 });
