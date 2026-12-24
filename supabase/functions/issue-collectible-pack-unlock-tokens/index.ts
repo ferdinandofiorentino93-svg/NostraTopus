@@ -101,17 +101,6 @@ Deno.serve(async (request: Request) => {
     }
 
     const cardIds = [...new Set(slots.map((row: any) => String(row.card_id)))];
-    const { data: keys, error: keysError } = await serviceClient
-      .from("nostratopus_encrypted_card_image_keys")
-      .select("card_id")
-      .eq("pack_id", receipt.pack_id)
-      .in("card_id", cardIds);
-    if (keysError) throw keysError;
-    const availableKeys = new Set((keys || []).map((row: any) => String(row.card_id)));
-    if (cardIds.some((cardId) => !availableKeys.has(cardId))) {
-      return json({ ok: false, error: "Materiale di decifratura non disponibile per questa bustina." }, 503);
-    }
-
     const { data: pack, error: packError } = await serviceClient
       .from("nostratopus_encrypted_card_packs")
       .select("id,object_path,sha256,size_bytes,card_count,format_version,algorithm")
@@ -122,16 +111,23 @@ Deno.serve(async (request: Request) => {
       return json({ ok: false, error: "Archivio cifrato non disponibile o versione non compatibile." }, 503);
     }
 
-    // Replace any earlier unredeemed set for this exact receipt. A token itself
-    // remains one-use; only the owner of the actual draw can request a fresh set.
-    const { count: totalKeyCount, error: totalKeyCountError } = await serviceClient
+    // One bounded read validates both the five drawn cards and the archive's
+    // complete key index, replacing a per-card lookup plus a separate count query.
+    const { data: keyRows, error: keysError } = await serviceClient
       .from("nostratopus_encrypted_card_image_keys")
-      .select("card_id", { count: "exact", head: true })
+      .select("card_id")
       .eq("pack_id", receipt.pack_id);
-    if (totalKeyCountError) throw totalKeyCountError;
-    if (Number(totalKeyCount) !== Number(pack.card_count)) {
+    if (keysError) throw keysError;
+    const availableKeys = new Set((keyRows || []).map((row: any) => String(row.card_id)));
+    if (cardIds.some((cardId) => !availableKeys.has(cardId))) {
+      return json({ ok: false, error: "Materiale di decifratura non disponibile per questa bustina." }, 503);
+    }
+    if (availableKeys.size !== Number(pack.card_count)) {
       return json({ ok: false, error: "Le chiavi dell'archivio cifrato non sono complete." }, 503);
     }
+
+    // Replace any earlier token set for this exact receipt. Tokens remain
+    // one-use; only the owner of the actual draw can request a fresh set.
 
     const { error: deleteError } = await serviceClient
       .from("nostratopus_pack_unlock_tokens")
