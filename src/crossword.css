@@ -47,3 +47,41 @@
   .crossword-clues { grid-template-columns:1fr; }
   .crossword-clue { grid-template-columns:minmax(0,1fr) 100px; }
 }
+
+.crossword-game-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.crossword-abandon-button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid rgba(220, 111, 121, .42);
+  border-radius: 10px;
+  background: rgba(175, 62, 75, .12);
+  color: #e8a4ab;
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, opacity .16s ease;
+}
+.crossword-abandon-button:hover:not(:disabled) {
+  border-color: rgba(232, 123, 132, .7);
+  background: rgba(175, 62, 75, .2);
+}
+.crossword-abandon-button:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+@media (max-width: 760px) {
+  .crossword-game-heading {
+    align-items: flex-start;
+  }
+  .crossword-game-heading-actions {
+    align-items: flex-end;
+    flex-direction: column;
+  }
+}
