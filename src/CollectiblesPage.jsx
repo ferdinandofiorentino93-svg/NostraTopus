@@ -429,7 +429,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!preserveExisting) releasePackImageUrls();
 
     const q4Paths = cards.map((card) => getGameImagePath(card.storage_path, "q4"));
-    const cachedUrls = getCachedEncryptedCardImageUrls(q4Paths);
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const imageCacheUserId = String(sessionData?.session?.user?.id || "");
+    const cachedUrls = getCachedEncryptedCardImageUrls(q4Paths, imageCacheUserId);
     const allCached = cards.every((card, index) => Boolean(cachedUrls[q4Paths[index]]));
 
     if (allCached) {
@@ -456,6 +459,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         packOpenId,
         cards,
         {
+          userId: imageCacheUserId,
           onImageReady: (index, imageUrl) => {
             const publishImage = () => {
               if (requestId !== packImageRequestIdRef.current) return;
