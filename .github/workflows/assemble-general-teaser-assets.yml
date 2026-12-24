@@ -1,0 +1,49 @@
+name: Assemble General teaser WebM assets
+
+on:
+  push:
+    branches:
+      - feat/general-launch-teaser
+    paths:
+      - "assets-upload/**"
+      - ".github/workflows/assemble-general-teaser-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout teaser branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Rebuild and verify WebM assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p public
+
+          cat assets-upload/walk-payload-*.b64 | tr -d '\r\n ' | base64 --decode > public/general-walk.webm
+          cat assets-upload/general-title-*.b64 | tr -d '\r\n ' | base64 --decode > public/general-title.webm
+
+          test "$(stat -c%s public/general-walk.webm)" = "16374"
+          test "$(stat -c%s public/general-title.webm)" = "7918"
+
+          echo "17777489e57db5a8f214525054155193668b8c3586c41105d7359557af71d80f  public/general-walk.webm" | sha256sum --check
+          echo "539fbc8aa7d5e9355442967fd2d52b8777962235cb410eb72bc3b6e9e589e32d  public/general-title.webm" | sha256sum --check
+
+      - name: Remove temporary payload and commit WebM assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf assets-upload
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/general-walk.webm public/general-title.webm assets-upload
+          git commit -m "Add General post-maintenance teaser WebM assets"
+          git push
