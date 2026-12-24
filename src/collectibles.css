@@ -1732,6 +1732,30 @@
   from { transform: translateX(-110%); }
   to { transform: translateX(290%); }
 }
+.collectible-card-art-loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 270px;
+  padding: 28px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 30%, rgba(147, 103, 189, .28), transparent 60%), linear-gradient(145deg, #1d2038, #101426);
+  color: #eee0cf;
+}
+.collectible-card-art-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(232, 201, 149, .22);
+  border-top-color: #e8c995;
+  border-radius: 50%;
+  animation: collectibleCardArtSpin .85s linear infinite;
+}
+.collectible-card-art-loading strong { font: 700 1.1rem Georgia, serif; }
+.collectible-card-art-loading small { max-width: 260px; color: #b7aec6; font-size: .72rem; line-height: 1.5; }
+@keyframes collectibleCardArtSpin {
+  to { transform: rotate(360deg); }
+}
 .collectible-card-art-unavailable {
   display: grid;
   place-content: center;
@@ -1748,5 +1772,6 @@
 .collectible-card-art-unavailable small { max-width: 260px; color: #b7aec6; font-size: .72rem; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   .collectible-preparing-emblem,
-  .collectible-preparing-progress i { animation: none !important; }
+  .collectible-preparing-progress i,
+  .collectible-card-art-spinner { animation: none !important; }
 }
