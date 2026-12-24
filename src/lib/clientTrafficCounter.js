@@ -43,7 +43,7 @@ const tabId = createUuid();
 const queueKey = `${STORAGE_PREFIX}:queue:${tabId}`;
 
 function loadQueue() {
-  if (typeof localStorage === "undefined") return { ownerUserId: null, buckets: {} };
+  if (typeof localStorage === "undefined") return { ownerUserId: null, counterEpoch: null, buckets: {} };
   try {
     const saved = JSON.parse(localStorage.getItem(queueKey) || "null");
     if (saved && typeof saved === "object" && saved.buckets && typeof saved.buckets === "object") {
