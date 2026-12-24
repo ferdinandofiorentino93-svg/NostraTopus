@@ -3,7 +3,7 @@ import React from "react";
 const PAGE_CONTEXT = {
   play: ["Gioca", "Gioca"], "card-hub": ["Carte", "Carte"], more: ["Altro", "Altro"],
   bets: ["Gioca", "Scommesse"], challenges: ["Gioca", "La Sfida"], wheel: ["Gioca", "La Ruota"],
-  bingo: ["Gioca", "Bingo"], jumanji: ["Gioca", "JumanJi"], predictions: ["Altro", "Topo Previsione"],
+  bingo: ["Gioca", "Bingo"], jumanji: ["Gioca", "JumanJi"], crossword: ["Gioca", "Parole crociate"], predictions: ["Altro", "Topo Previsione"],
   bacheca: ["Altro", "Bacheca"], circolo: ["Altro", "Il Circolo"], store: ["Altro", "Strumentopoli"],
   lab: ["Altro", "Laboratorio"], archive: ["Altro", "Archivio"], watch: ["Altro", "Cosa guardo stasera?"],
   topoloni: ["Altro", "Topoloni K.O."], admin: ["Altro", "Amministrazione"], cards: ["Carte", "Carte collezionabili"],
@@ -63,7 +63,7 @@ export function NavigationPageHeader({ tab, onHome, onNavigate }) {
 
 const destinations = [
   { id: "home", label: "Home", icon: "⌂", matches: ["home"] },
-  { id: "play", label: "Gioca", icon: "⚔", matches: ["play", "bets", "challenges", "wheel", "bingo", "jumanji"] },
+  { id: "play", label: "Gioca", icon: "⚔", matches: ["play", "bets", "challenges", "wheel", "bingo", "jumanji", "crossword"] },
   { id: "card-hub", label: "Carte", icon: "▣", matches: ["card-hub", "cards", "collection", "preview", "topoloni-goat", "special"] },
   { id: "ranking", label: "Classifica", icon: "♛", matches: ["ranking"] },
   { id: "more", label: "Altro", icon: "•••", matches: ["more", "predictions", "archive", "bacheca", "circolo", "store", "lab", "watch", "topoloni", "admin"] }
@@ -137,6 +137,7 @@ export function PlayHub({ onNavigate }) {
         <HubCard icon="◉" title="La Ruota" description="Gira e conquista premi" onClick={() => onNavigate("wheel")} />
         <HubCard icon="🎱" title="Bingo" description="Partecipa alle estrazioni" onClick={() => onNavigate("bingo")} />
         <HubCard icon="🎲" title="JumanJi" description="Il gioco dell'oca dei Topoloni" onClick={() => onNavigate("jumanji")} />
+        <HubCard icon="▦" title="Parole crociate" description="300 griglie, cinque partite e un premio da 100 Aura" onClick={() => onNavigate("crossword")} />
       </HubGroup>
     </section>
   );
