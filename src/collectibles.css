@@ -1777,25 +1777,50 @@
 }
 
 
-/* Finger-driven foil tear: separate rear, printed front, cavity and peeled seal. */
+/* Interactive foil tear: SVG masks split the original artwork into a body and a hinged flap. */
 .collectible-interactive-pack {
   --tear-progress: 0;
-  --tear-progress-pct: 0%;
   --tear-lift: 0px;
-  --tear-tilt: 0deg;
+  --tear-fold: 0deg;
   --tear-tension: 0;
+  --tear-rip-x: 0%;
+  --tear-rip-y: 6%;
   position: relative;
-  isolation: isolate;
+  display: block;
+  width: min(70vw, 310px, 31.5vh);
+  width: min(70vw, 310px, 31.5dvh);
+  height: auto;
+  max-height: 49vh;
+  aspect-ratio: 9 / 14;
   overflow: visible !important;
-  transform: translateX(calc(var(--tear-tension) * -1.5px))
-    scaleX(calc(1 + var(--tear-tension) * .008));
+  isolation: isolate;
+  perspective: 1100px;
+  transform-style: preserve-3d;
+  transform: translateX(calc(var(--tear-tension) * -1.6px))
+    scaleX(calc(1 + var(--tear-tension) * .009));
   transform-origin: 50% 7%;
   transition: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;
+  contain: layout style;
 }
-.collectible-interactive-pack.is-dragging { animation: none !important; }
+.collectible-interactive-pack.is-dragging {
+  animation: none !important;
+}
+.collectible-interactive-pack.is-returning {
+  animation: none !important;
+  transition: transform .24s cubic-bezier(.2, .75, .25, 1);
+}
+.collectible-pack-tear-defs {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
 .collectible-pack-back {
   position: absolute;
   z-index: 0;
@@ -1807,33 +1832,42 @@
     radial-gradient(ellipse at 50% 8%, #8a5d9c, #38234f 55%, #12192d);
   box-shadow: inset 0 0 0 3px rgba(255, 227, 181, .54), inset 0 0 28px rgba(9, 8, 24, .82);
 }
-.collectible-interactive-pack > .collectible-pack-base {
-  position: relative;
-  z-index: 1;
+.collectible-interactive-pack .collectible-pack-base {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
   display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: 49vh;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
   margin: 0;
-  object-fit: contain;
+  object-fit: fill;
+  clip-path: url(#nt-pack-body-clip);
+  border-radius: 0;
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
 }
 .collectible-pack-interior {
   position: absolute;
-  z-index: 2;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  clip-path: inset(4.5% calc(100% - var(--tear-progress-pct)) 86% 6%);
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  clip-path: url(#nt-pack-interior-clip);
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(255, 238, 199, .97), rgba(214, 162, 255, .76) 12%, rgba(35, 18, 54, .98) 37%, rgba(9, 12, 27, .98)),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, .2) 0 2px, transparent 2px 7px);
-  box-shadow: inset 0 2px 5px rgba(255, 247, 215, .65), inset 0 -5px 13px rgba(0, 0, 0, .7);
+    linear-gradient(180deg, #fff0c8 0%, #dca4ee 11%, #70477d 22%, #241831 48%, #0c1024 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .16) 0 2px, transparent 2px 8px);
+  box-shadow: inset 0 5px 10px rgba(255, 247, 215, .72), inset 0 -12px 25px rgba(0, 0, 0, .74);
+}
+.collectible-pack-interior::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(255,255,255,.25), transparent 8% 90%, rgba(255,255,255,.16)),
+    linear-gradient(180deg, transparent 0 16%, rgba(7, 5, 23, .6) 100%);
 }
 .collectible-pack-interior::after {
   content: "";
@@ -1852,43 +1886,85 @@
   z-index: 4;
   inset: 0;
   overflow: visible;
-  clip-path: inset(2.5% calc(100% - var(--tear-progress-pct)) 88.5% 6%);
-  transform: translateY(calc(var(--tear-lift) - var(--tear-tension) * 2px))
-    rotate(calc(var(--tear-tilt) + var(--tear-tension) * .5deg));
-  transform-origin: 8% 7%;
-  filter: drop-shadow(0 3px 4px rgba(7, 4, 17, .72));
-  will-change: clip-path, transform;
+  clip-path: url(#nt-pack-flap-clip);
+  transform: translate3d(0, var(--tear-lift), 0) rotateX(var(--tear-fold));
+  transform-origin: 50% 7%;
+  transform-style: preserve-3d;
+  backface-visibility: visible;
+  filter: drop-shadow(0 5px 7px rgba(7, 4, 17, .82));
+  will-change: transform;
   pointer-events: none;
 }
-.collectible-pack-flap img {
+.collectible-interactive-pack .collectible-pack-flap img {
   position: absolute;
+  z-index: 2;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   max-width: none;
+  max-height: none;
   object-fit: fill;
   border-radius: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.collectible-pack-torn-edge {
+.collectible-pack-flap-back {
   position: absolute;
-  z-index: 5;
-  top: 6.7%;
-  left: 6%;
-  width: max(0px, calc(var(--tear-progress-pct) - 6%));
-  height: 5px;
-  pointer-events: none;
-  background: linear-gradient(180deg, #fff8df, #dca4ff 46%, #5b326e);
-  clip-path: polygon(0 0, 5% 24%, 11% 0, 17% 72%, 24% 18%, 30% 100%, 38% 30%, 45% 88%, 53% 12%, 61% 100%, 68% 28%, 76% 88%, 84% 8%, 92% 70%, 100% 16%, 100% 100%, 0 100%);
-  box-shadow: 0 0 8px rgba(255, 241, 207, .94), 0 0 17px rgba(219, 159, 255, .78);
+  z-index: 3;
+  inset: 0;
+  background:
+    linear-gradient(165deg, rgba(255,255,255,.85), rgba(220,198,236,.93) 18%, #806b91 47%, #2c2442 76%, #a88cae),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 2px, transparent 2px 8px);
+  transform: rotateX(180deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.collectible-pack-rip-point {
+.collectible-pack-tear-overlay {
   position: absolute;
   z-index: 6;
-  top: 6.9%;
-  left: var(--tear-progress-pct);
-  width: 14px;
-  height: 14px;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 3px rgba(12, 4, 29, .75)) drop-shadow(0 0 8px rgba(230, 177, 255, .46));
+}
+.collectible-pack-tension-folds {
+  position: absolute;
+  z-index: 5;
+  top: 1%;
+  left: 4%;
+  width: 92%;
+  height: 25%;
+  opacity: var(--tear-tension);
+  pointer-events: none;
+  transform: skewY(-1deg);
+  filter: drop-shadow(0 1px 1px rgba(255,255,255,.16));
+}
+.collectible-pack-tension-folds i {
+  position: absolute;
+  top: 48%;
+  left: var(--fold-x);
+  width: 17%;
+  height: 14%;
+  border-top: 1.5px solid rgba(255, 245, 222, .8);
+  border-radius: 50%;
+  transform: rotate(var(--fold-angle)) skewX(-24deg);
+  box-shadow: 0 -2px 5px rgba(25, 9, 44, .45);
+}
+.collectible-pack-tension-folds i:nth-child(1) { --fold-x: 9%; --fold-angle: -16deg; }
+.collectible-pack-tension-folds i:nth-child(2) { --fold-x: 32%; --fold-angle: 8deg; top: 61%; }
+.collectible-pack-tension-folds i:nth-child(3) { --fold-x: 57%; --fold-angle: -11deg; top: 42%; }
+.collectible-pack-tension-folds i:nth-child(4) { --fold-x: 75%; --fold-angle: 13deg; top: 58%; }
+.collectible-pack-rip-point {
+  position: absolute;
+  z-index: 7;
+  top: var(--tear-rip-y);
+  left: var(--tear-rip-x);
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
   opacity: var(--tear-progress);
   pointer-events: none;
@@ -1897,41 +1973,37 @@
   filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 11px #dba3ff);
 }
 .collectible-interactive-pack.is-dragging .collectible-pack-flap {
-  filter: drop-shadow(0 4px 7px rgba(7, 4, 17, .78)) brightness(1.04);
+  filter: drop-shadow(0 6px 9px rgba(7, 4, 17, .82)) brightness(1.06);
 }
 .collectible-pack-tear-zone {
   position: absolute;
   z-index: 10;
-  top: 2.5%;
-  left: 5%;
+  top: -3.5%;
+  left: 0;
   display: block;
-  width: 90%;
-  height: 9%;
-  min-height: 26px;
+  width: 100%;
+  height: 29%;
+  min-height: 48px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 14px 14px 3px 3px;
   appearance: none;
   background: transparent;
   color: transparent;
-  cursor: ew-resize;
+  cursor: grab;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   outline: none;
 }
+.collectible-interactive-pack.is-dragging .collectible-pack-tear-zone {
+  cursor: grabbing;
+}
 .collectible-pack-tear-zone:focus-visible {
   outline: 2px solid rgba(255, 226, 177, .84);
-  outline-offset: 2px;
-}
-.collectible-interactive-pack.is-returning {
-  transition: transform .24s cubic-bezier(.2, .75, .25, 1);
-}
-.collectible-interactive-pack.is-returning .collectible-pack-flap {
-  transition: clip-path .24s cubic-bezier(.2, .75, .25, 1),
-    transform .24s cubic-bezier(.2, .75, .25, 1);
+  outline-offset: 3px;
 }
 .collectible-pack-tear-instruction {
   display: flex;
@@ -1965,13 +2037,15 @@
   to { transform: translateX(3px); opacity: 1; }
 }
 
-/* The auto-finish is only a brief elastic release after the finger reaches 82%. */
+/* The finished wrapper stays visibly open while the server draw is prepared. */
 .collectible-fullscreen-tearing .collectible-torn-pack.collectible-final-pack {
+  position: relative;
   width: min(56vw, 245px);
   aspect-ratio: 9 / 14;
   overflow: visible;
   animation: collectiblePackFinish .62s cubic-bezier(.16, .78, .2, 1) both;
   filter: drop-shadow(0 22px 40px rgba(0, 0, 0, .6));
+  perspective: 1000px;
 }
 .collectible-final-pack-back {
   position: absolute;
@@ -1981,7 +2055,85 @@
   background: linear-gradient(135deg, #f3d9a5, #724d91 25%, #241a3e 74%, #e8a4c4);
   box-shadow: inset 0 0 0 3px rgba(255, 227, 181, .55);
 }
-.collectible-final-pack-front,
+.collectible-final-pack-front {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+  clip-path: polygon(4% 15%, 96% 15%, 96% 95%, 90% 98%, 10% 98%, 4% 95%);
+}
+.collectible-final-pack-interior {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  clip-path: polygon(5% 5%, 95% 5%, 95% 19%, 5% 19%);
+  background:
+    linear-gradient(180deg, #fff4d2 0%, #d9b2e8 16%, #39264a 43%, #0a1023 100%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.18) 0 2px, transparent 2px 8px);
+  box-shadow: inset 0 3px 8px rgba(255, 246, 222, .82), inset 0 -8px 18px rgba(0,0,0,.7);
+}
+.collectible-final-pack-dark-cavity {
+  position: absolute;
+  top: 38%;
+  left: 7%;
+  width: 86%;
+  height: 58%;
+  border-radius: 50% 50% 12% 12%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(221,173,255,.38), #0c1024 66%);
+  box-shadow: inset 0 6px 14px rgba(0,0,0,.8), 0 -2px 6px rgba(255,255,255,.2);
+}
+.collectible-final-pack-inner-rim {
+  position: absolute;
+  top: 14%;
+  left: 6%;
+  width: 88%;
+  height: 16%;
+  border-top: 3px solid rgba(255, 239, 206, .85);
+  border-radius: 50% 50% 0 0;
+  filter: drop-shadow(0 0 5px rgba(230,181,255,.68));
+}
+.collectible-final-pack-side-fold {
+  position: absolute;
+  z-index: 3;
+  top: 7%;
+  width: 12%;
+  height: 18%;
+  border: 1px solid rgba(255, 235, 206, .5);
+  background: linear-gradient(90deg, rgba(255,255,255,.46), rgba(124,82,150,.5), rgba(25,18,40,.78));
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
+}
+.collectible-final-pack-side-fold.left {
+  left: 2%;
+  clip-path: polygon(0 0,100% 10%,72% 100%,0 79%);
+  transform: rotateY(18deg);
+}
+.collectible-final-pack-side-fold.right {
+  right: 2%;
+  clip-path: polygon(0 10%,100% 0,100% 79%,28% 100%);
+  transform: rotateY(-18deg);
+}
+.collectible-final-pack-flap-back,
+.collectible-final-pack-flap {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  clip-path: inset(2.5% 5% 84% 5%);
+  transform-origin: 50% 16%;
+  filter: drop-shadow(0 5px 8px rgba(0,0,0,.82));
+}
+.collectible-final-pack-flap-back {
+  background: linear-gradient(155deg, #fff6dd, #cfb8e3 28%, #665076 69%, #ead1b0);
+  transform: translateY(-17px) rotateX(112deg);
+}
+.collectible-final-pack-flap {
+  animation: collectiblePackFlapRelease .62s cubic-bezier(.16, .78, .2, 1) both;
+  transform-style: preserve-3d;
+}
 .collectible-final-pack-flap img {
   position: absolute;
   inset: 0;
@@ -1991,30 +2143,12 @@
   max-width: none;
   object-fit: fill;
 }
-.collectible-final-pack-front { z-index: 1; }
-.collectible-final-pack-interior {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  clip-path: inset(4.5% 6% 86% 6%);
-  background: linear-gradient(180deg, #fff0c8, #d8a8ff 18%, #221533 52%, #0c1024);
-  box-shadow: inset 0 2px 6px rgba(255, 245, 218, .9);
-}
-.collectible-final-pack-flap {
-  position: absolute;
-  z-index: 4;
-  inset: 0;
-  clip-path: inset(2.5% 6% 88.5% 6%);
-  transform-origin: 8% 7%;
-  animation: collectiblePackFlapRelease .62s cubic-bezier(.16, .78, .2, 1) both;
-  filter: drop-shadow(0 4px 7px rgba(0, 0, 0, .8));
-}
 .collectible-final-pack-edge {
   position: absolute;
   z-index: 5;
-  top: 6.7%;
-  left: 6%;
-  width: 88%;
+  top: 14%;
+  left: 5%;
+  width: 90%;
   height: 5px;
   background: linear-gradient(180deg, #fff8df, #dca4ff 46%, #5b326e);
   clip-path: polygon(0 0, 5% 24%, 11% 0, 17% 72%, 24% 18%, 30% 100%, 38% 30%, 45% 88%, 53% 12%, 61% 100%, 68% 28%, 76% 88%, 84% 8%, 92% 70%, 100% 16%, 100% 100%, 0 100%);
@@ -2027,39 +2161,110 @@
   100% { transform: translateY(-2px) scale(1); }
 }
 @keyframes collectiblePackFlapRelease {
-  0% { transform: translateY(0) rotate(0); }
-  35% { transform: translateY(-8px) rotate(-1.5deg); }
-  68% { transform: translateY(-18px) rotate(-3.2deg); }
-  100% { transform: translateY(-15px) rotate(-2.6deg); }
+  0% { transform: translateY(0) rotateX(0); }
+  32% { transform: translateY(-5px) rotateX(-26deg); }
+  68% { transform: translateY(-15px) rotateX(-104deg); }
+  100% { transform: translateY(-17px) rotateX(-112deg); }
+}
+
+/* Cards start in the opened pouch and rise through its visible mouth. */
+.collectible-single-reveal { position: relative; }
+.collectible-card-pack-origin {
+  position: absolute;
+  z-index: 1;
+  top: 43%;
+  left: 50%;
+  width: min(31vw, 150px);
+  aspect-ratio: 9 / 14;
+  transform: translateX(-50%) translateY(12px);
+  filter: drop-shadow(0 16px 26px rgba(0,0,0,.55));
+  pointer-events: none;
+  opacity: .9;
+}
+.collectible-card-pack-origin > img {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+  clip-path: polygon(4% 14%,96% 14%,96% 95%,90% 98%,10% 98%,4% 95%);
+}
+.collectible-card-pack-cavity {
+  position: absolute;
+  z-index: 2;
+  top: 5%;
+  left: 6%;
+  width: 88%;
+  height: 18%;
+  background: linear-gradient(180deg, #fff3d4, #d4a9e3 30%, #21182f 100%);
+  clip-path: polygon(0 0,100% 0,100% 80%,92% 100%,8% 100%);
+  box-shadow: inset 0 4px 8px rgba(255,255,255,.42), inset 0 -7px 12px rgba(0,0,0,.65);
+}
+.collectible-card-pack-mouth {
+  position: absolute;
+  z-index: 3;
+  top: 12%;
+  left: 8%;
+  width: 84%;
+  height: 13%;
+  border-top: 2px solid rgba(255,242,212,.84);
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(11,10,26,.88));
+  box-shadow: 0 -4px 10px rgba(222,166,255,.38);
+}
+.collectible-card-pack-flap {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  clip-path: inset(2.5% 5% 84% 5%);
+  transform-origin: 50% 16%;
+  transform: translateY(-15px) rotateX(-105deg);
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.82));
+}
+.collectible-card-pack-flap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.collectible-card-pack-glint {
+  position: absolute;
+  z-index: 5;
+  top: 7%;
+  left: 9%;
+  width: 82%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255,247,222,.95), rgba(216,157,255,.8), transparent);
+  box-shadow: 0 0 11px rgba(230,181,255,.8);
+}
+.collectible-card-emergence {
+  position: relative;
+  z-index: 2;
+  transform-origin: 50% 88%;
+  animation: collectibleCardFromOpenedPack .72s cubic-bezier(.14,.78,.2,1) both;
+  will-change: transform, opacity;
+}
+@keyframes collectibleCardFromOpenedPack {
+  0% { opacity: .4; transform: translateY(120px) scale(.74) rotateX(-12deg); }
+  62% { opacity: 1; transform: translateY(-8px) scale(1.035) rotateX(2deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotateX(0); }
 }
 @media (max-width: 620px) {
-  .collectible-interactive-pack > .collectible-pack-base { max-height: 49vh; }
+  .collectible-interactive-pack {
+    width: min(72vw, 300px, 32dvh);
+    max-height: 44vh;
+  }
+  .collectible-pack-tear-zone { min-height: 50px; }
   .collectible-pack-tear-instruction { gap: 7px; font-size: .59rem; line-height: 1.35; }
-  .collectible-pack-tear-zone { min-height: 24px; }
+  .collectible-card-pack-origin { top: 47%; width: min(36vw, 132px); }
+  .collectible-card-emergence { animation-duration: .68s; }
 }
 @media (prefers-reduced-motion: reduce) {
   .collectible-pack-tear-instruction span { animation: none !important; }
   .collectible-fullscreen-tearing .collectible-torn-pack.collectible-final-pack,
-  .collectible-final-pack-flap { animation-duration: .01ms !important; }
-}
-
-.collectible-interactive-pack.is-returning {
-  animation: none !important;
-  transition: transform .24s cubic-bezier(.2, .75, .25, 1);
-}
-
-/* Keep every tear layer on the exact 9:14 artwork canvas, even on short phones. */
-.collectible-interactive-pack {
-  width: min(70vw, 310px, 31.5vh);
-  width: min(70vw, 310px, 31.5dvh);
-  height: auto;
-  max-height: 49vh;
-  aspect-ratio: 9 / 14;
-}
-.collectible-interactive-pack > .collectible-pack-base {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  object-fit: fill;
+  .collectible-final-pack-flap,
+  .collectible-card-emergence { animation-duration: .01ms !important; }
 }
