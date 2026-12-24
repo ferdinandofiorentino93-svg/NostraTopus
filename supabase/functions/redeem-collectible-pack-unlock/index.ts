@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const MAX_TOKENS = 5;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nostratopus-client",
@@ -15,6 +16,7 @@ function json(body: unknown, status = 200) {
     headers: { ...CORS, "Content-Type": "application/json" }
   });
 }
+
 function getKey(name: "user" | "service"): string {
   if (name === "service") {
     const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -33,6 +35,7 @@ function getKey(name: "user" | "service"): string {
   }
   throw new Error("Configurazione delle chiavi Supabase incompleta.");
 }
+
 async function sha256Hex(value: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -56,62 +59,118 @@ Deno.serve(async (request: Request) => {
     if (userError || !userId) return json({ ok: false, error: "Sessione non valida." }, 401);
 
     const body = await request.json().catch(() => null);
-    const token = typeof body?.token === "string" ? body.token : "";
-    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
-      return json({ ok: false, error: "Token di sblocco non valido." }, 400);
+    // Keep the original single-token shape compatible with older clients while
+    // allowing the pack-opening client to redeem all five tokens in one request.
+    const legacySingleToken = typeof body?.token === "string" && !Array.isArray(body?.tokens);
+    const rawTokens: unknown[] = Array.isArray(body?.tokens)
+      ? body.tokens
+      : legacySingleToken
+        ? [body.token]
+        : [];
+    if (rawTokens.length === 0 || rawTokens.length > MAX_TOKENS ||
+        rawTokens.some((token) => typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token))) {
+      return json({ ok: false, error: "Elenco dei token di sblocco non valido." }, 400);
+    }
+    const tokens = rawTokens as string[];
+    const uniqueTokens = [...new Set(tokens)];
+    if (uniqueTokens.length !== tokens.length) {
+      return json({ ok: false, error: "La richiesta contiene token duplicati." }, 400);
     }
 
     const serviceClient = createClient(supabaseUrl, getKey("service"), {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
-    const tokenHash = await sha256Hex(token);
+    const tokenHashes = await Promise.all(uniqueTokens.map(sha256Hex));
     const now = new Date().toISOString();
 
-    // Atomic compare-and-set: concurrent replays can redeem this token only once.
+    // Atomic compare-and-set: all supplied tokens must be valid, unexpired,
+    // owned by this user, and unused. Each token is still consumed exactly once.
     const { data: redeemed, error: redeemError } = await serviceClient
       .from("nostratopus_pack_unlock_tokens")
       .update({ redeemed_at: now })
-      .eq("token_hash", tokenHash)
+      .in("token_hash", tokenHashes)
       .eq("user_id", userId)
       .gt("expires_at", now)
       .is("redeemed_at", null)
-      .select("receipt_id,pack_id,card_id,slot")
-      .maybeSingle();
+      .select("receipt_id,pack_id,card_id,slot");
     if (redeemError) throw redeemError;
-    if (!redeemed) {
-      return json({ ok: false, error: "Token scaduto, già utilizzato o non autorizzato per questo account." }, 403);
+
+    const redeemedRows = Array.isArray(redeemed) ? redeemed : [];
+    if (redeemedRows.length !== uniqueTokens.length) {
+      return json({
+        ok: false,
+        error: "Uno o più token sono scaduti, già utilizzati o non autorizzati per questo account. Richiedi un nuovo sblocco."
+      }, 403);
     }
 
-    const { data: receiptCard, error: receiptCardError } = await serviceClient
+    const receiptIds = [...new Set(redeemedRows.map((row: any) => String(row.receipt_id)))];
+    const packIds = [...new Set(redeemedRows.map((row: any) => String(row.pack_id)))];
+    const slots = redeemedRows.map((row: any) => Number(row.slot));
+    if (receiptIds.length !== 1 || packIds.length !== 1 ||
+        slots.some((slot) => !Number.isInteger(slot) || slot < 1 || slot > 5) ||
+        new Set(slots).size !== slots.length) {
+      return json({ ok: false, error: "I token non appartengono alla stessa bustina o contengono slot non validi." }, 403);
+    }
+
+    const receiptId = receiptIds[0];
+    const packId = packIds[0];
+    const { data: receiptCards, error: receiptCardsError } = await serviceClient
       .from("nostratopus_pack_open_cards")
-      .select("card_id")
-      .eq("receipt_id", redeemed.receipt_id)
+      .select("slot,card_id")
+      .eq("receipt_id", receiptId)
       .eq("user_id", userId)
-      .eq("pack_id", redeemed.pack_id)
-      .eq("slot", redeemed.slot)
-      .maybeSingle();
-    if (receiptCardError) throw receiptCardError;
-    if (!receiptCard || receiptCard.card_id !== redeemed.card_id) {
-      return json({ ok: false, error: "Assegnazione della carta non valida." }, 403);
+      .eq("pack_id", packId)
+      .in("slot", slots);
+    if (receiptCardsError) throw receiptCardsError;
+
+    const cardBySlot = new Map<number, string>(
+      (receiptCards || []).map((row: any) => [Number(row.slot), String(row.card_id)])
+    );
+    for (const row of redeemedRows) {
+      if (cardBySlot.get(Number(row.slot)) !== String(row.card_id)) {
+        return json({ ok: false, error: "Assegnazione della carta non valida per questa ricevuta." }, 403);
+      }
     }
 
-    const { data: keyRecord, error: keyError } = await serviceClient
+    const cardIds = [...new Set(redeemedRows.map((row: any) => String(row.card_id)))];
+    const { data: keyRows, error: keyError } = await serviceClient
       .from("nostratopus_encrypted_card_image_keys")
-      .select("key_b64")
-      .eq("pack_id", redeemed.pack_id)
-      .eq("card_id", redeemed.card_id)
-      .maybeSingle();
+      .select("card_id,key_b64")
+      .eq("pack_id", packId)
+      .in("card_id", cardIds);
     if (keyError) throw keyError;
-    if (!keyRecord?.key_b64) return json({ ok: false, error: "Chiave della carta non disponibile." }, 503);
+
+    const keyByCardId = new Map<string, string>(
+      (keyRows || [])
+        .filter((row: any) => typeof row.key_b64 === "string" && row.key_b64.length > 0)
+        .map((row: any) => [String(row.card_id), String(row.key_b64)])
+    );
+    const keys = redeemedRows
+      .map((row: any) => ({
+        slot: Number(row.slot),
+        cardId: String(row.card_id),
+        key: keyByCardId.get(String(row.card_id)) || ""
+      }))
+      .sort((a, b) => a.slot - b.slot);
+
+    if (keys.some((item) => !item.key)) {
+      return json({ ok: false, error: "Chiave della carta non disponibile." }, 503);
+    }
+
+    // Legacy callers still receive the original shape.
+    if (legacySingleToken) {
+      const first = keys[0];
+      return json({ ok: true, cardId: first.cardId, slot: first.slot, key: first.key });
+    }
 
     return json({
       ok: true,
-      cardId: redeemed.card_id,
-      slot: redeemed.slot,
-      key: keyRecord.key_b64
+      keys,
+      redeemedCount: keys.length,
+      requestedCount: uniqueTokens.length
     });
   } catch (error) {
-    console.error("Redeem pack image unlock token failed:", error instanceof Error ? error.message : "unknown");
-    return json({ ok: false, error: "Non è stato possibile decifrare la carta." }, 500);
+    console.error("Redeem pack image unlock tokens failed:", error instanceof Error ? error.message : "unknown");
+    return json({ ok: false, error: "Non è stato possibile decifrare le carte." }, 500);
   }
 });
