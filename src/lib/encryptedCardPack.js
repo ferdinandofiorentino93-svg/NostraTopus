@@ -394,17 +394,20 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
     throw new Error("Storage non ha restituito un intervallo valido per il pacchetto cifrato.");
   }
 
-  const firstRange = parseByteContentRange(firstResponse.headers.get("content-range"));
+  const firstRangeHeader = firstResponse.headers.get("content-range");
+  const firstRange = parseByteContentRange(firstRangeHeader);
   const expectedSize = Number(pack.sizeBytes);
-  if (!firstRange || firstRange.start !== 0 || firstRange.total !== expectedSize) {
+  let manifestBytes = new Uint8Array(await firstResponse.arrayBuffer());
+  if ((firstRangeHeader && (!firstRange || firstRange.start !== 0 ||
+       firstRange.total !== expectedSize ||
+       firstRange.end - firstRange.start + 1 !== manifestBytes.byteLength)) ||
+      (!firstRangeHeader && manifestBytes.byteLength > 65536)) {
     // A malformed partial response is not trusted. Use the existing full
     // archive path, which performs the SHA-256 check before decryption.
     const fullPackBytes = await getPackBytes(pack);
     const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
     return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
   }
-
-  let manifestBytes = new Uint8Array(await firstResponse.arrayBuffer());
   let manifestLength = 0;
   let payloadStart = 0;
   if (manifestBytes.byteLength < 8 ||
@@ -436,11 +439,16 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
       const { entries } = readPackManifest(fullPackBytes, pack.cardCount);
       return { entries, cipherBytesByCardId: new Map(), fullPackBytes };
     }
-    const range = parseByteContentRange(manifestResponse.headers.get("content-range"));
-    if (!range || range.start !== 0 || range.end + 1 < payloadStart || range.total !== expectedSize) {
+    const rangeHeader = manifestResponse.headers.get("content-range");
+    const range = parseByteContentRange(rangeHeader);
+    const returnedManifestBytes = new Uint8Array(await manifestResponse.arrayBuffer());
+    if (returnedManifestBytes.byteLength < payloadStart ||
+        (rangeHeader && (!range || range.start !== 0 ||
+          range.end + 1 !== returnedManifestBytes.byteLength ||
+          range.total !== expectedSize))) {
       throw new Error("Intervallo del manifest cifrato incompleto.");
     }
-    manifestBytes = new Uint8Array(await manifestResponse.arrayBuffer());
+    manifestBytes = returnedManifestBytes;
   }
 
   const { entries } = readPackManifest(manifestBytes, pack.cardCount, expectedSize);
@@ -457,14 +465,14 @@ async function fetchPackCardPayloads(pack, requestedCardIds) {
     if (response.status !== 206) {
       throw new Error("Storage non ha rispettato l'intervallo della carta " + cardId + ".");
     }
-    const range = parseByteContentRange(response.headers.get("content-range"));
-    if (!range || range.start !== entry.start || range.end !== entry.end - 1 ||
-        range.total !== expectedSize) {
-      throw new Error("Intervallo cifrato non coerente per la carta " + cardId + ".");
-    }
+    const rangeHeader = response.headers.get("content-range");
+    const range = parseByteContentRange(rangeHeader);
     const ciphertext = new Uint8Array(await response.arrayBuffer());
-    if (ciphertext.byteLength !== entry.cipherBytes) {
-      throw new Error("Dimensione del blocco cifrato non valida per la carta " + cardId + ".");
+    if (ciphertext.byteLength !== entry.cipherBytes ||
+        (rangeHeader && (!range || range.start !== entry.start ||
+          range.end !== entry.end - 1 || range.total !== expectedSize ||
+          range.end - range.start + 1 !== ciphertext.byteLength))) {
+      throw new Error("Intervallo o dimensione del blocco cifrato non coerente per la carta " + cardId + ".");
     }
     cipherBytesByCardId.set(cardId, ciphertext);
   }));
