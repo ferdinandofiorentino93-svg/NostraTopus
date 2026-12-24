@@ -2,6 +2,55 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const TOKEN_TTL_SECONDS = 10 * 60;
+const PACK_SIGNED_URL_CACHE_MAX_ENTRIES = 3;
+const PACK_SIGNED_URL_REFRESH_MARGIN_MS = 30_000;
+const packSignedUrlCache = new Map<string, { signedUrl: string; expiresAt: number }>();
+const packSignedUrlPending = new Map<string, Promise<string>>();
+
+async function getCachedPackSignedUrl(serviceClient: any, pack: any): Promise<string> {
+  const packId = String(pack?.id || "");
+  if (!packId) throw new Error("Archivio cifrato senza identificativo.");
+
+  const cached = packSignedUrlCache.get(packId);
+  if (cached && cached.expiresAt > Date.now() + PACK_SIGNED_URL_REFRESH_MARGIN_MS) {
+    packSignedUrlCache.delete(packId);
+    packSignedUrlCache.set(packId, cached);
+    return cached.signedUrl;
+  }
+
+  const pending = packSignedUrlPending.get(packId);
+  if (pending) return pending;
+
+  const request = (async () => {
+    const { data, error } = await serviceClient.storage
+      .from("collectible-card-packs")
+      .createSignedUrl(pack.object_path, TOKEN_TTL_SECONDS);
+    if (error || !data?.signedUrl) {
+      throw error || new Error("URL temporanea dell'archivio non disponibile.");
+    }
+
+    packSignedUrlCache.set(packId, {
+      signedUrl: data.signedUrl,
+      expiresAt: Date.now() + TOKEN_TTL_SECONDS * 1000
+    });
+    while (packSignedUrlCache.size > PACK_SIGNED_URL_CACHE_MAX_ENTRIES) {
+      const oldest = packSignedUrlCache.keys().next().value;
+      if (!oldest) break;
+      packSignedUrlCache.delete(oldest);
+    }
+    return data.signedUrl;
+  })();
+
+  packSignedUrlPending.set(packId, request);
+  try {
+    return await request;
+  } finally {
+    if (packSignedUrlPending.get(packId) === request) {
+      packSignedUrlPending.delete(packId);
+    }
+  }
+}
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nostratopus-client",
@@ -168,22 +217,19 @@ Deno.serve(async (request: Request) => {
     }));
 
     // URL signing is independent of the token insert and can run alongside it.
-    const signedRequest = serviceClient.storage
-      .from("collectible-card-packs")
-      .createSignedUrl(pack.object_path, TOKEN_TTL_SECONDS);
+    const signedUrlRequest = getCachedPackSignedUrl(serviceClient, pack);
     const { error: insertError } = await serviceClient
       .from("nostratopus_pack_unlock_tokens")
       .insert(tokenRows);
     if (insertError) throw insertError;
 
-    const { data: signed, error: signedError } = await signedRequest;
-    if (signedError || !signed?.signedUrl) throw signedError || new Error("URL temporanea dell'archivio non disponibile.");
+    const signedUrl = await signedUrlRequest;
 
     return json({
       ok: true,
       pack: {
         id: pack.id,
-        signedUrl: signed.signedUrl,
+        signedUrl,
         sha256: pack.sha256,
         sizeBytes: Number(pack.size_bytes),
         cardCount: pack.card_count,
