@@ -170,6 +170,80 @@ self.addEventListener("message", (event) => {
     return;
   }
 
+  if (message.type === "STORE_DECRYPTED_CARD_IMAGES" &&
+      typeof message.userId === "string" &&
+      Array.isArray(message.images)) {
+    event.waitUntil((async () => {
+      try {
+        const activeUser = await getPrivateImageCacheUser(clientId);
+        if (!activeUser || activeUser !== message.userId) {
+          event.ports?.[0]?.postMessage({ ok: false, stored: 0 });
+          return;
+        }
+
+        const cache = await caches.open(PRIVATE_IMAGE_CACHE);
+        const allowedTypes = new Set(["image/webp", "image/avif", "image/jpeg", "image/png"]);
+        const allowedExtensions = [".webp", ".avif", ".jpg", ".jpeg", ".png"];
+        const maxBytesPerImage = 20 * 1024 * 1024;
+        const maxTotalBytes = 32 * 1024 * 1024;
+        let stored = 0;
+        let totalBytes = 0;
+
+        for (const image of message.images.slice(0, 5)) {
+          const path = typeof image?.path === "string" ? image.path : "";
+          const contentType = typeof image?.contentType === "string"
+            ? image.contentType.split(";")[0].trim().toLowerCase()
+            : "";
+          const source = image?.bytes;
+          const body = source instanceof ArrayBuffer
+            ? source
+            : ArrayBuffer.isView(source)
+              ? source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength)
+              : null;
+          const segments = path.split("/");
+          const safePath = path.startsWith("game-q4/") &&
+            !path.startsWith("/") &&
+            !path.includes("?") &&
+            !path.includes("#") &&
+            !path.includes(String.fromCharCode(92)) &&
+            segments.every((part) => part && part !== "." && part !== "..") &&
+            allowedExtensions.some((extension) => path.toLowerCase().endsWith(extension));
+
+          if (!safePath ||
+              !allowedTypes.has(contentType) ||
+              !body ||
+              body.byteLength === 0 ||
+              body.byteLength > maxBytesPerImage ||
+              totalBytes + body.byteLength > maxTotalBytes) {
+            continue;
+          }
+
+          const key = getPrivateImageCacheKeyForPath(path, activeUser);
+          if (!key) continue;
+
+          const now = Date.now();
+          const headers = new Headers({
+            "Content-Type": contentType,
+            "Cache-Control": "private, max-age=2592000"
+          });
+          headers.set("x-nt-cache-size", String(body.byteLength));
+          headers.set("x-nt-cache-stored-at", String(now));
+          headers.set("x-nt-cache-accessed-at", String(now));
+          await cache.put(key, new Response(body, { status: 200, headers }));
+
+          totalBytes += body.byteLength;
+          stored += 1;
+        }
+
+        await trimPrivateImageCache(cache, activeUser);
+        event.ports?.[0]?.postMessage({ ok: true, stored });
+      } catch {
+        event.ports?.[0]?.postMessage({ ok: false, stored: 0 });
+      }
+    })());
+    return;
+  }
+
   if (message.type === "CLEAR_IMAGE_CACHE_USER" && typeof message.userId === "string" && message.userId) {
     if (clientId) privateImageCacheUsers.delete(clientId);
     event.waitUntil((async () => {

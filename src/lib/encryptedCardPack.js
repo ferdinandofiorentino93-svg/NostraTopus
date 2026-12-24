@@ -1,4 +1,5 @@
 import { supabaseTrafficFetch } from "./supabase";
+import { cacheDecryptedCardImages, getGameImagePath } from "./storageImages";
 
 const DATABASE_NAME = "nostratopus-encrypted-card-pack-cache";
 const DATABASE_VERSION = 1;
@@ -182,6 +183,7 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
 
   const createdUrls = new Set();
   const urlsByCardId = new Map();
+  const decryptedImageCacheRows = [];
   try {
     const imageUrls = await Promise.all(tokenRows.map(async (token, index) => {
       const { data: unlocked, error: unlockError } = await supabase.functions.invoke(
@@ -225,11 +227,23 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
       if (plaintext.byteLength !== entry.plainBytes) {
         throw new Error("La dimensione dell'immagine decifrata non corrisponde al manifest.");
       }
+      const q4Path = getGameImagePath(cards[index]?.storage_path, "q4");
+      if (q4Path) {
+        decryptedImageCacheRows.push({ path: q4Path, bytes: plaintext, contentType: entry.contentType });
+      }
       const objectUrl = URL.createObjectURL(new Blob([plaintext], { type: entry.contentType }));
       createdUrls.add(objectUrl);
       urlsByCardId.set(cardId, objectUrl);
       return objectUrl;
     }));
+    // Seed the shared Service Worker cache with the authorized plaintext Q4 images.
+    void cacheDecryptedCardImages(decryptedImageCacheRows).then((result) => {
+      if (decryptedImageCacheRows.length && (!result?.ok || result.stored < decryptedImageCacheRows.length)) {
+        console.warn("Una o più immagini dello sbusto non sono state copiate nella cache condivisa.");
+      }
+    }).catch((cacheError) => {
+      console.warn("Cache condivisa delle immagini cifrate non disponibile:", cacheError?.message || cacheError);
+    });
     return { imageUrls, objectUrls: [...createdUrls], packId: issued.pack.id };
   } catch (error) {
     createdUrls.forEach((url) => URL.revokeObjectURL(url));

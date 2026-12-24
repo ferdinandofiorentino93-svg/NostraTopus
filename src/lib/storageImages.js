@@ -428,6 +428,69 @@ async function getCurrentUserId() {
   }
 }
 
+export async function cacheDecryptedCardImages(images) {
+  if (!Array.isArray(images) || images.length === 0 || typeof navigator === "undefined" || !navigator.serviceWorker) {
+    return { ok: false, stored: 0 };
+  }
+
+  const userId = await getCurrentUserId();
+  if (!userId) return { ok: false, stored: 0 };
+
+  const recordsByPath = new Map();
+  let totalBytes = 0;
+  const allowedTypes = new Set(["image/webp", "image/avif", "image/jpeg", "image/png"]);
+  const allowedExtensions = [".webp", ".avif", ".jpg", ".jpeg", ".png"];
+  const maxBytesPerImage = 20 * 1024 * 1024;
+  const maxTotalBytes = 32 * 1024 * 1024;
+
+  for (const image of images.slice(0, 5)) {
+    const path = String(image?.path || "").trim();
+    const contentType = String(image?.contentType || "").split(";")[0].trim().toLowerCase();
+    const source = image?.bytes;
+    const bytes = source instanceof ArrayBuffer
+      ? new Uint8Array(source)
+      : ArrayBuffer.isView(source)
+        ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
+        : null;
+
+    const segments = path.split("/");
+    const safePath = path.startsWith("game-q4/") &&
+      !path.startsWith("/") &&
+      !path.includes("?") &&
+      !path.includes("#") &&
+      !path.includes(String.fromCharCode(92)) &&
+      segments.every((part) => part && part !== "." && part !== "..") &&
+      allowedExtensions.some((extension) => path.toLowerCase().endsWith(extension));
+
+    if (!safePath ||
+        !allowedTypes.has(contentType) ||
+        !bytes ||
+        bytes.byteLength === 0 ||
+        bytes.byteLength > maxBytesPerImage ||
+        totalBytes + bytes.byteLength > maxTotalBytes) {
+      continue;
+    }
+
+    const copy = bytes.slice();
+    recordsByPath.set(path, { path, bytes: copy.buffer, contentType });
+    totalBytes += copy.byteLength;
+  }
+
+  const records = [...recordsByPath.values()];
+  if (!records.length) return { ok: false, stored: 0 };
+
+  await setServiceWorkerImageCacheUser(userId);
+  const result = await postImageCacheMessage({
+    type: "STORE_DECRYPTED_CARD_IMAGES",
+    userId,
+    images: records
+  });
+
+  return result?.ok
+    ? { ok: true, stored: Number(result.stored) || 0 }
+    : { ok: false, stored: 0 };
+}
+
 function getCachedUrl(path, userId) {
   const cacheKey = scopedCacheKey(path, userId);
   const cached = signedUrlCache.get(cacheKey);
