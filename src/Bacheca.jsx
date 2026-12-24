@@ -84,7 +84,6 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const [tradeForm, setTradeForm] = useState({ card_id: "", note: "", rarity_key: "all" });
   const [tradeMode, setTradeMode] = useState("standard");
   const [tradeRarityFilter, setTradeRarityFilter] = useState("all");
-  const [offerRarityFilters, setOfferRarityFilters] = useState({});
   const [bidDrafts, setBidDrafts] = useState({});
   const [offerSelections, setOfferSelections] = useState({});
   const [offerNotes, setOfferNotes] = useState({});
@@ -295,8 +294,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
 
   async function proposeTrade(listing) {
     const isOutnumbered = listing.trade_type === "outnumbered";
-    const selectedRarity = offerRarityFilters[listing.id] || "all";
-    const eligibleInventory = isOutnumbered ? outnumberedInventory : availableInventory.filter(card => selectedRarity === "all" || card.rarity_key === selectedRarity);
+    const eligibleInventory = isOutnumbered ? outnumberedInventory : availableInventory.filter(card => card.rarity_key === listing.rarity_key);
     const cardId = offerSelections[listing.id]
       || eligibleInventory.find((card) =>
         (isOutnumbered ? card.public_number == null && card.rarity_key === "profetica" : card.rarity_key === listing.rarity_key) && card.card_id !== listing.card_id
@@ -647,9 +645,8 @@ export default function Bacheca({ session, onWalletUpdate }) {
                 {tradeListings.map((listing) => {
                   const mine = listing.owner_id === userId;
                   const isOutnumberedListing = listing.trade_type === "outnumbered";
-                  const rarityFilter = offerRarityFilters[listing.id] || "all";
                   const matchingCards = (isOutnumberedListing ? outnumberedInventory : availableInventory).filter((card) =>
-                    (isOutnumberedListing ? card.rarity_key === "profetica" && card.public_number == null : card.rarity_key === listing.rarity_key && (rarityFilter === "all" || card.rarity_key === rarityFilter)) && card.card_id !== listing.card_id
+                    (isOutnumberedListing ? card.rarity_key === "profetica" && card.public_number == null : card.rarity_key === listing.rarity_key) && card.card_id !== listing.card_id
                   );
                   const selectedCard = offerSelections[listing.id] || matchingCards[0]?.card_id || "";
                   const ownPendingOffers = incomingOffers.filter((offer) => offer.listing_id === listing.id);
@@ -675,12 +672,6 @@ export default function Bacheca({ session, onWalletUpdate }) {
                           <details className="market-proposal-details">
                             <summary>Proponi la tua carta</summary>
                             <div>
-                              {!isOutnumberedListing && <label>Filtra la tua collezione per rarità
-                                <select value={rarityFilter} onChange={(event) => setOfferRarityFilters(old => ({ ...old, [listing.id]: event.target.value }))}>
-                                  <option value="all">Tutte le rarità</option>
-                                  {Object.entries(RARITY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                                </select>
-                              </label>}
                               <label>
                                 {isOutnumberedListing ? "La tua Profetica Outnumbered (anche copia singola)" : "Il tuo doppione della stessa rarità"}
                                 <select value={selectedCard} onChange={(event) => setOfferSelections((old) => ({ ...old, [listing.id]: event.target.value }))}>
