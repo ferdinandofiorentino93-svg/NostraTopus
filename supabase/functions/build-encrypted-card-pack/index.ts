@@ -3,7 +3,6 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SOURCE_BUCKET = "collectible-cards";
 const PACK_BUCKET = "collectible-card-packs";
-const EXPECTED_CARD_COUNT = 126;
 const DOWNLOAD_CONCURRENCY = 10;
 const encoder = new TextEncoder();
 
@@ -99,7 +98,6 @@ async function authorizeBuild(request: Request, serviceClient: any, supabaseUrl:
       : { ok: false as const };
   }
 
-  // One-time internal authorization used only for the initial server-side build.
   const oneTimeToken = request.headers.get("x-nt-pack-build-token");
   if (!oneTimeToken || oneTimeToken.length < 32) return { ok: false as const };
   const tokenHash = await sha256Hex(oneTimeToken);
@@ -193,7 +191,7 @@ async function downloadAndEncryptCards(serviceClient: any, cards: Array<{ id: st
   };
   const manifestBytes = encoder.encode(JSON.stringify(manifest));
   const prefix = new Uint8Array(8);
-  prefix.set([0x4e, 0x54, 0x50, 0x4b], 0); // NTPK
+  prefix.set([0x4e, 0x54, 0x50, 0x4b], 0);
   new DataView(prefix.buffer).setUint32(4, manifestBytes.byteLength, false);
   const fileBytes = concatenate([prefix, manifestBytes, ...encryptedEntries.map((entry) => entry.ciphertext)]);
   return { fileBytes, keyRows, cardCount: encryptedEntries.length };
@@ -216,13 +214,12 @@ Deno.serve(async (request: Request) => {
     const { data: cards, error: cardsError } = await serviceClient
       .from("collectible_cards")
       .select("id,storage_path")
-      .not("storage_path", "is", null)
       .order("id", { ascending: true });
     if (cardsError) throw cardsError;
-    if (!Array.isArray(cards) || cards.length !== EXPECTED_CARD_COUNT) {
+    if (!Array.isArray(cards) || cards.length === 0) {
       return jsonResponse({
         ok: false,
-        error: "Il catalogo è cambiato: attese " + EXPECTED_CARD_COUNT + " carte, trovate " + (cards?.length ?? 0) + ". Nessun pacchetto è stato creato."
+        error: "Il catalogo non contiene carte. Nessun pacchetto è stato creato."
       }, 409);
     }
     if (cards.some((card: any) => typeof card.storage_path !== "string" || !card.storage_path.trim())) {
