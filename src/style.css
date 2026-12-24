@@ -4579,3 +4579,32 @@ footer.dashboard-footer span { color: #c2a575; }
     font-size: .8rem;
   }
 }
+
+
+/* Shared traffic counter admin actions */
+.nt-egress-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+.nt-egress-reset-button {
+  border-color: rgba(220, 115, 115, .45);
+}
+.nt-egress-reset-button:hover:not(:disabled) {
+  border-color: rgba(235, 130, 130, .75);
+}
+.nt-egress-reset-notice {
+  padding: .65rem .8rem;
+  border-left: 3px solid var(--accent, #8b7bd3);
+  background: var(--panel-soft, rgba(255,255,255,.035));
+}
+@media (max-width: 620px) {
+  .nt-egress-heading {
+    flex-direction: column;
+  }
+  .nt-egress-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
