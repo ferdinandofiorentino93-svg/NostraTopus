@@ -34,6 +34,12 @@ jobs:
           deno-version: v2.x
       - name: Validate shared image URL Edge Function
         run: deno check --node-modules-dir=none supabase/functions/shared-collectible-image-urls/index.ts
+      - name: Validate collectible pack token redemption Edge Function
+        run: deno check --node-modules-dir=none supabase/functions/redeem-collectible-pack-unlock/index.ts
+      - name: Validate collectible pack token issuance Edge Function
+        run: deno check --node-modules-dir=none supabase/functions/issue-collectible-pack-unlock-tokens/index.ts
+      - name: Validate generic encrypted image token issuance Edge Function
+        run: deno check --node-modules-dir=none supabase/functions/issue-encrypted-card-image-tokens/index.ts
       - name: Install dependencies
         run: npm install
       - name: Test Topoloni Goat game engine

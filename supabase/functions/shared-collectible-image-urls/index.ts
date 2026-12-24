@@ -74,6 +74,46 @@ const rlsAuthorizationCache = new Map<
 >();
 const rlsAuthorizationPending = new Map<string, Promise<AuthorizedUserImage | null>>();
 
+type SignedUrlCacheEntry = { signedUrl: string; expiresAt: string };
+const SIGNED_URL_MEMORY_CACHE_MAX_ENTRIES = 3_000;
+const signedUrlMemoryCache = new Map<string, SignedUrlCacheEntry>();
+
+function signedUrlMemoryCacheKey(path: string, scope: string): string {
+  return `${scope}:${path}`;
+}
+
+function readSignedUrlMemoryCache(
+  path: string,
+  scope: string,
+  now: number
+): SignedUrlCacheEntry | null {
+  const key = signedUrlMemoryCacheKey(path, scope);
+  const cached = signedUrlMemoryCache.get(key);
+  if (!cached) return null;
+  const expiry = Date.parse(cached.expiresAt);
+  const refreshBeforeMs = scope === "market" ? 60_000 : REFRESH_BEFORE_MS;
+  if (!Number.isFinite(expiry) || expiry <= now + refreshBeforeMs) {
+    signedUrlMemoryCache.delete(key);
+    return null;
+  }
+  // Refresh insertion order so the bounded map behaves as an LRU cache.
+  signedUrlMemoryCache.delete(key);
+  signedUrlMemoryCache.set(key, cached);
+  return cached;
+}
+
+function rememberSignedUrl(path: string, scope: string, signedUrl: string, expiresAt: string): void {
+  if (!signedUrl || !Number.isFinite(Date.parse(expiresAt))) return;
+  const key = signedUrlMemoryCacheKey(path, scope);
+  signedUrlMemoryCache.delete(key);
+  signedUrlMemoryCache.set(key, { signedUrl, expiresAt });
+  while (signedUrlMemoryCache.size > SIGNED_URL_MEMORY_CACHE_MAX_ENTRIES) {
+    const oldestKey = signedUrlMemoryCache.keys().next().value;
+    if (!oldestKey) break;
+    signedUrlMemoryCache.delete(oldestKey);
+  }
+}
+
 async function getRlsAuthorizedPaths(
   userClient: any,
   requestedPaths: string[],
@@ -334,13 +374,15 @@ Deno.serve(async (request: Request) => {
       authorizedUserPaths = authorization.paths;
       authorizedUserSignedUrls = authorization.signedUrls;
     } else {
-      const [listedPaths, authorization] = await Promise.all([
-        getCurrentlyListedImagePaths(serviceClient, paths),
-        getRlsAuthorizedPaths(userClient, paths, authScopeKey)
-      ]);
-      marketPaths = listedPaths;
+      // RLS already authorizes ordinary owned/public assets. Check active market
+      // listings only for paths RLS denied, where the market exception is needed.
+      const authorization = await getRlsAuthorizedPaths(userClient, paths, authScopeKey);
       authorizedUserPaths = authorization.paths;
       authorizedUserSignedUrls = authorization.signedUrls;
+      const pathsNeedingMarketAccess = paths.filter((path) => !authorizedUserPaths.has(path));
+      if (pathsNeedingMarketAccess.length > 0) {
+        marketPaths = await getCurrentlyListedImagePaths(serviceClient, pathsNeedingMarketAccess);
+      }
     }
 
     timings.authorization_ms = Math.round(performance.now() - stageStartedAt);
@@ -387,11 +429,46 @@ Deno.serve(async (request: Request) => {
       });
     }
     const processAuthorizedBatch = async () => {
-    const { data: cachedRows, error: cacheReadError } = await serviceClient
-      .from(CACHE_TABLE)
-      .select("asset_path,cache_scope,signed_url,expires_at")
-      .in("asset_path", authorizedPaths)
-      .in("cache_scope", [sharedCacheScope, marketCacheScope]);
+    const now = Date.now();
+    const warmedRows: any[] = [];
+    const pathsNeedingDbCacheRead: string[] = [];
+    for (const path of authorizedPaths) {
+      const cacheScope = scopeForPath(path);
+      if (forceRefreshPaths.has(path)) {
+        signedUrlMemoryCache.delete(signedUrlMemoryCacheKey(path, cacheScope));
+        continue;
+      }
+      const warmed = readSignedUrlMemoryCache(path, cacheScope, now);
+      if (warmed) {
+        warmedRows.push({
+          asset_path: path,
+          cache_scope: cacheScope,
+          signed_url: warmed.signedUrl,
+          expires_at: warmed.expiresAt
+        });
+      } else {
+        pathsNeedingDbCacheRead.push(path);
+      }
+    }
+
+    // The warm cache contains URL data only, never authorization decisions.
+    // It is consulted only after this request has passed its own RLS/market checks.
+    let cachedRows: any[] = [...warmedRows];
+    let cacheReadError: any = null;
+    if (pathsNeedingDbCacheRead.length > 0) {
+      const cacheRead = await serviceClient
+        .from(CACHE_TABLE)
+        .select("asset_path,cache_scope,signed_url,expires_at")
+        .in("asset_path", pathsNeedingDbCacheRead)
+        .in("cache_scope", [sharedCacheScope, marketCacheScope]);
+      cacheReadError = cacheRead.error;
+      if (!cacheReadError && Array.isArray(cacheRead.data)) {
+        cachedRows.push(...cacheRead.data);
+        cacheRead.data.forEach((row: any) => {
+          rememberSignedUrl(String(row.asset_path), String(row.cache_scope), String(row.signed_url || ""), String(row.expires_at || ""));
+        });
+      }
+    }
 
     timings.cache_read_ms = Math.round(performance.now() - stageStartedAt);
     stageStartedAt = performance.now();
@@ -402,9 +479,8 @@ Deno.serve(async (request: Request) => {
     }
 
     const cacheByKey = new Map(
-      (cachedRows || []).map((row: any) => [`${row.asset_path}:${row.cache_scope}`, row])
+      cachedRows.map((row: any) => [`${row.asset_path}:${row.cache_scope}`, row])
     );
-    const now = Date.now();
     const output = [];
     const rowsToUpsert: Array<{
       asset_path: string;
@@ -546,6 +622,14 @@ Deno.serve(async (request: Request) => {
         if (requireShared) return jsonResponse({ ok: false, error: "Impossibile salvare la URL condivisa." }, 503);
       } else {
         canonicalWrittenRows = writtenRows || [];
+        canonicalWrittenRows.forEach((row: any) => {
+          rememberSignedUrl(
+            String(row.asset_path),
+            String(row.cache_scope),
+            String(row.signed_url || ""),
+            String(row.expires_at || "")
+          );
+        });
       }
     }
 

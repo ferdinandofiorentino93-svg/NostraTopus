@@ -450,61 +450,79 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
     throw new Error("I token ricevuti non corrispondono alle cinque carte assegnate.");
   }
 
+  const { data: redeemed, error: redeemError } = await supabase.functions.invoke(
+    "redeem-collectible-pack-unlock",
+    { body: { tokens: tokenRows.map((token) => token.token) } }
+  );
+  if (redeemError) throw redeemError;
+  if (!redeemed?.ok || !Array.isArray(redeemed.keys) || redeemed.keys.length !== tokenRows.length) {
+    throw new Error(redeemed?.error || "Il server non ha restituito le cinque chiavi delle carte autorizzate.");
+  }
+
+  const keyBySlot = new Map(
+    redeemed.keys
+      .filter((item) => Number.isInteger(Number(item?.slot)) && typeof item?.key === "string" && item.key)
+      .map((item) => [Number(item.slot), item])
+  );
+  for (let index = 0; index < cards.length; index += 1) {
+    const keyRow = keyBySlot.get(index + 1);
+    if (!keyRow || String(keyRow.cardId) !== String(cards[index]?.id)) {
+      throw new Error("Le chiavi ricevute non corrispondono alle cinque carte assegnate.");
+    }
+  }
+
+  // Every token is still consumed separately on the server, but one batched
+  // redemption request authenticates once and performs one database round-trip per check.
+  // Duplicate card copies share the same decrypted object URL in this opening.
   const createdUrls = new Set();
-  const urlsByCardId = new Map();
+  const decryptedUrlByCardId = new Map();
   try {
-    const imageUrls = await Promise.all(tokenRows.map(async (token, index) => {
-      const { data: unlocked, error: unlockError } = await supabase.functions.invoke(
-        "redeem-collectible-pack-unlock",
-        { body: { token: token.token } }
-      );
-      if (unlockError) throw unlockError;
-      if (!unlocked?.ok ||
-          String(unlocked.cardId) !== String(cards[index].id) ||
-          Number(unlocked.slot) !== index + 1 ||
-          typeof unlocked.key !== "string") {
-        throw new Error(unlocked?.error || "Il server ha rifiutato il token della carta " + (index + 1) + ".");
-      }
+    const imageUrls = await Promise.all(cards.map((card, index) => {
+      const cardId = String(card.id);
+      const existing = decryptedUrlByCardId.get(cardId);
+      if (existing) return existing;
 
-      const cardId = String(cards[index].id);
-      const existingUrl = urlsByCardId.get(cardId);
-      if (existingUrl) return existingUrl;
+      const keyRow = keyBySlot.get(index + 1);
+      const pending = (async () => {
+        const entry = entries.get(cardId);
+        if (!entry) throw new Error("La carta assegnata non è presente nell'archivio cifrato.");
+        const rawKey = base64ToBytes(keyRow.key);
+        const iv = base64ToBytes(entry.iv);
+        if (rawKey.byteLength !== 32 || iv.byteLength !== 12) {
+          throw new Error("Materiale di decifratura della carta non valido.");
+        }
 
-      const entry = entries.get(cardId);
-      if (!entry) throw new Error("La carta assegnata non è presente nell'archivio cifrato.");
-      const rawKey = base64ToBytes(unlocked.key);
-      const iv = base64ToBytes(entry.iv);
-      if (rawKey.byteLength !== 32 || iv.byteLength !== 12) {
-        throw new Error("Materiale di decifratura della carta non valido.");
-      }
+        const cryptoKey = await crypto.subtle.importKey(
+          "raw",
+          rawKey,
+          { name: "AES-GCM" },
+          false,
+          ["decrypt"]
+        );
+        const plaintext = await crypto.subtle.decrypt({
+          name: "AES-GCM",
+          iv,
+          additionalData: new TextEncoder().encode(cardId),
+          tagLength: 128
+        }, cryptoKey, packBytes.subarray(entry.start, entry.end));
 
-      const cryptoKey = await crypto.subtle.importKey(
-        "raw",
-        rawKey,
-        { name: "AES-GCM" },
-        false,
-        ["decrypt"]
-      );
-      const plaintext = await crypto.subtle.decrypt({
-        name: "AES-GCM",
-        iv,
-        additionalData: new TextEncoder().encode(cardId),
-        tagLength: 128
-      }, cryptoKey, packBytes.subarray(entry.start, entry.end));
-
-      if (plaintext.byteLength !== entry.plainBytes) {
-        throw new Error("La dimensione dell'immagine decifrata non corrisponde al manifest.");
-      }
-      const q4Path = cards[index]?.storage_path
-        ? "game-q4/" + String(cards[index].storage_path).replace(/^\/+/, "")
-        : "";
-      if (q4Path && generation === encryptedCardImageCacheGeneration) {
-        rememberDecryptedImageUrl(issued.pack.id, q4Path, plaintext, entry.contentType);
-      }
-      const objectUrl = URL.createObjectURL(new Blob([plaintext], { type: entry.contentType }));
-      createdUrls.add(objectUrl);
-      urlsByCardId.set(cardId, objectUrl);
-      return objectUrl;
+        if (plaintext.byteLength !== entry.plainBytes) {
+          throw new Error("La dimensione dell'immagine decifrata non corrisponde al manifest.");
+        }
+        const q4Path = card.storage_path
+          ? "game-q4/" + String(card.storage_path).replace(/^\/+/, "")
+          : "";
+        if (q4Path && generation === encryptedCardImageCacheGeneration) {
+          rememberDecryptedImageUrl(issued.pack.id, q4Path, plaintext, entry.contentType);
+        }
+        const objectUrl = URL.createObjectURL(new Blob([plaintext], { type: entry.contentType }));
+        createdUrls.add(objectUrl);
+        decryptedUrlByCardId.set(cardId, objectUrl);
+        return objectUrl;
+      })();
+      // Store the promise immediately so duplicate slots never decrypt the same card twice.
+      decryptedUrlByCardId.set(cardId, pending);
+      return pending;
     }));
     return { imageUrls, objectUrls: [...createdUrls], packId: issued.pack.id };
   } catch (error) {
