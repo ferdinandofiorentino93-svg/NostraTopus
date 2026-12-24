@@ -258,6 +258,10 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   useEffect(() => () => {
+    if (packEnergyTrailRafRef.current) {
+      window.cancelAnimationFrame(packEnergyTrailRafRef.current);
+      packEnergyTrailRafRef.current = 0;
+    }
     packImageObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     packImageObjectUrlsRef.current.clear();
   }, []);
@@ -836,22 +840,21 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   function appendPackEnergyTrailSamples(samples) {
-    const incoming = Array.isArray(samples) ? samples : [samples];
-    let points = packEnergyTrailPointsRef.current;
+    const incoming = (Array.isArray(samples) ? samples : [samples]).filter(Boolean);
+    const previousPoints = packEnergyTrailPointsRef.current;
+    const points = appendPackEnergyTrailPoints(previousPoints, incoming);
     const particles = [];
     const bornAt = performance.now();
+    let previous = previousPoints[previousPoints.length - 1];
 
-    for (const sample of incoming) {
-      if (!sample) continue;
-      const previous = points[points.length - 1];
-      const next = appendPackEnergyTrailPoints(points, [sample]);
-      const current = next[next.length - 1];
-      if (previous && current &&
-          (Math.abs(current.x - previous.x) > .01 || Math.abs(current.y - previous.y) > .01)) {
+    // Batch the pointer samples in one bounded copy while still emitting small
+    // particle bursts for each actual segment between coalesced events.
+    for (const current of incoming) {
+      if (previous) {
         const burst = createPackEnergyParticles(previous, current, ++packEnergyParticleSeedRef.current);
         burst.forEach((particle) => particles.push({ ...particle, bornAt }));
       }
-      points = next;
+      previous = current;
     }
 
     packEnergyTrailPointsRef.current = points;
@@ -962,8 +965,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           { x: PACK_ART_EDGE_RIGHT, y: (gesture.seamY || 82) + 4 }
         ];
     applyPackTearFrame({
-      startX: 0,
-      endX: PACK_ART_WIDTH,
+      startX: PACK_ART_EDGE_LEFT,
+      endX: PACK_ART_EDGE_RIGHT,
       startY: completeTrace[0].y,
       endY: completeTrace[completeTrace.length - 1].y,
       points: completeTrace,
