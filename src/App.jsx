@@ -2157,7 +2157,7 @@ function App() {
             <section className="nt-home-hero">
               <div className="nt-home-copy">
                 <span className="nt-eyebrow">CENTRO DI COMANDO</span>
-                <h1>Bentornato, {profile?.username || "Topolone"}</h1>
+                <h1><span className="nt-home-greeting">Bentornato,</span><span className="nt-home-username">{profile?.username || "Topolone"}</span></h1>
                 <p>Il tuo regno ti aspetta. Scegli la prossima mossa.</p>
               </div>
               <img className="nt-home-mascot" src={import.meta.env.BASE_URL + "arcade-mary.webp"} alt="Mary Holmes, detective del Circolo" loading="eager" />
