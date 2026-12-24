@@ -762,8 +762,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     const withinGripBand = localY >= -rect.height * 0.035 && localY <= rect.height * PACK_TEAR_HIT_BAND;
     if (!withinGripBand || localX < rect.width * 0.035 || localX > rect.width * 0.965) return;
 
-    // Capture the pointer but do not cancel the press yet: a vertical gesture
-    // remains a normal page scroll; touch-action: pan-y reserves horizontal drags.
+    // The local hit area reserves this contact for the pack gesture.
+    // Page scrolling remains available everywhere outside the upper grab band.
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
