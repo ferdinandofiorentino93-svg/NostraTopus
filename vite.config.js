@@ -3,12 +3,11 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  // GitHub Pages needs its project subpath; browser previews run at the domain root.
+  // In production the project base stays /NostraTopus/. The preview build
+  // is mounted below /NostraTopus/preview/ without changing the app router.
   base: process.env.CAPACITOR_BUILD === "true"
     ? "./"
-    : process.env.GITHUB_ACTIONS === "true"
-      ? "/NostraTopus/"
-      : "/",
+    : process.env.VITE_BASE_PATH || (process.env.GITHUB_ACTIONS === "true" ? "/NostraTopus/" : "/"),
   build: {
     rollupOptions: {
       output: {
