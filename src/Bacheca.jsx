@@ -87,6 +87,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const [offerRarityFilters, setOfferRarityFilters] = useState({});
   const [bidDrafts, setBidDrafts] = useState({});
   const [offerSelections, setOfferSelections] = useState({});
+  const [offerRarityFilters, setOfferRarityFilters] = useState({});
   const [offerNotes, setOfferNotes] = useState({});
   const [now, setNow] = useState(Date.now());
   const [previewCard, setPreviewCard] = useState(null);
@@ -170,6 +171,10 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const inventory = board?.my_inventory || [];
   const availableInventory = useMemo(
     () => inventory.filter((card) => Number(card.available_duplicates) > 0),
+    [inventory]
+  );
+  const outnumberedInventory = useMemo(
+    () => inventory.filter((card) => card.rarity_key === "profetica" && card.public_number == null && Number(card.quantity) > 0),
     [inventory]
   );
   const outnumberedInventory = useMemo(
