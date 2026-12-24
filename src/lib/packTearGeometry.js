@@ -25,6 +25,23 @@ const TOP_PROFILE = [
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
 const fmt = (value) => Number(value.toFixed(1));
 
+/**
+ * Converts artwork-space SVG paths (900×1400) to objectBoundingBox coordinates.
+ * These paths are consumed by CSS clip-path on responsive HTML elements, where
+ * userSpaceOnUse would incorrectly interpret artwork units as CSS pixels.
+ * All generated mask paths use only M/L coordinate pairs and Z.
+ */
+export function toPackObjectBoundingBoxPath(pathData) {
+  return String(pathData || "").replace(
+    /([ML])\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g,
+    (_match, command, rawX, rawY) => {
+      const x = Number(rawX) / PACK_ART_WIDTH;
+      const y = Number(rawY) / PACK_ART_HEIGHT;
+      return command + x.toFixed(6) + " " + y.toFixed(6);
+    }
+  );
+}
+
 export function isHorizontalTearIntent(dx, dy, threshold = PACK_TEAR_INTENT_PX) {
   const horizontal = Number(dx) || 0;
   const vertical = Math.abs(Number(dy) || 0);

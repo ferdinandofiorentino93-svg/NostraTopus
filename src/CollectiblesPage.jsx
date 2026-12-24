@@ -5,6 +5,7 @@ import { loadEncryptedPackImages, clearEncryptedCardImageUrl, getCachedEncrypted
 import {
   PACK_ART_HEIGHT,
   PACK_ART_WIDTH,
+  PACK_OUTER_SILHOUETTE_PATH,
   PACK_TEAR_COMPLETE_AT,
   PACK_TEAR_HIT_BAND,
   PACK_TEAR_TRACE_Y_RANGE,
@@ -12,7 +13,8 @@ import {
   PACK_ART_EDGE_RIGHT,
   calculateTearProgress,
   getHorizontalTearDirection,
-  buildPackTearMasks
+  buildPackTearMasks,
+  toPackObjectBoundingBoxPath
 } from "./lib/packTearGeometry";
 import {
   PACK_ENERGY_PARTICLE_LIMIT,
@@ -655,9 +657,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       completed: false
     };
     const closedMasks = buildPackTearMasks({ startX: 0, endX: 0 });
-    packBodyMaskRef.current?.setAttribute("d", closedMasks.body);
-    packFlapMaskRef.current?.setAttribute("d", closedMasks.flap);
-    packInteriorMaskRef.current?.setAttribute("d", closedMasks.interior);
+    packBodyMaskRef.current?.setAttribute("d", toPackObjectBoundingBoxPath(closedMasks.body));
+    packFlapMaskRef.current?.setAttribute("d", toPackObjectBoundingBoxPath(closedMasks.flap));
+    packInteriorMaskRef.current?.setAttribute("d", toPackObjectBoundingBoxPath(closedMasks.interior));
     packTearEdgeRef.current?.setAttribute("d", closedMasks.edge);
     if (packGestureRef.current) {
       packGestureRef.current.style.setProperty("--tear-progress", "0");
@@ -685,9 +687,9 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       points: frame.points,
       amplitude: 5 + frame.progress * 8
     });
-    packBodyMaskRef.current?.setAttribute("d", masks.body);
-    packFlapMaskRef.current?.setAttribute("d", masks.flap);
-    packInteriorMaskRef.current?.setAttribute("d", masks.interior);
+    packBodyMaskRef.current?.setAttribute("d", toPackObjectBoundingBoxPath(masks.body));
+    packFlapMaskRef.current?.setAttribute("d", toPackObjectBoundingBoxPath(masks.flap));
+    packInteriorMaskRef.current?.setAttribute("d", toPackObjectBoundingBoxPath(masks.interior));
     packTearEdgeRef.current?.setAttribute("d", masks.edge);
 
     const pack = packGestureRef.current;
@@ -1811,13 +1813,18 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <div className="collectible-pack-aura" />
                   <svg className="collectible-pack-tear-defs" viewBox="0 0 900 1400" aria-hidden="true">
                     <defs>
-                      <clipPath id="nt-pack-body-clip" clipPathUnits="userSpaceOnUse">
-                        <path ref={packBodyMaskRef} clipRule="evenodd" d="M90 38 L810 38 L846 72 L846 1328 L810 1362 L90 1362 L54 1328 L54 72 Z" />
+                      <clipPath id="nt-pack-body-clip" clipPathUnits="objectBoundingBox">
+                        <path
+                          ref={packBodyMaskRef}
+                          clipRule="evenodd"
+                          fillRule="evenodd"
+                          d={toPackObjectBoundingBoxPath(PACK_OUTER_SILHOUETTE_PATH)}
+                        />
                       </clipPath>
-                      <clipPath id="nt-pack-flap-clip" clipPathUnits="userSpaceOnUse">
+                      <clipPath id="nt-pack-flap-clip" clipPathUnits="objectBoundingBox">
                         <path ref={packFlapMaskRef} d="M0 0" />
                       </clipPath>
-                      <clipPath id="nt-pack-interior-clip" clipPathUnits="userSpaceOnUse">
+                      <clipPath id="nt-pack-interior-clip" clipPathUnits="objectBoundingBox">
                         <path ref={packInteriorMaskRef} d="M0 0" />
                       </clipPath>
                       <linearGradient id="nt-pack-torn-edge-gradient" x1="0" x2="1" y1="0" y2="0">

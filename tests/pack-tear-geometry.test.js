@@ -8,7 +8,8 @@ import {
   buildPackTearMasks,
   calculateTearProgress,
   getHorizontalTearDirection,
-  isHorizontalTearIntent
+  isHorizontalTearIntent,
+  toPackObjectBoundingBoxPath
 } from "../src/lib/packTearGeometry.js";
 
 test("touch intent accepts horizontal drags with ordinary vertical drift", () => {
@@ -123,6 +124,37 @@ test("completed masks preserve the original angled top corners and package sides
   assert.match(masks.flap, /^M54 72 L90 38 L810 38 L846 72/);
   assert.doesNotMatch(masks.flap, /H900|V1400/);
   assert.doesNotMatch(masks.body, /^M0 0/);
+});
+
+test("SVG clip paths scale to responsive element bounds instead of CSS pixel units", () => {
+  const silhouette = toPackObjectBoundingBoxPath(PACK_OUTER_SILHOUETTE_PATH);
+  assert.equal(
+    silhouette,
+    "M0.100000 0.027143 L0.900000 0.027143 L0.940000 0.051429 L0.940000 0.948571 L0.900000 0.972857 L0.100000 0.972857 L0.060000 0.948571 L0.060000 0.051429 Z"
+  );
+
+  const masks = buildPackTearMasks({
+    startX: 120,
+    endX: 780,
+    startY: 108,
+    endY: 124,
+    amplitude: 0
+  });
+  const responsiveBody = toPackObjectBoundingBoxPath(masks.body);
+  const responsiveFlap = toPackObjectBoundingBoxPath(masks.flap);
+  const responsiveInterior = toPackObjectBoundingBoxPath(masks.interior);
+
+  const coordinatePairs = [...responsiveBody.matchAll(/[ML](-?\d+\.\d+) (-?\d+\.\d+)/g)];
+  assert.ok(coordinatePairs.length > 10, "il corpo mantiene il contorno e il foro dello strappo");
+  for (const match of coordinatePairs) {
+    const x = Number(match[1]);
+    const y = Number(match[2]);
+    assert.ok(x >= 0 && x <= 1, "X deve essere normalizzata nel bounding box");
+    assert.ok(y >= 0 && y <= 1, "Y deve essere normalizzata nel bounding box");
+  }
+  assert.equal(responsiveInterior, responsiveFlap);
+  assert.match(responsiveFlap, /^M0\.133333 0\.027143/);
+  assert.match(responsiveBody, /^M0\.100000 0\.027143/);
 });
 
 test("zero-distance geometry is a safe closed state", () => {
