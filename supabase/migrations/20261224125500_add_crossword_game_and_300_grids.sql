@@ -298,6 +298,9 @@ begin
   -- The game row is locked above, so this reward can only be issued once.
   select w.balance into v_balance
   from public.bet_wallets w where w.user_id = v_user_id for update;
+  if not found then
+    raise exception 'Portafoglio Aura non trovato.';
+  end if;
 
   update public.bet_wallets
   set balance = balance + 100, updated_at = pg_catalog.now()
