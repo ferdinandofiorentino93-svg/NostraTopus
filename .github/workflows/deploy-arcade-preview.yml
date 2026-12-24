@@ -32,8 +32,7 @@ jobs:
     steps:
       - name: Trigger the authorized Pages workflow on main
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
         run: |
-          gh workflow run deploy-arcade-preview.yml \
-            --repo "\${GITHUB_REPOSITORY}" \
-            --ref main
+          gh workflow run deploy-arcade-preview.yml --repo "$GH_REPOSITORY" --ref main
