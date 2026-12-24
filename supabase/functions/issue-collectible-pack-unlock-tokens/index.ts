@@ -217,13 +217,25 @@ Deno.serve(async (request: Request) => {
     }));
 
     // URL signing is independent of the token insert and can run alongside it.
-    const signedUrlRequest = getCachedPackSignedUrl(serviceClient, pack);
+    const signedUrlRequest = getCachedPackSignedUrl(serviceClient, pack).then(
+      (signedUrl) => ({ signedUrl, error: null as unknown }),
+      (error) => ({ signedUrl: "", error })
+    );
     const { error: insertError } = await serviceClient
       .from("nostratopus_pack_unlock_tokens")
       .insert(tokenRows);
-    if (insertError) throw insertError;
+    if (insertError) {
+      // Consume a possible signing rejection as well: the failed DB insert
+      // must not leave an unhandled promise rejection in the Edge isolate.
+      await signedUrlRequest;
+      throw insertError;
+    }
 
-    const signedUrl = await signedUrlRequest;
+    const signedResult = await signedUrlRequest;
+    if (signedResult.error || !signedResult.signedUrl) {
+      throw signedResult.error || new Error("URL temporanea dell'archivio non disponibile.");
+    }
+    const signedUrl = signedResult.signedUrl;
 
     return json({
       ok: true,
