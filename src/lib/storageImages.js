@@ -1,4 +1,5 @@
 import { supabase, supabaseEgressGatewayUrl } from "./supabase";
+import { getEncryptedCardImageUrls, clearEncryptedCardImageUrlCache } from "./encryptedCardPack";
 
 const BUCKET = "collectible-cards";
 const SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
@@ -178,13 +179,20 @@ export async function getSharedImageUrls(paths, options = {}) {
   if (!uniquePaths.length) return {};
 
   const accessScope = options?.accessScope === "market" ? "market" : "private";
+  const q4Paths = uniquePaths.filter((path) => path.startsWith("game-q4/"));
+  const otherPaths = uniquePaths.filter((path) => !path.startsWith("game-q4/"));
+  const result = q4Paths.length
+    ? await getEncryptedCardImageUrls(supabase, q4Paths, { accessScope })
+    : {};
+
+  if (!otherPaths.length) return result;
+
   const userId = await getCurrentUserId();
-  if (!userId) return {};
-  const result = {};
+  if (!userId) return result;
   const pendingResults = [];
   const pathsToRequest = [];
 
-  uniquePaths.forEach((path) => {
+  otherPaths.forEach((path) => {
     const cachedUrl = readSharedImageUrl(path, accessScope, userId);
     if (cachedUrl) {
       result[path] = cachedUrl;
@@ -217,7 +225,10 @@ export async function getSharedImageUrls(paths, options = {}) {
   }
 
   await Promise.all(pendingResults);
-  return await applyImageDeliveryProxy(result);
+  const legacyUrls = await applyImageDeliveryProxy(
+    Object.fromEntries(otherPaths.filter((path) => result[path]).map((path) => [path, result[path]]))
+  );
+  return { ...result, ...legacyUrls };
 }
 
 const signedUrlCache = new Map();
@@ -428,68 +439,6 @@ async function getCurrentUserId() {
   }
 }
 
-export async function cacheDecryptedCardImages(images) {
-  if (!Array.isArray(images) || images.length === 0 || typeof navigator === "undefined" || !navigator.serviceWorker) {
-    return { ok: false, stored: 0 };
-  }
-
-  const userId = await getCurrentUserId();
-  if (!userId) return { ok: false, stored: 0 };
-
-  const recordsByPath = new Map();
-  let totalBytes = 0;
-  const allowedTypes = new Set(["image/webp", "image/avif", "image/jpeg", "image/png"]);
-  const allowedExtensions = [".webp", ".avif", ".jpg", ".jpeg", ".png"];
-  const maxBytesPerImage = 20 * 1024 * 1024;
-  const maxTotalBytes = 32 * 1024 * 1024;
-
-  for (const image of images.slice(0, 5)) {
-    const path = String(image?.path || "").trim();
-    const contentType = String(image?.contentType || "").split(";")[0].trim().toLowerCase();
-    const source = image?.bytes;
-    const bytes = source instanceof ArrayBuffer
-      ? new Uint8Array(source)
-      : ArrayBuffer.isView(source)
-        ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
-        : null;
-
-    const segments = path.split("/");
-    const safePath = path.startsWith("game-q4/") &&
-      !path.startsWith("/") &&
-      !path.includes("?") &&
-      !path.includes("#") &&
-      !path.includes(String.fromCharCode(92)) &&
-      segments.every((part) => part && part !== "." && part !== "..") &&
-      allowedExtensions.some((extension) => path.toLowerCase().endsWith(extension));
-
-    if (!safePath ||
-        !allowedTypes.has(contentType) ||
-        !bytes ||
-        bytes.byteLength === 0 ||
-        bytes.byteLength > maxBytesPerImage ||
-        totalBytes + bytes.byteLength > maxTotalBytes) {
-      continue;
-    }
-
-    const copy = bytes.slice();
-    recordsByPath.set(path, { path, bytes: copy.buffer, contentType });
-    totalBytes += copy.byteLength;
-  }
-
-  const records = [...recordsByPath.values()];
-  if (!records.length) return { ok: false, stored: 0 };
-
-  await setServiceWorkerImageCacheUser(userId);
-  const result = await postImageCacheMessage({
-    type: "STORE_DECRYPTED_CARD_IMAGES",
-    userId,
-    images: records
-  });
-
-  return result?.ok
-    ? { ok: true, stored: Number(result.stored) || 0 }
-    : { ok: false, stored: 0 };
-}
 
 function getCachedUrl(path, userId) {
   const cacheKey = scopedCacheKey(path, userId);
@@ -588,27 +537,32 @@ export async function getSignedImageUrls(paths, options = {}) {
   const uniquePaths = [...new Set(paths.filter((path) => typeof path === "string" && path.trim()))];
   if (uniquePaths.length === 0) return {};
 
-  const userId = await getCurrentUserId();
-  if (!userId) return {};
   const accessScope = ["private", "market"].includes(options?.accessScope) ? options.accessScope : "auto";
+  const q4Paths = uniquePaths.filter((path) => path.startsWith("game-q4/"));
+  const otherPaths = uniquePaths.filter((path) => !path.startsWith("game-q4/"));
+  const encryptedUrls = q4Paths.length
+    ? await getEncryptedCardImageUrls(supabase, q4Paths, {
+        accessScope,
+        forceRefreshPaths: options?.forceRefreshPaths
+      })
+    : {};
 
-  // The authentication listener scopes the Service Worker cache in the background.
-  // Never wait for its ready/controller/message handshake in the card-opening path.
+  if (!otherPaths.length) return encryptedUrls;
 
-  // After a full app relaunch the in-memory React state is gone. Check the
-  // durable image cache first so an offline launch can render local image URLs
-  // without asking Supabase to mint expired signed URLs.
+  const userId = await getCurrentUserId();
+  if (!userId) return encryptedUrls;
+
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return getPersistentImageUrls(uniquePaths, userId);
+    return { ...encryptedUrls, ...await getPersistentImageUrls(otherPaths, userId) };
   }
 
-  const result = {};
+  const result = { ...encryptedUrls };
   const pathsToSign = [];
   const forceRefreshPaths = new Set(
     Array.isArray(options?.forceRefreshPaths) ? options.forceRefreshPaths : []
   );
 
-  uniquePaths.forEach((path) => {
+  otherPaths.forEach((path) => {
     const key = pendingCacheKey(path, userId, accessScope);
     const cachedUrl = getCachedUrl(path, userId);
     if (cachedUrl && !forceRefreshPaths.has(path)) {
@@ -634,39 +588,33 @@ export async function getSignedImageUrls(paths, options = {}) {
       pathPromise = batchPromise
         .then((signedByPath) => signedByPath.get(path) || "")
         .finally(() => {
-          if (pendingUrlRequests.get(key) === pathPromise) {
-            pendingUrlRequests.delete(key);
-          }
+          if (pendingUrlRequests.get(key) === pathPromise) pendingUrlRequests.delete(key);
         });
       pendingUrlRequests.set(key, pathPromise);
     });
   }
 
-  await Promise.all(uniquePaths.map(async (path) => {
+  await Promise.all(otherPaths.map(async (path) => {
     if (result[path]) return;
-
     const pending = pendingUrlRequests.get(pendingCacheKey(path, userId, accessScope));
     if (pending) {
       const url = await pending;
       if (url) result[path] = url;
       return;
     }
-
-    // Another request may have completed while this batch was being prepared.
     const cachedUrl = getCachedUrl(path, userId);
     if (cachedUrl) result[path] = cachedUrl;
   }));
 
-  // If signing failed (including when Android is offline), use only image
-  // bytes that the service worker confirms are already persisted on this
-  // device. The virtual same-origin URL is resolved from CacheStorage.
-  const missingPaths = uniquePaths.filter((path) => !result[path]);
+  const missingPaths = otherPaths.filter((path) => !result[path]);
   if (missingPaths.length) {
-    const localUrls = await getPersistentImageUrls(missingPaths, userId);
-    Object.assign(result, localUrls);
+    Object.assign(result, await getPersistentImageUrls(missingPaths, userId));
   }
 
-  return await applyImageDeliveryProxy(result);
+  const legacyUrls = await applyImageDeliveryProxy(
+    Object.fromEntries(otherPaths.filter((path) => result[path]).map((path) => [path, result[path]]))
+  );
+  return { ...result, ...legacyUrls };
 }
 
 export async function getSignedImageUrl(path, options = {}) {
@@ -677,6 +625,13 @@ export async function getSignedImageUrl(path, options = {}) {
 
 export async function refreshSignedImageUrl(path) {
   if (!path || !supabase) return "";
+  if (path.startsWith("game-q4/")) {
+    const refreshed = await getEncryptedCardImageUrls(supabase, [path], {
+      accessScope: "private",
+      forceRefresh: true
+    });
+    return refreshed[path] || "";
+  }
 
   const userId = await getCurrentUserId();
   const key = scopedCacheKey(path, userId);
@@ -691,6 +646,7 @@ export async function refreshSignedImageUrl(path) {
 }
 
 export function clearSignedImageUrlCache() {
+  clearEncryptedCardImageUrlCache();
   cacheGeneration += 1;
   signedUrlCache.clear();
   pendingUrlRequests.clear();

@@ -1,5 +1,4 @@
 import { supabaseTrafficFetch } from "./supabase";
-import { cacheDecryptedCardImages, getGameImagePath } from "./storageImages";
 
 const DATABASE_NAME = "nostratopus-encrypted-card-pack-cache";
 const DATABASE_VERSION = 1;
@@ -156,6 +155,197 @@ function readPackManifest(bytes, expectedCardCount) {
   return { entries, payloadStart };
 }
 
+
+const DECRYPTED_IMAGE_CACHE_MAX_ENTRIES = 180;
+const ACTIVE_PACK_METADATA_TTL_MS = 5 * 60 * 1000;
+const decryptedImageUrlCache = new Map();
+let activeEncryptedPackId = "";
+let activeEncryptedPackCheckedAt = 0;
+
+function decryptedImageCacheKey(packId, path) {
+  return String(packId) + ":" + String(path);
+}
+
+function getDecryptedImageUrl(packId, path) {
+  const key = decryptedImageCacheKey(packId, path);
+  const cached = decryptedImageUrlCache.get(key);
+  if (!cached) return "";
+  decryptedImageUrlCache.delete(key);
+  decryptedImageUrlCache.set(key, cached);
+  return cached.url;
+}
+
+function rememberDecryptedImageUrl(packId, path, bytes, contentType) {
+  if (!packId || !path || !bytes?.byteLength) return "";
+  const key = decryptedImageCacheKey(packId, path);
+  const existing = decryptedImageUrlCache.get(key);
+  if (existing) return existing.url;
+
+  const url = URL.createObjectURL(new Blob([bytes], { type: contentType || "image/webp" }));
+  decryptedImageUrlCache.set(key, { url, cachedAt: Date.now() });
+  while (decryptedImageUrlCache.size > DECRYPTED_IMAGE_CACHE_MAX_ENTRIES) {
+    const oldestKey = decryptedImageUrlCache.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = decryptedImageUrlCache.get(oldestKey);
+    decryptedImageUrlCache.delete(oldestKey);
+    if (oldest?.url) URL.revokeObjectURL(oldest.url);
+  }
+  return url;
+}
+
+function updateActiveEncryptedPack(packId) {
+  activeEncryptedPackId = String(packId || "");
+  activeEncryptedPackCheckedAt = Date.now();
+}
+
+export function clearEncryptedCardImageUrlCache() {
+  decryptedImageUrlCache.forEach((value) => {
+    if (value?.url) URL.revokeObjectURL(value.url);
+  });
+  decryptedImageUrlCache.clear();
+  activeEncryptedPackId = "";
+  activeEncryptedPackCheckedAt = 0;
+}
+
+function isSafeQ4ImagePath(path) {
+  return typeof path === "string" &&
+    path.startsWith("game-q4/") &&
+    !path.startsWith("/") &&
+    !path.includes("?") &&
+    !path.includes("#") &&
+    !path.includes(String.fromCharCode(92)) &&
+    path.split("/").every((part) => part && part !== "." && part !== "..") &&
+    /\.(?:webp|avif|jpe?g|png)$/i.test(path);
+}
+
+export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
+  if (!supabase || !Array.isArray(paths) || paths.length === 0) return {};
+  const uniquePaths = [...new Set(paths.filter(isSafeQ4ImagePath))];
+  if (!uniquePaths.length) return {};
+
+  const accessScope = ["private", "market"].includes(options?.accessScope)
+    ? options.accessScope
+    : "auto";
+  const forceRefreshPaths = new Set(
+    Array.isArray(options?.forceRefreshPaths) ? options.forceRefreshPaths : []
+  );
+  const forceRefreshAll = options?.forceRefresh === true;
+
+  const output = {};
+  const batchSize = 50;
+
+  for (let offset = 0; offset < uniquePaths.length; offset += batchSize) {
+    const batch = uniquePaths.slice(offset, offset + batchSize);
+    const metadataFresh = activeEncryptedPackId &&
+      Date.now() - activeEncryptedPackCheckedAt < ACTIVE_PACK_METADATA_TTL_MS;
+    const pathsNeedingAuthorization = metadataFresh
+      ? batch.filter((path) =>
+          forceRefreshAll ||
+          forceRefreshPaths.has(path) ||
+          !getDecryptedImageUrl(activeEncryptedPackId, path)
+        )
+      : batch;
+
+    if (!pathsNeedingAuthorization.length) {
+      batch.forEach((path) => {
+        output[path] = getDecryptedImageUrl(activeEncryptedPackId, path);
+      });
+      continue;
+    }
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      if (activeEncryptedPackId) {
+        batch.forEach((path) => {
+          output[path] = getDecryptedImageUrl(activeEncryptedPackId, path);
+        });
+      }
+      continue;
+    }
+
+    const { data: issued, error: issueError } = await supabase.functions.invoke(
+      "issue-encrypted-card-image-tokens",
+      { body: { paths: pathsNeedingAuthorization, accessScope } }
+    );
+    if (issueError) throw issueError;
+    if (!issued?.ok) {
+      throw new Error(issued?.error || "Il server non ha autorizzato le immagini richieste.");
+    }
+
+    const pack = issued.pack;
+    if (!pack?.id) continue;
+
+    const packChanged = activeEncryptedPackId && activeEncryptedPackId !== String(pack.id);
+    updateActiveEncryptedPack(pack.id);
+
+    const packBytes = await getPackBytes(pack);
+    const { entries } = readPackManifest(packBytes, Number(pack.cardCount));
+
+    const tokensToRedeem = (Array.isArray(issued.tokens) ? issued.tokens : [])
+      .filter((item) => item?.path && item?.cardId && item?.token)
+      .filter((item) =>
+        forceRefreshAll ||
+        forceRefreshPaths.has(item.path) ||
+        !getDecryptedImageUrl(pack.id, item.path)
+      );
+
+    if (tokensToRedeem.length) {
+      const { data: redeemed, error: redeemError } = await supabase.functions.invoke(
+        "redeem-encrypted-card-image-tokens",
+        { body: { tokens: tokensToRedeem.map((item) => item.token) } }
+      );
+      if (redeemError) throw redeemError;
+      if (!redeemed?.ok || !Array.isArray(redeemed.keys)) {
+        throw new Error(redeemed?.error || "Il server non ha restituito le chiavi delle carte autorizzate.");
+      }
+
+      const keyByCardId = new Map(
+        redeemed.keys
+          .filter((item) => item?.cardId && typeof item.key === "string" && item.key)
+          .map((item) => [String(item.cardId), item.key])
+      );
+
+      await Promise.all(tokensToRedeem.map(async (tokenRow) => {
+        const cardId = String(tokenRow.cardId);
+        const entry = entries.get(cardId);
+        const encodedKey = keyByCardId.get(cardId);
+        if (!entry || !encodedKey) return;
+
+        const rawKey = base64ToBytes(encodedKey);
+        const iv = base64ToBytes(entry.iv);
+        if (rawKey.byteLength !== 32 || iv.byteLength !== 12) {
+          throw new Error("Materiale di decifratura non valido per la carta " + cardId + ".");
+        }
+        const cryptoKey = await crypto.subtle.importKey(
+          "raw",
+          rawKey,
+          { name: "AES-GCM" },
+          false,
+          ["decrypt"]
+        );
+        const plaintext = await crypto.subtle.decrypt({
+          name: "AES-GCM",
+          iv,
+          additionalData: new TextEncoder().encode(cardId),
+          tagLength: 128
+        }, cryptoKey, packBytes.subarray(entry.start, entry.end));
+
+        if (plaintext.byteLength !== entry.plainBytes) {
+          throw new Error("Dimensione dell'immagine decifrata non valida per la carta " + cardId + ".");
+        }
+        rememberDecryptedImageUrl(pack.id, tokenRow.path, plaintext, entry.contentType);
+      }));
+    }
+
+    batch.forEach((path) => {
+      const url = getDecryptedImageUrl(pack.id, path);
+      if (url) output[path] = url;
+    });
+    if (packChanged) activeEncryptedPackCheckedAt = Date.now();
+  }
+
+  return output;
+}
+
 export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
   if (!supabase || !packOpenId || !Array.isArray(cards) || cards.length !== 5) {
     throw new Error("Dati dello sbusto non sufficienti per autorizzare le immagini.");
@@ -171,6 +361,7 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
     throw new Error(issued?.error || "Il server non ha rilasciato i cinque token di sblocco.");
   }
 
+  updateActiveEncryptedPack(issued.pack.id);
   const packBytes = await getPackBytes(issued.pack);
   const { entries } = readPackManifest(packBytes, issued.pack.cardCount);
   const tokenRows = [...issued.tokens].sort((a, b) => Number(a.slot) - Number(b.slot));
@@ -183,7 +374,6 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
 
   const createdUrls = new Set();
   const urlsByCardId = new Map();
-  const decryptedImageCacheRows = [];
   try {
     const imageUrls = await Promise.all(tokenRows.map(async (token, index) => {
       const { data: unlocked, error: unlockError } = await supabase.functions.invoke(
@@ -227,23 +417,15 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards) {
       if (plaintext.byteLength !== entry.plainBytes) {
         throw new Error("La dimensione dell'immagine decifrata non corrisponde al manifest.");
       }
-      const q4Path = getGameImagePath(cards[index]?.storage_path, "q4");
-      if (q4Path) {
-        decryptedImageCacheRows.push({ path: q4Path, bytes: plaintext, contentType: entry.contentType });
-      }
+      const q4Path = cards[index]?.storage_path
+        ? "game-q4/" + String(cards[index].storage_path).replace(/^\/+/, "")
+        : "";
+      if (q4Path) rememberDecryptedImageUrl(issued.pack.id, q4Path, plaintext, entry.contentType);
       const objectUrl = URL.createObjectURL(new Blob([plaintext], { type: entry.contentType }));
       createdUrls.add(objectUrl);
       urlsByCardId.set(cardId, objectUrl);
       return objectUrl;
     }));
-    // Seed the shared Service Worker cache with the authorized plaintext Q4 images.
-    void cacheDecryptedCardImages(decryptedImageCacheRows).then((result) => {
-      if (decryptedImageCacheRows.length && (!result?.ok || result.stored < decryptedImageCacheRows.length)) {
-        console.warn("Una o più immagini dello sbusto non sono state copiate nella cache condivisa.");
-      }
-    }).catch((cacheError) => {
-      console.warn("Cache condivisa delle immagini cifrate non disponibile:", cacheError?.message || cacheError);
-    });
     return { imageUrls, objectUrls: [...createdUrls], packId: issued.pack.id };
   } catch (error) {
     createdUrls.forEach((url) => URL.revokeObjectURL(url));

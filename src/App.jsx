@@ -287,7 +287,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261224-unified-card-image-cache-v1", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261222-deferred-update-v1", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
