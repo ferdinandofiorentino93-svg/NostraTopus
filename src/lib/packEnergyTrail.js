@@ -29,9 +29,13 @@ export function appendPackEnergyTrailPoints(existing = [], additions = [], optio
       continue;
     }
     if (distanceBetween(previous, point) < minDistance) {
-      // Retain small vertical movement instead of dropping the final sample.
-      previous.x = point.x;
-      previous.y = point.y;
+      // Never move the initial incision point: rapid sub-pixel samples can
+      // otherwise overwrite it before the trail has a second stored point.
+      // Once the trail has length, keep the latest fine movement on its tail.
+      if (points.length > 1) {
+        previous.x = point.x;
+        previous.y = point.y;
+      }
       continue;
     }
     points.push(point);
