@@ -194,7 +194,10 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
   function closeBoard() {
     setGame(null);
     setDirty(false);
-    void refresh();
+    void loadStatus().then(setStatus).catch(error => {
+      setNotice(errorMessage(error, "Non è stato possibile aggiornare le partite."));
+      setNoticeTone("error");
+    });
   }
 
   const remaining = Number(status?.games_remaining ?? 5);
@@ -280,7 +283,6 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
                           <div
                             key={rowIndex + "-" + colIndex}
                             className={"crossword-cell " + (blocked ? "blocked" : "")}
-                            key={rowIndex + "-" + colIndex}
                           >
                             {!blocked && (
                               <>
