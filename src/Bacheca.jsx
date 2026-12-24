@@ -285,7 +285,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
       "create-trade-listing",
       "create_collectible_trade_listing",
       { p_card_id: tradeForm.card_id, p_note: tradeForm.note.trim() },
-      "Annuncio di scambio pubblicato."
+      tradeMode === "outnumbered" ? "Annuncio Profetica Outnumbered pubblicato: anche una copia singola può essere trasferita." : "Annuncio di scambio pubblicato."
     );
     if (result) {
       setShowTradeForm(false);
