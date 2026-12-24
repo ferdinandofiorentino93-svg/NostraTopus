@@ -53,20 +53,24 @@ export function buildPackTearMasks({
   const startAtLeft = leftToRight ? y1 : y2;
   const endAtRight = leftToRight ? y2 : y1;
   const span = right - left;
-  const steps = Math.max(3, Math.ceil(span / 34));
   const strength = clamp(amplitude, 0, 18);
 
-  const points = [];
-  for (let index = 0; index <= steps; index += 1) {
-    const t = index / steps;
-    const x = left + span * t;
+  // Sample at stable artwork-space X positions. The jagged edge therefore
+  // does not shimmer when the pointer advances and the torn segment grows.
+  const sampleXs = [left];
+  for (let x = left + 26; x < right; x += 26) sampleXs.push(x);
+  sampleXs.push(right);
+
+  const points = sampleXs.map((x, index) => {
+    const t = span > 0 ? (x - left) / span : 0;
     const baseY = startAtLeft + (endAtRight - startAtLeft) * t;
-    const edgeNoise = index === 0 || index === steps
+    const isEndpoint = index === 0 || index === sampleXs.length - 1;
+    const edgeNoise = isEndpoint
       ? 0
-      : Math.sin(index * 1.71 + left * 0.013) * strength
-        + Math.cos(index * 0.83 + right * 0.009) * strength * 0.42;
-    points.push({ x: fmt(x), y: fmt(clamp(baseY + edgeNoise, 36, 340)) });
-  }
+      : Math.sin(x * 0.071 + startAtLeft * 0.037) * strength
+        + Math.cos(x * 0.113 + startAtLeft * 0.019) * strength * 0.42;
+    return { x: fmt(x), y: fmt(clamp(baseY + edgeNoise, 36, 340)) };
+  });
 
   const edge = points.map((point, index) =>
     `${index === 0 ? "M" : "L"}${point.x} ${point.y}`
