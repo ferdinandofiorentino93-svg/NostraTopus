@@ -44,6 +44,9 @@ function LocalClientTrafficPanel({ supabase }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState(null);
+  const [counterResetAt, setCounterResetAt] = useState(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetNotice, setResetNotice] = useState("");
 
   const refresh = useCallback(async () => {
     if (!supabase) {
@@ -66,12 +69,16 @@ function LocalClientTrafficPanel({ supabase }) {
       const endMs = Math.floor(Date.now() / 3_600_000) * 3_600_000 + 3_600_000;
       const end = new Date(endMs);
       const start = new Date(endMs - rangeMs);
-      const { data, error: queryError } = await supabase.rpc(
-        "nostratopus_admin_client_traffic_summary",
-        { p_start: start.toISOString(), p_end: end.toISOString() }
-      );
-      if (queryError) throw queryError;
-      setRows(Array.isArray(data) ? data : []);
+      const [summaryResult, epochResult] = await Promise.all([
+        supabase.rpc("nostratopus_admin_client_traffic_summary", {
+          p_start: start.toISOString(), p_end: end.toISOString()
+        }),
+        supabase.rpc("nostratopus_client_traffic_epoch")
+      ]);
+      if (summaryResult.error) throw summaryResult.error;
+      if (epochResult.error) throw epochResult.error;
+      setRows(Array.isArray(summaryResult.data) ? summaryResult.data : []);
+      setCounterResetAt(epochResult.data?.reset_at || null);
       setRefreshedAt(new Date());
     } catch (caught) {
       setError(caught?.message || "Non è stato possibile leggere il contatore condiviso.");
@@ -79,6 +86,33 @@ function LocalClientTrafficPanel({ supabase }) {
       setLoading(false);
     }
   }, [supabase, range]);
+
+  const resetCounter = useCallback(async () => {
+    if (!supabase || resetBusy || loading) return;
+    const confirmed = window.confirm(
+      "Vuoi azzerare il contatore condiviso del traffico?\\n\\nI dati aggregati attuali verranno rimossi dal pannello. Le vecchie code offline dei dispositivi saranno scartate, così la nuova misurazione partirà da questo momento. Questa operazione non modifica l'uso o la fatturazione registrati da Supabase."
+    );
+    if (!confirmed) return;
+
+    setResetBusy(true);
+    setError("");
+    setResetNotice("");
+    try {
+      const { data, error: resetError } = await supabase.rpc("nostratopus_admin_client_traffic_reset");
+      if (resetError) throw resetError;
+      if (data?.ok !== true || !data?.epoch || !data?.reset_at) {
+        throw new Error("Il server non ha confermato l'azzeramento del contatore.");
+      }
+      setRows([]);
+      setCounterResetAt(data.reset_at);
+      setRefreshedAt(new Date());
+      setResetNotice("Contatore azzerato. Le nuove misurazioni partiranno da " + formatDate(data.reset_at) + ".");
+    } catch (caught) {
+      setError(caught?.message || "Non è stato possibile azzerare il contatore.");
+    } finally {
+      setResetBusy(false);
+    }
+  }, [supabase, resetBusy, loading]);
 
   useEffect(() => {
     refresh();
@@ -144,9 +178,14 @@ function LocalClientTrafficPanel({ supabase }) {
           <h2>Traffico totale dei dispositivi</h2>
           <p>Byte di contenuto ricevuti e inviati da tutti i dispositivi che hanno aggiornato NostraTopus.</p>
         </div>
-        <button type="button" className="ghost refresh-button" onClick={refresh} disabled={loading}>
-          {loading ? "Lettura…" : "↻ Aggiorna"}
-        </button>
+        <div className="nt-egress-header-actions">
+          <button type="button" className="ghost refresh-button" onClick={refresh} disabled={loading || resetBusy}>
+            {loading ? "Lettura…" : "↻ Aggiorna"}
+          </button>
+          <button type="button" className="ghost refresh-button nt-egress-reset-button" onClick={resetCounter} disabled={loading || resetBusy}>
+            {resetBusy ? "Azzeramento…" : "Azzera contatore"}
+          </button>
+        </div>
       </div>
 
       <div className="nt-egress-range-controls" role="group" aria-label="Intervallo del contatore">
@@ -169,6 +208,8 @@ function LocalClientTrafficPanel({ supabase }) {
       </div>
 
       {error && <p className="supabase-usage-error" role="alert">{error}</p>}
+      {resetNotice && <p className="supabase-usage-note nt-egress-reset-notice" role="status">{resetNotice}</p>}
+      {counterResetAt && <p className="supabase-usage-note">Misurazione del contatore a partire da: <strong>{formatDate(counterResetAt)}</strong></p>}
       {loading && !rows.length && !error && <div className="loading-panel">Sto leggendo i conteggi dei dispositivi…</div>}
 
       <div className="nt-egress-breakdown">
