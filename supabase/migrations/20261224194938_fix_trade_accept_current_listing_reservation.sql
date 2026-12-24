@@ -1,4 +1,3 @@
-BEGIN;
 -- Exclude the listing being completed from the owner's other active reservations.
 CREATE OR REPLACE FUNCTION private.nt_api_secdef_impl_19174(p_offer_id uuid, p_accept boolean)
  RETURNS jsonb
@@ -163,4 +162,3 @@ BEGIN
 END;
 $function$
 
-COMMIT;
