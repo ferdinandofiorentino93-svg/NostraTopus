@@ -334,7 +334,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
   async function respondToOffer(offer, accept) {
     await runAction(
       `respond-${offer.id}`,
-      offer.trade_type === "outnumbered" ? "respond_collectible_outnumbered_trade_offer" : "respond_collectible_trade_offer",
+      offer.requested_trade_type === "outnumbered" ? "respond_collectible_outnumbered_trade_offer" : "respond_collectible_trade_offer",
       { p_offer_id: offer.id, p_accept: accept },
       accept
         ? "Scambio completato: entrambe le carte sono state trasferite."
