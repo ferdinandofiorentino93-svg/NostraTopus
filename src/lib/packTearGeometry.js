@@ -15,6 +15,14 @@ export const PACK_TEAR_TRACE_Y_RANGE = 156;
 export const PACK_OUTER_SILHOUETTE_PATH =
   "M90 38 L810 38 L846 72 L846 1328 L810 1362 L90 1362 L54 1328 L54 72 Z";
 
+/**
+ * The SVG artwork already contains its foil outline and heat-sealed edges.
+ * Keep its complete viewBox at rest and during the tear; only the opening
+ * itself is removed from this outer canvas path.
+ */
+export const PACK_FULL_ART_CANVAS_PATH =
+  "M0 0 L900 0 L900 1400 L0 1400 Z";
+
 const TOP_PROFILE = [
   { x: PACK_ART_EDGE_LEFT, y: 72 },
   { x: 90, y: 38 },
@@ -139,7 +147,7 @@ export function buildPackTearMasks({
 
   if (monotonicTrace.length < 2) {
     return {
-      body: PACK_OUTER_SILHOUETTE_PATH,
+      body: PACK_FULL_ART_CANVAS_PATH,
       flap: "M0 0",
       interior: "M0 0",
       edge: "M0 0"
@@ -150,7 +158,7 @@ export function buildPackTearMasks({
   const right = monotonicTrace[monotonicTrace.length - 1].x;
   if (right - left < 1) {
     return {
-      body: PACK_OUTER_SILHOUETTE_PATH,
+      body: PACK_FULL_ART_CANVAS_PATH,
       flap: "M0 0",
       interior: "M0 0",
       edge: "M0 0"
@@ -210,7 +218,7 @@ export function buildPackTearMasks({
 
   // evenodd clip-rule makes the flap path a true cut-out inside the original
   // package contour. The outer edge can no longer square off at x=0 or x=900.
-  const body = PACK_OUTER_SILHOUETTE_PATH + " " + flap;
+  const body = PACK_FULL_ART_CANVAS_PATH + " " + flap;
 
   return { body, flap, interior: flap, edge };
 }
