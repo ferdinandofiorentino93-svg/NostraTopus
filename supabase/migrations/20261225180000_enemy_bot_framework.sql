@@ -370,12 +370,22 @@ set search_path = ''
 as $function$
 declare
   v_event private.enemy_bot_sabotage_events%rowtype;
+  v_bot public.enemy_bot_profiles%rowtype;
   v_award integer;
   v_event_type text;
   v_score_result jsonb;
 begin
   if p_points_removed < 0 or nullif(pg_catalog.btrim(p_idempotency_key), '') is null then
     raise exception 'Dati sabotaggio bot non validi.';
+  end if;
+
+  select * into v_bot
+  from public.enemy_bot_profiles
+  where id = p_bot_id
+  for update;
+
+  if not found or v_bot.status <> 'active' then
+    return pg_catalog.jsonb_build_object('success', false, 'reason', 'bot_not_active');
   end if;
 
   perform pg_catalog.pg_advisory_xact_lock(
@@ -508,6 +518,12 @@ begin
   if not found then
     raise exception 'Giocatore bersaglio non trovato.';
   end if;
+
+  update private.enemy_bot_macumba_targets
+  set status = 'expired'
+  where target_user_id = p_target_user_id
+    and status = 'active'
+    and expires_at <= pg_catalog.now();
 
   if exists (
     select 1
@@ -931,6 +947,10 @@ begin
     return pg_catalog.jsonb_build_object('resolved', true, 'duplicate', true, 'status', v_challenge.status);
   end if;
 
+  if p_user_score < 0 then
+    raise exception 'Il punteggio della sfida non può essere negativo.';
+  end if;
+
   if p_user_score is null then
     if v_challenge.expires_at > pg_catalog.now() then
       return pg_catalog.jsonb_build_object('resolved', false, 'reason', 'challenge_not_expired');
@@ -992,7 +1012,7 @@ begin
       when 'no_participation' then 'Non hai completato la sfida entro 72 ore: hai perso 50 punti e il bot ne guadagna 150.'
       else 'Il tuo punteggio non ha superato quello del bot. Il bot guadagna 150 punti.'
     end,
-    'enemy_bot_challenge',
+    'challenge',
     v_challenge.id
   );
 
@@ -1047,6 +1067,7 @@ declare
   v_target record;
   v_config record;
   v_score integer;
+  v_challenge_id uuid;
   v_created integer := 0;
 begin
   perform pg_catalog.pg_advisory_xact_lock(
@@ -1146,7 +1167,7 @@ begin
       v_bot.id, v_target.user_id, v_config.game_code, v_config.difficulty,
       v_score, 'pending', pg_catalog.now(), pg_catalog.now() + v_settings.challenge_expiry
     )
-    returning id into v_bot.id;
+    returning id into v_challenge_id;
 
     insert into public.user_notifications(
       user_id, notification_type, title, body, reference_type, reference_id
@@ -1159,8 +1180,8 @@ begin
         '. Difficoltà: ' || v_config.difficulty ||
         '. Punteggio da battere: ' || v_score ||
         '. Hai 72 ore per completare la sfida.',
-      'enemy_bot_challenge',
-      v_bot.id
+      'challenge',
+      v_challenge_id
     );
 
     v_created := v_created + 1;
