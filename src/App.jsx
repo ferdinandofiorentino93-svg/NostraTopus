@@ -720,7 +720,8 @@ function App() {
       // Remaining dashboard sections fill in independently below.
       if (!quiet) setLoading(false);
 
-      const loadParticipationData = includeExtended || userProfile?.role === "admin";
+      const loadParticipationData = userProfile?.role === "admin" || (includeExtended && tab === "predictions");
+      const loadBettingData = userProfile?.role === "admin" || (includeExtended && tab === "bets");
       const requests = [
         loadParticipationData
           ? withDashboardRequestTimeout(
@@ -735,12 +736,12 @@ function App() {
         withDashboardRequestTimeout(
           supabase.from("leaderboard").select("*").order("total_points", { ascending: false }).order("username", { ascending: true }).order("user_id", { ascending: true })
         ),
-        includeExtended
+        loadBettingData
           ? withDashboardRequestTimeout(
               supabase.from("betting_questions").select("*").order("created_at", { ascending: false })
             )
           : Promise.resolve({ data: [], error: null }),
-        includeExtended
+        loadBettingData
           ? withDashboardRequestTimeout(
               supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false })
             )
@@ -748,7 +749,7 @@ function App() {
         withDashboardRequestTimeout(
           supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle()
         ),
-        includeExtended
+        loadBettingData
           ? withDashboardRequestTimeout(
               supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30)
             )
@@ -807,7 +808,7 @@ function App() {
       if (answersData !== undefined) setAnswers(answersData || []);
       setPredictionDataLoaded(loadParticipationData);
       setPredictionDataLoading(false);
-      setBettingDataLoaded(includeExtended);
+      setBettingDataLoaded(loadBettingData);
       setBettingDataLoading(false);
       if (pendingActivitiesData !== undefined && pendingActivitiesData) {
         setPendingActivities({
