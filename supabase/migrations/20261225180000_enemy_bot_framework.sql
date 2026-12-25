@@ -1205,6 +1205,150 @@ for each row
 when (old.recovered_at is null and new.recovered_at is not null)
 execute function private.reverse_enemy_bot_sbugbata_on_recovery();
 
+create or replace function private.execute_enemy_bot_sbugbata_tecnofolle(
+  p_bot_id uuid,
+  p_target_user_id uuid,
+  p_attack_key text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_bot public.enemy_bot_profiles%rowtype;
+  v_target_name text;
+  v_target_points integer;
+  v_points_to_remove integer;
+  v_effect_id uuid;
+  v_result jsonb;
+begin
+  select * into v_bot
+  from public.enemy_bot_profiles
+  where id = p_bot_id
+  for update;
+
+  if not found or v_bot.status <> 'active' then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'bot_not_active');
+  end if;
+
+  if p_target_user_id is null or nullif(pg_catalog.btrim(p_attack_key), '') is null then
+    raise exception 'Parametri Sbugbata Tecnofolle non validi.';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_target_user_id::text || ':enemy-bot-sabotage', 0)
+  );
+
+  select p.username into v_target_name
+  from public.profiles p
+  where p.id = p_target_user_id
+  for update;
+
+  if not found then
+    raise exception 'Giocatore bersaglio non trovato.';
+  end if;
+
+  if exists (
+    select 1
+    from private.enemy_bot_sabotage_events e
+    where e.bot_id = p_bot_id
+      and e.idempotency_key = p_attack_key
+  ) then
+    return pg_catalog.jsonb_build_object('executed', true, 'duplicate', true);
+  end if;
+
+  if not private.enemy_bot_sabotage_available(p_target_user_id) then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'target_sabotage_cooldown');
+  end if;
+
+  select greatest(coalesce(lb.total_points, 0), 0)
+  into v_target_points
+  from public.leaderboard lb
+  where lb.user_id = p_target_user_id
+  for update;
+
+  if not found or v_target_points <= 0 then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'target_has_no_points');
+  end if;
+
+  if exists (
+    select 1
+    from public.ability_effect_log previous_hit
+    where previous_hit.target_user_id = p_target_user_id
+      and previous_hit.ability_code in ('sbugbata_finale', 'sbugbata_tecnofolle')
+      and previous_hit.created_at > pg_catalog.now() - interval '3 days'
+      and previous_hit.shield_invalidated_at is null
+  ) then
+    insert into public.user_notifications(
+      user_id, notification_type, title, body, reference_type, reference_id
+    )
+    values (
+      p_target_user_id,
+      'ability_attack',
+      'SCUDO ATTIVO: SBUGBATA TECNOFOLLE RESPINTA',
+      'Hai subito una Sbugbata Finale o una Sbugbata Tecnofolle negli ultimi tre giorni. Il tuo scudo automatico Sbugbata è ancora attivo: la tua Aura resta intatta.',
+      'ability_attack',
+      pg_catalog.gen_random_uuid()
+    );
+
+    return pg_catalog.jsonb_build_object('executed', false, 'blocked', true, 'reason', 'sbugbata_shield_active');
+  end if;
+
+  if private.consume_non_e_dignitoso(p_target_user_id) then
+    perform private.notify_ability_attack(p_target_user_id, 'sbugbata_tecnofolle', true);
+    return pg_catalog.jsonb_build_object('executed', false, 'blocked', true, 'reason', 'non_e_dignitoso');
+  end if;
+
+  -- Three standard Sbugbate represent 3 x 50% of current Aura, capped at the
+  -- entire available balance so the user can never be taken below zero.
+  v_points_to_remove := least(
+    greatest(v_target_points, 0)::bigint,
+    ceil(greatest(v_target_points, 0)::numeric / 2)::bigint * 3
+  )::integer;
+
+  update public.leaderboard
+  set total_points = greatest(0, total_points - v_points_to_remove)
+  where user_id = p_target_user_id;
+
+  insert into public.ability_effect_log(
+    ability_code, ability_instance_id, source_user_id,
+    target_user_id, points_removed
+  )
+  values (
+    'sbugbata_tecnofolle', null, null,
+    p_target_user_id, v_points_to_remove
+  )
+  returning id into v_effect_id;
+
+  v_result := private.enemy_bot_record_sabotage_success(
+    p_bot_id,
+    p_target_user_id,
+    'sbugbata_tecnofolle',
+    v_points_to_remove,
+    p_attack_key,
+    v_effect_id
+  );
+
+  if coalesce((v_result ->> 'success')::boolean, false) is not true then
+    raise exception 'Sbugbata Tecnofolle riuscita ma impossibile registrare il sabotaggio.';
+  end if;
+
+  perform private.notify_ability_attack(p_target_user_id, 'sbugbata_tecnofolle', false);
+
+  return pg_catalog.jsonb_build_object(
+    'executed', true,
+    'duplicate', false,
+    'target_username', v_target_name,
+    'points_removed', v_points_to_remove,
+    'points_awarded', v_result -> 'points_awarded'
+  );
+end;
+$function$;
+
+revoke all on function private.execute_enemy_bot_sbugbata_tecnofolle(uuid, uuid, text)
+  from public, anon, authenticated;
+
 create or replace function private.resolve_enemy_bot_challenge(
   p_challenge_id uuid,
   p_user_score integer default null
