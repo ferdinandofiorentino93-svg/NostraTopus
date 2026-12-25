@@ -104,6 +104,22 @@ async function readCachedDecryptedImage(userId, packId, path) {
   }
 }
 
+async function deleteCachedDecryptedImage(userId, packId, path) {
+  const database = await openPackCacheDatabase();
+  if (!database || !userId || !packId || !isSafeQ4ImagePath(path)) return;
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction("images", "readwrite");
+      transaction.objectStore("images").delete(decryptedImageRecordId(userId, packId, path));
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch {
+    // Persistent-cache invalidation is best effort; server authorization remains mandatory.
+  }
+}
+
 async function trimDecryptedImageCache(database) {
   try {
     await new Promise((resolve, reject) => {
@@ -464,7 +480,10 @@ function forgetDecryptedImageUrl(packId, path, userId) {
 
 export function clearEncryptedCardImageUrl(path) {
   if (!activeEncryptedPackId || !activeEncryptedImageCacheUserId || !isSafeQ4ImagePath(path)) return;
-  forgetDecryptedImageUrl(activeEncryptedPackId, path, activeEncryptedImageCacheUserId);
+  const userId = activeEncryptedImageCacheUserId;
+  const packId = activeEncryptedPackId;
+  forgetDecryptedImageUrl(packId, path, userId);
+  void deleteCachedDecryptedImage(userId, packId, path);
 }
 
 async function loadEncryptedCardImageBatch(supabase, batch, options) {
