@@ -30,6 +30,72 @@ import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
+const COLLECTIBLE_METADATA_CACHE_TTL_MS = 60 * 1000;
+
+let sharedCollectibleCatalogCache = null;
+let sharedCollectibleCatalogRequest = null;
+let sharedPackImagePathCache = null;
+let sharedPackImagePathRequest = null;
+
+// Public card metadata is stable between admin edits. Reuse it across page
+// mounts (including React StrictMode) for one minute and collapse concurrent reads.
+async function readSharedCollectibleCatalog(client) {
+  const now = Date.now();
+  if (sharedCollectibleCatalogCache &&
+      now - sharedCollectibleCatalogCache.loadedAt < COLLECTIBLE_METADATA_CACHE_TTL_MS) {
+    return sharedCollectibleCatalogCache.cards;
+  }
+  if (sharedCollectibleCatalogRequest) return sharedCollectibleCatalogRequest;
+
+  let pending;
+  pending = (async () => {
+    const { data, error } = await client
+      .from("collectible_cards")
+      .select(PUBLIC_CARD_FIELDS)
+      .not("storage_path", "is", null)
+      .order("public_number", { ascending: true });
+    if (error) throw error;
+    const cards = (data || []).filter((card) => card.storage_path);
+    sharedCollectibleCatalogCache = { cards, loadedAt: Date.now() };
+    return cards;
+  })();
+  sharedCollectibleCatalogRequest = pending;
+  try {
+    return await pending;
+  } finally {
+    if (sharedCollectibleCatalogRequest === pending) sharedCollectibleCatalogRequest = null;
+  }
+}
+
+// The pack cover path changes rarely. Cache only the path, never a signed URL;
+// getSignedImageUrl continues to enforce its own expiry and user scoping.
+async function readSharedPackImagePath(client) {
+  const now = Date.now();
+  if (sharedPackImagePathCache &&
+      now - sharedPackImagePathCache.loadedAt < COLLECTIBLE_METADATA_CACHE_TTL_MS) {
+    return sharedPackImagePathCache.path;
+  }
+  if (sharedPackImagePathRequest) return sharedPackImagePathRequest;
+
+  let pending;
+  pending = (async () => {
+    const { data, error } = await client
+      .from("collectible_pack_settings")
+      .select("storage_path")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) throw error;
+    const path = data?.storage_path || "";
+    sharedPackImagePathCache = { path, loadedAt: Date.now() };
+    return path;
+  })();
+  sharedPackImagePathRequest = pending;
+  try {
+    return await pending;
+  } finally {
+    if (sharedPackImagePathRequest === pending) sharedPackImagePathRequest = null;
+  }
+}
 
 const RARITIES = [
   { id:"indegna",name:"Indegna",rate:47.5,color:"#d18aa5",description:"47,5% per estrazione; massimo una carta Indegna per pacchetto." },
@@ -283,31 +349,21 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   async function fetchCatalogCards() {
     if (!supabase) throw new Error("Connessione al catalogo non disponibile.");
-    const { data, error } = await supabase
-      .from("collectible_cards")
-      .select(PUBLIC_CARD_FIELDS)
-      .not("storage_path", "is", null)
-      .order("public_number", { ascending: true });
-    if (error) throw error;
-    return (data || []).filter((card) => card.storage_path);
+    return readSharedCollectibleCatalog(supabase);
   }
 
   async function loadPackImage() {
     if (!supabase) return;
-    const { data, error } = await supabase
-      .from("collectible_pack_settings")
-      .select("storage_path")
-      .eq("id", 1)
-      .maybeSingle();
-    if (error) {
+    try {
+      const storagePath = await readSharedPackImagePath(supabase);
+      if (storagePath) {
+        const signedPackImage = await signedCardImageUrl(storagePath);
+        setPackImageUrl(signedPackImage || fallbackPackImage);
+      } else {
+        setPackImageUrl(fallbackPackImage);
+      }
+    } catch (error) {
       console.warn("Immagine bustina non disponibile, uso la copertina predefinita.", error.message);
-      return;
-    }
-    if (data?.storage_path) {
-      const signedPackImage = await signedCardImageUrl(data.storage_path);
-      setPackImageUrl(signedPackImage || fallbackPackImage);
-    } else {
-      setPackImageUrl(fallbackPackImage);
     }
   }
 
