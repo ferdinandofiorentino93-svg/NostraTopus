@@ -622,7 +622,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       if (!receiptId || packCards.length !== 5) return "";
       try {
         const q4Path = getGameImagePath(card.storage_path, "q4");
-        clearEncryptedCardImageUrl(q4Path);
+        await clearEncryptedCardImageUrl(q4Path);
         setPackCards((current) => current.map((item) =>
           String(item.id) === String(card.id)
             ? { ...item, imageUrl: "", imageLoading: true, imageError: false }
