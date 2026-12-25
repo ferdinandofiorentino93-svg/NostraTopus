@@ -1460,9 +1460,14 @@ function App() {
         .upsert(payload, { onConflict: "question_id,user_id" });
       if (error) throw error;
       setNotice("Risposta salvata!");
-      await loadPredictionData(true);
-      const activity = await refreshPendingActivities();
-      if (Number(activity?.pending_predictions_count || 0) <= 0) setTab("home");
+      await loadPredictionData(true).catch((error) => {
+        console.warn("Pronostico salvato, ma l'aggiornamento della schermata non è riuscito:", error);
+      });
+      const activity = await refreshPendingActivities().catch((error) => {
+        console.warn("Pronostico salvato, ma il conteggio delle attività non è aggiornato:", error);
+        return null;
+      });
+      if (activity && Number(activity.pending_predictions_count || 0) <= 0) setTab("home");
     } catch (error) {
       setNotice(error.message || "Non è stato possibile salvare la risposta.");
     } finally {
@@ -1738,9 +1743,14 @@ function App() {
       if (error) throw error;
       setNotice("Puntata registrata. Le Aura sono state scalate dal tuo portafoglio.");
       setBetDrafts({ ...betDrafts, [bet.id]: { stake: "", choice: "", text: "" } });
-      await loadBettingData(true);
-      const activity = await refreshPendingActivities();
-      if (Number(activity?.pending_bets_count || 0) <= 0) setTab("home");
+      await loadBettingData(true).catch((error) => {
+        console.warn("Puntata registrata, ma l'aggiornamento della schermata non è riuscito:", error);
+      });
+      const activity = await refreshPendingActivities().catch((error) => {
+        console.warn("Puntata registrata, ma il conteggio delle attività non è aggiornato:", error);
+        return null;
+      });
+      if (activity && Number(activity.pending_bets_count || 0) <= 0) setTab("home");
     } catch (error) {
       const errorMessage = error.message || "Non è stato possibile registrare la puntata.";
       setNotice(errorMessage.startsWith("Punti insufficienti:")
