@@ -2275,7 +2275,7 @@ function App() {
       <div className="leaderboard-table-wrap">
         <table className="leaderboard-table">
           <thead>
-            <tr><th>Posizione</th><th>Topolone</th><th>Punti</th></tr>
+            <tr><th>Posizione</th><th>Topolone</th></tr>
           </thead>
           <tbody>
             {rankedRows.map((row, index) => (
@@ -2299,7 +2299,6 @@ function App() {
                     </span>
                   </div>
                 </td>
-                <td className="leader-points">{Number(row.total_points || 0).toLocaleString("it-IT")}</td>
               </tr>
             ))}
           </tbody>
