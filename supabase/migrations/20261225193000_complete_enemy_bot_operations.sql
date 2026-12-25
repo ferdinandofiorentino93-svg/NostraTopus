@@ -844,6 +844,63 @@ $function$;
 revoke all on function private.run_enemy_bot_sabotage_cycle()
   from public, anon, authenticated;
 
+-- A player who started before the 72-hour deadline gets to finish the
+-- existing 90-second round. If they leave, the scheduler closes the expired
+-- run and resolves using its recorded score rather than treating it as no-show.
+create or replace function private.expire_enemy_bot_challenges()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_challenge record;
+  v_run record;
+  v_count integer := 0;
+begin
+  for v_challenge in
+    select id, game_session_id
+    from private.enemy_bot_challenges
+    where status = 'pending'
+      and expires_at <= pg_catalog.now()
+    order by expires_at
+    for update skip locked
+  loop
+    if v_challenge.game_session_id is not null then
+      update public.challenge_runs
+      set status = 'finished',
+          finished_at = coalesce(finished_at, pg_catalog.now())
+      where id = v_challenge.game_session_id
+        and status = 'active'
+        and ends_at <= pg_catalog.now();
+
+      select status, score, ends_at
+      into v_run
+      from public.challenge_runs
+      where id = v_challenge.game_session_id;
+
+      if found and v_run.status = 'active' then
+        -- A valid run is still inside its 90-second play window.
+        continue;
+      elsif found and v_run.status = 'finished' then
+        perform private.resolve_enemy_bot_challenge(v_challenge.id, v_run.score);
+      else
+        perform private.resolve_enemy_bot_challenge(v_challenge.id, null);
+      end if;
+    else
+      perform private.resolve_enemy_bot_challenge(v_challenge.id, null);
+    end if;
+
+    v_count := v_count + 1;
+  end loop;
+
+  return v_count;
+end;
+$function$;
+
+revoke all on function private.expire_enemy_bot_challenges()
+  from public, anon, authenticated;
+
 create or replace function private.run_enemy_bot_maintenance()
 returns jsonb
 language plpgsql
