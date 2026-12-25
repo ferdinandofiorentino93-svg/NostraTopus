@@ -100,12 +100,12 @@ function HubGroup({ icon, title, children, tone = "violet" }) {
   return <section className={`nt-hub-group tone-${tone}`}><h2><span aria-hidden="true">{icon}</span>{title}</h2><div className="nt-hub-items">{children}</div></section>;
 }
 
-export function MoreHub({ onNavigate, isAdmin }) {
+export function MoreHub({ onNavigate, isAdmin, canAccessPredictions = false }) {
   return (
     <section className="nt-hub-page">
       <header className="nt-hub-intro"><div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>Altro</span></div><span className="nt-eyebrow">IL PORTALE DEI TOPOLONI</span><h2>Altro</h2><p>Tutti gli ambienti di NostraTopus, ordinati per destinazione.</p></header>
       <HubGroup icon="🔮" title="Previsioni e risultati" tone="violet">
-        <HubCard icon="◉" title="Topo Previsione" description="Pronostici, sondaggi e Top Oscar" onClick={() => onNavigate("predictions")} />
+        {(isAdmin || canAccessPredictions) && <HubCard icon="◉" title="Topo Previsione" description="Pronostici, sondaggi e Top Oscar" onClick={() => onNavigate("predictions")} />}
         <HubCard icon="▤" title="Archivio" description="Rivedi le previsioni concluse" onClick={() => onNavigate("archive")} />
       </HubGroup>
       <HubGroup icon="✧" title="Comunità" tone="blue">
@@ -127,12 +127,12 @@ export function MoreHub({ onNavigate, isAdmin }) {
   );
 }
 
-export function PlayHub({ onNavigate }) {
+export function PlayHub({ onNavigate, isAdmin = false, canAccessBets = false }) {
   return (
     <section className="nt-hub-page">
       <header className="nt-hub-intro"><div className="nt-breadcrumb"><span>Home</span><span aria-hidden="true">›</span><span>Gioca</span></div><span className="nt-eyebrow">LE SFIDE DEL CIRCOLO</span><h2>Gioca</h2><p>Scegli una sfida e mettiti alla prova.</p></header>
       <HubGroup icon="⚔" title="Giochi e sfide" tone="blue">
-        <HubCard icon="♙" title="Scommesse" description="Pronostici e puntate in Aura" onClick={() => onNavigate("bets")} />
+        {(isAdmin || canAccessBets) && <HubCard icon="♙" title="Scommesse" description="Pronostici e puntate in Aura" onClick={() => onNavigate("bets")} />}
         <HubCard icon="⚔" title="La Sfida" description="Giochi e duelli tra Topoloni" onClick={() => onNavigate("challenges")} />
         <HubCard icon="◉" title="La Ruota" description="Gira e conquista premi" onClick={() => onNavigate("wheel")} />
         <HubCard icon="🎱" title="Bingo" description="Partecipa alle estrazioni" onClick={() => onNavigate("bingo")} />
