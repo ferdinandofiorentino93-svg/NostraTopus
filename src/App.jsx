@@ -944,7 +944,12 @@ function App() {
   }
 
   useEffect(() => {
-    if (!session?.user?.id || profile?.id !== session.user.id || !supabase || !["predictions", "bets"].includes(tab)) return undefined;
+    if (!session?.user?.id || profile?.id !== session.user.id || !supabase) return undefined;
+    if (["more", "play"].includes(tab)) {
+      refreshPendingActivities().catch((error) => console.warn("Attività disponibili non aggiornate:", error));
+      return undefined;
+    }
+    if (!["predictions", "bets"].includes(tab)) return undefined;
     let cancelled = false;
     (async () => {
       try {
