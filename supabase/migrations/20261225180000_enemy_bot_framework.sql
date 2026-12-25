@@ -236,7 +236,7 @@ begin
     return pg_catalog.jsonb_build_object('applied', false, 'reason', 'bot_not_active');
   end if;
 
-  v_after := pg_catalog.greatest(0, v_bot.total_points + p_delta);
+  v_after := greatest(0, v_bot.total_points + p_delta);
   v_applied := v_after - v_bot.total_points;
 
   update public.enemy_bot_profiles
@@ -287,7 +287,7 @@ begin
     return pg_catalog.jsonb_build_object('initialized', false, 'reason', 'already_initialized');
   end if;
 
-  select pg_catalog.coalesce(pg_catalog.max(total_points), 0)
+  select coalesce(pg_catalog.max(total_points), 0)
   into v_top_score
   from public.leaderboard;
 
@@ -348,7 +348,7 @@ begin
     from private.enemy_bot_sabotage_events e
     where e.target_user_id = p_target_user_id
       and e.success
-      and e.created_at > pg_catalog.now() - pg_catalog.coalesce(v_cooldown, interval '48 hours')
+      and e.created_at > pg_catalog.now() - coalesce(v_cooldown, interval '48 hours')
   );
 end;
 $function$;
@@ -390,7 +390,8 @@ begin
     return pg_catalog.jsonb_build_object(
       'success', v_event.success,
       'duplicate', true,
-      'points_awarded', v_event.bot_points_awarded
+      'points_awarded', v_event.bot_points_awarded,
+      'event_id', v_event.id
     );
   end if;
 
@@ -441,7 +442,7 @@ begin
     );
 
     update private.enemy_bot_sabotage_events
-    set bot_points_awarded = pg_catalog.coalesce((v_score_result ->> 'applied_delta')::integer, 0)
+    set bot_points_awarded = coalesce((v_score_result ->> 'applied_delta')::integer, 0)
     where id = v_event.id;
   end if;
 
@@ -603,14 +604,16 @@ begin
     v_target.sabotage_event_id
   );
 
-  update private.enemy_bot_sabotage_events
-  set points_removed = points_removed + p_points_removed,
-      bot_points_awarded = bot_points_awarded + pg_catalog.coalesce((v_result ->> 'applied_delta')::integer, 0)
-  where id = v_target.sabotage_event_id;
+  if coalesce((v_result ->> 'duplicate')::boolean, false) is not true then
+    update private.enemy_bot_sabotage_events
+    set points_removed = points_removed + p_points_removed,
+        bot_points_awarded = bot_points_awarded + coalesce((v_result ->> 'applied_delta')::integer, 0)
+    where id = v_target.sabotage_event_id;
+  end if;
 
   return pg_catalog.jsonb_build_object(
     'credited', coalesce((v_result ->> 'applied')::boolean, false),
-    'points_awarded', pg_catalog.coalesce((v_result ->> 'applied_delta')::integer, 0)
+    'points_awarded', coalesce((v_result ->> 'applied_delta')::integer, 0)
   );
 end;
 $function$;
@@ -790,7 +793,7 @@ begin
     end if;
 
     v_points_to_remove := pg_catalog.ceil(
-      pg_catalog.greatest(v_user.total_points, 0)::numeric / 2
+      greatest(v_user.total_points, 0)::numeric / 2
     )::integer;
 
     if v_points_to_remove <= 0 then
@@ -798,7 +801,7 @@ begin
     end if;
 
     update public.leaderboard
-    set total_points = pg_catalog.greatest(0, total_points - v_points_to_remove)
+    set total_points = greatest(0, total_points - v_points_to_remove)
     where user_id = v_user.user_id;
 
     insert into public.ability_effect_log(
@@ -866,7 +869,7 @@ begin
     return new;
   end if;
 
-  v_recovered := pg_catalog.least(new.points_removed, v_event.bot_points_awarded);
+  v_recovered := least(new.points_removed, v_event.bot_points_awarded);
 
   v_result := private.enemy_bot_add_points(
     v_event.bot_id,
@@ -878,9 +881,9 @@ begin
   );
 
   update private.enemy_bot_sabotage_events
-  set bot_points_awarded = pg_catalog.greatest(
-    0, bot_points_awarded - pg_catalog.greatest(
-      0, -pg_catalog.coalesce((v_result ->> 'applied_delta')::integer, 0)
+  set bot_points_awarded = greatest(
+    0, bot_points_awarded - greatest(
+      0, -coalesce((v_result ->> 'applied_delta')::integer, 0)
     )
   )
   where id = v_event.id;
@@ -945,7 +948,7 @@ begin
 
     if found then
       update public.leaderboard
-      set total_points = pg_catalog.greatest(0, total_points - 50)
+      set total_points = greatest(0, total_points - 50)
       where user_id = v_challenge.target_user_id;
     end if;
   elsif p_user_score > v_challenge.bot_score_snapshot then
