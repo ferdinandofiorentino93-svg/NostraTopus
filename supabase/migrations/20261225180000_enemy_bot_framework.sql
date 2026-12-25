@@ -246,6 +246,19 @@ begin
       updated_at = pg_catalog.now()
   where id = p_bot_id;
 
+  if v_after = 0 then
+    update private.enemy_bot_challenges
+    set status = 'cancelled',
+        resolved_at = pg_catalog.now()
+    where bot_id = p_bot_id
+      and status = 'pending';
+
+    update private.enemy_bot_macumba_targets
+    set status = 'cancelled'
+    where bot_id = p_bot_id
+      and status = 'active';
+  end if;
+
   insert into private.enemy_bot_point_ledger(
     bot_id, event_type, requested_delta, applied_delta,
     points_before, points_after, challenge_id, reference_id, idempotency_key
@@ -643,6 +656,11 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
+declare
+  v_human record;
+  v_bot record;
+  v_has_human boolean := false;
+  v_has_bot boolean := false;
 begin
   new.macumba_source_user_id := null;
   new.macumba_ability_id := null;
@@ -653,19 +671,39 @@ begin
     return new;
   end if;
 
-  select m.macumba_source_user_id, m.macumba_ability_id
-  into new.macumba_source_user_id, new.macumba_ability_id
-  from private.active_macumba_source(new.user_id) m;
+  select ua.user_id, ua.id, ua.activated_at
+  into v_human
+  from public.user_abilities ua
+  where ua.target_user_id = new.user_id
+    and ua.ability_code = 'macumba'
+    and ua.status = 'active'
+    and ua.expires_at > pg_catalog.now()
+  order by ua.activated_at asc nulls last, ua.purchased_at asc, ua.id asc
+  limit 1;
+  v_has_human := found;
 
-  if new.macumba_source_user_id is null then
-    select mt.bot_id
-    into new.macumba_bot_id
-    from private.enemy_bot_macumba_targets mt
-    where mt.target_user_id = new.user_id
-      and mt.status = 'active'
-      and mt.expires_at > pg_catalog.now()
-    order by mt.activated_at asc, mt.id asc
-    limit 1;
+  select mt.bot_id, mt.activated_at
+  into v_bot
+  from private.enemy_bot_macumba_targets mt
+  where mt.target_user_id = new.user_id
+    and mt.status = 'active'
+    and mt.expires_at > pg_catalog.now()
+  order by mt.activated_at asc, mt.id asc
+  limit 1;
+  v_has_bot := found;
+
+  if v_has_human and v_has_bot then
+    if v_bot.activated_at < v_human.activated_at then
+      new.macumba_bot_id := v_bot.bot_id;
+    else
+      new.macumba_source_user_id := v_human.user_id;
+      new.macumba_ability_id := v_human.id;
+    end if;
+  elsif v_has_human then
+    new.macumba_source_user_id := v_human.user_id;
+    new.macumba_ability_id := v_human.id;
+  elsif v_has_bot then
+    new.macumba_bot_id := v_bot.bot_id;
   end if;
 
   new.macumba_applied :=
@@ -766,6 +804,15 @@ begin
 
   if nullif(pg_catalog.btrim(p_attack_key), '') is null then
     raise exception 'Chiave attacco Sbugbata non valida.';
+  end if;
+
+  if exists (
+    select 1
+    from private.enemy_bot_sabotage_events e
+    where e.bot_id = p_bot_id
+      and pg_catalog.left(e.idempotency_key, pg_catalog.length(p_attack_key) + 1) = p_attack_key || ':'
+  ) then
+    return pg_catalog.jsonb_build_object('executed', true, 'duplicate', true);
   end if;
 
   for v_user in
