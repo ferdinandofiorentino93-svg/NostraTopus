@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createGameState, performMulligan, playTroop, playSpell, playBattleSpell, playEvent, activateEventTurnEffect, activateEventAbility, activateCommanderAbility, activateCommanderFieldAbility, activateTroopAbility, resolveScartaLaPrigioneChoice, resolveBeraKumaGraveyardChoice, resolveGiorgiaDarcoDrawChoice, resolveReStregoneDrawChoice, resolveVulloTrumpoChoice, resolveTroopDefenseAbility, commanderEntersField, beginBattlePhase, skipBattlePhase, finishBattlePhase, declareAttack, passBattlePriority, endTurn, expireTurn, surrenderGame } from "../_shared/topoloni-goat-engine.js";
 
-const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nostratopus-client", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
 function privateView(state: any, viewerId: string) {
   const copy = structuredClone(state);
