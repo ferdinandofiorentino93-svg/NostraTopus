@@ -4306,7 +4306,7 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
 }
 /* Compact comic-style event recap; dismissible, auto-dismisses after 30 seconds. */
 .topoloni-goat-comic-notice{
-  position:absolute!important;z-index:80!important;left:50%!important;top:50%!important;pointer-events:none!important;
+  position:absolute!important;z-index:80!important;left:50%!important;top:50%!important;pointer-events:auto!important;
   transform:translate(-50%,-50%)!important;width:min(88%,440px)!important;
   display:grid!important;grid-template-columns:42px minmax(0,1fr) 28px!important;align-items:center!important;
   gap:9px!important;padding:12px 12px 15px!important;overflow:hidden!important;
