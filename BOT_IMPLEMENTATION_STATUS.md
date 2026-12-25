@@ -7,7 +7,7 @@ This branch contains a staged backend foundation and leaderboard presentation fo
 - Dedicated virtual bot profiles, separate from Auth users and human profiles.
 - Server-only point ledger with idempotency keys and zero-floor destruction behavior.
 - Initial-score initializer: each bot receives half of the highest real-player leaderboard score (rounded up).
-- Shared 72-hour challenge cycle, 72-hour challenge deadline and 7-day per-player challenge immunity settings.
+- Settings for a 72-hour challenge cycle and 72-hour deadline. The 7-day per-player challenge immunity remains a proposed default and must be confirmed before activation.
 - Challenge target selection: Sergente Sbu selects randomly; Tenente Gba selects strategically from the top of the leaderboard. Both share target history, so a player selected by one is excluded for the other.
 - Challenge settlement function: bot wins +150, bot losses -50, non-participation after expiry user -50 and bot +150.
 - Shared 48-hour cooldown for successful bot sabotages.
