@@ -560,6 +560,12 @@ body {
 .leader-name { display: flex; align-items: center; gap: 9px; font-weight: 700; }
 .leader-name small { display: block; margin-top: 2px; color: #af9fff; font-size: .58rem; font-weight: 800; }
 .leader-avatar { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; background: linear-gradient(135deg, #9d8aff, #5bcacb); color: #11172a; font-size: .75rem; font-weight: 950; }
+.leaderboard-table tr.is-enemy-bot { background: rgba(174,75,91,.12); }
+.leaderboard-table tr.is-enemy-bot td:first-child { border-radius: 10px 0 0 10px; }
+.leaderboard-table tr.is-enemy-bot td:last-child { border-radius: 0 10px 10px 0; }
+.leader-name small { line-height: 1.25; }
+.leader-avatar-bot { background: linear-gradient(135deg, #e59a83, #792f4e); color: #fff4ef; }
+.leader-points { color: #ffe0a6 !important; font-variant-numeric: tabular-nums; font-weight: 900; }
 .aura-points { color: #ffe0a6 !important; font-weight: 900; font-size: .95rem !important; }
 .aura-points small { color: #aeb8d1; font-size: .62rem; }
 .empty-state {
