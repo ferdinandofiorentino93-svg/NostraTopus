@@ -228,11 +228,24 @@ Deno.serve(async (request: Request) => {
       return json({ ok: false, error: "L'indice delle chiavi del pacchetto non è completo." }, 503);
     }
 
-    const { data: signedPack, error: signedPackError } = await serviceClient.storage
-      .from("collectible-card-packs")
-      .createSignedUrl(pack.object_path, TOKEN_TTL_SECONDS);
-    if (signedPackError || !signedPack?.signedUrl) {
-      throw signedPackError || new Error("URL temporanea dell'archivio non disponibile.");
+    const { data: downloadClaim, error: downloadClaimError } = await userClient.rpc(
+      "claim_encrypted_card_pack_download",
+      { p_pack_id: pack.id }
+    );
+    if (downloadClaimError) throw downloadClaimError;
+
+    let signedUrl = "";
+    let downloadToken = "";
+    const downloadStatus = String(downloadClaim?.status || "blocked");
+    if (downloadClaim?.allowed === true && typeof downloadClaim.download_token === "string") {
+      const { data: signedPack, error: signedPackError } = await serviceClient.storage
+        .from("collectible-card-packs")
+        .createSignedUrl(pack.object_path, TOKEN_TTL_SECONDS);
+      if (signedPackError || !signedPack?.signedUrl) {
+        throw signedPackError || new Error("URL temporanea dell'archivio non disponibile.");
+      }
+      signedUrl = signedPack.signedUrl;
+      downloadToken = downloadClaim.download_token;
     }
 
     const expiresAt = new Date(Date.now() + TOKEN_TTL_SECONDS * 1000).toISOString();
@@ -265,7 +278,9 @@ Deno.serve(async (request: Request) => {
       ok: true,
       pack: {
         id: pack.id,
-        signedUrl: signedPack.signedUrl,
+        signedUrl,
+        downloadToken,
+        downloadStatus,
         sha256: pack.sha256,
         sizeBytes: Number(pack.size_bytes),
         cardCount: Number(pack.card_count),
