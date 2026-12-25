@@ -416,6 +416,7 @@ export function getCachedEncryptedCardImageUrls(paths, userId) {
   if (!activeEncryptedPackId ||
       !userId ||
       activeEncryptedImageCacheUserId !== String(userId) ||
+      activeEncryptedImageCacheScope !== "auto" ||
       Date.now() - activeEncryptedPackCheckedAt >= ACTIVE_PACK_METADATA_TTL_MS ||
       !Array.isArray(paths)) return {};
 
