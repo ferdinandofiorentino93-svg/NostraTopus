@@ -994,6 +994,9 @@ export default function TopoloniGoatMatchUI({
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
   const [mulliganSelectedIds, setMulliganSelectedIds] = useState([]);
   const presentationSeenRef = useRef(new Set());
+  // A manually dismissed recap suppresses every later log notice belonging to
+  // the same declared attack. A new attack gets a different log ID and remains visible.
+  const dismissedBattleNoticeScopesRef = useRef(new Set());
   const [presentationQueue, setPresentationQueue] = useState([]);
   const [activePresentation, setActivePresentation] = useState(null);
   const presentationTimerRef = useRef(null);
@@ -1172,6 +1175,7 @@ export default function TopoloniGoatMatchUI({
   useEffect(() => {
     if (!gameState) {
       presentationSeenRef.current.clear();
+      dismissedBattleNoticeScopesRef.current.clear();
       window.clearTimeout(presentationTimerRef.current);
       window.clearTimeout(presentationNextTimerRef.current);
       presentationTimerRef.current = null;
@@ -1194,17 +1198,35 @@ export default function TopoloniGoatMatchUI({
     }
 
     const freshEntries = [];
+    let currentBattleNoticeScope = null;
     log.forEach((entry, index) => {
+      const phase = String(entry.phase || "");
+      // A new battle-response declaration starts a distinct attack scope.
+      // All subsequent Spell/reaction/resolution notices stay in that scope
+      // until another attack begins or the turn moves beyond the battle phase.
+      if (["main_2", "turn_end", "turn_start", "draw", "main_1", "battle_phase"].includes(phase)) {
+        currentBattleNoticeScope = null;
+      }
+      if (entry.type === "combat" && phase === "battle_response") {
+        currentBattleNoticeScope = `battle:${entry.turn ?? gameState.turnNumber}:${entry.id || index}`;
+      }
+
       const key = String(entry.id || [entry.turn, index, entry.type, entry.message].join(":"));
       if (presentationSeenRef.current.has(key)) return;
       presentationSeenRef.current.add(key);
-      freshEntries.push({ ...entry, _presentationKey: key });
+      freshEntries.push({
+        ...entry,
+        _presentationKey: key,
+        _presentationScope: currentBattleNoticeScope
+      });
     });
 
-    const recapEntries = freshEntries.filter(entry =>
-      ["card_played", "card_resolved", "combat", "result", "warning"].includes(String(entry.type || ""))
-      || (entry.type === "effect" && (cardType(entry.card) === "event" || cardType(entry.sourceCard) === "event"))
-    );
+    const recapEntries = freshEntries.filter(entry => {
+      if (entry._presentationScope
+        && dismissedBattleNoticeScopesRef.current.has(entry._presentationScope)) return false;
+      return ["card_played", "card_resolved", "combat", "result", "warning"].includes(String(entry.type || ""))
+        || (entry.type === "effect" && (cardType(entry.card) === "event" || cardType(entry.sourceCard) === "event"));
+    });
     if (recapEntries.length) {
       // Keep one concise recap per engine update. A single battle can emit
       // several internal log rows (attack declared, reactions, final result);
@@ -1353,6 +1375,20 @@ export default function TopoloniGoatMatchUI({
 
 
   function dismissPresentation(presentationKey) {
+    // Mark the current attack as dismissed before scheduling React state updates:
+    // any later log entries from its Spell/reaction chain are ignored as well.
+    const visibleNotice = activePresentation?._presentationKey === presentationKey
+      ? activePresentation
+      : null;
+    const battleScope = visibleNotice?._presentationScope;
+    if (battleScope) {
+      const dismissedScopes = dismissedBattleNoticeScopesRef.current;
+      dismissedScopes.add(battleScope);
+      if (dismissedScopes.size > 100) {
+        dismissedScopes.delete(dismissedScopes.values().next().value);
+      }
+    }
+
     // Clear only the timer owned by this exact notice. A late click/animation
     // callback for an older notice must never cancel the current notice timer.
     if (presentationTimerKeyRef.current === presentationKey) {
