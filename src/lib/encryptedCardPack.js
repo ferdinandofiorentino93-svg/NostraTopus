@@ -421,7 +421,7 @@ export function getCachedEncryptedCardImageUrls(paths, userId) {
 
   const result = {};
   for (const path of new Set(paths.filter(isSafeQ4ImagePath))) {
-    const url = getDecryptedImageUrl(activeEncryptedPackId, path);
+    const url = getDecryptedImageUrl(activeEncryptedPackId, path, userId);
     if (url) result[path] = url;
   }
   return result;
