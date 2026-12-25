@@ -314,6 +314,11 @@ function App() {
   const [generalTeaserAdminLoading, setGeneralTeaserAdminLoading] = useState(false);
   const [generalTeaserAdminBusy, setGeneralTeaserAdminBusy] = useState(false);
   const [generalTeaserAdminError, setGeneralTeaserAdminError] = useState("");
+  const [encryptedPackDownloadRows, setEncryptedPackDownloadRows] = useState([]);
+  const [encryptedPackGrantUserId, setEncryptedPackGrantUserId] = useState("");
+  const [encryptedPackAdminLoading, setEncryptedPackAdminLoading] = useState(false);
+  const [encryptedPackGrantBusy, setEncryptedPackGrantBusy] = useState(false);
+  const [encryptedPackAdminError, setEncryptedPackAdminError] = useState("");
   const generalTeaserClaimAttemptedRef = useRef(new Set());
 
 
@@ -481,6 +486,31 @@ function App() {
   }, [maintenanceEnded, session?.user?.id, profile?.id, profile?.role]);
 
   // The admin preview and campaign switch are backed by admin-only RPCs.
+  useEffect(() => {
+    if (tab !== "admin" || profile?.role !== "admin" || !supabase) return undefined;
+    let active = true;
+    setEncryptedPackAdminLoading(true);
+    setEncryptedPackAdminError("");
+    supabase.rpc("nostratopus_admin_get_encrypted_card_pack_downloads")
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setEncryptedPackAdminError(error.message || "Impossibile leggere i download del pacchetto cifrato.");
+          return;
+        }
+        const rows = Array.isArray(data) ? data : [];
+        setEncryptedPackDownloadRows(rows);
+        setEncryptedPackGrantUserId((current) => current || rows[0]?.user_id || "");
+      })
+      .catch((error) => {
+        if (active) setEncryptedPackAdminError(error?.message || "Errore durante il caricamento dei download.");
+      })
+      .finally(() => {
+        if (active) setEncryptedPackAdminLoading(false);
+      });
+    return () => { active = false; };
+  }, [tab, profile?.role]);
+
   useEffect(() => {
     if (tab !== "admin" || profile?.role !== "admin" || !supabase) return undefined;
     let active = true;
@@ -1432,6 +1462,34 @@ function App() {
       setNotice(error.message || "Non è stato possibile annullare la scommessa.");
     } finally {
       setAdminReviewBusy(false);
+    }
+  }
+
+  async function grantEncryptedCardPackDownload(event) {
+    event.preventDefault();
+    const selected = encryptedPackDownloadRows.find((row) => row.user_id === encryptedPackGrantUserId);
+    if (!selected) {
+      setEncryptedPackAdminError("Seleziona un utente.");
+      return;
+    }
+    if (!window.confirm("Concedere a " + selected.username + " un ulteriore tentativo di download del pacchetto cifrato?")) return;
+
+    setEncryptedPackGrantBusy(true);
+    setEncryptedPackAdminError("");
+    try {
+      const { data, error } = await supabase.rpc(
+        "nostratopus_admin_grant_encrypted_card_pack_download",
+        { p_user_id: encryptedPackGrantUserId }
+      );
+      if (error) throw error;
+      const { data: rows, error: refreshError } = await supabase.rpc("nostratopus_admin_get_encrypted_card_pack_downloads");
+      if (refreshError) throw refreshError;
+      setEncryptedPackDownloadRows(Array.isArray(rows) ? rows : []);
+      setNotice("Autorizzazione aggiuntiva concessa a " + (data?.username || selected.username) + ".");
+    } catch (error) {
+      setEncryptedPackAdminError(error?.message || "Non è stato possibile autorizzare il nuovo download.");
+    } finally {
+      setEncryptedPackGrantBusy(false);
     }
   }
 
@@ -3365,6 +3423,53 @@ function App() {
 
         {!loading && tab === "admin" && profile?.role === "admin" && (
           <section className="admin-layout">
+            <details className="panel admin-fold admin-fold-wide">
+              <summary className="admin-fold-summary">
+                <span className="admin-fold-heading">
+                  <span className="eyebrow">GESTIONE PACCHETTO CIFRATO</span>
+                  <strong>Autorizza un nuovo download</strong>
+                </span>
+                <span className="admin-fold-indicator" aria-hidden="true" />
+              </summary>
+              <div className="admin-fold-content">
+                <p className="muted">Ogni utente può scaricare il pacchetto una sola volta. Se ha perso la copia locale, selezionalo qui per concedergli un ulteriore tentativo. L'autorizzazione viene consumata dal server.</p>
+                {encryptedPackAdminError && <p className="notice" role="alert">{encryptedPackAdminError}</p>}
+                {encryptedPackAdminLoading ? (
+                  <div className="loading-panel">Caricamento dello stato dei download…</div>
+                ) : (
+                  <form className="stack" onSubmit={grantEncryptedCardPackDownload}>
+                    <label>Utente
+                      <select required value={encryptedPackGrantUserId} onChange={(event) => setEncryptedPackGrantUserId(event.target.value)}>
+                        <option value="">Seleziona utente</option>
+                        {encryptedPackDownloadRows.map((row) => (
+                          <option key={row.user_id} value={row.user_id}>
+                            {row.username} · {row.downloaded_at ? "già scaricato" : "non ancora scaricato"} · autorizzazioni extra: {Number(row.additional_downloads || 0)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {(() => {
+                      const selected = encryptedPackDownloadRows.find((row) => row.user_id === encryptedPackGrantUserId);
+                      if (!selected) return null;
+                      return (
+                        <p className="muted">
+                          {selected.downloaded_at
+                            ? "Primo download registrato: " + formatDate(selected.downloaded_at)
+                            : "Nessun download completato registrato."}
+                          {selected.pending_expires_at
+                            ? " Tentativo in corso fino alle " + formatDate(selected.pending_expires_at) + "."
+                            : ""}
+                          {" Autorizzazioni aggiuntive disponibili: " + Number(selected.additional_downloads || 0) + "."}
+                        </p>
+                      );
+                    })()}
+                    <button className="primary" type="submit" disabled={encryptedPackGrantBusy || !encryptedPackGrantUserId}>
+                      {encryptedPackGrantBusy ? "Autorizzazione…" : "Concedi un download aggiuntivo"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </details>
             <details className="panel admin-fold admin-fold-wide nt-general-admin-fold" open>
               <summary className="admin-fold-summary">
                 <span className="admin-fold-heading">
