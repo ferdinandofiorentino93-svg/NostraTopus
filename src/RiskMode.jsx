@@ -684,6 +684,7 @@ export default function RiskMode({ session, onWalletUpdate }) {
               )}
             </div>
             <p className="risk-stake-preview">Piatto: {money(previewPot)} Aura</p>
+            <small className="risk-cpu-note">Limite: una sola partita al giorno per giocatore (giornata italiana). Creare una sala o unirsi a una partita consuma il limite, anche se poi viene annullata o abbandonata.</small>
             {selectedMode === "computer" && (
               <small className="risk-cpu-note">Viene addebitata soltanto la tua puntata da {money(amountValue)} Aura. Le altre tre quote sono virtuali.</small>
             )}
