@@ -514,8 +514,11 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
 
   // Rehydrate decrypted Q4 bytes from this account's IndexedDB cache after the
   // server has issued valid tokens. This avoids redeeming one-use keys again.
-  if (!forceRefreshAll && forceRefreshPaths.size === 0) {
-    await Promise.all(tokens.map(async (tokenRow) => {
+  const cacheEligibleTokens = forceRefreshAll
+    ? []
+    : tokens.filter((tokenRow) => !forceRefreshPaths.has(tokenRow.path));
+  if (cacheEligibleTokens.length) {
+    await Promise.all(cacheEligibleTokens.map(async (tokenRow) => {
       let cachedUrl = getDecryptedImageUrl(pack.id, tokenRow.path, userId);
       if (!cachedUrl) {
         const persistentImage = await readCachedDecryptedImage(userId, pack.id, tokenRow.path);
