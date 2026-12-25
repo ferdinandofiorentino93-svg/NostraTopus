@@ -2084,7 +2084,7 @@ function App() {
           <h1>NostraTopus</h1>
           <p className="muted">Stiamo ottimizzando il catalogo delle carte e alleggerendo il caricamento del sito.</p>
           <p className="muted"><strong>Accesso temporaneamente sospeso.</strong></p>
-          <p className="muted">L’accesso è temporaneamente riservato all’amministratore. Il sito tornerà disponibile al termine degli interventi.</p>
+          <p className="muted">L’accesso è temporaneamente riservato all’amministratore. La manutenzione programmata è attiva ogni notte dalle 01:00 alle 08:00 (ora italiana); il sito riapre automaticamente alle 08:00.</p>
         </section>
       </main>
     );
