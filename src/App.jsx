@@ -255,6 +255,7 @@ function App() {
   const [archiveEntries, setArchiveEntries] = useState([]);
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [leaderboard, setLeaderboard] = useState([]);
+  const [enemyBotProfiles, setEnemyBotProfiles] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [specialFindLeaderboard, setSpecialFindLeaderboard] = useState([]);
   const [latestSpecialFind, setLatestSpecialFind] = useState(null);
@@ -448,6 +449,7 @@ function App() {
       setArchiveEntries([]);
       setArchiveLoading(false);
       setLeaderboard([]);
+      setEnemyBotProfiles([]);
       setProfiles([]);
       setSpecialFindLeaderboard([]);
       setLatestSpecialFind(null);
@@ -772,6 +774,13 @@ function App() {
           : Promise.resolve({ data: [], error: null }),
         withDashboardRequestTimeout(
           supabase.rpc("get_my_pending_activities")
+        ),
+        withDashboardRequestTimeout(
+          supabase.from("enemy_bot_profiles")
+            .select("id,bot_code,display_name,total_points,status,personality,avatar_key,initial_points")
+            .eq("status", "active")
+            .order("total_points", { ascending: false })
+            .order("display_name", { ascending: true })
         )
       ];
 
@@ -803,6 +812,7 @@ function App() {
       const pushConfigData = readData(9, "notifiche push");
       const peopleData = readData(10, "utenti amministrabili");
       const pendingActivitiesData = readData(11, "attività disponibili");
+      const enemyBotProfilesData = readData(12, "classifica bot");
 
       if (questionsData !== undefined) setQuestions(questionsData || []);
       if (answersData !== undefined) setAnswers(answersData || []);
@@ -821,6 +831,7 @@ function App() {
         setPendingActivitiesLoaded(false);
       }
       if (leaderboardData !== undefined) setLeaderboard(leaderboardData || []);
+      if (enemyBotProfilesData !== undefined) setEnemyBotProfiles(enemyBotProfilesData || []);
       if (betsData !== undefined) setBettingQuestions(betsData || []);
       if (betEntriesData !== undefined) setBetEntries(betEntriesData || []);
       if (walletData !== undefined) setAuraBalance(walletData?.balance ?? 0);
@@ -2242,15 +2253,36 @@ function App() {
   );
 
   function renderLeaderboard() {
+    const rankedRows = [
+      ...leaderboard.map((row) => ({ ...row, is_bot: false })),
+      ...enemyBotProfiles
+        .filter((bot) => bot.status === "active" && Number(bot.total_points) > 0)
+        .map((bot) => ({
+          user_id: `enemy-bot:${bot.id}`,
+          username: bot.display_name,
+          total_points: bot.total_points,
+          is_bot: true,
+          bot_code: bot.bot_code
+        }))
+    ].sort((a, b) => {
+      const pointsDifference = Number(b.total_points || 0) - Number(a.total_points || 0);
+      if (pointsDifference !== 0) return pointsDifference;
+      if (a.is_bot !== b.is_bot) return a.is_bot ? 1 : -1;
+      return String(a.username || "").localeCompare(String(b.username || ""), "it");
+    });
+
     return (
       <div className="leaderboard-table-wrap">
         <table className="leaderboard-table">
           <thead>
-            <tr><th>Posizione</th><th>Topolone</th></tr>
+            <tr><th>Posizione</th><th>Topolone</th><th>Punti</th></tr>
           </thead>
           <tbody>
-            {leaderboard.map((row, index) => (
-              <tr key={row.user_id} className={row.user_id === session.user.id ? "is-me" : ""}>
+            {rankedRows.map((row, index) => (
+              <tr
+                key={row.user_id}
+                className={row.is_bot ? "is-enemy-bot" : row.user_id === session.user.id ? "is-me" : ""}
+              >
                 <td>
                   <span className={index < 3 ? `rank-medal rank-${index + 1}` : "rank-number"}>
                     {index === 0 ? "👑" : index === 1 ? "🥈" : index === 2 ? "🥉" : index + 1}
@@ -2258,15 +2290,21 @@ function App() {
                 </td>
                 <td>
                   <div className="leader-name">
-                    <span className="leader-avatar">{(row.username || "?").trim().charAt(0).toUpperCase()}</span>
-                    <span>{row.username}{row.user_id === session.user.id ? <small>Sei tu</small> : null}</span>
+                    <span className={row.is_bot ? "leader-avatar leader-avatar-bot" : "leader-avatar"}>
+                      {(row.username || "?").trim().charAt(0).toUpperCase()}
+                    </span>
+                    <span>
+                      {row.username}
+                      {row.is_bot ? <small>Fazione nemica</small> : row.user_id === session.user.id ? <small>Sei tu</small> : null}
+                    </span>
                   </div>
                 </td>
+                <td className="leader-points">{Number(row.total_points || 0).toLocaleString("it-IT")}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {leaderboard.length === 0 && (
+        {rankedRows.length === 0 && (
           <div className="empty-state compact-empty">
             <span className="empty-icon">✦</span>
             <strong>Il podio è ancora vuoto</strong>
