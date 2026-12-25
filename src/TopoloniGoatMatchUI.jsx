@@ -1,4 +1,5 @@
 import { canTroopAttack, getTroopAttackAllowance, getSpellActivationTiming, getEffectiveOmegaValue, isWomanTroop } from "./topoloni-goat-engine.js";
+import { isBattlePopupPhase, shouldSuppressBattlePopup } from "./topoloni-goat-presentation.js";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 const PHASE_LABELS = {
@@ -1197,6 +1198,24 @@ export default function TopoloniGoatMatchUI({
       return;
     }
 
+    // Nessun pop-up durante la battaglia o nella finestra di risposta.
+    // Segna anche i log già arrivati come visti: non devono riapparire quando
+    // il gioco passa alla seconda fase principale.
+    if (isBattlePopupPhase(gameState.phase)) {
+      log.forEach((entry, index) => {
+        const key = String(entry.id || [entry.turn, index, entry.type, entry.message].join(":"));
+        presentationSeenRef.current.add(key);
+      });
+      window.clearTimeout(presentationTimerRef.current);
+      window.clearTimeout(presentationNextTimerRef.current);
+      presentationTimerRef.current = null;
+      presentationTimerKeyRef.current = null;
+      presentationNextTimerRef.current = null;
+      setPresentationQueue([]);
+      setActivePresentation(null);
+      return;
+    }
+
     const freshEntries = [];
     let currentBattleNoticeScope = null;
     log.forEach((entry, index) => {
@@ -1204,7 +1223,7 @@ export default function TopoloniGoatMatchUI({
       // A new battle-response declaration starts a distinct attack scope.
       // All subsequent Spell/reaction/resolution notices stay in that scope
       // until another attack begins or the turn moves beyond the battle phase.
-      if (["main_2", "turn_end", "turn_start", "draw", "main_1", "battle_phase"].includes(phase)) {
+      if (["main_2", "turn_end", "turn_start", "draw", "main_1", "battle_phase", "battle", "combat"].includes(phase)) {
         currentBattleNoticeScope = null;
       }
       if (entry.type === "combat" && phase === "battle_response") {
@@ -1222,6 +1241,7 @@ export default function TopoloniGoatMatchUI({
     });
 
     const recapEntries = freshEntries.filter(entry => {
+      if (shouldSuppressBattlePopup(entry)) return false;
       if (entry._presentationScope
         && dismissedBattleNoticeScopesRef.current.has(entry._presentationScope)) return false;
       return ["card_played", "card_resolved", "combat", "result", "warning"].includes(String(entry.type || ""))
@@ -1574,7 +1594,7 @@ export default function TopoloniGoatMatchUI({
           {gameState.finishReason === "surrender" ? <small>Vittoria per resa</small> : null}
         </section> : null}
 
-        {activePresentation ? <aside className="topoloni-goat-comic-notice" key={activePresentation._presentationKey} role="status" aria-live="polite">
+        {activePresentation && !isBattlePopupPhase(gameState.phase) ? <aside className="topoloni-goat-comic-notice" key={activePresentation._presentationKey} role="status" aria-live="polite">
           <div className="topoloni-goat-comic-burst" aria-hidden="true">!</div>
           <div className="topoloni-goat-comic-copy">
             <small>{activePresentation.phaseLabel || (activePresentation.type === "combat" ? "RESOCONTO BATTAGLIA" : "DIARIO DI PARTITA")}</small>
