@@ -774,6 +774,246 @@ $function$;
 
 revoke all on function private.transfer_macumba_challenge_answer() from public, anon, authenticated;
 
+create or replace function private.execute_enemy_bot_stalking(
+  p_bot_id uuid,
+  p_target_user_id uuid,
+  p_idempotency_key text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_bot public.enemy_bot_profiles%rowtype;
+  v_target_name text;
+  v_answer_count integer := 0;
+  v_result jsonb;
+begin
+  select * into v_bot
+  from public.enemy_bot_profiles
+  where id = p_bot_id
+  for update;
+
+  if not found or v_bot.status <> 'active' then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'bot_not_active');
+  end if;
+
+  if p_target_user_id is null or nullif(pg_catalog.btrim(p_idempotency_key), '') is null then
+    raise exception 'Parametri Stalking non validi.';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_target_user_id::text || ':enemy-bot-sabotage', 0)
+  );
+
+  select p.username into v_target_name
+  from public.profiles p
+  where p.id = p_target_user_id
+  for update;
+
+  if not found then
+    raise exception 'Giocatore bersaglio non trovato.';
+  end if;
+
+  if exists (
+    select 1
+    from private.enemy_bot_sabotage_events e
+    where e.bot_id = p_bot_id
+      and e.idempotency_key = p_idempotency_key
+  ) then
+    return pg_catalog.jsonb_build_object('executed', true, 'duplicate', true);
+  end if;
+
+  if not private.enemy_bot_sabotage_available(p_target_user_id) then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'target_sabotage_cooldown');
+  end if;
+
+  if private.consume_non_e_dignitoso(p_target_user_id) then
+    perform private.notify_ability_attack(p_target_user_id, 'stalking', true);
+    return pg_catalog.jsonb_build_object('executed', false, 'blocked', true, 'reason', 'non_e_dignitoso');
+  end if;
+
+  select pg_catalog.count(*)::integer
+  into v_answer_count
+  from public.answers a
+  where a.user_id = p_target_user_id;
+
+  v_result := private.enemy_bot_record_sabotage_success(
+    p_bot_id, p_target_user_id, 'stalking', 0, p_idempotency_key, null
+  );
+
+  if coalesce((v_result ->> 'success')::boolean, false) is not true then
+    return pg_catalog.jsonb_build_object(
+      'executed', false,
+      'reason', coalesce(v_result ->> 'reason', 'sabotage_not_recorded')
+    );
+  end if;
+
+  perform private.notify_ability_attack(p_target_user_id, 'stalking', false);
+
+  return pg_catalog.jsonb_build_object(
+    'executed', true,
+    'duplicate', false,
+    'target_username', v_target_name,
+    'answers_scanned', v_answer_count,
+    'points_awarded', v_result -> 'points_awarded'
+  );
+end;
+$function$;
+
+revoke all on function private.execute_enemy_bot_stalking(uuid, uuid, text)
+  from public, anon, authenticated;
+
+create or replace function private.execute_enemy_bot_smarmellata(
+  p_bot_id uuid,
+  p_target_user_id uuid,
+  p_idempotency_key text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_bot public.enemy_bot_profiles%rowtype;
+  v_target record;
+  v_result jsonb;
+begin
+  select * into v_bot
+  from public.enemy_bot_profiles
+  where id = p_bot_id
+  for update;
+
+  if not found or v_bot.status <> 'active' then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'bot_not_active');
+  end if;
+
+  if p_target_user_id is null or nullif(pg_catalog.btrim(p_idempotency_key), '') is null then
+    raise exception 'Parametri Smarmellata non validi.';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_target_user_id::text || ':enemy-bot-sabotage', 0)
+  );
+
+  perform 1
+  from public.profiles p
+  where p.id = p_target_user_id
+  for update;
+
+  if not found then
+    raise exception 'Giocatore bersaglio non trovato.';
+  end if;
+
+  if exists (
+    select 1
+    from private.enemy_bot_sabotage_events e
+    where e.bot_id = p_bot_id
+      and e.idempotency_key = p_idempotency_key
+  ) then
+    return pg_catalog.jsonb_build_object('executed', true, 'duplicate', true);
+  end if;
+
+  if not private.enemy_bot_sabotage_available(p_target_user_id) then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'target_sabotage_cooldown');
+  end if;
+
+  if exists (
+    select 1
+    from private.smarmellata_shield_log shield
+    where shield.target_user_id = p_target_user_id
+      and shield.created_at > pg_catalog.now() - interval '3 days'
+      and shield.shield_invalidated_at is null
+  ) then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'smarmellata_shield_active');
+  end if;
+
+  select
+    e.id,
+    e.user_id,
+    e.stake,
+    b.id as bet_id,
+    b.title as bet_title,
+    p.username as target_username
+  into v_target
+  from public.betting_entries e
+  join public.betting_questions b on b.id = e.bet_id
+  join public.profiles p on p.id = e.user_id
+  where e.user_id = p_target_user_id
+    and not e.voided
+    and b.status = 'open'
+    and b.closes_at > pg_catalog.now()
+  order by e.stake desc, e.submitted_at asc, e.id
+  limit 1
+  for update of e, b skip locked;
+
+  if not found then
+    return pg_catalog.jsonb_build_object('executed', false, 'reason', 'no_open_bet_to_cancel');
+  end if;
+
+  if private.consume_non_e_dignitoso(p_target_user_id) then
+    perform private.notify_ability_attack(p_target_user_id, 'smarmellata', true);
+    return pg_catalog.jsonb_build_object('executed', false, 'blocked', true, 'reason', 'non_e_dignitoso');
+  end if;
+
+  update public.betting_entries
+  set voided = true,
+      voided_by = null,
+      voided_at = pg_catalog.now(),
+      is_winner = null,
+      payout = stake
+  where id = v_target.id;
+
+  update public.bet_wallets
+  set balance = balance + v_target.stake,
+      updated_at = pg_catalog.now()
+  where user_id = p_target_user_id;
+
+  update public.leaderboard
+  set total_points = total_points - v_target.stake
+  where user_id = p_target_user_id;
+
+  insert into public.bet_transactions(
+    user_id, bet_id, amount, transaction_type, note
+  )
+  values (
+    p_target_user_id,
+    v_target.bet_id,
+    v_target.stake,
+    'refund',
+    'Smarmellata: puntata annullata su ' || v_target.bet_title
+  );
+
+  insert into private.smarmellata_shield_log(
+    ability_instance_id, source_user_id, target_user_id
+  )
+  values (null, null, p_target_user_id);
+
+  v_result := private.enemy_bot_record_sabotage_success(
+    p_bot_id, p_target_user_id, 'smarmellata', 0, p_idempotency_key, null
+  );
+
+  if coalesce((v_result ->> 'success')::boolean, false) is not true then
+    raise exception 'Smarmellata riuscita ma impossibile registrare il sabotaggio.';
+  end if;
+
+  perform private.notify_ability_attack(p_target_user_id, 'smarmellata', false);
+
+  return pg_catalog.jsonb_build_object(
+    'executed', true,
+    'duplicate', false,
+    'target_username', v_target.target_username,
+    'bet_title', v_target.bet_title,
+    'stake_refunded', v_target.stake,
+    'points_awarded', v_result -> 'points_awarded'
+  );
+end;
+$function$;
+
+revoke all on function private.execute_enemy_bot_smarmellata(uuid, uuid, text)
+  from public, anon, authenticated;
+
 create or replace function private.execute_enemy_bot_sbugbata(
   p_bot_id uuid,
   p_attack_key text
