@@ -213,6 +213,17 @@ begin
     raise exception 'Parametri di accredito/punteggio del bot non validi.';
   end if;
 
+  -- Serialize all score changes for one bot before checking the idempotency
+  -- ledger. A concurrent retry therefore sees the committed first entry.
+  select * into v_bot
+  from public.enemy_bot_profiles
+  where id = p_bot_id
+  for update;
+
+  if not found or v_bot.status <> 'active' then
+    return pg_catalog.jsonb_build_object('applied', false, 'reason', 'bot_not_active');
+  end if;
+
   select * into v_existing
   from private.enemy_bot_point_ledger
   where bot_id = p_bot_id and idempotency_key = p_idempotency_key;
@@ -225,15 +236,6 @@ begin
       'points_after', v_existing.points_after,
       'applied_delta', v_existing.applied_delta
     );
-  end if;
-
-  select * into v_bot
-  from public.enemy_bot_profiles
-  where id = p_bot_id
-  for update;
-
-  if not found or v_bot.status <> 'active' then
-    return pg_catalog.jsonb_build_object('applied', false, 'reason', 'bot_not_active');
   end if;
 
   v_after := greatest(0, v_bot.total_points + p_delta);
