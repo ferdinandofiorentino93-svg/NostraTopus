@@ -211,6 +211,9 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const incomingOffers = tradeOffers.filter((offer) =>
     offer.owner_id === userId && offer.status === "pending"
   );
+  const sentPendingOffers = tradeOffers.filter((offer) =>
+    offer.offerer_id === userId && offer.status === "pending"
+  );
 
   async function runAction(key, rpcName, args, successMessage, refreshWallet = false) {
     if (actionLockRef.current || busyAction) return;
@@ -700,6 +703,31 @@ export default function Bacheca({ session, onWalletUpdate }) {
                   );
                 })}
               </div>
+
+              {sentPendingOffers.length > 0 && (
+                <section className="market-offers-panel">
+                  <div className="market-subheading">
+                    <p className="section-kicker">IN ATTESA DI RISPOSTA</p>
+                    <h4>Proposte inviate · {sentPendingOffers.length}</h4>
+                  </div>
+                  {sentPendingOffers.map((offer) => (
+                    <article className="market-offer-row" key={offer.id}>
+                      <CardThumb path={offer.offered_storage_path} name={offer.offered_card_name} onClick={() => setPreviewCard({ path: offer.offered_storage_path, name: offer.offered_card_name, public_number: offer.offered_public_number, rarity_key: offer.offered_rarity_key })} />
+                      <div className="market-offer-description">
+                        <strong>Hai proposto {offer.offered_card_name} a {offer.owner_name}</strong>
+                        <span>In cambio di {offer.requested_card_name}</span>
+                        {offer.note && <small>Nota: {offer.note}</small>}
+                        <small>{formatDate(offer.created_at)}</small>
+                      </div>
+                      <div className="market-offer-actions">
+                        <button type="button" className="ghost small-btn" disabled={busyAction !== ""} onClick={() => withdrawOffer(offer)}>
+                          {busyAction === `withdraw-offer-${offer.id}` ? "…" : "Ritira"}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </section>
+              )}
 
             </div>
           )}
