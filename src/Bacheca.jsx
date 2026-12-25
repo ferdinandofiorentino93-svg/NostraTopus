@@ -206,18 +206,11 @@ export default function Bacheca({ session, onWalletUpdate }) {
       || new Date(auction.ends_at).getTime() > now
     )
   );
-  const finishedAuctions = auctions.filter((auction) => auction.status !== "active"
-    || (
-      auction.paused_remaining_seconds === null
-      || auction.paused_remaining_seconds === undefined
-    ) && new Date(auction.ends_at).getTime() <= now
-  );
   const tradeListings = board?.trade_listings || [];
   const tradeOffers = board?.trade_offers || [];
   const incomingOffers = tradeOffers.filter((offer) =>
     offer.owner_id === userId && offer.status === "pending"
   );
-  const sentOffers = tradeOffers.filter((offer) => offer.offerer_id === userId);
 
   async function runAction(key, rpcName, args, successMessage, refreshWallet = false) {
     if (actionLockRef.current || busyAction) return;
@@ -559,21 +552,6 @@ export default function Bacheca({ session, onWalletUpdate }) {
                 })}
               </div>
 
-              {finishedAuctions.length > 0 && (
-                <details className="market-history">
-                  <summary>Ultime aste concluse · {finishedAuctions.length}</summary>
-                  <div className="market-history-list">
-                    {finishedAuctions.slice(0, 20).map((auction) => (
-                      <div className="market-history-row" key={auction.id}>
-                        <span>{auction.card_name} <Rarity value={auction.rarity_key} /></span>
-                        <strong>{auction.status === "sold"
-                          ? `Aggiudicata a ${auction.current_bidder_name || "un Topolone"} · ${formatAura(auction.current_bid)} Aura`
-                          : auction.status === "expired" ? "Scaduta senza offerte" : "Ritirata"}</strong>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              )}
             </div>
           )}
 
@@ -723,24 +701,6 @@ export default function Bacheca({ session, onWalletUpdate }) {
                 })}
               </div>
 
-              {sentOffers.length > 0 && (
-                <details className="market-history">
-                  <summary>Le mie proposte inviate · {sentOffers.length}</summary>
-                  <div className="market-history-list">
-                    {sentOffers.map((offer) => (
-                      <div className="market-history-row market-sent-offer" key={offer.id}>
-                        <span>{offer.offered_card_name} → {offer.requested_card_name} <small>con {offer.owner_name}</small></span>
-                        <strong>{offer.status === "pending" ? "In attesa" : offer.status === "accepted" ? "Accettata" : offer.status === "rejected" ? "Rifiutata" : "Ritirata"}</strong>
-                        {offer.status === "pending" && <button type="button" className="ghost small-btn" disabled={busyAction !== ""} onClick={() => withdrawOffer(offer)}>Ritira</button>}
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              )}
-
-              {tradeOffers.some((offer) => offer.status === "accepted" && (offer.owner_id === userId || offer.offerer_id === userId)) && (
-                <p className="market-form-note">Gli scambi accettati trasferiscono immediatamente entrambe le carte e mantengono le copie residue nei rispettivi album.</p>
-              )}
             </div>
           )}
         </>
