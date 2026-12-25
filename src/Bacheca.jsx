@@ -3,6 +3,9 @@ import { supabase } from "./lib/supabase";
 import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
 import "./marketplace.css";
 
+const MARKETPLACE_REFRESH_INTERVAL_MS = 120_000;
+const MARKETPLACE_MIN_REFRESH_GAP_MS = 10_000;
+
 const RARITY_LABELS = {
   "indegna": "Indegna",
   "non-dignitosa": "Non Dignitosa",
@@ -95,6 +98,8 @@ export default function Bacheca({ session, onWalletUpdate }) {
   const previousBalanceRef = useRef(null);
   // Synchronous guard: React state alone does not stop two taps in the same frame.
   const actionLockRef = useRef(false);
+  const loadInFlightRef = useRef(false);
+  const lastSuccessfulLoadAtRef = useRef(0);
   const previewImageUrl = previewCard?.path ? previewImageUrls[previewCard.path] || "" : "";
 
   useEffect(() => {
@@ -126,12 +131,17 @@ export default function Bacheca({ session, onWalletUpdate }) {
     walletUpdateRef.current = onWalletUpdate;
   }, [onWalletUpdate]);
 
-  const loadBoard = useCallback(async (silent = false) => {
+  const loadBoard = useCallback(async (silent = false, force = false) => {
     if (!userId || !supabase) {
       setError("Accedi per utilizzare la Bacheca.");
       setLoading(false);
       return;
     }
+    if (silent && document.visibilityState === "hidden") return;
+    if (loadInFlightRef.current) return;
+    if (silent && !force && Date.now() - lastSuccessfulLoadAtRef.current < MARKETPLACE_MIN_REFRESH_GAP_MS) return;
+
+    loadInFlightRef.current = true;
     if (silent) setRefreshing(true);
     else setLoading(true);
     try {
@@ -147,22 +157,35 @@ export default function Bacheca({ session, onWalletUpdate }) {
         walletUpdateRef.current?.();
       }
       previousBalanceRef.current = nextBalance;
+      lastSuccessfulLoadAtRef.current = Date.now();
       setError("");
     } catch (loadError) {
       setError(loadError.message || "Non è stato possibile caricare la Bacheca.");
     } finally {
+      loadInFlightRef.current = false;
       setLoading(false);
       setRefreshing(false);
     }
   }, [userId]);
 
   useEffect(() => {
-    loadBoard(false);
-    const refreshTimer = window.setInterval(() => loadBoard(true), 30000);
+    void loadBoard(false, true);
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void loadBoard(true);
+    };
+    const refreshTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadBoard(true);
+    }, MARKETPLACE_REFRESH_INTERVAL_MS);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
     const clockTimer = window.setInterval(() => setNow(Date.now()), 15000);
+
     return () => {
       window.clearInterval(refreshTimer);
       window.clearInterval(clockTimer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
     };
   }, [loadBoard]);
 
@@ -206,7 +229,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
       const { data, error: rpcError } = await supabase.rpc(rpcName, args);
       if (rpcError) throw rpcError;
       setNotice(successMessage);
-      await loadBoard(true);
+      await loadBoard(true, true);
       if (refreshWallet) walletUpdateRef.current?.();
       return data;
     } catch (actionError) {
@@ -373,7 +396,7 @@ export default function Bacheca({ session, onWalletUpdate }) {
             Scambi <span>{tradeListings.length}</span>
           </button>
         </div>
-        <button type="button" className="market-refresh" onClick={() => loadBoard(true)} disabled={refreshing || loading}>
+        <button type="button" className="market-refresh" onClick={() => loadBoard(true, true)} disabled={refreshing || loading}>
           {refreshing ? "Aggiornamento…" : "↻ Aggiorna"}
         </button>
       </div>
