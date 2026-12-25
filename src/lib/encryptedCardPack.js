@@ -227,7 +227,22 @@ function base64ToBytes(value) {
   return bytes;
 }
 
-async function loadPackBytes(pack) {
+async function completePackDownload(pack, supabase) {
+  if (!pack?.downloadToken || !supabase) return;
+  try {
+    const { data, error } = await supabase.rpc("complete_encrypted_card_pack_download", {
+      p_pack_id: pack.id,
+      p_download_token: pack.downloadToken
+    });
+    if (error || data !== true) {
+      console.warn("Conferma del download del pacchetto cifrato non riuscita:", error || "Token di conferma non valido.");
+    }
+  } catch (error) {
+    console.warn("Conferma del download del pacchetto cifrato non riuscita:", error);
+  }
+}
+
+async function loadPackBytes(pack, supabase) {
   const inMemory = verifiedPackBytesCache.get(pack.id);
   if (inMemory) {
     verifiedPackBytesCache.delete(pack.id);
@@ -237,8 +252,16 @@ async function loadPackBytes(pack) {
 
   let bytes = await readCachedPack(pack.id);
   if (bytes && await sha256Hex(bytes) === pack.sha256) {
+    await completePackDownload(pack, supabase);
     rememberVerifiedPackBytes(pack.id, bytes);
     return bytes;
+  }
+
+  if (!pack.signedUrl) {
+    if (pack.downloadStatus === "pending") {
+      throw new Error("È già in corso un tentativo di download per questo utente. Attendi qualche minuto e riprova.");
+    }
+    throw new Error("Hai già scaricato il pacchetto dati. Per scaricarlo nuovamente, chiedi l'autorizzazione all'amministratore.");
   }
 
   const response = await supabaseTrafficFetch(pack.signedUrl, { cache: "no-store" });
@@ -258,6 +281,7 @@ async function loadPackBytes(pack) {
   if (!persisted) {
     throw new Error("Il pacchetto cifrato è stato scaricato ma non può essere salvato nell'archivio locale del dispositivo. Per evitare nuovi download, libera spazio o abilita IndexedDB e riprova.");
   }
+  await completePackDownload(pack, supabase);
   rememberVerifiedPackBytes(pack.id, bytes);
   return bytes;
 }
@@ -278,11 +302,11 @@ function rememberVerifiedPackBytes(packId, bytes) {
   }
 }
 
-async function getPackBytes(pack) {
+async function getPackBytes(pack, supabase) {
   const existing = pendingPackByteLoads.get(pack.id);
   if (existing) return existing;
   let pending;
-  pending = loadPackBytes(pack).finally(() => {
+  pending = loadPackBytes(pack, supabase).finally(() => {
     if (pendingPackByteLoads.get(pack.id) === pending) pendingPackByteLoads.delete(pack.id);
   });
   pendingPackByteLoads.set(pack.id, pending);
@@ -470,13 +494,13 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
   const pack = issued.pack;
 
   // No authorized keys means no package download and no attempt to decrypt.
-  if (!pack?.id || tokens.length === 0 || !pack.signedUrl) {
+  if (!pack?.id || tokens.length === 0) {
     if (pack?.id && isCurrentGeneration()) updateActiveEncryptedPack(pack.id);
     return {};
   }
 
   updateActiveEncryptedPack(pack.id);
-  const packBytes = await getPackBytes(pack);
+  const packBytes = await getPackBytes(pack, supabase);
   if (!isCurrentGeneration()) return {};
   const { entries } = readPackManifest(packBytes, Number(pack.cardCount));
 
