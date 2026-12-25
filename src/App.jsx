@@ -239,6 +239,19 @@ function App() {
 
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
+  const [pendingActivities, setPendingActivities] = useState({
+    pending_predictions_count: 0,
+    pending_bets_count: 0,
+    pending_prediction_reviews_count: 0
+  });
+  const [pendingActivitiesLoaded, setPendingActivitiesLoaded] = useState(false);
+  const [predictionDataLoaded, setPredictionDataLoaded] = useState(false);
+  const [predictionDataLoading, setPredictionDataLoading] = useState(false);
+  const [bettingDataLoaded, setBettingDataLoaded] = useState(false);
+  const [bettingDataLoading, setBettingDataLoading] = useState(false);
+  const pendingActivitiesRequestRef = useRef(null);
+  const predictionDataRequestRef = useRef(null);
+  const bettingDataRequestRef = useRef(null);
   const [archiveEntries, setArchiveEntries] = useState([]);
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [leaderboard, setLeaderboard] = useState([]);
@@ -423,6 +436,15 @@ function App() {
       setProfile(null);
       setQuestions([]);
       setAnswers([]);
+      setPendingActivities({ pending_predictions_count: 0, pending_bets_count: 0, pending_prediction_reviews_count: 0 });
+      setPendingActivitiesLoaded(false);
+      setPredictionDataLoaded(false);
+      setPredictionDataLoading(false);
+      setBettingDataLoaded(false);
+      setBettingDataLoading(false);
+      pendingActivitiesRequestRef.current = null;
+      predictionDataRequestRef.current = null;
+      bettingDataRequestRef.current = null;
       setArchiveEntries([]);
       setArchiveLoading(false);
       setLeaderboard([]);
@@ -698,13 +720,18 @@ function App() {
       // Remaining dashboard sections fill in independently below.
       if (!quiet) setLoading(false);
 
+      const loadParticipationData = includeExtended || userProfile?.role === "admin";
       const requests = [
-        withDashboardRequestTimeout(
-          supabase.from("questions").select("*").order("created_at", { ascending: false })
-        ),
-        withDashboardRequestTimeout(
-          supabase.from("answers").select("*").eq("user_id", userId)
-        ),
+        loadParticipationData
+          ? withDashboardRequestTimeout(
+              supabase.from("questions").select("*").order("created_at", { ascending: false })
+            )
+          : Promise.resolve({ data: [], error: null }),
+        loadParticipationData
+          ? withDashboardRequestTimeout(
+              supabase.from("answers").select("*").eq("user_id", userId)
+            )
+          : Promise.resolve({ data: [], error: null }),
         withDashboardRequestTimeout(
           supabase.from("leaderboard").select("*").order("total_points", { ascending: false }).order("username", { ascending: true }).order("user_id", { ascending: true })
         ),
@@ -741,7 +768,10 @@ function App() {
           ? withDashboardRequestTimeout(
               supabase.from("profiles").select("id,username").order("username")
             )
-          : Promise.resolve({ data: [], error: null })
+          : Promise.resolve({ data: [], error: null }),
+        withDashboardRequestTimeout(
+          supabase.rpc("get_my_pending_activities")
+        )
       ];
 
       const results = await Promise.allSettled(requests);
@@ -771,9 +801,24 @@ function App() {
       const notificationsData = readData(8, "notifiche");
       const pushConfigData = readData(9, "notifiche push");
       const peopleData = readData(10, "utenti amministrabili");
+      const pendingActivitiesData = readData(11, "attività disponibili");
 
       if (questionsData !== undefined) setQuestions(questionsData || []);
       if (answersData !== undefined) setAnswers(answersData || []);
+      setPredictionDataLoaded(loadParticipationData);
+      setPredictionDataLoading(false);
+      setBettingDataLoaded(includeExtended);
+      setBettingDataLoading(false);
+      if (pendingActivitiesData !== undefined && pendingActivitiesData) {
+        setPendingActivities({
+          pending_predictions_count: Number(pendingActivitiesData.pending_predictions_count || 0),
+          pending_bets_count: Number(pendingActivitiesData.pending_bets_count || 0),
+          pending_prediction_reviews_count: Number(pendingActivitiesData.pending_prediction_reviews_count || 0)
+        });
+        setPendingActivitiesLoaded(true);
+      } else {
+        setPendingActivitiesLoaded(false);
+      }
       if (leaderboardData !== undefined) setLeaderboard(leaderboardData || []);
       if (betsData !== undefined) setBettingQuestions(betsData || []);
       if (betEntriesData !== undefined) setBetEntries(betEntriesData || []);
@@ -801,6 +846,145 @@ function App() {
       if (!quiet) setLoading(false);
     }
   }
+
+  async function refreshPendingActivities() {
+    const userId = session?.user?.id;
+    if (!userId || !supabase) return null;
+    if (pendingActivitiesRequestRef.current) return pendingActivitiesRequestRef.current;
+    let request;
+    request = (async () => {
+      const { data, error } = await withDashboardRequestTimeout(supabase.rpc("get_my_pending_activities"));
+      if (error) throw error;
+      const next = {
+        pending_predictions_count: Number(data?.pending_predictions_count || 0),
+        pending_bets_count: Number(data?.pending_bets_count || 0),
+        pending_prediction_reviews_count: Number(data?.pending_prediction_reviews_count || 0)
+      };
+      setPendingActivities(next);
+      setPendingActivitiesLoaded(true);
+      return next;
+    })();
+    pendingActivitiesRequestRef.current = request;
+    try {
+      return await request;
+    } catch (error) {
+      setPendingActivitiesLoaded(false);
+      throw error;
+    } finally {
+      if (pendingActivitiesRequestRef.current === request) pendingActivitiesRequestRef.current = null;
+    }
+  }
+
+  async function loadPredictionData(force = false) {
+    if (!session?.user?.id || !supabase) return;
+    if (!force && predictionDataLoaded) return;
+    if (predictionDataRequestRef.current) return predictionDataRequestRef.current;
+    setPredictionDataLoading(true);
+    let request;
+    request = (async () => {
+      const [questionsRes, answersRes] = await Promise.all([
+        withDashboardRequestTimeout(supabase.from("questions").select("*").order("created_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("answers").select("*").eq("user_id", session.user.id))
+      ]);
+      if (questionsRes.error) throw questionsRes.error;
+      if (answersRes.error) throw answersRes.error;
+      setQuestions(questionsRes.data || []);
+      setAnswers(answersRes.data || []);
+      setPredictionDataLoaded(true);
+      return true;
+    })();
+    predictionDataRequestRef.current = request;
+    try {
+      return await request;
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare i pronostici.");
+      throw error;
+    } finally {
+      setPredictionDataLoading(false);
+      if (predictionDataRequestRef.current === request) predictionDataRequestRef.current = null;
+    }
+  }
+
+  async function loadBettingData(force = false) {
+    if (!session?.user?.id || !supabase) return;
+    if (!force && bettingDataLoaded) return;
+    if (bettingDataRequestRef.current) return bettingDataRequestRef.current;
+    setBettingDataLoading(true);
+    let request;
+    request = (async () => {
+      const userId = session.user.id;
+      const [betsRes, entriesRes, transactionsRes, walletRes] = await Promise.all([
+        withDashboardRequestTimeout(supabase.from("betting_questions").select("*").order("created_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("betting_entries").select("*").eq("user_id", userId).order("submitted_at", { ascending: false })),
+        withDashboardRequestTimeout(supabase.from("bet_transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(30)),
+        withDashboardRequestTimeout(supabase.from("bet_wallets").select("balance").eq("user_id", userId).maybeSingle())
+      ]);
+      if (betsRes.error) throw betsRes.error;
+      if (entriesRes.error) throw entriesRes.error;
+      if (transactionsRes.error) throw transactionsRes.error;
+      if (walletRes.error) throw walletRes.error;
+      setBettingQuestions(betsRes.data || []);
+      setBetEntries(entriesRes.data || []);
+      setBetTransactions(transactionsRes.data || []);
+      setAuraBalance(walletRes.data?.balance ?? 0);
+      setBettingDataLoaded(true);
+      return true;
+    })();
+    bettingDataRequestRef.current = request;
+    try {
+      return await request;
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile caricare le scommesse.");
+      throw error;
+    } finally {
+      setBettingDataLoading(false);
+      if (bettingDataRequestRef.current === request) bettingDataRequestRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    if (!session?.user?.id || profile?.id !== session.user.id || !supabase || !["predictions", "bets"].includes(tab)) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const activity = await refreshPendingActivities();
+        if (cancelled) return;
+        const isAdmin = profile?.role === "admin";
+        if (tab === "predictions") {
+          if (!isAdmin && Number(activity?.pending_predictions_count || 0) <= 0) {
+            setTab("home");
+            setNotice("Non ci sono pronostici disponibili da completare. La sezione si riattiverà quando arriveranno nuove previsioni.");
+            return;
+          }
+          await loadPredictionData();
+        } else {
+          if (!isAdmin && Number(activity?.pending_bets_count || 0) <= 0) {
+            setTab("home");
+            setNotice("Al momento non hai scommesse aperte su cui puntare. La sezione si riattiverà con una nuova proposta.");
+            return;
+          }
+          await loadBettingData();
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setTab("home");
+          setNotice(error.message || "Non è stato possibile verificare le attività disponibili.");
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, session?.user?.id, profile?.id, profile?.role]);
+
+  useEffect(() => {
+    if (!session?.user?.id || !supabase) return undefined;
+    const refreshOnFocus = () => {
+      if (document.visibilityState === "visible") {
+        refreshPendingActivities().catch((error) => console.warn("Attività disponibili non aggiornate:", error));
+      }
+    };
+    window.addEventListener("focus", refreshOnFocus);
+    return () => window.removeEventListener("focus", refreshOnFocus);
+  }, [session?.user?.id]);
 
   const refreshDashboardData = useCallback(async () => {
     const userId = session?.user?.id;
@@ -1270,7 +1454,9 @@ function App() {
         .upsert(payload, { onConflict: "question_id,user_id" });
       if (error) throw error;
       setNotice("Risposta salvata!");
-      await loadData();
+      await loadPredictionData(true);
+      const activity = await refreshPendingActivities();
+      if (Number(activity?.pending_predictions_count || 0) <= 0) setTab("home");
     } catch (error) {
       setNotice(error.message || "Non è stato possibile salvare la risposta.");
     } finally {
@@ -1546,7 +1732,9 @@ function App() {
       if (error) throw error;
       setNotice("Puntata registrata. Le Aura sono state scalate dal tuo portafoglio.");
       setBetDrafts({ ...betDrafts, [bet.id]: { stake: "", choice: "", text: "" } });
-      await loadData();
+      await loadBettingData(true);
+      const activity = await refreshPendingActivities();
+      if (Number(activity?.pending_bets_count || 0) <= 0) setTab("home");
     } catch (error) {
       const errorMessage = error.message || "Non è stato possibile registrare la puntata.";
       setNotice(errorMessage.startsWith("Punti insufficienti:")
@@ -2265,7 +2453,7 @@ function App() {
             <section className="nt-home-stats" aria-label="Riepilogo personale">
               <div className="nt-home-stat"><small>Posizione</small><strong>{myRank >= 0 ? `#${myRank + 1}` : "—"}</strong></div>
               <div className="nt-home-stat aura"><small>Aura disponibile</small><strong>{auraBalance}</strong></div>
-              <div className="nt-home-stat"><small>Da pronosticare</small><strong>{unansweredQuestions.filter((question) => !question.closes_at || new Date(question.closes_at) > new Date()).length}</strong></div>
+              <div className="nt-home-stat"><small>Da pronosticare</small><strong>{pendingActivitiesLoaded ? pendingActivities.pending_predictions_count : "—"}</strong></div>
             </section>
             <section>
               <h2 className="nt-home-section-title">ACCESSO RAPIDO <span>✦</span></h2>
@@ -2290,8 +2478,16 @@ function App() {
           </section>
         )}
 
-        {!loading && tab === "more" && <MoreHub onNavigate={setTab} isAdmin={profile?.role === "admin"} />}
-        {!loading && tab === "play" && <PlayHub onNavigate={setTab} />}
+        {!loading && tab === "more" && <MoreHub
+          onNavigate={setTab}
+          isAdmin={profile?.role === "admin"}
+          canAccessPredictions={Number(pendingActivities.pending_predictions_count || 0) > 0}
+        />}
+        {!loading && tab === "play" && <PlayHub
+          onNavigate={setTab}
+          isAdmin={profile?.role === "admin"}
+          canAccessBets={Number(pendingActivities.pending_bets_count || 0) > 0}
+        />}
         {!loading && tab === "card-hub" && <CardsHub onNavigate={setTab} isAdmin={profile?.username?.trim().toLowerCase() === "vullex"} canUseGoat={profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex"} />}
         {!loading && tab === "circolo" && (
           <Suspense fallback={<PageLoadingFallback />}>
@@ -2299,7 +2495,10 @@ function App() {
           </Suspense>
         )}
         {!loading && tab === "generals-coming" && <GeneralsComingPage />}
-        {!loading && tab === "predictions" && (
+        {!loading && tab === "predictions" && !predictionDataLoaded && (
+          <PageLoadingFallback />
+        )}
+        {!loading && tab === "predictions" && predictionDataLoaded && (
           <>
             <section className="dashboard-section topo-previsione-page">
               <div className="section-title-row">
@@ -2715,7 +2914,10 @@ function App() {
           </Suspense>
         )}
 
-        {!loading && tab === "bets" && (
+        {!loading && tab === "bets" && !bettingDataLoaded && (
+          <PageLoadingFallback />
+        )}
+        {!loading && tab === "bets" && bettingDataLoaded && (
           <section className="dashboard-section betting-page">
             <div className="betting-heading">
               <div>
