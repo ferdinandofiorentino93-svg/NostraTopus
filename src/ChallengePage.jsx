@@ -32,6 +32,7 @@ function statusLabel(status) {
 export default function ChallengePage({ session, profile, onWalletUpdate, initialMode = "solo", initialRoomId = "", onTokyoInviteHandled }) {
   const [lobby, setLobby] = useState({ topics: [], duels: [] });
   const [players, setPlayers] = useState([]);
+  const [botChallenges, setBotChallenges] = useState([]);
   const [selectedTopic, setSelectedTopic] = useState("");
   const [selectedOpponent, setSelectedOpponent] = useState("");
   const [mode, setMode] = useState(initialRoomId ? "tokyo" : (["tokyo", "uno", "risk", "poker"].includes(initialMode) ? initialMode : "solo"));
@@ -63,17 +64,21 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
 
   const refreshLobby = useCallback(async (restoreRun = false) => {
     if (!myId) return;
-    const [lobbyRes, peopleRes, activeRunRes] = await Promise.all([
+    const [lobbyRes, peopleRes, activeRunRes, botChallengesRes] = await Promise.all([
       supabase.rpc("get_challenge_lobby"),
       supabase.from("profiles").select("id,username").neq("id", myId).order("username"),
-      restoreRun ? supabase.rpc("get_active_challenge_run") : Promise.resolve({ data: null, error: null })
+      restoreRun ? supabase.rpc("get_active_challenge_run") : Promise.resolve({ data: null, error: null }),
+      supabase.rpc("get_enemy_bot_challenges_for_me")
     ]);
     if (lobbyRes.error) throw lobbyRes.error;
     if (peopleRes.error) throw peopleRes.error;
     if (activeRunRes.error) throw activeRunRes.error;
+    if (botChallengesRes.error) throw botChallengesRes.error;
     const nextLobby = lobbyRes.data || { topics: [], duels: [] };
+    const nextBotChallenges = botChallengesRes.data || [];
     setLobby(nextLobby);
     setPlayers(peopleRes.data || []);
+    setBotChallenges(nextBotChallenges);
     if (nextLobby.topics?.length) {
       setSelectedTopic((current) =>
         current && nextLobby.topics.some((topic) => topic.id === current)
@@ -84,8 +89,16 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
     if (activeRunRes.data?.run_id) {
       const active = activeRunRes.data;
       finishingRef.current = false;
+      const linkedBotChallenge = nextBotChallenges.find((challenge) => challenge.game_session_id === active.run_id);
       setGame({
         ...active,
+        ...(linkedBotChallenge ? {
+          run_mode: "enemy_bot",
+          enemy_bot_challenge_id: linkedBotChallenge.id,
+          enemy_bot_name: linkedBotChallenge.bot_name,
+          enemy_bot_score: linkedBotChallenge.bot_score,
+          enemy_bot_difficulty: linkedBotChallenge.difficulty
+        } : {}),
         currentIndex: Number(active.answered_count || 0)
       });
       setTimeLeft(Math.max(0, Math.ceil((new Date(active.ends_at).getTime() - Date.now()) / 1000)));
@@ -116,14 +129,30 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
     try {
       const { data, error } = await supabase.rpc("finish_challenge_run", { p_run_id: game.run_id });
       if (error) throw error;
+      let botOutcome = null;
+      if (game.enemy_bot_challenge_id) {
+        const { data: outcomeData, error: outcomeError } = await supabase.rpc("submit_enemy_bot_challenge_score", {
+          p_challenge_id: game.enemy_bot_challenge_id
+        });
+        if (outcomeError) {
+          console.warn("Esito della sfida bot già affidato al trigger del database:", outcomeError);
+        } else {
+          botOutcome = outcomeData;
+        }
+      }
+      await refreshLobby(false);
       setGame(null);
       setFeedback(null);
       setResult(data ? {
         ...data,
         scoring_mode: game.scoring_mode || "standard",
-        macumba_applied: Boolean(game.macumba_applied)
+        macumba_applied: Boolean(game.macumba_applied),
+        enemy_bot_challenge_id: game.enemy_bot_challenge_id || null,
+        enemy_bot_name: game.enemy_bot_name || null,
+        enemy_bot_status: botOutcome?.status || null,
+        enemy_bot_score: botOutcome?.bot_score ?? game.enemy_bot_score ?? null,
+        enemy_bot_user_score: botOutcome?.user_score ?? data.score
       } : null);
-      await refreshLobby(false);
       if (game.run_mode === "solo" || game.mode === "solo" || Number(data?.prize_points || 0) > 0) {
         await onWalletUpdate?.();
       }
@@ -201,6 +230,48 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
       setResult(null);
     } catch (error) {
       setNotice(error.message || "Non è stato possibile avviare la Sfida.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startBotChallenge(challenge) {
+    if (busy || game || challenge.status !== "pending" || challenge.game_session_id) return;
+    if (new Date(challenge.expires_at).getTime() <= Date.now()) {
+      setNotice("Il tempo per accettare questa sfida è scaduto.");
+      await refreshLobby(false);
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    setResult(null);
+    try {
+      const { data, error } = await supabase.rpc("start_enemy_bot_challenge", {
+        p_challenge_id: challenge.id
+      });
+      if (error) throw error;
+      finishingRef.current = false;
+      setMode("solo");
+      const triviaTopic = lobby.topics.find((topic) => topic.slug === "trivia");
+      if (triviaTopic) setSelectedTopic(triviaTopic.id);
+      setGame({
+        ...data,
+        run_mode: "enemy_bot",
+        enemy_bot_challenge_id: challenge.id,
+        enemy_bot_name: challenge.bot_name,
+        enemy_bot_score: challenge.bot_score,
+        enemy_bot_difficulty: challenge.difficulty,
+        answered_count: 0,
+        score: 0,
+        correct_count: 0,
+        wrong_count: 0
+      });
+      setTimeLeft(90);
+      setFeedback(null);
+      setNotice(`Hai accettato la sfida di ${challenge.bot_name}. Devi superare ${challenge.bot_score} punti.`);
+    } catch (error) {
+      setNotice(error.message || "Non è stato possibile avviare la sfida della fazione nemica.");
+      await refreshLobby(false);
     } finally {
       setBusy(false);
     }
@@ -396,6 +467,45 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
                   <span className="challenge-mode-icon">♠</span><strong>Poker</strong>
                 </button>
               </nav>
+              {!game && botChallenges.length > 0 && (
+                <section className="challenge-duel-section challenge-bot-challenges">
+                  <div>
+                    <p className="section-kicker">TRASMISSIONI DEL GENERALE</p>
+                    <h3>Sfide della fazione nemica</h3>
+                  </div>
+                  <div className="challenge-duel-list">
+                    {botChallenges.slice(0, 10).map((challenge) => {
+                      const expired = new Date(challenge.expires_at).getTime() <= Date.now();
+                      const statusText = challenge.status === "user_won"
+                        ? "Hai sconfitto il bot"
+                        : challenge.status === "bot_won"
+                          ? "Vittoria del bot"
+                          : challenge.status === "no_participation"
+                            ? "Scaduta senza partecipazione"
+                            : expired ? "In attesa di risoluzione" : "In attesa della tua risposta";
+                      return (
+                        <article className="challenge-duel-card" key={challenge.id}>
+                          <div>
+                            <strong>{challenge.bot_name} · {challenge.topic_title || "Trivia"}</strong>
+                            <p>Difficoltà {challenge.difficulty} · Punteggio da battere: <b>{challenge.bot_score}</b></p>
+                            <small>Scadenza: {new Date(challenge.expires_at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</small>
+                            {challenge.status !== "pending" && <small>{statusText}{challenge.user_score !== null ? ` · tuo punteggio: ${challenge.user_score}` : ""}</small>}
+                          </div>
+                          {challenge.status === "pending" && !challenge.game_session_id && !expired ? (
+                            <div className="challenge-duel-actions">
+                              <button type="button" className="primary" disabled={busy || Boolean(game)} onClick={() => startBotChallenge(challenge)}>Accetta e gioca</button>
+                            </div>
+                          ) : challenge.status === "pending" && challenge.game_session_id ? (
+                            <span className="challenge-duel-status">Partita avviata</span>
+                          ) : (
+                            <span className={"challenge-duel-status " + challenge.status}>{statusText}</span>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
               {mode === "solo" && (
                 <p className="challenge-meta-line">
                   {isTriviaTopic ? (
@@ -473,8 +583,13 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
             <div className="challenge-game">
               <div className="challenge-game-top">
                 <div>
-                  <p className="section-kicker">{game.mode === "solo" ? "SFIDA PERSONALE" : game.run_mode === "duel_opponent" ? "SFIDA RICEVUTA" : "LA TUA SFIDA"}</p>
+                  <p className="section-kicker">{game.run_mode === "enemy_bot" ? "SFIDA DELLA FAZIONE NEMICA" : game.mode === "solo" ? "SFIDA PERSONALE" : game.run_mode === "duel_opponent" ? "SFIDA RICEVUTA" : "LA TUA SFIDA"}</p>
                   <h3>{game.topic_title}</h3>
+                  {game.run_mode === "enemy_bot" && (
+                    <p className="challenge-topic-description">
+                      {game.enemy_bot_name} · PUNTEGGIO DA BATTERE: <strong>{game.enemy_bot_score}</strong> · DIFFICOLTÀ {game.enemy_bot_difficulty}
+                    </p>
+                  )}
                   {game.mode === "solo" && game.scoring_mode === "post_40" && (
                     <p className="challenge-topic-description">
                       PROVA DOPO I 40 PUNTI · +1 RISPOSTA CORRETTA · −2 RISPOSTA ERRATA
@@ -556,6 +671,16 @@ export default function ChallengePage({ session, profile, onWalletUpdate, initia
               <h3>{result.status === "waiting" ? "Sfida inviata!" : result.status === "tie" ? "È un pareggio" : result.winner_user_id === myId ? "Hai vinto!" : result.winner_user_id ? "La sfida è persa" : "Prova conclusa"}</h3>
               <div className="challenge-result-score">{formatScore(result.score)}</div>
               <p>{result.correct_count || 0} risposte corrette · {result.wrong_count || 0} errate · {result.answered_count || 0} risposte date</p>
+              {result.enemy_bot_status && (
+                <p className="challenge-result-reward">
+                  {result.enemy_bot_status === "user_won"
+                    ? `Hai superato ${result.enemy_bot_name}: il bot perde 50 punti.`
+                    : result.enemy_bot_status === "bot_won"
+                      ? `${result.enemy_bot_name} ha vinto: guadagna 150 punti.`
+                      : `La sfida è scaduta: ${result.enemy_bot_name} guadagna 150 punti.`}
+                  {" "}Punteggio tuo: <strong>{formatScore(result.enemy_bot_user_score)} · Bot: {result.enemy_bot_score}</strong>
+                </p>
+              )}
               {result.macumba_applied && (
                 <p>Macumba era attiva: {result.scoring_mode === "post_40"
                   ? "0 punti per una risposta corretta e −3 per una errata."
