@@ -245,6 +245,7 @@ async function completePackDownload(pack, supabase) {
 async function loadPackBytes(pack, supabase) {
   const inMemory = verifiedPackBytesCache.get(pack.id);
   if (inMemory) {
+    await completePackDownload(pack, supabase);
     verifiedPackBytesCache.delete(pack.id);
     verifiedPackBytesCache.set(pack.id, inMemory);
     return inMemory;
