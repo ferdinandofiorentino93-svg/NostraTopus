@@ -104,6 +104,22 @@ async function readCachedDecryptedImage(userId, packId, path) {
   }
 }
 
+async function deleteCachedDecryptedImage(userId, packId, path) {
+  const database = await openPackCacheDatabase();
+  if (!database || !userId || !packId || !isSafeQ4ImagePath(path)) return;
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction("images", "readwrite");
+      transaction.objectStore("images").delete(decryptedImageRecordId(userId, packId, path));
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch {
+    // Persistent-cache invalidation is best effort; server authorization remains mandatory.
+  }
+}
+
 async function trimDecryptedImageCache(database) {
   try {
     await new Promise((resolve, reject) => {
@@ -368,14 +384,16 @@ const decryptedImageUrlCache = new Map();
 let activeEncryptedPackId = "";
 let activeEncryptedPackCheckedAt = 0;
 let activeEncryptedImageCacheUserId = "";
+let activeEncryptedImageCacheScope = "auto";
 let encryptedCardImageCacheGeneration = 0;
 
-function decryptedImageCacheKey(packId, path) {
-  return String(packId) + ":" + String(path);
+function decryptedImageCacheKey(userId, packId, path) {
+  return [userId, packId, path].map((part) => encodeURIComponent(String(part))).join(":");
 }
 
-function getDecryptedImageUrl(packId, path) {
-  const key = decryptedImageCacheKey(packId, path);
+function getDecryptedImageUrl(packId, path, userId) {
+  if (!userId) return "";
+  const key = decryptedImageCacheKey(userId, packId, path);
   const cached = decryptedImageUrlCache.get(key);
   if (!cached) return "";
   decryptedImageUrlCache.delete(key);
@@ -383,14 +401,14 @@ function getDecryptedImageUrl(packId, path) {
   return cached.url;
 }
 
-function rememberDecryptedImageUrl(packId, path, bytes, contentType) {
-  if (!packId || !path || !bytes?.byteLength) return "";
-  const key = decryptedImageCacheKey(packId, path);
+function rememberDecryptedImageUrl(packId, path, bytes, contentType, userId) {
+  if (!userId || !packId || !path || !bytes?.byteLength) return "";
+  const key = decryptedImageCacheKey(userId, packId, path);
   const existing = decryptedImageUrlCache.get(key);
   if (existing) return existing.url;
 
   const url = URL.createObjectURL(new Blob([bytes], { type: contentType || "image/webp" }));
-  decryptedImageUrlCache.set(key, { url, cachedAt: Date.now() });
+  decryptedImageUrlCache.set(key, { url, cachedAt: Date.now(), userId: String(userId) });
   while (decryptedImageUrlCache.size > DECRYPTED_IMAGE_CACHE_MAX_ENTRIES) {
     const oldestKey = decryptedImageUrlCache.keys().next().value;
     if (!oldestKey) break;
@@ -401,10 +419,11 @@ function rememberDecryptedImageUrl(packId, path, bytes, contentType) {
   return url;
 }
 
-function updateActiveEncryptedPack(packId, userId = "") {
+function updateActiveEncryptedPack(packId, userId = "", accessScope = "auto") {
   activeEncryptedPackId = String(packId || "");
   activeEncryptedPackCheckedAt = Date.now();
   activeEncryptedImageCacheUserId = String(userId || "");
+  activeEncryptedImageCacheScope = String(accessScope || "auto");
 }
 
 // A same-session fast path: these Blob URLs were already authorized and
@@ -413,12 +432,13 @@ export function getCachedEncryptedCardImageUrls(paths, userId) {
   if (!activeEncryptedPackId ||
       !userId ||
       activeEncryptedImageCacheUserId !== String(userId) ||
+      activeEncryptedImageCacheScope !== "auto" ||
       Date.now() - activeEncryptedPackCheckedAt >= ACTIVE_PACK_METADATA_TTL_MS ||
       !Array.isArray(paths)) return {};
 
   const result = {};
   for (const path of new Set(paths.filter(isSafeQ4ImagePath))) {
-    const url = getDecryptedImageUrl(activeEncryptedPackId, path);
+    const url = getDecryptedImageUrl(activeEncryptedPackId, path, userId);
     if (url) result[path] = url;
   }
   return result;
@@ -433,6 +453,7 @@ export function clearEncryptedCardImageUrlCache() {
   activeEncryptedPackId = "";
   activeEncryptedPackCheckedAt = 0;
   activeEncryptedImageCacheUserId = "";
+  activeEncryptedImageCacheScope = "auto";
   void clearPersistentDecryptedImageCache();
 }
 
@@ -448,17 +469,21 @@ function isSafeQ4ImagePath(path) {
 }
 
 
-function forgetDecryptedImageUrl(packId, path) {
-  const key = decryptedImageCacheKey(packId, path);
+function forgetDecryptedImageUrl(packId, path, userId) {
+  if (!userId) return;
+  const key = decryptedImageCacheKey(userId, packId, path);
   const cached = decryptedImageUrlCache.get(key);
   if (!cached) return;
   decryptedImageUrlCache.delete(key);
   if (cached.url) URL.revokeObjectURL(cached.url);
 }
 
-export function clearEncryptedCardImageUrl(path) {
-  if (!activeEncryptedPackId || !isSafeQ4ImagePath(path)) return;
-  forgetDecryptedImageUrl(activeEncryptedPackId, path);
+export async function clearEncryptedCardImageUrl(path) {
+  if (!activeEncryptedPackId || !activeEncryptedImageCacheUserId || !isSafeQ4ImagePath(path)) return;
+  const userId = activeEncryptedImageCacheUserId;
+  const packId = activeEncryptedPackId;
+  forgetDecryptedImageUrl(packId, path, userId);
+  await deleteCachedDecryptedImage(userId, packId, path);
 }
 
 async function loadEncryptedCardImageBatch(supabase, batch, options) {
@@ -467,13 +492,14 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
   const accessScope = options.accessScope;
   const forceRefreshAll = options.forceRefreshAll;
   const forceRefreshPaths = options.forceRefreshPaths;
+  const userId = String(options.userId || "");
 
-  if (!isCurrentGeneration()) return {};
+  if (!isCurrentGeneration() || !userId) return {};
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     const offlineResult = {};
-    if (activeEncryptedPackId) {
+    if (activeEncryptedPackId && activeEncryptedImageCacheUserId === userId) {
       batch.forEach((path) => {
-        const url = getDecryptedImageUrl(activeEncryptedPackId, path);
+        const url = getDecryptedImageUrl(activeEncryptedPackId, path, userId);
         if (url) offlineResult[path] = url;
       });
     }
@@ -490,34 +516,70 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
     throw new Error(issued?.error || "Il server non ha autorizzato le immagini richieste.");
   }
 
+  // The token endpoint remains the authorization gate on every cold page load.
+  // Local decrypted bytes are reused only for paths the server authorizes now.
   const tokens = (Array.isArray(issued.tokens) ? issued.tokens : [])
-    .filter((item) => item?.path && item?.cardId && item?.token);
+    .filter((item) =>
+      item?.path &&
+      batch.includes(item.path) &&
+      isSafeQ4ImagePath(item.path) &&
+      item?.cardId &&
+      item?.token
+    );
   const pack = issued.pack;
 
-  // No authorized keys means no package download and no attempt to decrypt.
-  if (!pack?.id || tokens.length === 0) {
-    if (pack?.id && isCurrentGeneration()) updateActiveEncryptedPack(pack.id);
-    return {};
+  // Never activate a cache for a user who has no currently authorized images.
+  if (!pack?.id || tokens.length === 0) return {};
+  updateActiveEncryptedPack(pack.id, userId, accessScope);
+
+  // Rehydrate decrypted Q4 bytes from this account's IndexedDB cache after the
+  // server has issued valid tokens. This avoids redeeming one-use keys again.
+  const cacheEligibleTokens = forceRefreshAll
+    ? []
+    : tokens.filter((tokenRow) => !forceRefreshPaths.has(tokenRow.path));
+  if (cacheEligibleTokens.length) {
+    await Promise.all(cacheEligibleTokens.map(async (tokenRow) => {
+      let cachedUrl = getDecryptedImageUrl(pack.id, tokenRow.path, userId);
+      if (!cachedUrl) {
+        const persistentImage = await readCachedDecryptedImage(userId, pack.id, tokenRow.path);
+        if (persistentImage?.bytes?.byteLength && isCurrentGeneration()) {
+          cachedUrl = rememberDecryptedImageUrl(
+            pack.id,
+            tokenRow.path,
+            persistentImage.bytes,
+            persistentImage.contentType,
+            userId
+          );
+        }
+      }
+      return cachedUrl;
+    }));
   }
 
-  updateActiveEncryptedPack(pack.id);
-  const packBytes = await getPackBytes(pack, supabase);
-  if (!isCurrentGeneration()) return {};
-  const { entries } = readPackManifest(packBytes, Number(pack.cardCount));
-
   const tokensToRedeem = tokens.filter((item) =>
-    forceRefreshAll || forceRefreshPaths.has(item.path) || !getDecryptedImageUrl(pack.id, item.path)
+    forceRefreshAll ||
+    forceRefreshPaths.has(item.path) ||
+    !getDecryptedImageUrl(pack.id, item.path, userId)
   );
 
   if (tokensToRedeem.length) {
-    const { data: redeemed, error: redeemError } = await supabase.functions.invoke(
-      "redeem-encrypted-card-image-tokens",
-      { body: { tokens: tokensToRedeem.map((item) => item.token) } }
-    );
-    if (redeemError) throw redeemError;
-    if (!redeemed?.ok || !Array.isArray(redeemed.keys)) {
-      throw new Error(redeemed?.error || "Il server non ha restituito le chiavi delle carte autorizzate.");
-    }
+    // The local image cache is a miss only for the paths below. Retrieve the
+    // encrypted archive and redeem keys only for those authorized paths.
+    const [packBytes, redeemed] = await Promise.all([
+      getPackBytes(pack, supabase),
+      supabase.functions.invoke(
+        "redeem-encrypted-card-image-tokens",
+        { body: { tokens: tokensToRedeem.map((item) => item.token) } }
+      ).then(({ data, error }) => {
+        if (error) throw error;
+        if (!data?.ok || !Array.isArray(data.keys)) {
+          throw new Error(data?.error || "Il server non ha restituito le chiavi delle carte autorizzate.");
+        }
+        return data;
+      })
+    ]);
+    if (!isCurrentGeneration()) return {};
+    const { entries } = readPackManifest(packBytes, Number(pack.cardCount));
 
     const keyByCardId = new Map(
       redeemed.keys
@@ -553,16 +615,20 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
       if (plaintext.byteLength !== entry.plainBytes) {
         throw new Error("Dimensione dell'immagine decifrata non valida per la carta " + cardId + ".");
       }
+      if (!isCurrentGeneration()) return;
       if (forceRefreshAll || forceRefreshPaths.has(tokenRow.path)) {
-        forgetDecryptedImageUrl(pack.id, tokenRow.path);
+        forgetDecryptedImageUrl(pack.id, tokenRow.path, userId);
       }
-      if (isCurrentGeneration()) rememberDecryptedImageUrl(pack.id, tokenRow.path, plaintext, entry.contentType);
+      rememberDecryptedImageUrl(pack.id, tokenRow.path, plaintext, entry.contentType, userId);
+      // Persist only after current server authorization and authenticated
+      // decryption. IndexedDB failures never block the current screen.
+      void writeCachedDecryptedImage(userId, pack.id, tokenRow.path, plaintext, entry.contentType);
     }));
   }
 
   const result = {};
   batch.forEach((path) => {
-    const url = getDecryptedImageUrl(pack.id, path);
+    const url = getDecryptedImageUrl(pack.id, path, userId);
     if (url) result[path] = url;
   });
   return result;
@@ -574,6 +640,16 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   if (!supabase || !Array.isArray(paths) || paths.length === 0) return {};
   const uniquePaths = [...new Set(paths.filter(isSafeQ4ImagePath))];
   if (!uniquePaths.length) return {};
+
+  let userId = "";
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    userId = String(data?.session?.user?.id || "");
+  } catch {
+    return {};
+  }
+  if (!userId) return {};
 
   const accessScope = ["private", "market"].includes(options?.accessScope)
     ? options.accessScope
@@ -590,17 +666,19 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
 
   uniquePaths.forEach((path) => {
     const cachedUrl = activeEncryptedPackId &&
+      activeEncryptedImageCacheUserId === userId &&
+      activeEncryptedImageCacheScope === accessScope &&
       Date.now() - activeEncryptedPackCheckedAt < ACTIVE_PACK_METADATA_TTL_MS &&
       !forceRefreshAll &&
       !forceRefreshPaths.has(path)
-      ? getDecryptedImageUrl(activeEncryptedPackId, path)
+      ? getDecryptedImageUrl(activeEncryptedPackId, path, userId)
       : "";
     if (cachedUrl) {
       result[path] = cachedUrl;
       return;
     }
 
-    const pendingKey = generation + ":" + accessScope + ":" + path;
+    const pendingKey = generation + ":" + userId + ":" + accessScope + ":" + path;
     const existing = pendingEncryptedImageUrls.get(pendingKey);
     if (existing) {
       waits.push(existing.then((url) => {
@@ -617,11 +695,12 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
       generation,
       accessScope,
       forceRefreshAll,
-      forceRefreshPaths
+      forceRefreshPaths,
+      userId
     });
 
     batch.forEach((path) => {
-      const pendingKey = generation + ":" + accessScope + ":" + path;
+      const pendingKey = generation + ":" + userId + ":" + accessScope + ":" + path;
       let pathPromise;
       pathPromise = batchPromise.then((urls) => urls[path] || "").finally(() => {
         if (pendingEncryptedImageUrls.get(pendingKey) === pathPromise) {
@@ -665,7 +744,7 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
     (await supabase.auth.getSession()).data?.session?.user?.id || ""
   );
   if (!imageCacheUserId) throw new Error("Sessione utente non disponibile per la cache privata delle illustrazioni.");
-  updateActiveEncryptedPack(issued.pack.id, imageCacheUserId);
+  updateActiveEncryptedPack(issued.pack.id, imageCacheUserId, "auto");
 
   const tokenRows = [...issued.tokens].sort((a, b) => Number(a.slot) - Number(b.slot));
   if (tokenRows.some((token, index) =>
@@ -686,7 +765,7 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
   await Promise.all(tokenRows.map(async (token, index) => {
     const path = q4Paths[index];
     if (!path) return;
-    let cachedUrl = getDecryptedImageUrl(issued.pack.id, path);
+    let cachedUrl = getDecryptedImageUrl(issued.pack.id, path, imageCacheUserId);
     if (!cachedUrl) {
       const persistentImage = await readCachedDecryptedImage(imageCacheUserId, issued.pack.id, path);
       if (persistentImage?.bytes?.byteLength) {
@@ -694,7 +773,8 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
           issued.pack.id,
           path,
           persistentImage.bytes,
-          persistentImage.contentType
+          persistentImage.contentType,
+          imageCacheUserId
         );
       }
     }
@@ -795,7 +875,8 @@ export async function loadEncryptedPackImages(supabase, packOpenId, cards, optio
             issued.pack.id,
             q4Path,
             plaintext,
-            entry.contentType
+            entry.contentType,
+            imageCacheUserId
           );
           // Persist only after the user-specific server authorization and
           // AES-GCM authentication have succeeded. Do not delay first reveal.
