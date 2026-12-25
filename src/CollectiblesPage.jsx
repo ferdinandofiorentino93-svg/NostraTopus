@@ -26,26 +26,37 @@ import {
   appendPackEnergyTrailPoints,
   createPackEnergyParticles
 } from "./lib/packEnergyTrail";
+import { RARITIES, RARITY_REVEAL_LABELS, buildPackCards } from "./lib/collectibleRarities";
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
 const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
 const COLLECTIBLE_METADATA_CACHE_TTL_MS = 60 * 1000;
 
-let sharedCollectibleCatalogCache = null;
-let sharedCollectibleCatalogRequest = null;
+const sharedCollectibleCatalogCache = new Map();
+const sharedCollectibleCatalogRequest = new Map();
+const SHARED_CATALOG_MAX_USERS = 4;
 let sharedPackImagePathCache = null;
 let sharedPackImagePathRequest = null;
 
-// Public card metadata is stable between admin edits. Reuse it across page
-// mounts (including React StrictMode) for one minute and collapse concurrent reads.
+// RLS-filtered catalogue rows are user-specific. Cache and deduplicate by
+// authenticated user so an account switch can never reuse another player's rows.
 async function readSharedCollectibleCatalog(client) {
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = String(sessionData?.session?.user?.id || "");
+  if (!userId) throw new Error("Accedi per visualizzare il catalogo delle carte.");
+
   const now = Date.now();
-  if (sharedCollectibleCatalogCache &&
-      now - sharedCollectibleCatalogCache.loadedAt < COLLECTIBLE_METADATA_CACHE_TTL_MS) {
-    return sharedCollectibleCatalogCache.cards;
+  const cached = sharedCollectibleCatalogCache.get(userId);
+  if (cached && now - cached.loadedAt < COLLECTIBLE_METADATA_CACHE_TTL_MS) {
+    sharedCollectibleCatalogCache.delete(userId);
+    sharedCollectibleCatalogCache.set(userId, cached);
+    return cached.cards;
   }
-  if (sharedCollectibleCatalogRequest) return sharedCollectibleCatalogRequest;
+
+  const pendingRequest = sharedCollectibleCatalogRequest.get(userId);
+  if (pendingRequest) return pendingRequest;
 
   let pending;
   pending = (async () => {
@@ -56,14 +67,21 @@ async function readSharedCollectibleCatalog(client) {
       .order("public_number", { ascending: true });
     if (error) throw error;
     const cards = (data || []).filter((card) => card.storage_path);
-    sharedCollectibleCatalogCache = { cards, loadedAt: Date.now() };
+    sharedCollectibleCatalogCache.set(userId, { cards, loadedAt: Date.now() });
+    while (sharedCollectibleCatalogCache.size > SHARED_CATALOG_MAX_USERS) {
+      const oldestUserId = sharedCollectibleCatalogCache.keys().next().value;
+      if (!oldestUserId) break;
+      sharedCollectibleCatalogCache.delete(oldestUserId);
+    }
     return cards;
   })();
-  sharedCollectibleCatalogRequest = pending;
+  sharedCollectibleCatalogRequest.set(userId, pending);
   try {
     return await pending;
   } finally {
-    if (sharedCollectibleCatalogRequest === pending) sharedCollectibleCatalogRequest = null;
+    if (sharedCollectibleCatalogRequest.get(userId) === pending) {
+      sharedCollectibleCatalogRequest.delete(userId);
+    }
   }
 }
 
@@ -96,16 +114,6 @@ async function readSharedPackImagePath(client) {
     if (sharedPackImagePathRequest === pending) sharedPackImagePathRequest = null;
   }
 }
-
-const RARITIES = [
-  { id:"indegna",name:"Indegna",rate:47.5,color:"#d18aa5",description:"47,5% per estrazione; massimo una carta Indegna per pacchetto." },
-  { id:"non-dignitosa",name:"Non Dignitosa",rate:29.949995,color:"#a7adb9",description:"29,949995% per estrazione; il peso Indegna residuo si riversa qui dopo la prima Indegna della bustina." },
-  { id:"dignitosa",name:"Dignitosa",rate:16.625,color:"#60b6e8",description:"Una pescata più interessante, ora decisamente più accessibile." },
-  { id:"cmp",name:"CMP",rate:4.375,color:"#b28aff",description:"4,375% per estrazione dopo il riequilibrio delle Profetiche." },
-  { id:"profetica",name:"Profetica",rate:1.5,color:"#f1c873",description:"1,5% per estrazione, circa una possibilità su 67." },
-  { id:"omega",name:"Omega",rate:0.05,color:"#f4dfa0",description:"Una carta rarissima: 0,05%, una possibilità su 2.000 per estrazione." },
-  { id:"forbidden",name:"Forbidden",rate:0.000005,color:"#f06bdc",description:"Una probabilità quasi impossibile: 0,000005%, circa una su 20 milioni per carta. Ne esiste un solo esemplare globale." }
-];
 
 function cardEditionLabel(card) {
   if(card.public_number==null)return "senza numero";
@@ -206,6 +214,17 @@ function playRaritySound(context, rarityId) {
     return;
   }
 
+  if (rarityId === "special") {
+    // Special cards receive a bright, unmistakable three-note reveal.
+    [659.25, 830.61, 1046.5].forEach((note, index) => {
+      playTone(context, note, index * 0.1, 0.58, "sine", 0.085);
+      playTone(context, note * 2, index * 0.1 + 0.035, 0.34, "triangle", 0.035);
+    });
+    playTone(context, 164.81, 0.02, 0.5, "triangle", 0.045);
+    playNoise(context, 0.12, 0.42, 0.035, "highpass", 6200, 2100);
+    return;
+  }
+
   if (rarityId === "indegna") {
     // INDEGNA: deliberately ugly, disappointing descending "game over" sting.
     playTone(context, 246.94, 0, 0.24, "square", 0.065);
@@ -250,12 +269,6 @@ function playRaritySound(context, rarityId) {
   });
   playNoise(context, 0.02, 0.78, 0.075, "highpass", 9200, 2600);
 }
-
-const RARITY_REVEAL_LABELS = {
-  "non-dignitosa":"NON DIGNITOSA",dignitosa:"UNA CARTA DIGNITOSA!",cmp:"CMP · RARITÀ SPECIALE",
-  profetica:"PROFETICA · VISIONE RARA",indegna:"INDEGNA · NON NUMERATA",
-  omega:"OMEGA · RARITÀ MASSIMA",forbidden:"FORBIDDEN · NON DOVEVA ESISTERE"
-};
 
 const MARY_HOLMES_DIALOGUE = [
   "Complimenti per l'ottimo acquisto. Prima di iniziare, vorrei confidarti un segreto che ho scoperto.",
@@ -492,27 +505,6 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     } catch {
       // The fixed overlay remains available when native fullscreen is unavailable.
     }
-  }
-
-  function buildPackCards(drawnCards, newCardIds = []) {
-    if (!Array.isArray(drawnCards) || drawnCards.length !== 5) {
-      throw new Error("Il database non ha restituito le cinque carte della bustina.");
-    }
-
-    // Build the awarded pack immediately. Signed image URLs are loaded in the
-    // background so Storage latency cannot hold the opening animation hostage.
-    const newIds = new Set((newCardIds || []).map((id) => String(id)));
-    const seenCardIds = new Set();
-    return drawnCards.map((card) => {
-      const rarity = RARITIES.find((item) => item.id === card.rarity_key);
-      if (!rarity || !card.storage_path) {
-        throw new Error("Una delle carte estratte non è completa nel catalogo.");
-      }
-      const cardId = String(card.id);
-      const isNew = newIds.has(cardId) && !seenCardIds.has(cardId);
-      seenCardIds.add(cardId);
-      return { ...card, rarity, isNew, imageUrl: "", imageLoading: true, imageError: false };
-    });
   }
 
   async function loadPackCardImages(cards, packOpenId, options = {}) {
@@ -1655,7 +1647,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const rarityDisplay = RARITIES.map((rarity) => ({
     ...rarity,
     displayedRate: rarity.rate,
-    hasCards: catalogCards.some((card) => card.rarity_key === rarity.id)
+    hasCards: rarity.id === "special" || catalogCards.some((card) => card.rarity_key === rarity.id)
   }));
   const numberedCardsWithImage=catalogCards.filter(card=>Number(card.public_number)>=1&&Number(card.public_number)<=90).length;
   const freePacksRemaining = Number(packStatus?.free_packs_remaining ?? 5);
@@ -2323,17 +2315,17 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
       <section className="collectible-rarity-section">
         <div className="collectible-section-heading">
-          <div><p className="section-kicker">LE SETTE RARITÀ</p><h3>Quanto è dignitosa la tua pescata?</h3></div>
+          <div><p className="section-kicker">RARITÀ E EDIZIONI SPECIALI</p><h3>Che carta hai trovato?</h3></div>
           <span className="collectible-section-index">01 / 03</span>
         </div>
         <p className="collectible-section-intro">
-          Il Pacchetto Base contiene cinque carte. Le rarità seguono i pull rate qui sotto: Indegna ha il 47,5% per estrazione, ma può comparire al massimo una volta per pacchetto. Dopo la prima Indegna, il suo peso residuo viene trasferito alla Non Dignitosa per le carte restanti. Nessuna rarità è garantita; se una rarità non ha un'immagine caricata, l'estrazione ripiega su una rarità disponibile.
+          Il Pacchetto Base contiene cinque carte. Le rarità indicate si applicano alle estrazioni delle singole carte; Special è un evento separato con probabilità dell’1,5% per bustina e può comparire al massimo una volta. Indegna ha il 47,5% per estrazione, ma può comparire al massimo una volta per pacchetto: dopo la prima Indegna, il suo peso residuo viene trasferito alla Non Dignitosa. Nessuna rarità è garantita.
         </p>
         <div className="collectible-rarity-grid">
           {rarityDisplay.map((rarity, index) => (
             <article className={"collectible-rarity-card rarity-" + rarity.id} key={rarity.id} style={{ "--rarity-color": rarity.color }}>
               <span className="collectible-rarity-index">0{index + 1}</span>
-              <span className="collectible-rarity-glyph" aria-hidden="true">{["☠", "◇", "✧", "✷", "♛", "✦", "⛧"][index]}</span>
+              <span className="collectible-rarity-glyph" aria-hidden="true">{["☠", "◇", "✧", "✷", "♛", "✦", "⛧", "✧"][index]}</span>
               <h4>{rarity.name}</h4>
               <strong className="collectible-rarity-rate">{rarity.displayedRate === null ? "—" : `${rarity.displayedRate.toLocaleString("it-IT", { maximumFractionDigits: 6 })}%`}</strong>
               <p>{rarity.description}</p>
@@ -2349,7 +2341,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
           <div><strong>Doppioni</strong><span>Ammessi anche nella stessa busta</span></div>
         </div>
         <p className="collectible-rarity-clarifier">
-          A ogni estrazione: 47,5% Indegna (al massimo una per pacchetto), 29,949995% Non Dignitosa, 16,625% Dignitosa, 4,375% CMP, 1,5% Profetica, 0,05% Omega e 0,000005% Forbidden. Quando una Indegna è già uscita, il suo 47,5% viene trasferito alla Non Dignitosa nelle estrazioni restanti. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
+          Per ogni carta estratta: 47,5% Indegna (al massimo una per bustina), 29,949995% Non Dignitosa, 16,625% Dignitosa, 4,375% CMP, 1,5% Profetica, 0,05% Omega e 0,000005% Forbidden. Separatamente, ogni bustina ha l’1,5% di probabilità di contenere una Special, con limite di una Special per pacchetto. Quando una Indegna è già uscita, il suo 47,5% viene trasferito alla Non Dignitosa nelle estrazioni restanti. Prima del ritrovamento, Forbidden equivale a circa una possibilità su 20.000.000 per carta, cioè circa una su 4.000.000 bustine da cinque carte.
           Esiste un solo esemplare globale: la prima estrazione ufficiale valida lo assegna a un giocatore e registra definitivamente il ritrovamento. Da quel momento la Forbidden viene esclusa da tutte le estrazioni successive. La quota Forbidden viene trasferita alla Non Dignitosa se la carta è già stata trovata o non ha ancora un'immagine caricata.
         </p>
       </section>
