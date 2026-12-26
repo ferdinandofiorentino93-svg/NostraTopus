@@ -1,6 +1,6 @@
 import { supabase, supabaseEgressGatewayUrl } from "./supabase";
 import { getEncryptedCardImageUrls, clearEncryptedCardImageUrlCache } from "./encryptedCardPack";
-import { getTopoloniGoatCardStoragePath, getTopoloniGoatThumbnailPath } from "./topoloniGoatImages";
+import { getTopoloniGoatThumbnailPath } from "./topoloniGoatImages";
 
 const BUCKET = "collectible-cards";
 const SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
