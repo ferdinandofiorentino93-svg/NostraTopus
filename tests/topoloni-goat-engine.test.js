@@ -2027,6 +2027,7 @@ test("El Pharaon Ramon assegna +1 Omega agli altri personaggi quando entra in ca
   player.commander.card.commander_enter_effect_id = "el_pharaon_team_omega_on_enter";
   state = commanderEntersField(state, id, {});
   assert.equal(playerOf(state, id).commander.zone, "field");
+  assert.equal(playerOf(state, id).commander.slotIndex, 1);
   assert.equal(playerOf(state, id).troops[0].omega, 3);
   assert.equal(playerOf(state, id).aura, 4);
 });
@@ -3400,4 +3401,80 @@ test("il bonus iniziale del secondo giocatore è corretto anche nei salvataggi p
   assert.equal(state.activePlayerId, secondPlayerId);
   assert.equal(playerOf(state, secondPlayerId).aura, 3);
   assert.equal(playerOf(state, secondPlayerId).turnsStarted, 1);
+});
+
+
+test("Il Commander non si schiera se tutti gli slot Truppa sono occupati", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.troops = [
+    makeTroop("commander-slot-full-1"),
+    makeTroop("commander-slot-full-2"),
+    makeTroop("commander-slot-full-3")
+  ];
+  player.aura = 10;
+  assert.throws(
+    () => commanderEntersField(state, id, {}),
+    error => error?.code === "NO_FREE_COMMANDER_SLOT"
+  );
+  assert.equal(playerOf(state, id).commander.zone, "commander");
+  assert.equal(playerOf(state, id).aura, 10);
+});
+
+test("Le Truppe nuove evitano lo slot riservato al Commander schierato", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.troops = [makeTroop("commander-slot-existing"), null, null];
+  player.aura = 10;
+  state = commanderEntersField(state, id, {});
+  assert.equal(playerOf(state, id).commander.slotIndex, 1);
+  const troop = addCard(playerOf(state, id), "hand", makeTroop("commander-slot-new-troop"));
+  state = playTroop(state, id, troop.instanceId);
+  assert.equal(playerOf(state, id).troops[1], null);
+  assert.equal(playerOf(state, id).troops[2].instanceId, troop.instanceId);
+});
+
+test("Giorgia Ballerina rimette un Evento selezionato dal cimitero in fondo al mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const event = addCard(player, "graveyard", makeEvent("giorgia-ballerina-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  const troop = addCard(player, "hand", makeTroop("giorgia-ballerina", { effect_id: "giorgia_ballerina_bottom_event_draw" }));
+  state = playTroop(state, id, troop.instanceId, null, { graveyardEventInstanceId: event.instanceId });
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, event.instanceId);
+  assert.ok(playerOf(state, id).hand.length > 0);
+});
+
+test("Bera Alien Surgeon richiede la selezione del personaggio e della carta da mettere in fondo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const target = addCard(player, "graveyard", makeTroop("bera-alien-target"));
+  const bottom = addCard(player, "hand", { id: "bera-alien-bottom", game_type: "spell" });
+  const troop = addCard(player, "hand", makeTroop("bera-alien", { effect_id: "bera_alien_surgeon_recover_character_bottom_hand" }));
+  assert.throws(
+    () => playTroop(state, id, troop.instanceId, null, { bottomHandInstanceId: bottom.instanceId }),
+    error => error?.code === "BERA_ALIEN_GRAVEYARD_TARGET_REQUIRED"
+  );
+  state = playTroop(state, id, troop.instanceId, null, { graveyardCharacterInstanceId: target.instanceId, bottomHandInstanceId: bottom.instanceId });
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === target.instanceId));
+  assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
+});
+
+test("Kuma Teddy Bear evoca dal cimitero nello slot libero e paga l'Aura aggiuntiva", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  player.aura = 10;
+  player.troops = [makeTroop("kuma-existing"), null, null];
+  const target = addCard(player, "graveyard", makeTroop("kuma-revived"));
+  const troop = addCard(player, "hand", makeTroop("kuma-teddy-bear", {
+    effect_id: "kuma_teddy_bear_pay_aura_summon_grave",
+    aura_cost: 1
+  }));
+  state = playTroop(state, id, troop.instanceId, null, { graveyardCharacterInstanceId: target.instanceId });
+  assert.equal(playerOf(state, id).troops[1].instanceId, target.instanceId);
+  assert.equal(playerOf(state, id).aura, 8);
 });

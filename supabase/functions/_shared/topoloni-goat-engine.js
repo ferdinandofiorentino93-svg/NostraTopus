@@ -58,7 +58,7 @@ function cloneState(state) {
 }
 
 function cardType(card) {
-  const explicit = String(card?.game_type ?? card?.topoloni_goat_type ?? card?.type ?? "").trim().toLowerCase();
+  const explicit = String(card?.game_type ?? card?.topoloni_goat_type ?? card?.gameType ?? card?.type ?? "").trim().toLowerCase();
   if (explicit === "troop" || explicit === "truppa") return "troop";
   if (explicit === "spell") return "spell";
   if (explicit === "event" || explicit === "evento") return "event";
@@ -444,7 +444,21 @@ function getPlayer(state, playerId) {
   return player;
 }
 
+function firstFreeTroopSlot(player) {
+  const commanderSlot = player?.commander?.zone === "field" && Number.isInteger(player.commander.slotIndex)
+    ? player.commander.slotIndex
+    : -1;
+  return (player?.troops || []).findIndex((card, index) => !card && index !== commanderSlot);
+}
+
 function ensureActiveGame(state) {
+  // Restore a Commander field position in older saved matches.
+  (state.players || []).forEach(player => {
+    if (player.commander?.zone === "field" && !Number.isInteger(player.commander.slotIndex)) {
+      const slot = (player.troops || []).findIndex(card => !card);
+      player.commander.slotIndex = slot >= 0 ? slot : null;
+    }
+  });
   if (state.status !== "active") fail("GAME_OVER", "La partita è già terminata.");
   if (state.pendingRuleResolution) {
     fail("RULE_PENDING", "Prima va definita o risolta la regola ancora in sospeso.");
@@ -792,6 +806,7 @@ function moveCommanderToGraveyard(player) {
   if (!player.commander || player.commander.zone === "graveyard") return null;
   const card = player.commander.card;
   player.commander.zone = "graveyard";
+  player.commander.slotIndex = null;
   player.graveyard.push(card);
   return card;
 }
@@ -835,7 +850,7 @@ function beginTurnMutable(state, playerId) {
   const vulloRe = (owner.troops || []).find(unit => unit && effectId(unit) === "vullo_re_dei_giochi_summon_vullo_blatta");
   const hasVulloBlatta = (owner.troops || []).some(isVulloBlattaCard);
   if (vulloRe && !hasVulloBlatta) {
-    const freeSlot = owner.troops.findIndex(unit => !unit);
+    const freeSlot = firstFreeTroopSlot(owner);
     if (freeSlot >= 0) {
       let zone = "hand";
       let index = owner.hand.findIndex(isVulloBlattaCard);
@@ -1244,10 +1259,16 @@ registerTroopEnterEffect("gabray_punk_rocker_recover_event_bottom_hand", ({ stat
 
 registerTroopEnterEffect("lara_croft_furiosa_recover_spell_event", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
+  const available = player.graveyard.some(item => ["spell", "event"].includes(cardType(item)));
+  if (!available) {
+    addLog(state, "Lara Croft Furiosa entra in campo, ma non ci sono Spell o Eventi nel cimitero da recuperare.", "effect", { phase: "effect", playerId, sourceCard: card });
+    return;
+  }
   const wanted = String(entryPayment?.graveyardEventInstanceId || entryPayment?.graveyardCardInstanceId || "");
   const index = player.graveyard.findIndex(item => item.instanceId === wanted && ["spell", "event"].includes(cardType(item)));
+  if (index < 0) fail("LARA_CROFT_GRAVEYARD_TARGET_REQUIRED", "Scegli una Spell o un Evento ancora presente nel tuo cimitero.");
   const bottomId = String(entryPayment?.bottomHandInstanceId || "");
-  if (index < 0 || !player.hand.some(item => item.instanceId === bottomId)) return;
+  if (!player.hand.some(item => item.instanceId === bottomId)) fail("LARA_CROFT_BOTTOM_CARD_REQUIRED", "Scegli una carta dalla mano da mettere in fondo al mazzo.");
   const recovered = player.graveyard.splice(index, 1)[0];
   player.hand.push(recovered);
   bottomDeckCard(player, bottomId);
@@ -1306,9 +1327,15 @@ registerTroopEnterEffect("indiana_iaio_topdeck_both_draw", ({ state, playerId, c
 
 registerTroopEnterEffect("bera_alien_surgeon_recover_character_bottom_hand", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
+  const available = player.graveyard.some(item => isCharacterCard(item));
+  if (!available) {
+    addLog(state, "Bera Alien Surgeon entra in campo, ma non ci sono personaggi nel cimitero da recuperare.", "effect", { phase: "effect", playerId, sourceCard: card });
+    return;
+  }
   const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardCharacterInstanceId || "") && isCharacterCard(item));
+  if (index < 0) fail("BERA_ALIEN_GRAVEYARD_TARGET_REQUIRED", "Scegli un personaggio ancora presente nel tuo cimitero.");
   const bottomId = String(entryPayment?.bottomHandInstanceId || "");
-  if (index < 0 || !player.hand.some(item => item.instanceId === bottomId)) return;
+  if (!player.hand.some(item => item.instanceId === bottomId)) fail("BERA_ALIEN_BOTTOM_CARD_REQUIRED", "Scegli una carta dalla mano da mettere in fondo al mazzo.");
   const recovered = player.graveyard.splice(index, 1)[0];
   player.hand.push(recovered);
   bottomDeckCard(player, bottomId);
@@ -1348,8 +1375,14 @@ registerTroopEnterEffect("chef_a_funghi_d4_draw_two_bottom_one", ({ state, playe
 
 registerTroopEnterEffect("giorgia_ballerina_bottom_event_draw", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
-  const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardEventInstanceId || "") && cardType(item) === "event");
-  if (index >= 0) player.deck.push(player.graveyard.splice(index, 1)[0]);
+  const available = player.graveyard.some(item => cardType(item) === "event");
+  if (available) {
+    const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardEventInstanceId || "") && cardType(item) === "event");
+    if (index < 0) fail("GIORGIA_BALLERINA_EVENT_REQUIRED", "Scegli un Evento ancora presente nel tuo cimitero da rimettere in fondo al mazzo.");
+    const returned = player.graveyard.splice(index, 1)[0];
+    player.deck.push(returned);
+    addLog(state, "Giorgia Ballerina rimette " + returned.name + " in fondo al mazzo dal cimitero.", "effect", { phase: "effect", playerId, card: returned, sourceCard: card });
+  }
   drawCardsMutable(state, playerId, 1, card);
 });
 
@@ -1396,7 +1429,7 @@ registerTroopEnterEffect("josh_fresco_di_zona_coin_destroy_field_card", ({ state
 registerTroopEnterEffect("bisio_gang_summon_bisiorezza_bonus", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
   const freeSlotIndexes = player.troops
-    .map((unit, index) => unit ? -1 : index)
+    .map((unit, index) => unit || (player.commander?.zone === "field" && player.commander.slotIndex === index) ? -1 : index)
     .filter(index => index >= 0);
   if (!freeSlotIndexes.length) {
     addLog(state, "Bisio Gang entra in campo, ma non resta uno slot libero per evocare BisiOrezza.", "effect", { phase: "effect", playerId, card });
@@ -1437,15 +1470,19 @@ registerTroopEnterEffect("mary_rabbits_before_ko_topdeck_character_draw", ({ sta
 
 registerTroopEnterEffect("kuma_teddy_bear_pay_aura_summon_grave", ({ state, playerId, card, entryPayment }) => {
   const player = getPlayer(state, playerId);
-  if (player.aura < 1 || player.troops.every(Boolean)) return;
-  const index = player.graveyard.findIndex(item => item.instanceId === String(entryPayment?.graveyardCharacterInstanceId || "") && isCharacterCard(item));
-  if (index < 0) return;
+  const wanted = String(entryPayment?.graveyardCharacterInstanceId || "");
+  if (!wanted) return; // The graveyard summon is optional.
+  const index = player.graveyard.findIndex(item => item.instanceId === wanted && isCharacterCard(item));
+  if (index < 0) fail("KUMA_GRAVEYARD_CHARACTER_REQUIRED", "Scegli un personaggio ancora presente nel tuo cimitero.");
+  const slotIndex = firstFreeTroopSlot(player);
+  if (slotIndex < 0) fail("KUMA_NO_FREE_TROOP_SLOT", "Campo pieno: non ci sono slot per evocare dal cimitero.");
+  if (player.aura < 1) fail("KUMA_AURA_REQUIRED", "Serve 1 Aura aggiuntiva per evocare un personaggio dal cimitero.");
   player.aura -= 1;
   player.auraTapped = (Number(player.auraTapped) || 0) + 1;
   const summoned = player.graveyard.splice(index, 1)[0];
   summoned.attacksThisTurn = 0;
   summoned.additionalAttacksThisTurn = 0;
-  player.troops[player.troops.findIndex(item => !item)] = summoned;
+  player.troops[slotIndex] = summoned;
 
   // A troop revived by Kuma Teddy Bear has entered the field just like a
   // normally played troop: active Event and entry effects must both apply.
@@ -2600,9 +2637,15 @@ export function commanderEntersField(state, playerId, options = {}) {
     fail("COMMANDER_NOT_IN_COMMAND_ZONE", "Il Commander non è disponibile nella sua zona dedicata.");
   }
 
+  const slotIndex = firstFreeTroopSlot(player);
+  if (slotIndex < 0) fail("NO_FREE_COMMANDER_SLOT", "Campo pieno: serve uno slot Truppa libero per schierare il Commander.");
+
   payAura(player, player.commander.card);
   player.commander.zone = "field";
-  addLog(next, `${player.name} porta ${player.commander.card.name || "il Commander"} sul campo.`);
+  player.commander.slotIndex = slotIndex;
+  addLog(next, player.name + " schiera " + (player.commander.card.name || "il Commander") + " nello slot " + (slotIndex + 1) + ".", "card_played", {
+    phase: "main", playerId, card: player.commander.card
+  });
   executeCommanderEnterEffect(next, playerId, options);
   return next;
 }
@@ -2730,10 +2773,11 @@ export function playTroop(state, playerId, instanceId, slotIndex = null, entryPa
     });
   }
 
-  const destinationSlot = Number.isInteger(slotIndex) ? slotIndex : player.troops.findIndex((slot) => !slot);
+  const destinationSlot = Number.isInteger(slotIndex) ? slotIndex : firstFreeTroopSlot(player);
   if (!Number.isInteger(destinationSlot) || destinationSlot < 0 || destinationSlot >= GAME_RULES.maxTroops) {
     fail("INVALID_TROOP_SLOT", "Non c'è uno slot Truppa libero: una carta deve liberare uno slot per poter evocare.");
   }
+  if (player.commander?.zone === "field" && player.commander.slotIndex === destinationSlot) fail("COMMANDER_SLOT_OCCUPIED", "Questo slot è occupato dal Commander.");
   if (player.troops[destinationSlot]) fail("TROOP_SLOT_OCCUPIED", "Questo slot truppa è già occupato.");
 
   const { card: playedCard, index } = findHandCard(player, instanceId);

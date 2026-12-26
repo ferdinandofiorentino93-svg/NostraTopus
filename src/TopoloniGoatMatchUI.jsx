@@ -31,7 +31,7 @@ function commanderEffectSections(card, description) {
 }
 
 function cardType(card) {
-  const type = String(card?.gameType ?? card?.game_type ?? card?.type ?? "").trim().toLowerCase();
+  const type = String(card?.gameType ?? card?.game_type ?? card?.topoloni_goat_type ?? card?.type ?? "").trim().toLowerCase();
   if (type === "troop" || type === "truppa") return "troop";
   if (type === "spell") return "spell";
   if (type === "event" || type === "evento") return "event";
@@ -41,6 +41,14 @@ function cardType(card) {
   if (String(card?.rarity_key || "").toLowerCase().includes("omega")) return "event";
   if (String(card?.rarity_key || "").toLowerCase() === "forbidden") return "";
   return card?.rarity_key ? "troop" : "";
+}
+
+
+function getFirstFreeTroopSlot(player) {
+  const commanderSlot = player?.commander?.zone === "field" && Number.isInteger(player.commander.slotIndex)
+    ? player.commander.slotIndex
+    : -1;
+  return (player?.troops || []).findIndex((slot, index) => !slot && index !== commanderSlot);
 }
 
 function cardTypeLabel(card) {
@@ -294,18 +302,22 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
           {options.hint ? <small>{options.hint}</small> : null}
           {multiple ? <small>{(Array.isArray(picked) ? picked.length : 0) + " / " + limit + " selezionate"}</small> : null}
         </div>
-        {cards.length ? <div className="topoloni-goat-ability-card-grid">
+        {cards.length ? multiple ? <div className="topoloni-goat-ability-choice-list">
           {cards.map(card => {
-            const active = multiple ? (Array.isArray(picked) && picked.includes(card.instanceId)) : picked === card.instanceId;
-            return <button type="button" key={card.instanceId} className={"topoloni-goat-ability-card" + (active ? " is-selected" : "")}
-              aria-pressed={Boolean(active)}
-              onClick={() => multiple ? toggleMany(key, card.instanceId, limit) : selectOne(key, card.instanceId)}>
-              {card.hidden ? <div className="topoloni-goat-card-back topoloni-goat-hidden-hand-card" aria-label="Carta coperta"><span>?</span></div> : <CardThumbnail card={card} imageUrls={imageUrls} />}
+            const active = Array.isArray(picked) && picked.includes(card.instanceId);
+            const disabled = !active && (Array.isArray(picked) ? picked.length : 0) >= limit;
+            return <label className="topoloni-goat-ability-choice-row" key={card.instanceId}>
+              <input type="checkbox" checked={Boolean(active)} disabled={disabled} onChange={() => toggleMany(key, card.instanceId, limit)} />
               <span>{card.hidden ? "Carta coperta" : (card.name || "Carta senza nome")}</span>
-              <small>{active ? "SELEZIONATA" : (card.hidden ? "IDENTITÀ NASCOSTA" : (card.rarity_key || card.game_type || card.type || "Seleziona"))}</small>
-            </button>;
+              <small>{card.hidden ? "Coperta" : (card.rarity_key || card.game_type || card.topoloni_goat_type || card.type || "Carta")}</small>
+            </label>;
           })}
-        </div> : <p className="topoloni-goat-ability-empty">Non ci sono carte disponibili in questa zona.</p>}
+        </div> : <label className="topoloni-goat-ability-choice-select">
+          <select value={picked || ""} onChange={event => selectOne(key,event.target.value)}>
+            <option value="">Scegli una carta…</option>
+            {cards.map(card => <option key={card.instanceId} value={card.instanceId}>{card.hidden ? "Carta coperta" : (card.name || "Carta senza nome")}</option>)}
+          </select>
+        </label> : <p className="topoloni-goat-ability-empty">Non ci sono carte disponibili in questa zona.</p>}
       </section>
     );
   }
@@ -552,12 +564,12 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
   ], [player?.hand, player?.graveyard]);
   const bisiorezzaTargetSlotIndexes = useMemo(() => {
     const freeSlots = [];
+    const commanderSlot = player?.commander?.zone === "field" ? Number(player.commander.slotIndex) : -1;
     (player?.troops || []).forEach((troop, index) => {
-      if (!troop) freeSlots.push(index);
+      if (!troop && index !== commanderSlot) freeSlots.push(index);
     });
-    // Bisio Gang itself takes the first free slot when it enters the field.
     return freeSlots.slice(1);
-  }, [player?.troops]);
+  }, [player?.troops, player?.commander?.zone, player?.commander?.slotIndex]);
   const graveyardSpellEventCandidates = useMemo(
     () => (player?.graveyard || []).filter(candidate => cardType(candidate) === "spell" || cardType(candidate) === "event"),
     [player?.graveyard]
@@ -579,29 +591,33 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     [ownFieldTroops,enemyFieldTroops,player?.id,opponent?.id]
   );
   const vulloMyersTargets = enemyFieldTroops.filter(item=>["cmp","dignitosa","non-dignitosa"].includes(String(item.rarity_key||"").toLowerCase()));
-  const entryEffectReady = cardEffectId === "ivan_elder_lord_enter_reduce_enemy_omega"
-    ? !enemyFieldTroops.length || Boolean(entryOptions.targetTroopInstanceId)
-    : cardEffectId === "josh_fresco_di_zona_coin_destroy_field_card"
-      ? !allFieldTargets.length || Boolean(entryOptions.targetTroopInstanceId)
-      : cardEffectId === "vullo_myers_discard_destroy_cmp_or_lower"
-        ? !(entryOptions.discardInstanceId || entryOptions.targetTroopInstanceId) || Boolean(entryOptions.discardInstanceId && entryOptions.targetTroopInstanceId)
-        : cardEffectId === "bera_alien_surgeon_recover_character_bottom_hand"
-          ? !entryOptions.graveyardCharacterInstanceId || Boolean(entryOptions.bottomHandInstanceId)
-          : cardEffectId === "lara_croft_furiosa_recover_spell_event"
-            ? !entryOptions.graveyardEventInstanceId || Boolean(entryOptions.bottomHandInstanceId)
-            : cardEffectId === "gabray_punk_rocker_recover_event_bottom_hand"
-              ? !graveyardEventCandidates.length || Boolean(entryOptions.graveyardEventInstanceId && entryOptions.bottomHandInstanceId)
-              : true;
+  const hasFreeSlot = getFirstFreeTroopSlot(player) >= 0;
+  const validGraveyardCharacterEntrySelected = graveyardCharacterCandidates.some(candidate => candidate.instanceId === entryOptions.graveyardCharacterInstanceId);
+  const validGraveyardEventEntrySelected = graveyardEventCandidates.some(candidate => candidate.instanceId === entryOptions.graveyardEventInstanceId);
+  const validGraveyardSpellEventEntrySelected = graveyardSpellEventCandidates.some(candidate => candidate.instanceId === entryOptions.graveyardEventInstanceId);
+  const validBottomHandSelected = (player?.hand || []).some(candidate => candidate.instanceId === entryOptions.bottomHandInstanceId);
+  const entryEffectReady = (() => {
+    switch (cardEffectId) {
+      case "ivan_elder_lord_enter_reduce_enemy_omega": return !enemyFieldTroops.length || enemyFieldTroops.some(item => item.instanceId === entryOptions.targetTroopInstanceId);
+      case "josh_fresco_di_zona_coin_destroy_field_card": return !allFieldTargets.length || allFieldTargets.some(item => item.instanceId === entryOptions.targetTroopInstanceId);
+      case "vullo_myers_discard_destroy_cmp_or_lower": return !(entryOptions.discardInstanceId || entryOptions.targetTroopInstanceId) || ((player?.hand || []).some(item => item.instanceId === entryOptions.discardInstanceId) && vulloMyersTargets.some(item => item.instanceId === entryOptions.targetTroopInstanceId));
+      case "bera_alien_surgeon_recover_character_bottom_hand": return !graveyardCharacterCandidates.length || (validGraveyardCharacterEntrySelected && validBottomHandSelected);
+      case "lara_croft_furiosa_recover_spell_event": return !graveyardSpellEventCandidates.length || (validGraveyardSpellEventEntrySelected && validBottomHandSelected);
+      case "gabray_punk_rocker_recover_event_bottom_hand": return !graveyardEventCandidates.length || (validGraveyardEventEntrySelected && validBottomHandSelected);
+      case "giorgia_ballerina_bottom_event_draw": return !graveyardEventCandidates.length || validGraveyardEventEntrySelected;
+      case "kuma_teddy_bear_pay_aura_summon_grave": return !entryOptions.graveyardCharacterInstanceId || (validGraveyardCharacterEntrySelected && hasFreeSlot && Number(player?.aura || 0) >= 1);
+      default: return true;
+    }
+  })();
   const validGraveyardEventSelected = graveyardEventCandidates.some(candidate => candidate.instanceId === graveyardEventInstanceId);
   const selectedReturnCandidates = candidates.filter(({ card: candidate }) => returnInstanceIds.includes(candidate.instanceId));
-  const hasFreeSlot = Boolean(player?.troops?.some(slot => !slot));
   const returnsFieldCard = selectedReturnCandidates.some(({ zone }) => zone.startsWith("Terreno"));
   const slotWillBeAvailable = hasFreeSlot || (requirement?.mode === "recycle" && returnsFieldCard);
   const keywordRequirementReady = !requirement
     ? true
     : requirement.mode === "reveal"
       ? candidates.some(({ card: candidate }) => candidate.instanceId === revealInstanceId)
-      : returnInstanceIds.length === 2 && selectedReturnCandidates.length === 2;
+      : returnInstanceIds.filter(Boolean).length === 2 && selectedReturnCandidates.length === 2;
   const graveyardSpellReady = !hasFutureBeraEffect
     || graveyardSpellCandidates.length === 0
     || validGraveyardSpellSelected;
@@ -668,58 +684,40 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
             {!readOnly && hasIaioAiMasterEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Effetto all'ingresso · Sostituzione Evento</h3>
               <p>L'Evento attualmente in gioco, se presente, viene distrutto e mandato nel cimitero del suo proprietario. Poi scegli un Evento dal tuo cimitero da mettere in gioco.</p>
-              {graveyardEventCandidates.length ? <div className="topoloni-goat-entry-options">
-                {graveyardEventCandidates.map(candidate => (
-                  <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
-                    <input
-                      type="radio"
-                      name={"iaio-ai-master-event-" + card.instanceId}
-                      checked={graveyardEventInstanceId === candidate.instanceId}
-                      onChange={() => setGraveyardEventInstanceId(candidate.instanceId)}
-                    />
-                    <span><strong>{candidate.name || "Evento senza nome"}</strong><small>Nel tuo cimitero · Evento</small></span>
-                  </label>
-                ))}
-              </div> : <small>Non hai Eventi nel cimitero: Iaio AI Master distruggerà comunque l'Evento in gioco, se presente, ma non ne metterà uno nuovo.</small>}
+              {graveyardEventCandidates.length ? <label className="topoloni-goat-entry-field">
+                <span>Evento da mettere in gioco dal cimitero</span>
+                <select value={graveyardEventInstanceId} onChange={event => setGraveyardEventInstanceId(event.target.value)}>
+                  <option value="">Scegli un Evento…</option>
+                  {graveyardEventCandidates.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name || "Evento senza nome"}</option>)}
+                </select>
+              </label> : <small>Non hai Eventi nel cimitero: Iaio AI Master distruggerà comunque l'Evento in gioco, se presente, ma non ne metterà uno nuovo.</small>}
             </section> : null}
 
             {!readOnly && hasLadyFuriosaEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Effetto all'ingresso · Scambio dalla mano</h3>
               <p>Scegli una carta dalla tua mano da rimescolare nel mazzo. Dopo il rimescolamento pescherai una carta.</p>
-              {handRecycleCandidates.length ? <div className="topoloni-goat-entry-options">
-                {handRecycleCandidates.map(candidate => (
-                  <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
-                    <input
-                      type="radio"
-                      name={"lady-furiosa-hand-" + card.instanceId}
-                      checked={handRecycleInstanceId === candidate.instanceId}
-                      onChange={() => setHandRecycleInstanceId(candidate.instanceId)}
-                    />
-                    <span><strong>{candidate.name || "Carta senza nome"}</strong><small>La tua mano · verrà rimescolata nel mazzo</small></span>
-                  </label>
-                ))}
-              </div> : <small>Non hai altre carte in mano: Lady Furiosa entra, ma non può rimescolare una carta né pescare.</small>}
+              {handRecycleCandidates.length ? <label className="topoloni-goat-entry-field">
+                <span>Carta da rimescolare nel mazzo</span>
+                <select value={handRecycleInstanceId} onChange={event => setHandRecycleInstanceId(event.target.value)}>
+                  <option value="">Scegli dalla mano…</option>
+                  {handRecycleCandidates.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name || "Carta senza nome"}</option>)}
+                </select>
+              </label> : <small>Non hai altre carte in mano: Lady Furiosa entra, ma non può rimescolare una carta né pescare.</small>}
             </section> : null}
 
             {!readOnly && hasFutureBeraEffect ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Effetto all'ingresso · Recupero Spell</h3>
               <p>Scegli una Spell dal tuo cimitero per aggiungerla alla mano.</p>
-              {graveyardSpellCandidates.length ? <div className="topoloni-goat-entry-options">
-                {graveyardSpellCandidates.map(candidate => (
-                  <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
-                    <input
-                      type="radio"
-                      name={"future-bera-spell-" + card.instanceId}
-                      checked={graveyardSpellInstanceId === candidate.instanceId}
-                      onChange={() => setGraveyardSpellInstanceId(candidate.instanceId)}
-                    />
-                    <span><strong>{candidate.name || "Spell senza nome"}</strong><small>Nel cimitero · Spell</small></span>
-                  </label>
-                ))}
-              </div> : <small>Non hai Spell nel cimitero: Future Bera potrà comunque essere evocata, ma l'effetto non recupererà alcuna carta.</small>}
+              {graveyardSpellCandidates.length ? <label className="topoloni-goat-entry-field">
+                <span>Spell da recuperare dal cimitero</span>
+                <select value={graveyardSpellInstanceId} onChange={event => setGraveyardSpellInstanceId(event.target.value)}>
+                  <option value="">Scegli una Spell…</option>
+                  {graveyardSpellCandidates.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name || "Spell senza nome"}</option>)}
+                </select>
+              </label> : <small>Non hai Spell nel cimitero: Future Bera potrà comunque essere evocata, ma l'effetto non recupererà alcuna carta.</small>}
             </section> : null}
 
-            {!readOnly && troop && ["ivan_elder_lord_enter_reduce_enemy_omega","vullo_myers_discard_destroy_cmp_or_lower","josh_fresco_di_zona_coin_destroy_field_card","mary_holmes_shuffle_hand_draw_plus_one","indiana_iaio_topdeck_both_draw","enry_boy_scout_topdeck_event","ferdi_parigino_fetch_marta_opponent_topdeck","bera_alien_surgeon_recover_character_bottom_hand","bisio_gang_summon_bisiorezza_bonus","mary_rabbits_before_ko_topdeck_character_draw","kuma_teddy_bear_pay_aura_summon_grave","chef_a_funghi_d4_draw_two_bottom_one","samu_afrikaans_recover_prison_event","gabray_punk_rocker_recover_event_bottom_hand","lara_croft_furiosa_recover_spell_event"].includes(cardEffectId) ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
+            {!readOnly && troop && ["ivan_elder_lord_enter_reduce_enemy_omega","vullo_myers_discard_destroy_cmp_or_lower","josh_fresco_di_zona_coin_destroy_field_card","mary_holmes_shuffle_hand_draw_plus_one","indiana_iaio_topdeck_both_draw","enry_boy_scout_topdeck_event","ferdi_parigino_fetch_marta_opponent_topdeck","bera_alien_surgeon_recover_character_bottom_hand","bisio_gang_summon_bisiorezza_bonus","mary_rabbits_before_ko_topdeck_character_draw","kuma_teddy_bear_pay_aura_summon_grave","chef_a_funghi_d4_draw_two_bottom_one","samu_afrikaans_recover_prison_event","gabray_punk_rocker_recover_event_bottom_hand","lara_croft_furiosa_recover_spell_event","giorgia_ballerina_bottom_event_draw"].includes(cardEffectId) ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Scelte dell'effetto all'ingresso</h3>
               {cardEffectId === "ivan_elder_lord_enter_reduce_enemy_omega" ? <>
                 <p>Scegli un personaggio avversario: perderà 1 Omega.</p>
@@ -770,7 +768,8 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                   </>}
               </> : null}
               {cardEffectId === "mary_rabbits_before_ko_topdeck_character_draw" ? <label><span>Personaggio da mettere in cima al mazzo (opzionale)</span><select value={entryOptions.deckCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,deckCharacterInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.deck||[]).filter(candidate=>cardType(candidate)==="troop"||cardType(candidate)==="commander").map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
-              {cardEffectId === "kuma_teddy_bear_pay_aura_summon_grave" ? <label><span>Personaggio da evocare dal cimitero (opzionale · 1 Aura)</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Non attivare il recupero</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "kuma_teddy_bear_pay_aura_summon_grave" ? <label className="topoloni-goat-entry-field"><span>Personaggio da evocare dal cimitero (opzionale · 1 Aura)</span><select value={entryOptions.graveyardCharacterInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Non attivare il recupero</option>{graveyardCharacterCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
+              {cardEffectId === "giorgia_ballerina_bottom_event_draw" ? <label className="topoloni-goat-entry-field"><span>Evento da rimettere in fondo al mazzo</span><select value={entryOptions.graveyardEventInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,graveyardEventInstanceId:event.target.value}))}><option value="">Scegli un Evento…</option>{graveyardEventCandidates.map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
               {cardEffectId === "chef_a_funghi_d4_draw_two_bottom_one" ? <label><span>Carta da mettere in fondo se il dado dà 1 o 4 (opzionale)</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
               {cardEffectId === "samu_afrikaans_recover_prison_event" ? <label><span>Carta da mettere in fondo dopo il recupero (opzionale)</span><select value={entryOptions.bottomHandInstanceId||""} onChange={event=>setEntryOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Selezione automatica</option>{(player?.hand||[]).map(candidate=><option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}</select></label> : null}
             </section> : null}
@@ -778,25 +777,30 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               <h3>Condizione di evocazione · {requirement.title}</h3>
               <p>{requirement.description}</p>
               {requirement.mode === "reveal" ? (
-                candidates.length ? <div className="topoloni-goat-entry-options">
-                  {candidates.map(({ card: candidate, zone }) => (
-                    <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
-                      <input type="radio" name={"reveal-" + card.instanceId} checked={revealInstanceId === candidate.instanceId} onChange={() => setRevealInstanceId(candidate.instanceId)} />
-                      <span><strong>{candidate.name}</strong><small>{zone} · {candidate.rarity_key}</small></span>
-                    </label>
-                  ))}
-                </div> : <small>Non hai in mano, sul terreno o nel cimitero una versione valida di {card.character_family}.</small>
+                candidates.length ? <label className="topoloni-goat-entry-field">
+                  <span>Carta della famiglia {card.character_family} da rivelare</span>
+                  <select value={revealInstanceId} onChange={event => setRevealInstanceId(event.target.value)}>
+                    <option value="">Scegli una carta…</option>
+                    {candidates.map(({ card: candidate, zone }) => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {zone} · {candidate.rarity_key}</option>)}
+                  </select>
+                </label> : <small>Non hai in mano, sul terreno o nel cimitero una versione valida di {card.character_family}.</small>
               ) : (
-                candidates.length >= 2 ? <div className="topoloni-goat-entry-options">
-                  <p>Selezionate: {returnInstanceIds.length}/2</p>
-                  {candidates.map(({ card: candidate, zone }) => {
-                    const checked = returnInstanceIds.includes(candidate.instanceId);
-                    const disabled = !checked && returnInstanceIds.length >= 2;
-                    return <label className="topoloni-goat-entry-option" key={candidate.instanceId}>
-                      <input type="checkbox" checked={checked} disabled={disabled} onChange={() => setReturnInstanceIds(current => checked ? current.filter(id => id !== candidate.instanceId) : current.length < 2 ? [...current, candidate.instanceId] : current)} />
-                      <span><strong>{candidate.name}</strong><small>{zone} · {candidate.rarity_key}</small></span>
-                    </label>;
-                  })}
+                candidates.length >= 2 ? <div className="topoloni-goat-entry-select-stack">
+                  <p>Seleziona due carte della famiglia {card.character_family} da rimescolare · {returnInstanceIds.filter(Boolean).length}/2</p>
+                  <label className="topoloni-goat-entry-field">
+                    <span>Prima carta</span>
+                    <select value={returnInstanceIds[0] || ""} onChange={event => setReturnInstanceIds(old => { const next = [old[0] || "", old[1] || ""]; next[0] = event.target.value; if (next[0] && next[0] === next[1]) next[1] = ""; return next; })}>
+                      <option value="">Scegli la prima carta…</option>
+                      {candidates.map(({ card: candidate, zone }) => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {zone} · {candidate.rarity_key}</option>)}
+                    </select>
+                  </label>
+                  <label className="topoloni-goat-entry-field">
+                    <span>Seconda carta</span>
+                    <select value={returnInstanceIds[1] || ""} onChange={event => setReturnInstanceIds(old => { const next = [old[0] || "", old[1] || ""]; next[1] = event.target.value; if (next[0] && next[0] === next[1]) next[1] = ""; return next; })}>
+                      <option value="">Scegli la seconda carta…</option>
+                      {candidates.filter(({card:candidate}) => candidate.instanceId !== returnInstanceIds[0]).map(({ card: candidate, zone }) => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {zone} · {candidate.rarity_key}</option>)}
+                    </select>
+                  </label>
                 </div> : <small>Servono due carte della famiglia {card.character_family} tra mano, terreno e cimitero. Al momento ne sono disponibili {candidates.length}.</small>
               )}
               {requirement.mode === "recycle" && !hasFreeSlot && !returnsFieldCard ? <small>Per evocare questa carta devi anche liberare uno slot Truppa: seleziona almeno una carta attualmente sul terreno.</small> : null}
@@ -806,7 +810,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               <button type="button" disabled={!canCompleteEvocation} onClick={() => {
                 const payment = {
                   ...(requirement?.mode === "reveal" ? { revealInstanceId } : {}),
-                  ...(requirement?.mode === "recycle" ? { returnInstanceIds } : {}),
+                  ...(requirement?.mode === "recycle" ? { returnInstanceIds: returnInstanceIds.filter(Boolean) } : {}),
                   ...(hasFutureBeraEffect && graveyardSpellCandidates.length
                     ? { graveyardSpellInstanceId }
                     : {}),
@@ -1935,18 +1939,27 @@ export default function TopoloniGoatMatchUI({
                   <div className="topoloni-goat-live-commander-zone">
                 <div className={"topoloni-goat-live-commander" + (isPresentationCard(fieldPlayer.commander?.card) ? " is-resolving" : "")}>
                   <span>COMMANDER</span>
-                  {fieldPlayer.commander?.card
-                    ? <button type="button" className="topoloni-goat-live-commander-card" onClick={() => openCard(fieldPlayer.commander.card)} aria-label={"Apri dettagli Commander " + fieldPlayer.commander.card.name}>
-                        <CardThumbnail card={fieldPlayer.commander.card} imageUrls={imageUrls} preferOriginal />
-                      </button>
-                    : <small>Nessun Commander</small>}
+                  {fieldPlayer.commander?.zone === "field"
+                    ? <small>Schierato · slot {Number.isInteger(fieldPlayer.commander.slotIndex) ? fieldPlayer.commander.slotIndex + 1 : getFirstFreeTroopSlot(fieldPlayer) + 1}</small>
+                    : fieldPlayer.commander?.card
+                      ? <button type="button" className="topoloni-goat-live-commander-card" onClick={() => openCard(fieldPlayer.commander.card)} aria-label={"Apri dettagli Commander " + fieldPlayer.commander.card.name}>
+                          <CardThumbnail card={fieldPlayer.commander.card} imageUrls={imageUrls} preferOriginal />
+                        </button>
+                      : <small>Nessun Commander</small>}
                 </div>
                   </div>
                 <div className="topoloni-goat-live-troops">
-                  {Array.from({ length: 3 }, (_, index) => fieldPlayer.troops?.[index] || null).map((troop, index) => (
+                  {Array.from({ length: 3 }, (_, index) => {
+                    const savedCommanderSlot = fieldPlayer.commander?.zone === "field" ? Number(fieldPlayer.commander.slotIndex) : -1;
+                    const commanderSlotIndex = Number.isInteger(savedCommanderSlot) && savedCommanderSlot >= 0
+                      ? savedCommanderSlot
+                      : fieldPlayer.commander?.zone === "field" ? getFirstFreeTroopSlot(fieldPlayer) : -1;
+                    const isDeployedCommander = commanderSlotIndex === index;
+                    const troop = fieldPlayer.troops?.[index] || (isDeployedCommander ? fieldPlayer.commander?.card : null);
+                    return (
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty") + (isPresentationCard(troop) ? " is-resolving" : "")} key={index}>
-                      {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)} aria-label={"Apri dettagli " + troop.name}><CardThumbnail card={troop} imageUrls={imageUrls} /><span>{troop.name}</span><small>Ω {getEffectiveOmegaValue(gameState, fieldPlayer.id, troop)} · {Number(troop.attacksThisTurn)||0}/{getTroopAttackAllowance(gameState, fieldPlayer.id, troop)} ATT.</small></button>
-                        {isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
+                      {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)} aria-label={"Apri dettagli " + troop.name}><CardThumbnail card={troop} imageUrls={imageUrls} /><span>{troop.name}</span><small>Ω {getEffectiveOmegaValue(gameState, fieldPlayer.id, troop)} · {isDeployedCommander ? "COMMANDER" : (Number(troop.attacksThisTurn)||0) + "/" + getTroopAttackAllowance(gameState, fieldPlayer.id, troop) + " ATT."}</small></button>
+                        {!isDeployedCommander && isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : "Scegli attaccante"}</button> : null}
                         {isViewer && gameState.phase === "battle_response" && gameState.battle?.attack?.target?.type === "troop" && gameState.battle.attack.target.playerId === fieldPlayer.id && troop.instanceId === fieldPlayer.troops?.[gameState.battle.attack.target.slotIndex]?.instanceId && troop.effect_id === "giorgia_gothic_doll_discard_negate_attack" && gameState.battle.priorityPlayerId === playerId ? <div className="topoloni-goat-event-turn-action">
                           <p>Giorgia Gothic Doll può scartare una carta per negare questo attacco. Il personaggio attaccante perde anche 1 Omega.</p>
                           {(gameState.battle?.stack || []).length > 0 ? <small>Completa prima la catena di Spell: l'abilità sarà disponibile quando non ci saranno più Spell in risoluzione.</small> : null}
@@ -1970,7 +1983,8 @@ export default function TopoloniGoatMatchUI({
                         </div> : null}
                       </> : <><b>Slot {index + 1}</b><small>Truppa libero</small></>}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 {isViewer && isActivePlayer && isBattlePhase && selectedAttackerCard && ["josh_osi_graveyard_omega_and_attack_cost","bera_demon_slayer_attack_fetch_spell_bottom_hand","kuma_prince_charming_recover_spell_attack"].includes(String(selectedAttackerCard.effect_id||"")) ? <div className="topoloni-goat-event-turn-action">
                   {selectedAttackerCard.effect_id === "josh_osi_graveyard_omega_and_attack_cost" ? <>
@@ -2002,13 +2016,13 @@ export default function TopoloniGoatMatchUI({
                 </div>
                 {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander?.zone === "commander" ? <div className="topoloni-goat-commander-corner-actions">
                   {commanderAbilityId && !AUTOMATIC_DRAW_COMMANDER_EFFECTS.has(commanderAbilityId) ? <button type="button" className="topoloni-goat-commander-activate" disabled={!commanderEffectReady} title={commanderEffectReady ? "Attiva l'abilità del Commander fuori dal campo" : "L'abilità sarà disponibile quando saranno soddisfatte le sue condizioni"} onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Abilità Commander</button> : null}
-                  <button type="button" className="topoloni-goat-commander-deploy" disabled={Boolean(gameState.pendingRuleResolution) || Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} onClick={() => {
+                  <button type="button" className="topoloni-goat-commander-deploy" disabled={Boolean(gameState.pendingRuleResolution) || getFirstFreeTroopSlot(fieldPlayer) < 0 || Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} title={getFirstFreeTroopSlot(fieldPlayer) < 0 ? "Campo pieno: libera uno slot Truppa per schierare il Commander." : "Schiera il Commander nel primo slot libero."} onClick={() => {
                     const enterId = String(fieldPlayer.commander.card.commander_enter_effect_id || "");
                     if (["bera_e_kuma_each_player_bottom_grave","re_stregone_discard_destroy_event","vullo_trumpo_coin_discard_or_destroy"].includes(enterId)) {
                       setCommanderAbilityDialog({ kind: "enter", effectId: enterId, card: fieldPlayer.commander.card });
                     } else onCommanderEntersField?.({});
                   }}>
-                    Schiera · {fieldPlayer.commander.card.aura_cost ?? 6} Aura
+                    {getFirstFreeTroopSlot(fieldPlayer) < 0 ? "Campo pieno" : "Schiera · " + (fieldPlayer.commander.card.aura_cost ?? 6) + " Aura"}
                   </button>
                 </div> : null}
                 {isViewer && isActivePlayer && isMainPhase && fieldPlayer.commander?.zone === "field" && commanderFieldEffectReady ? <div className="topoloni-goat-commander-corner-actions">
