@@ -256,7 +256,7 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
   const hand = player?.hand || [];
   const graveyard = player?.graveyard || [];
   const deck = player?.deck || [];
-  const opponentHand = opponent?.hand || [];
+
   const opponentTroops = (opponent?.troops || []).filter(Boolean);
   const ownTroops = (player?.troops || []).filter(Boolean);
   const revealedEvent = deck[0] && cardType(deck[0]) === "event" ? deck[0] : null;
@@ -352,12 +352,9 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
       canConfirm = true;
       break;
     case "lady_furiosa_commander_discard_pressure":
-      instruction = "Scegli una carta da scartare dalla tua mano. Puoi anche scegliere una carta dalla mano avversaria; se non ne scegli una, due carte del suo mazzo andranno al cimitero.";
-      choiceContent = <>
-        {renderCardChoices("LA TUA CARTA DA SCARTARE", hand, "discardInstanceId")}
-        {opponentHand.length ? renderCardChoices("CARTA AVVERSARIA · FACOLTATIVO", opponentHand, "opponentDiscardInstanceId", { hint: "Lascia tutto vuoto per mandare due carte del mazzo avversario al cimitero." }) : <p className="topoloni-goat-ability-empty">L'avversario non ha carte in mano: verranno mandate al cimitero le prime due del suo mazzo.</p>}
-      </>;
-      options = { discardInstanceId: selected.discardInstanceId || "", opponentDiscardInstanceId: selected.opponentDiscardInstanceId || "" };
+      instruction = "Scegli una carta dalla tua mano da scartare. Dopo il tuo scarto, l'avversario riceverà la scelta: scartare una carta dalla propria mano oppure mandare al cimitero le prime due carte del proprio mazzo.";
+      choiceContent = renderCardChoices("LA TUA CARTA DA SCARTARE", hand, "discardInstanceId");
+      options = { discardInstanceId: selected.discardInstanceId || "" };
       canConfirm = Boolean(selected.discardInstanceId);
       break;
     case "giorgia_darco_replace_draw_two":
@@ -1020,6 +1017,7 @@ export default function TopoloniGoatMatchUI({
   onResolveGiorgiaDarcoDrawChoice,
   onResolveReStregoneDrawChoice,
   onResolveVulloTrumpoChoice,
+  onResolveLadyFuriosaChoice,
   onCommanderEntersField,
   onResolveTroopDefenseAbility,
   onEndTurn,
@@ -1061,6 +1059,8 @@ export default function TopoloniGoatMatchUI({
   const [sburrazioBottomChoiceId, setSburrazioBottomChoiceId] = useState("");
   const [vulloTrumpoDiscardChoiceId, setVulloTrumpoDiscardChoiceId] = useState("");
   const [vulloTrumpoDestroyChoiceId, setVulloTrumpoDestroyChoiceId] = useState("");
+  const [ladyFuriosaChoiceType, setLadyFuriosaChoiceType] = useState("");
+  const [ladyFuriosaDiscardChoiceId, setLadyFuriosaDiscardChoiceId] = useState("");
   const [commanderActionOptions, setCommanderActionOptions] = useState({});
   const [commanderAbilityDialog, setCommanderAbilityDialog] = useState(null);
   const [troopActionOptions, setTroopActionOptions] = useState({});
@@ -1497,8 +1497,8 @@ export default function TopoloniGoatMatchUI({
       return undefined;
     }
 
-    // La finestra di risposta non consuma il timer: il difensore deve poter giocare le Spell.
-    if (gameState.phase === "battle_response") {
+    // Le risposte obbligatorie e la finestra di combattimento non consumano il timer del turno.
+    if (gameState.pendingRuleResolution || gameState.phase === "battle_response") {
       turnClockRef.current.lastTickAt = null;
       return undefined;
     }
@@ -1541,7 +1541,7 @@ export default function TopoloniGoatMatchUI({
       window.clearInterval(interval);
       if (turnClockRef.current.key === turnClockKey) turnClockRef.current.lastTickAt = null;
     };
-  }, [turnClockKey, gameState?.status, gameState?.phase]);
+  }, [turnClockKey, gameState?.status, gameState?.phase, gameState?.pendingRuleResolution?.type, gameState?.pendingRuleResolution?.playerId]);
 
   useEffect(() => { setSelectedAttackerSlot(null); }, [gameState?.phase, gameState?.activePlayerId, gameState?.turnNumber, gameState?.battle?.priorityPlayerId]);
   useEffect(() => { setAttackPayment({}); }, [selectedAttackerSlot]);
@@ -1555,11 +1555,28 @@ export default function TopoloniGoatMatchUI({
     setBeraKumaGraveyardChoiceId("");
     setVulloTrumpoDiscardChoiceId("");
     setVulloTrumpoDestroyChoiceId("");
+    setLadyFuriosaChoiceType("");
+    setLadyFuriosaDiscardChoiceId("");
     setCommanderActionOptions({});
     setTroopActionOptions({});
     setAttackPayment({});
     setDefenseDiscardInstanceId("");
   }, [gameState?.turnNumber, gameState?.activePlayerId, gameState?.eventZone?.card?.instanceId, playerId]);
+
+
+  useEffect(() => {
+    const pending = gameState?.pendingRuleResolution;
+    if (pending?.type !== "lady_furiosa_discard_choice") {
+      setLadyFuriosaChoiceType("");
+      setLadyFuriosaDiscardChoiceId("");
+      return;
+    }
+    const responder = gameState?.players?.find(item => item.id === pending.playerId);
+    const handCount = responder?.hand?.length || 0;
+    const deckCount = responder?.deck?.length || 0;
+    setLadyFuriosaChoiceType(!handCount ? "mill" : !deckCount ? "discard" : "");
+    setLadyFuriosaDiscardChoiceId("");
+  }, [gameState?.pendingRuleResolution?.type, gameState?.pendingRuleResolution?.playerId]);
 
   function toggleMulliganCard(card) {
     if (!canChooseMulligan || !card?.instanceId) return;
@@ -1799,6 +1816,39 @@ export default function TopoloniGoatMatchUI({
           </> : null}
         </section> : null}
 
+        {gameState.pendingRuleResolution?.type === "lady_furiosa_discard_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule topoloni-goat-lady-furiosa-pending">
+          <strong>Lady Furiosa Regina Cattiva · scegli come reagire</strong>
+          <p>Puoi scartare una carta dalla tua mano scegliendo quale, oppure mandare al cimitero le prime due carte del tuo mazzo.</p>
+          {player?.hand?.length ? <label className="topoloni-goat-lady-furiosa-option">
+            <input type="radio" name="lady-furiosa-response" value="discard" checked={ladyFuriosaChoiceType === "discard"} onChange={() => setLadyFuriosaChoiceType("discard")} />
+            <span>Scarta una carta dalla tua mano</span>
+          </label> : null}
+          {player?.deck?.length ? <label className="topoloni-goat-lady-furiosa-option">
+            <input type="radio" name="lady-furiosa-response" value="mill" checked={ladyFuriosaChoiceType === "mill"} onChange={() => setLadyFuriosaChoiceType("mill")} />
+            <span>Manda al cimitero le prime {Math.min(2, player.deck.length)} carte del tuo mazzo</span>
+          </label> : null}
+          {ladyFuriosaChoiceType === "discard" && player?.hand?.length ? <label>
+            <span>Carta da scartare</span>
+            <select value={ladyFuriosaDiscardChoiceId} onChange={event => setLadyFuriosaDiscardChoiceId(event.target.value)}>
+              <option value="">Scegli dalla tua mano…</option>
+              {player.hand.map(card => <option key={card.instanceId} value={card.instanceId}>{card.name || "Carta senza nome"}</option>)}
+            </select>
+          </label> : null}
+          <button type="button" disabled={
+            (ladyFuriosaChoiceType !== "discard" && ladyFuriosaChoiceType !== "mill")
+            || (ladyFuriosaChoiceType === "discard" && !player?.hand?.some(card => card.instanceId === ladyFuriosaDiscardChoiceId))
+            || (ladyFuriosaChoiceType === "mill" && !(player?.deck?.length))
+          } onClick={() => {
+            const result = onResolveLadyFuriosaChoice?.({
+              type: ladyFuriosaChoiceType,
+              ...(ladyFuriosaChoiceType === "discard" ? { instanceId: ladyFuriosaDiscardChoiceId } : {})
+            });
+            if (result?.ok !== false) {
+              setLadyFuriosaChoiceType("");
+              setLadyFuriosaDiscardChoiceId("");
+            }
+          }}>{ladyFuriosaChoiceType === "discard" ? "Conferma scarto" : "Conferma scelta"}</button>
+        </section> : null}
         {gameState.pendingRuleResolution?.type === "giorgia_darco_draw_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
           <strong>Giorgia D'Arco · pescata obbligatoria</strong>
           <p>Hai rivelato le prime due carte del mazzo. Scegli quale aggiungere alla mano; l'altra verrà messa in fondo.</p>

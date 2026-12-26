@@ -341,7 +341,7 @@ function effectiveOmegaValue(state, playerId, card) {
     const rarity = String(card.rarity_key || "").toLowerCase();
     const family = String(card.character_family || "");
     if (eventId === "ti_presto_5_euro_draw_and_dignitosa_cmp_bonus" && ["dignitosa", "cmp"].includes(rarity)) value += 1;
-    if (eventId === "goffis_dynasty_family_bonus_recycle_opponent_grave" && ["Ivan", "Criminal", "Giorgia", "Marta"].includes(family)) value += 1;
+    if (eventId === "goffis_dynasty_family_bonus_recycle_opponent_grave" && ["Furiosa", "Giorgia", "Ivan", "Criminal"].includes(family)) value += 1;
   }
   if (owner?.commander?.zone === "field"
     && commanderPassiveEffectId(owner.commander.card) === "stefano_montezuma_team_omega"
@@ -1913,7 +1913,7 @@ registerEventEffect("pit_niente_criminal_cup_no_shield_attacks", {
 
 registerEventEffect("goffis_dynasty_family_bonus_recycle_opponent_grave", {
   onEnter: ({ state, playerId, eventCard }) => {
-    addLog(state, "Goffis' Dynasty è attivo: le famiglie Ivan, Criminal, Giorgia e Marta guadagnano +1 Omega; puoi inoltre rimescolare una carta dal cimitero avversario.", "effect", { phase: "effect", playerId, card: eventCard });
+    addLog(state, "Goffis' Dynasty è attivo: le famiglie Furiosa, Giorgia, Ivan e Criminal guadagnano +1 Omega; puoi inoltre rimescolare una carta dal cimitero avversario.", "effect", { phase: "effect", playerId, card: eventCard });
   },
   activateTurn: ({ state, playerId, eventCard, options }) => {
     const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
@@ -1991,11 +1991,34 @@ registerCommanderActivatedEffect("lady_furiosa_commander_discard_pressure", ({ s
   const player = getPlayer(state, playerId);
   const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
   const index = player.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
-  if (index < 0) fail("COMMANDER_DISCARD_REQUIRED", "Scegli una carta da scartare.");
-  player.graveyard.push(player.hand.splice(index, 1)[0]);
-  const opponentIndex = opponent.hand.findIndex(item => item.instanceId === String(options?.opponentDiscardInstanceId || ""));
-  if (opponentIndex >= 0) opponent.graveyard.push(opponent.hand.splice(opponentIndex, 1)[0]);
-  else opponent.graveyard.push(...opponent.deck.splice(0, 2));
+  if (index < 0) fail("COMMANDER_DISCARD_REQUIRED", "Scegli una carta dalla tua mano da scartare.");
+
+  const discarded = player.hand.splice(index, 1)[0];
+  player.graveyard.push(discarded);
+  addLog(state, player.name + " scarta " + discarded.name + " per l'abilità di Lady Furiosa.", "effect", {
+    phase: "effect", playerId, card: discarded, sourceCard: card
+  });
+
+  if (opponent.hand.length > 0) {
+    state.pendingRuleResolution = {
+      type: "lady_furiosa_discard_choice",
+      playerId: opponent.id,
+      commanderPlayerId: playerId,
+      commanderInstanceId: card.instanceId
+    };
+    addLog(state, opponent.name + " deve scegliere se scartare una carta dalla propria mano oppure mandare le prime due carte del mazzo al cimitero grazie a Lady Furiosa.", "effect", {
+      phase: "effect", playerId: opponent.id, card
+    });
+    return;
+  }
+
+  const milled = opponent.deck.splice(0, 2);
+  opponent.graveyard.push(...milled);
+  addLog(state, opponent.name + (milled.length
+    ? " non ha carte in mano e manda " + milled.length + " carte dalla cima del mazzo al cimitero per Lady Furiosa."
+    : " non ha carte in mano né nel mazzo da scartare per Lady Furiosa."), "effect", {
+    phase: "effect", playerId: opponent.id, card, cards: milled
+  });
 });
 
 registerCommanderActivatedEffect("iaio_e_bisio_hand_bottom_team_omega", ({ state, playerId, card, options }) => {
@@ -2926,6 +2949,47 @@ export function resolveVulloTrumpoChoice(state, playerId, choice = {}) {
   return next;
 }
 
+
+export function resolveLadyFuriosaDiscardChoice(state, playerId, choice = {}) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (next.status !== "active"
+    || !pending
+    || pending.type !== "lady_furiosa_discard_choice"
+    || pending.playerId !== playerId) {
+    fail("NO_LADY_FURIOSA_CHOICE", "Non c'è una scelta di Lady Furiosa aperta per questo giocatore.");
+  }
+
+  const player = getPlayer(next, playerId);
+  const commanderOwner = next.players.find(item => item.id === pending.commanderPlayerId);
+  const sourceCard = commanderOwner?.commander?.card?.instanceId === pending.commanderInstanceId
+    ? commanderOwner.commander.card
+    : null;
+
+  if (choice.type === "discard") {
+    const index = player.hand.findIndex(item => item.instanceId === String(choice.instanceId || ""));
+    if (index < 0) fail("LADY_FURIOSA_DISCARD_REQUIRED", "Scegli una carta ancora presente nella tua mano.");
+    const discarded = player.hand.splice(index, 1)[0];
+    player.graveyard.push(discarded);
+    addLog(next, player.name + " sceglie di scartare " + discarded.name + " per Lady Furiosa.", "effect", {
+      phase: "effect", playerId, card: discarded, sourceCard
+    });
+  } else if (choice.type === "mill") {
+    if (!player.deck.length) fail("LADY_FURIOSA_MILL_REQUIRED", "Il tuo mazzo è vuoto: scegli una carta dalla mano da scartare.");
+    const milled = player.deck.splice(0, 2);
+    player.graveyard.push(...milled);
+    addLog(next, player.name + " manda " + milled.length + " carte dalla cima del proprio mazzo al cimitero per Lady Furiosa.", "effect", {
+      phase: "effect", playerId, cards: milled, sourceCard
+    });
+  } else {
+    fail("LADY_FURIOSA_CHOICE_REQUIRED", "Scegli se scartare una carta dalla mano oppure le prime due carte del mazzo.");
+  }
+
+  next.pendingRuleResolution = null;
+  finishWhenBothDecksEmptyMutable(next);
+  return next;
+}
+
 export function declareAttack(state, attackerId, troopSlotIndex, target, attackPayment = {}) {
   const next = cloneState(state);
   ensureBattlePhase(next, attackerId);
@@ -3447,6 +3511,18 @@ export function expireTurn(state, playerId) {
       const firstTroop = (owner.troops || []).find(Boolean);
       if (firstTroop) next = resolveVulloTrumpoChoice(next, pending.playerId, { type: "destroy", instanceId: firstTroop.instanceId });
       else next.pendingRuleResolution = null;
+    }
+  } else if (next.pendingRuleResolution?.type === "lady_furiosa_discard_choice") {
+    const pending = next.pendingRuleResolution;
+    const owner = getPlayer(next, pending.playerId);
+    if (owner.deck.length) {
+      next = resolveLadyFuriosaDiscardChoice(next, pending.playerId, { type: "mill" });
+      addLog(next, "Tempo scaduto: Lady Furiosa viene risolta mandando al cimitero le prime due carte del mazzo avversario.", "warning", { phase: "effect", playerId: pending.playerId });
+    } else if (owner.hand.length) {
+      next = resolveLadyFuriosaDiscardChoice(next, pending.playerId, { type: "discard", instanceId: owner.hand[0].instanceId });
+      addLog(next, "Tempo scaduto: Lady Furiosa viene risolta scartando la prima carta della mano avversaria.", "warning", { phase: "effect", playerId: pending.playerId });
+    } else {
+      next.pendingRuleResolution = null;
     }
   } else if (next.pendingRuleResolution?.type === "giorgia_darco_draw_choice") {
     const pending = next.pendingRuleResolution;

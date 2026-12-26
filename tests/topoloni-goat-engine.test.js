@@ -26,6 +26,7 @@ import {
   playTroop,
   resolveBeraKumaGraveyardChoice,
   resolveGiorgiaDarcoDrawChoice,
+  resolveLadyFuriosaDiscardChoice,
   resolveReStregoneDrawChoice,
   resolveScartaLaPrigioneChoice,
   resolveTroopDefenseAbility,
@@ -1664,13 +1665,32 @@ test("Pit Niente Criminal Cup impedisce di attaccare gli scudi", () => {
   );
 });
 
-test("Goffis Dynasty rimescola una carta dal cimitero avversario nel suo mazzo", () => {
+test("Goffis Dynasty potenzia Furiosa, Giorgia, Ivan e Criminal e rimescola una carta dal cimitero avversario", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
   const opponentId = state.players.find(p => p.id !== id).id;
-  const target = addCard(playerOf(state, opponentId), "graveyard", { id: "goffis-target", game_type: "spell" });
-  const event = addCard(playerOf(state, id), "hand", makeEvent("goffis-event", "goffis_dynasty_family_bonus_recycle_opponent_grave"));
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, opponentId);
+  const target = addCard(opponent, "graveyard", { id: "goffis-target", game_type: "spell" });
+  const families = ["Furiosa", "Giorgia", "Ivan", "Criminal"];
+  const fieldCards = families.map(family => makeTroop("goffis-family-" + family, {
+    omega: 2, character_family: family
+  }));
+  player.troops[0] = fieldCards[0];
+  player.troops[1] = fieldCards[1];
+  player.troops[2] = fieldCards[2];
+  opponent.troops[0] = fieldCards[3];
+  const event = addCard(player, "hand", makeEvent("goffis-event", "goffis_dynasty_family_bonus_recycle_opponent_grave"));
   state = playEvent(state, id, event.instanceId);
+
+  for (const card of fieldCards) {
+    const ownerId = playerOf(state, id).troops.some(item => item?.instanceId === card.instanceId) ? id : opponentId;
+    assert.equal(getEffectiveOmegaValue(state, ownerId, card), 3, card.character_family + " should receive +1 Omega");
+  }
+  const marta = makeTroop("goffis-family-marta", { omega: 2, character_family: "Marta" });
+  playerOf(state, id).troops[0] = marta;
+  assert.equal(getEffectiveOmegaValue(state, id, marta), 2, "Marta is not part of the four-family bonus");
+
   state = withRandom(0, () => activateEventAbility(state, id, { opponentGraveyardInstanceId: target.instanceId }));
   assert.ok(playerOf(state, opponentId).deck.some(card => card.instanceId === target.instanceId));
   assert.ok(!playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
@@ -1798,18 +1818,57 @@ test("Vullo Trumpo paga 1 Aura e manda la prima carta avversaria al cimitero", (
   assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === top.instanceId));
 });
 
-test("Lady Furiosa Commander scarta una carta e, senza scarto avversario, manda due carte al cimitero", () => {
+test("Lady Furiosa chiede all'avversario quale carta scartare dalla propria mano", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
   const opponentId = state.players.find(p => p.id !== id).id;
-  const player = playerOf(state, id);
-  const opponent = playerOf(state, opponentId);
-  const discard = addCard(player, "hand", { id: "lady-commander-discard", game_type: "spell" });
-  const milled = opponent.deck.slice(0, 2).map(card => card.instanceId);
-  player.commander.card.commander_activated_effect_id = "lady_furiosa_commander_discard_pressure";
+  const discard = addCard(playerOf(state, id), "hand", { id: "lady-commander-discard", game_type: "spell" });
+  const opponentDiscard = playerOf(state, opponentId).hand[1];
+  const deckBefore = playerOf(state, opponentId).deck.map(card => card.instanceId);
+  playerOf(state, id).commander.card.commander_activated_effect_id = "lady_furiosa_commander_discard_pressure";
+
   state = activateCommanderAbility(state, id, { discardInstanceId: discard.instanceId });
   assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
-  assert.ok(milled.every(instanceId => playerOf(state, opponentId).graveyard.some(card => card.instanceId === instanceId)));
+  assert.equal(state.pendingRuleResolution?.type, "lady_furiosa_discard_choice");
+  assert.equal(state.pendingRuleResolution?.playerId, opponentId);
+  assert.ok(playerOf(state, opponentId).hand.some(card => card.instanceId === opponentDiscard.instanceId));
+  assert.deepEqual(playerOf(state, opponentId).deck.map(card => card.instanceId), deckBefore);
+
+  state = resolveLadyFuriosaDiscardChoice(state, opponentId, { type: "discard", instanceId: opponentDiscard.instanceId });
+  assert.equal(state.pendingRuleResolution, null);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === opponentDiscard.instanceId));
+  assert.deepEqual(playerOf(state, opponentId).deck.map(card => card.instanceId), deckBefore);
+});
+
+test("Lady Furiosa permette all'avversario di mandare al cimitero le prime due carte del mazzo", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const discard = addCard(playerOf(state, id), "hand", { id: "lady-commander-discard-mill", game_type: "spell" });
+  const topTwo = playerOf(state, opponentId).deck.slice(0, 2).map(card => card.instanceId);
+  const opponentHand = playerOf(state, opponentId).hand.map(card => card.instanceId);
+  playerOf(state, id).commander.card.commander_activated_effect_id = "lady_furiosa_commander_discard_pressure";
+
+  state = activateCommanderAbility(state, id, { discardInstanceId: discard.instanceId });
+  assert.equal(state.pendingRuleResolution?.playerId, opponentId);
+  state = resolveLadyFuriosaDiscardChoice(state, opponentId, { type: "mill" });
+  assert.equal(state.pendingRuleResolution, null);
+  assert.ok(topTwo.every(instanceId => playerOf(state, opponentId).graveyard.some(card => card.instanceId === instanceId)));
+  assert.deepEqual(playerOf(state, opponentId).hand.map(card => card.instanceId), opponentHand);
+});
+
+test("Lady Furiosa manda automaticamente due carte al cimitero se l'avversario non ha carte in mano", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(p => p.id !== id).id;
+  const discard = addCard(playerOf(state, id), "hand", { id: "lady-commander-no-hand", game_type: "spell" });
+  playerOf(state, opponentId).hand = [];
+  const topTwo = playerOf(state, opponentId).deck.slice(0, 2).map(card => card.instanceId);
+  playerOf(state, id).commander.card.commander_activated_effect_id = "lady_furiosa_commander_discard_pressure";
+
+  state = activateCommanderAbility(state, id, { discardInstanceId: discard.instanceId });
+  assert.equal(state.pendingRuleResolution, null);
+  assert.ok(topTwo.every(instanceId => playerOf(state, opponentId).graveyard.some(card => card.instanceId === instanceId)));
 });
 
 test("Iaio e Bisio mette le carte selezionate in fondo e potenzia tutti i personaggi", () => {
