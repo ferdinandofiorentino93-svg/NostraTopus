@@ -21,12 +21,11 @@ export function getTopoloniGoatCardStoragePath(card) {
 }
 
 /**
- * Collect only card faces that can currently be shown on the Goat board.
- * Hidden hands and the remaining decks are deliberately excluded: they are
- * represented by card backs and should not trigger dozens of unnecessary
- * image authorizations. The helper is shared by the host and guest clients.
+ * Collect card faces that can currently be shown on the Goat board.
+ * Only the signed-in viewer's hand is visible; the opponent's hand and both
+ * remaining decks are represented by card backs and are never preloaded.
  */
-export function collectTopoloniGoatMatchCards(gameState) {
+export function collectTopoloniGoatMatchCards(gameState, viewerPlayerId) {
   if (!gameState || typeof gameState !== "object") return [];
   const cardsByPath = new Map();
   const visited = new WeakSet();
@@ -46,18 +45,17 @@ export function collectTopoloniGoatMatchCards(gameState) {
     if (path) cardsByPath.set(path, value);
 
     Object.entries(value).forEach(([key, child]) => {
-      if (key === "deck" || key === "cardsById" || key === "ownedCards" || key === "log") return;
+      if (key === "deck" || key === "cardsById" || key === "ownedCards" || key === "log" || key === "hand") return;
       visit(child);
     });
   };
 
   (Array.isArray(gameState.players) ? gameState.players : []).forEach((player) => {
     if (!player || typeof player !== "object") return;
-    visit(player.hand);
+    if (viewerPlayerId != null && String(player.id) === String(viewerPlayerId)) visit(player.hand);
     visit(player.graveyard);
     visit(player.troops);
     visit(player.commander);
-    visit(player.spells);
   });
   visit(gameState.eventZone);
   visit(gameState.battle);
