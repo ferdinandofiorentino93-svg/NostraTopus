@@ -283,7 +283,8 @@ function resolveBattle(state) {
 function playOneAffordableTroop(state, playerId) {
   let next = state;
   const player = playerOf(next, playerId);
-  const slot = player.troops.findIndex(card => !card);
+  const commanderSlot = player.commander?.zone === "field" ? Number(player.commander.slotIndex) : -1;
+  const slot = player.troops.findIndex((card, index) => !card && index !== commanderSlot);
   if (slot < 0) return next;
   const card = player.hand
     .filter(item => item.game_type === "troop" && Number(item.aura_cost) <= player.aura)
