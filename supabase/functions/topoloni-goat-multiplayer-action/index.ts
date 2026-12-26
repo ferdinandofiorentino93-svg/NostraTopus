@@ -7,7 +7,12 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 function privateView(state: any, viewerId: string) {
   const copy = structuredClone(state);
   copy.players = copy.players.map((p: any) => p.id === viewerId ? p : ({ ...p, hand: (p.hand || []).map((c: any) => ({ instanceId: c.instanceId, hidden: true, name: "Carta coperta" })) }));
-  copy.log = (copy.log || []).map((entry: any) => { const { cards, ...safe } = entry || {}; return safe; });
+  copy.log = (copy.log || []).map((entry: any) => {
+    const { cards, ...safe } = entry || {};
+    // Combatants are public face-up cards; preserve them so both sides render in the duel animation.
+    if (entry?.type === "combat" && Array.isArray(cards)) safe.cards = cards;
+    return safe;
+  });
   return copy;
 }
 function actorFor(state: any) {

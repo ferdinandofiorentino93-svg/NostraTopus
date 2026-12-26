@@ -6422,3 +6422,141 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   writing-mode: horizontal-tb !important;
   text-orientation: mixed !important;
 }
+
+
+/* TOPOLONI GOAT · central advance control beside the shared Event zone. */
+.topoloni-goat-live-fields>.topoloni-goat-live-event-zone {
+  width: min(94%, 560px) !important;
+  justify-content: space-between !important;
+  justify-self: center !important;
+  gap: 7px !important;
+}
+.topoloni-goat-play-area .topoloni-goat-live-event-zone > div {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.topoloni-goat-play-area .topoloni-goat-live-event-zone > small {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topoloni-goat-center-advance {
+  display: flex !important;
+  flex: 0 0 clamp(76px, 19%, 102px) !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1px !important;
+  min-width: 0 !important;
+  height: 29px !important;
+  min-height: 29px !important;
+  max-height: 29px !important;
+  margin: 0 !important;
+  padding: 2px 4px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255, 226, 151, .92) !important;
+  border-radius: 6px !important;
+  color: #fff7db !important;
+  background: linear-gradient(110deg, #7053ad 0%, #397f8a 100%) !important;
+  box-shadow: 0 2px 0 rgba(5, 10, 25, .75), inset 0 1px rgba(255,255,255,.2) !important;
+  font-weight: 1000 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  transition: filter .14s ease, transform .14s ease, box-shadow .14s ease !important;
+}
+.topoloni-goat-center-advance:active {
+  transform: translateY(1px) scale(.98) !important;
+  filter: brightness(1.2) !important;
+  box-shadow: 0 1px 0 rgba(5, 10, 25, .75) !important;
+}
+.topoloni-goat-center-advance:focus-visible {
+  outline: 2px solid #ffe29a !important;
+  outline-offset: 2px !important;
+}
+.topoloni-goat-center-advance > span {
+  color: #fff !important;
+  font-size: .55rem !important;
+  font-weight: 1000 !important;
+  letter-spacing: .08em !important;
+  white-space: nowrap !important;
+}
+.topoloni-goat-center-advance > small {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  color: #fff0c8 !important;
+  font-size: .32rem !important;
+  font-weight: 900 !important;
+  letter-spacing: .04em !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+@media (max-width: 760px) {
+  .topoloni-goat-live-fields>.topoloni-goat-live-event-zone {
+    width: min(96%, 460px) !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    gap: 4px !important;
+    padding: 1px 5px !important;
+  }
+  .topoloni-goat-live-event-zone > span {
+    font-size: .31rem !important;
+    letter-spacing: .06em !important;
+  }
+  .topoloni-goat-live-event-zone > div {
+    gap: 3px !important;
+  }
+  .topoloni-goat-center-advance {
+    flex-basis: 76px !important;
+    height: 29px !important;
+    min-height: 29px !important;
+    max-height: 29px !important;
+    padding: 2px 3px !important;
+  }
+  .topoloni-goat-center-advance > span {
+    font-size: .51rem !important;
+  }
+  .topoloni-goat-center-advance > small {
+    font-size: .28rem !important;
+  }
+}
+
+/* Fighter art is shown on both sides; the comic burst lands between them. */
+.topoloni-goat-battle-animation.outcome-clash .topoloni-goat-battle-fighters {
+  animation: goatBattleCollisionShake .42s .48s ease-out both !important;
+}
+.topoloni-goat-battle-impact {
+  display: grid !important;
+  place-items: center !important;
+  width: 76px !important;
+  min-width: 76px !important;
+  height: 66px !important;
+  padding: 3px !important;
+  clip-path: polygon(50% 0%, 61% 18%, 81% 7%, 82% 29%, 100% 38%, 84% 53%, 98% 73%, 75% 75%, 69% 100%, 51% 83%, 33% 100%, 28% 78%, 5% 82%, 18% 60%, 0 47%, 18% 33%, 8% 11%, 31% 20%) !important;
+  color: #fff8cc !important;
+  background: radial-gradient(circle at 50% 42%, #ffdd57 0%, #f47e28 47%, #c42f4d 100%) !important;
+  font-family: Impact, "Arial Black", system-ui, sans-serif !important;
+  font-size: 1.18rem !important;
+  font-weight: 1000 !important;
+  letter-spacing: -.05em !important;
+  -webkit-text-stroke: 1px #8f233d !important;
+  text-shadow: 2px 3px 0 #7c2442, 0 0 12px #fff3a0 !important;
+  filter: drop-shadow(0 4px 4px rgba(0,0,0,.7)) !important;
+}
+@keyframes goatBattleCollisionShake {
+  0%,100% { transform: translateX(0) scale(1); }
+  18% { transform: translateX(-5px) scale(1.04); }
+  36% { transform: translateX(5px) scale(1.04); }
+  54% { transform: translateX(-3px) scale(1.02); }
+  72% { transform: translateX(2px) scale(1.01); }
+}
+@media (max-width: 760px) {
+  .topoloni-goat-battle-impact {
+    width: 66px !important;
+    min-width: 66px !important;
+    height: 58px !important;
+    font-size: 1rem !important;
+  }
+}

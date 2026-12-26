@@ -1216,6 +1216,21 @@ export default function TopoloniGoatMatchUI({
   const canPassPriority = gameState?.phase === "battle_response"
     && !gameState?.pendingRuleResolution
     && gameState?.battle?.priorityPlayerId === playerId;
+  const canAdvance = Boolean(canPassPriority || canBeginBattlePhase || canFinishBattle || canEndTurn);
+  const advanceHint = canPassPriority ? "PASSA PRIORITÀ"
+    : canBeginBattlePhase ? "VAI ALLA BATTAGLIA"
+      : canFinishBattle ? "SECONDA FASE"
+        : canEndTurn ? "FINE TURNO" : "";
+  const advanceDescription = canPassPriority ? "Passa la priorità al tuo avversario."
+    : canBeginBattlePhase ? "Apri la fase battaglia."
+      : canFinishBattle ? "Concludi la battaglia e passa alla seconda fase principale."
+        : canEndTurn ? "Termina il turno e passa il controllo all'avversario." : "Nessuna azione disponibile.";
+  function advanceGame() {
+    if (canPassPriority) onPassPriority?.();
+    else if (canBeginBattlePhase) onBeginBattlePhase?.();
+    else if (canFinishBattle) onFinishBattlePhase?.();
+    else if (canEndTurn) onEndTurn?.();
+  }
   useEffect(() => {
     if (!gameState) {
       presentationSeenRef.current.clear();
@@ -1672,7 +1687,9 @@ export default function TopoloniGoatMatchUI({
           <div className="topoloni-goat-battle-fighters">
             {[0,1].map(index => {
               const card = activeBattleAnimation.cards?.[index] || null;
-              const image = card ? getTopoloniGoatCardThumbnailUrl(card,imageUrls) : "";
+              const image = card
+                ? (getTopoloniGoatCardOriginalUrl(card,imageUrls) || getTopoloniGoatCardThumbnailUrl(card,imageUrls))
+                : "";
               const fighterClass = index === 0 ? "attacker" : "defender";
               return <div className={"topoloni-goat-battle-fighter " + fighterClass} key={card?.instanceId || index}>
                 {image ? <img src={image} alt="" /> : <div className="topoloni-goat-battle-shield">🛡</div>}
@@ -1681,7 +1698,7 @@ export default function TopoloniGoatMatchUI({
               </div>;
             })}
           </div>
-          <div className="topoloni-goat-battle-impact">⚡</div>
+          <div className="topoloni-goat-battle-impact">SBAM!</div>
           <span className="topoloni-goat-battle-caption">{activeBattleAnimation.outcome === "shield" ? "SHIELD HIT!" : activeBattleAnimation.outcome === "double" ? "DOUBLE K.O." : activeBattleAnimation.outcome === "ko" ? "K.O." : "FIGHT!"}</span>
         </div> : null}
         {activeDrawAnimation?.cards?.length ? <div className="topoloni-goat-draw-flight" key={activeDrawAnimation._animationKey} aria-hidden="true">
@@ -1788,6 +1805,16 @@ export default function TopoloniGoatMatchUI({
                 </div> : null}
               </div>
             : <small>Nessun Evento attualmente in gioco</small>}
+          {canAdvance ? <button
+            type="button"
+            className="topoloni-goat-center-advance"
+            onClick={advanceGame}
+            title={advanceDescription}
+            aria-label={"Avanza. " + advanceDescription}
+          >
+            <span>AVANZA</span>
+            <small>{advanceHint}</small>
+          </button> : null}
         </section>
         {gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
           <strong>Scarta la prigione, altrimenti…</strong>
