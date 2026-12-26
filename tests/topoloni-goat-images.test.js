@@ -16,38 +16,38 @@ test("ricava i percorsi immagine dai diversi formati del catalogo Goat", () => {
   assert.equal(getTopoloniGoatCardStoragePath(null), "");
 });
 
-test("raccoglie le carte di entrambi i giocatori in mazzo, mano, campo e Commander", () => {
+test("raccoglie le carte visibili di entrambi i giocatori in mano, campo e Commander", () => {
   const match = {
     players: [
       {
         id: "host",
-        deck: [{ id: "a", storage_path: "cmp/a.webp" }, { id: "b", storage_path: "cmp/b.webp" }],
-        hand: [{ id: "c", storage_path: "omega/c.webp" }],
-        troops: [{ id: "d", storage_path: "dignitosa/d.webp" }],
-        commander: { card: { id: "e", storage_path: "profetica/e.webp" } }
+        deck: [{ id: "hidden-deck-card", storage_path: "cmp/deck.webp" }],
+        hand: [{ id: "a", storage_path: "cmp/a.webp" }],
+        graveyard: [{ id: "b", storage_path: "omega/b.webp" }],
+        troops: [{ id: "c", storage_path: "dignitosa/c.webp" }],
+        commander: { card: { id: "d", storage_path: "profetica/d.webp" } }
       },
       {
         id: "guest",
-        deck: [{ id: "f", storage_path: "cmp/f.webp" }],
-        hand: [{ id: "g", storage_path: "omega/g.webp" }],
-        troops: [{ id: "h", storage_path: "dignitosa/h.webp" }],
-        commander: { card: { id: "i", storage_path: "profetica/i.webp" } }
+        deck: [{ id: "hidden-deck-card-2", storage_path: "cmp/deck2.webp" }],
+        hand: [{ id: "e", storage_path: "cmp/e.webp" }],
+        troops: [{ id: "f", storage_path: "dignitosa/f.webp" }],
+        commander: { card: { id: "g", storage_path: "profetica/g.webp" } }
       }
     ]
   };
 
   const cards = collectTopoloniGoatMatchCards(match);
   assert.deepEqual(new Set(cards.map(card => card.storage_path)), new Set([
-    "cmp/a.webp", "cmp/b.webp", "omega/c.webp", "dignitosa/d.webp",
-    "profetica/e.webp", "cmp/f.webp", "omega/g.webp", "dignitosa/h.webp",
-    "profetica/i.webp"
+    "cmp/a.webp", "omega/b.webp", "dignitosa/c.webp", "profetica/d.webp",
+    "cmp/e.webp", "dignitosa/f.webp", "profetica/g.webp"
   ]));
 });
 
-test("include eventi ed effetti in sospeso e deduplica la stessa immagine", () => {
+test("include eventi ed effetti in sospeso, ma ignora carte coperte e mazzi", () => {
   const sharedCard = { id: "same", storage_path: "omega/shared.webp" };
   const cards = collectTopoloniGoatMatchCards({
-    players: [{ deck: [sharedCard], hand: [sharedCard] }],
+    players: [{ deck: [sharedCard], hand: [sharedCard, { hidden: true, storage_path: "secret/hidden.webp" }] }],
     eventZone: { card: { id: "event", storage_path: "event/event.webp" } },
     battle: { defendingCard: { id: "defender", storage_path: "cmp/defender.webp" } },
     pendingRuleResolution: { selectedCard: { id: "choice", storage_path: "spell/choice.webp" } },
