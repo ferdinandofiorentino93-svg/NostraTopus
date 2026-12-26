@@ -21,10 +21,10 @@ export function getTopoloniGoatCardStoragePath(card) {
 }
 
 /**
- * Collect card definitions embedded in a serialized match state.
- * Multiplayer clients receive only the authoritative state, not the other
- * player's private catalog, so this scans deck/hand/field/commander and
- * pending-choice zones for card objects and deduplicates by asset path.
+ * Collect only card faces that can currently be shown on the Goat board.
+ * Hidden hands and the remaining decks are deliberately excluded: they are
+ * represented by card backs and should not trigger dozens of unnecessary
+ * image authorizations. The helper is shared by the host and guest clients.
  */
 export function collectTopoloniGoatMatchCards(gameState) {
   if (!gameState || typeof gameState !== "object") return [];
@@ -40,14 +40,25 @@ export function collectTopoloniGoatMatchCards(gameState) {
       return;
     }
 
+    if (value.hidden === true || value.faceDown === true || value.face_down === true) return;
+
     const path = getTopoloniGoatCardStoragePath(value);
     if (path) cardsByPath.set(path, value);
 
-    Object.values(value).forEach(visit);
+    Object.entries(value).forEach(([key, child]) => {
+      if (key === "deck" || key === "cardsById" || key === "ownedCards" || key === "log") return;
+      visit(child);
+    });
   };
 
-  visit(gameState.cardsById);
-  visit(gameState.players);
+  (Array.isArray(gameState.players) ? gameState.players : []).forEach((player) => {
+    if (!player || typeof player !== "object") return;
+    visit(player.hand);
+    visit(player.graveyard);
+    visit(player.troops);
+    visit(player.commander);
+    visit(player.spells);
+  });
   visit(gameState.eventZone);
   visit(gameState.battle);
   visit(gameState.pendingRuleResolution);
