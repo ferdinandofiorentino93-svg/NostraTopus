@@ -182,7 +182,7 @@ export async function getSharedImageUrls(paths, options = {}) {
   const q4Paths = uniquePaths.filter((path) => path.startsWith("game-q4/"));
   const otherPaths = uniquePaths.filter((path) => !path.startsWith("game-q4/"));
   const result = q4Paths.length
-    ? await getEncryptedCardImageUrls(supabase, q4Paths, { accessScope })
+    ? await getEncryptedCardImageUrls(supabase, q4Paths, { accessScope, onImageReady: options?.onImageReady })
     : {};
 
   if (!otherPaths.length) return result;
