@@ -300,7 +300,8 @@ export default function TopoloniGoatPage(){
  useEffect(()=>{
   if(!multiplayerMatch?.id||!multiplayerMatch.game_state||
      !["active","finished"].includes(multiplayerMatch.status))return;
-  const visibleCards=collectTopoloniGoatMatchCards(multiplayerMatch.game_state);
+  const viewerId=multiplayerMatch.viewer_role==="host"?"mp-host":"mp-guest";
+  const visibleCards=collectTopoloniGoatMatchCards(multiplayerMatch.game_state,viewerId);
   if(visibleCards.length){
    void preloadGoatImages(visibleCards,loadGeneration.current).catch(error=>
     console.warn("Precaricamento miniature della partita online non riuscito:",error?.message||error)
