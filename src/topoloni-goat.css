@@ -6648,3 +6648,49 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   color: #aab8d2 !important;
   font-size: .57rem !important;
 }
+
+/* Topoloni Goat: dedicated Spell activation and Chef a Funghi d4 presentation. */
+.topoloni-goat-spell-activation,.topoloni-goat-chef-dice {
+ position:fixed!important;z-index:10050!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;
+ width:min(94vw,560px)!important;max-height:min(86vh,680px)!important;display:grid!important;
+ grid-template-columns:118px minmax(0,1fr) 30px!important;align-items:center!important;gap:14px!important;padding:18px 16px 22px!important;
+ overflow:hidden!important;border:2px solid rgba(255,224,160,.95)!important;border-radius:17px!important;color:#fff7e6!important;
+ background:linear-gradient(145deg,rgba(28,27,55,.98),rgba(7,14,30,.98))!important;
+ box-shadow:0 0 0 9999px rgba(1,4,14,.72),0 16px 50px rgba(0,0,0,.8),inset 0 0 26px rgba(139,103,210,.18)!important;
+ animation:goatSpellActivationIn .42s cubic-bezier(.16,.9,.28,1.15) both!important;
+}
+.topoloni-goat-spell-activation-art,.topoloni-goat-chef-dice-art {display:grid!important;place-items:center!important;width:118px!important;min-width:0!important;min-height:158px!important}
+.topoloni-goat-spell-activation-art img,.topoloni-goat-chef-dice-art img {display:block!important;width:100%!important;max-height:168px!important;object-fit:contain!important;filter:drop-shadow(0 7px 10px rgba(0,0,0,.65))!important}
+.topoloni-goat-spell-activation-art>span,.topoloni-goat-chef-dice-art>span {
+ display:grid!important;place-items:center!important;width:100%!important;min-height:145px!important;border:1px solid rgba(238,203,143,.75)!important;
+ border-radius:9px!important;color:#ffe5ad!important;background:linear-gradient(150deg,#393060,#151d36)!important;font-weight:1000!important;text-align:center!important;
+}
+.topoloni-goat-spell-activation-copy,.topoloni-goat-chef-dice-copy {min-width:0!important;display:flex!important;flex-direction:column!important;gap:7px!important}
+.topoloni-goat-spell-activation-copy>small,.topoloni-goat-chef-dice-copy>small {color:#e9c987!important;font-size:.62rem!important;font-weight:1000!important;letter-spacing:.12em!important}
+.topoloni-goat-spell-activation-copy>h3 {margin:0!important;color:#fff4d8!important;font-size:clamp(1.05rem,4vw,1.45rem)!important;line-height:1.1!important}
+.topoloni-goat-spell-activation-copy>p,.topoloni-goat-chef-dice-copy>p {
+ margin:0!important;max-height:34vh!important;overflow:auto!important;color:#e0e6f4!important;font-size:.82rem!important;font-weight:650!important;line-height:1.45!important;white-space:pre-wrap!important;
+}
+.topoloni-goat-spell-activation-copy>span {color:#aab8d4!important;font-size:.68rem!important}
+.topoloni-goat-spell-activation>button,.topoloni-goat-chef-dice>button {
+ align-self:start!important;display:grid!important;place-items:center!important;width:30px!important;height:30px!important;border:1px solid #f3d9a1!important;
+ border-radius:50%!important;color:#17213a!important;background:#ffe9bd!important;font-size:1.3rem!important;font-weight:1000!important;line-height:1!important;cursor:pointer!important;touch-action:manipulation!important;
+}
+.topoloni-goat-spell-activation-timer,.topoloni-goat-chef-dice-timer {position:absolute!important;left:0!important;right:0!important;bottom:0!important;height:5px!important;overflow:hidden!important;background:rgba(255,255,255,.16)!important}
+.topoloni-goat-spell-activation-timer>span,.topoloni-goat-chef-dice-timer>span {
+ display:block!important;width:100%!important;height:100%!important;transform-origin:left center!important;background:linear-gradient(90deg,#f7d58e,#b37ee7)!important;animation:goatSpellActivationTimer 15s linear forwards!important;
+}
+.topoloni-goat-chef-dice-copy>strong {color:#fff0b5!important;font-family:Impact,"Arial Black",system-ui,sans-serif!important;font-size:clamp(4.5rem,15vw,6.8rem)!important;line-height:.88!important;text-shadow:0 4px 0 #5c347d,0 0 24px rgba(255,219,118,.45)!important}
+.topoloni-goat-chef-dice-copy>span {color:#c9b2f6!important;font-size:.75rem!important;font-weight:1000!important;letter-spacing:.08em!important}
+.topoloni-goat-chef-dice-timer>span {animation-duration:8s!important}
+@keyframes goatSpellActivationIn {0%{opacity:0;transform:translate(-50%,-44%) scale(.78) rotate(-2deg)}70%{opacity:1;transform:translate(-50%,-52%) scale(1.025) rotate(.6deg)}100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}}
+@keyframes goatSpellActivationTimer {to{transform:scaleX(0)}}
+@media(max-width:520px) {
+ .topoloni-goat-spell-activation,.topoloni-goat-chef-dice {width:min(94vw,430px)!important;grid-template-columns:82px minmax(0,1fr) 27px!important;gap:9px!important;padding:13px 10px 19px!important}
+ .topoloni-goat-spell-activation-art,.topoloni-goat-chef-dice-art {width:82px!important;min-height:118px!important}
+ .topoloni-goat-spell-activation-art img,.topoloni-goat-chef-dice-art img {max-height:126px!important}
+ .topoloni-goat-spell-activation-art>span,.topoloni-goat-chef-dice-art>span {min-height:112px!important;font-size:.65rem!important}
+ .topoloni-goat-spell-activation-copy>p,.topoloni-goat-chef-dice-copy>p {font-size:.72rem!important;max-height:37vh!important}
+ .topoloni-goat-spell-activation>button,.topoloni-goat-chef-dice>button {width:27px!important;height:27px!important}
+}
+@media(prefers-reduced-motion:reduce) {.topoloni-goat-spell-activation,.topoloni-goat-chef-dice,.topoloni-goat-spell-activation-timer>span,.topoloni-goat-chef-dice-timer>span{animation:none!important}}

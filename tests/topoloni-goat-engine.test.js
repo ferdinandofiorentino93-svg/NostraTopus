@@ -699,6 +699,63 @@ test("Criminal Dux pesca dopo la vittoria in combattimento quando è sul campo",
   assert.equal(playerOf(state, attackerId).hand.length, handBefore + 1);
 });
 
+test("il Commander schierato può attaccare e può essere bersagliato in combattimento", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const commanderAttackerId = state.activePlayerId;
+  const commanderDefenderId = state.players.find(player => player.id !== commanderAttackerId).id;
+  const commanderAttacker = playerOf(state, commanderAttackerId);
+  const weakDefender = makeTroop("commander-attacks-weak-defender", { omega: 2 });
+  commanderAttacker.commander.zone = "field";
+  commanderAttacker.commander.slotIndex = 1;
+  commanderAttacker.commander.card.omega = 5;
+  playerOf(state, commanderDefenderId).troops[0] = weakDefender;
+  state = beginBattlePhase(state, commanderAttackerId);
+  state = declareAttack(state, commanderAttackerId, 1, { type: "troop", playerId: commanderDefenderId, slotIndex: 0 });
+  state = passBattlePriority(state, commanderDefenderId);
+  state = passBattlePriority(state, commanderAttackerId);
+  assert.equal(playerOf(state, commanderAttackerId).commander.zone, "field");
+  assert.equal(playerOf(state, commanderAttackerId).commander.card.attacksThisTurn, 1);
+  assert.ok(playerOf(state, commanderDefenderId).graveyard.some(card => card.instanceId === weakDefender.instanceId));
+
+  let defenseState = startSecondTurn(keepAllMulligans(createFixture()));
+  const troopAttackerId = defenseState.activePlayerId;
+  const commanderDefenderPlayerId = defenseState.players.find(player => player.id !== troopAttackerId).id;
+  const troopAttacker = makeTroop("troop-attacks-commander", { omega: 5 });
+  const commanderDefender = playerOf(defenseState, commanderDefenderPlayerId);
+  playerOf(defenseState, troopAttackerId).troops[0] = troopAttacker;
+  commanderDefender.commander.zone = "field";
+  commanderDefender.commander.slotIndex = 2;
+  commanderDefender.commander.card.omega = 2;
+  defenseState = beginBattlePhase(defenseState, troopAttackerId);
+  defenseState = declareAttack(defenseState, troopAttackerId, 0, { type: "troop", playerId: commanderDefenderPlayerId, slotIndex: 2 });
+  defenseState = passBattlePriority(defenseState, commanderDefenderPlayerId);
+  defenseState = passBattlePriority(defenseState, troopAttackerId);
+  assert.equal(playerOf(defenseState, commanderDefenderPlayerId).commander.zone, "graveyard");
+  assert.ok(playerOf(defenseState, commanderDefenderPlayerId).graveyard.some(card => card.instanceId === commanderDefender.commander.card.instanceId));
+});
+
+test("My Secret può ridurre a zero l'Omega dell'attaccante anche con un bonus temporaneo", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("my-secret-zero-omega-attacker", { omega: 2, turnOmegaBase: 0, turnOmegaBonus: 2 });
+  const revealed = addCard(defender, "hand", makeTroop("my-secret-revealed-character"));
+  const spell = addCard(defender, "hand", {
+    id: "my-secret-zero-spell", name: "My Secret", game_type: "spell",
+    effect_id: "my_secret_reveal_character_reduce_attacker_omega", aura_cost: 0
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  state = playBattleSpell(state, defenderId, spell.instanceId, { revealCharacterInstanceId: revealed.instanceId });
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+  assert.equal(playerOf(state, attackerId).troops[0].omega, 0);
+  assert.equal(getEffectiveOmegaValue(state, attackerId, playerOf(state, attackerId).troops[0]), 0);
+  assert.ok(state.log.some(entry => /My Secret/.test(entry.message) && /restano 0 Omega/.test(entry.message)));
+});
+
 test("una scelta Commander pendente impedisce di giocare altre carte", () => {
   let state = keepAllMulligans(createFixture());
   const ownerId = state.activePlayerId;
@@ -904,6 +961,9 @@ test("Chef a Funghi pesca due carte con d4 1 e mette una carta in fondo", () => 
   state = withRandom(0, () => playTroop(state, id, troop.instanceId, null, { bottomHandInstanceId: bottom.instanceId }));
   assert.equal(playerOf(state, id).deck.at(-1).instanceId, bottom.instanceId);
   assert.equal(playerOf(state, id).hand.length, before);
+  const rollLog = state.log.find(entry => entry.type === "effect" && entry.dieSides === 4);
+  assert.equal(rollLog?.dieRoll, 1);
+  assert.match(rollLog?.message || "", /tira un d4: 1/);
 });
 
 test("Giorgia Ballerina rimette un Evento in fondo al mazzo e pesca", () => {
