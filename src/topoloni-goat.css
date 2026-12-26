@@ -6378,3 +6378,47 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
     padding: 9px;
   }
 }
+
+
+/* Keep each reveal/recycle option compact: legacy mobile input rules must not stretch it. */
+.topoloni-goat-card-dialog .topoloni-goat-entry-options {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: .55rem !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.topoloni-goat-card-dialog .topoloni-goat-entry-option {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 48px !important;
+  max-height: none !important;
+  box-sizing: border-box !important;
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+}
+.topoloni-goat-card-dialog .topoloni-goat-entry-option > span {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+}
+.topoloni-goat-card-dialog .topoloni-goat-entry-option strong,
+.topoloni-goat-card-dialog .topoloni-goat-entry-option small {
+  display: block !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+}
