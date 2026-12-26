@@ -591,7 +591,9 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     [ownFieldTroops,enemyFieldTroops,player?.id,opponent?.id]
   );
   const vulloMyersTargets = enemyFieldTroops.filter(item=>["cmp","dignitosa","non-dignitosa"].includes(String(item.rarity_key||"").toLowerCase()));
-  const hasFreeSlot = getFirstFreeTroopSlot(player) >= 0;
+  const availableTroopSlotCount = (player?.troops || []).filter((slot,index) => !slot && !(player?.commander?.zone === "field" && player.commander.slotIndex === index)).length;
+  const hasFreeSlot = availableTroopSlotCount > 0;
+  const hasTwoFreeSlots = availableTroopSlotCount > 1;
   const validGraveyardCharacterEntrySelected = graveyardCharacterCandidates.some(candidate => candidate.instanceId === entryOptions.graveyardCharacterInstanceId);
   const validGraveyardEventEntrySelected = graveyardEventCandidates.some(candidate => candidate.instanceId === entryOptions.graveyardEventInstanceId);
   const validGraveyardSpellEventEntrySelected = graveyardSpellEventCandidates.some(candidate => candidate.instanceId === entryOptions.graveyardEventInstanceId);
@@ -605,7 +607,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
       case "lara_croft_furiosa_recover_spell_event": return !graveyardSpellEventCandidates.length || (validGraveyardSpellEventEntrySelected && validBottomHandSelected);
       case "gabray_punk_rocker_recover_event_bottom_hand": return !graveyardEventCandidates.length || (validGraveyardEventEntrySelected && validBottomHandSelected);
       case "giorgia_ballerina_bottom_event_draw": return !graveyardEventCandidates.length || validGraveyardEventEntrySelected;
-      case "kuma_teddy_bear_pay_aura_summon_grave": return !entryOptions.graveyardCharacterInstanceId || (validGraveyardCharacterEntrySelected && hasFreeSlot && Number(player?.aura || 0) >= 1);
+      case "kuma_teddy_bear_pay_aura_summon_grave": return !entryOptions.graveyardCharacterInstanceId || (validGraveyardCharacterEntrySelected && hasTwoFreeSlots && Number(player?.aura || 0) >= 1);
       default: return true;
     }
   })();
