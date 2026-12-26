@@ -6189,3 +6189,192 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   object-fit: contain !important;
   object-position: center !important;
 }
+
+
+/* Topoloni Goat: fix the family-reveal radio control on narrow screens. */
+.topoloni-goat-card-dialog .topoloni-goat-entry-option input[type="radio"] {
+  appearance: auto !important;
+  display: block !important;
+  position: static !important;
+  flex: 0 0 18px !important;
+  width: 18px !important;
+  min-width: 18px !important;
+  max-width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  max-height: 18px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  align-self: flex-start !important;
+}
+
+/* The graveyard pile is an interactive public zone for either player. */
+.topoloni-goat-live-pile.graveyard {
+  appearance: none !important;
+  width: 100%;
+  color: inherit;
+  font: inherit !important;
+  text-align: center;
+  cursor: pointer !important;
+  transition: filter .16s ease, border-color .16s ease, transform .16s ease;
+}
+.topoloni-goat-live-pile.graveyard:hover {
+  filter: brightness(1.22);
+  border-color: rgba(232, 199, 128, .85) !important;
+}
+.topoloni-goat-live-pile.graveyard:focus-visible {
+  outline: 2px solid #d6bd82;
+  outline-offset: 2px;
+}
+
+/* Read-only graveyard browser. */
+.topoloni-goat-graveyard-dialog {
+  position: fixed;
+  z-index: 1300;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(4, 7, 17, .92);
+  backdrop-filter: blur(8px);
+}
+.topoloni-goat-graveyard-dialog-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(760px, 100%);
+  height: min(760px, 92dvh);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #72659b;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #161f34, #090f1d);
+  box-shadow: 0 22px 80px #000a;
+}
+.topoloni-goat-graveyard-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-bottom: 1px solid #34405d;
+}
+.topoloni-goat-graveyard-dialog-header > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.topoloni-goat-graveyard-dialog-header span {
+  color: #9ba9c8;
+  font-size: .58rem;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+.topoloni-goat-graveyard-dialog-header strong {
+  overflow-wrap: anywhere;
+  color: #f4f1ff;
+  font-size: .95rem;
+}
+.topoloni-goat-graveyard-dialog-header small {
+  color: #9ba9c8;
+  font-size: .68rem;
+}
+.topoloni-goat-graveyard-dialog-header > button {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #5b557b;
+  border-radius: 8px;
+  color: #fff;
+  background: #282543;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.topoloni-goat-graveyard-dialog-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  align-content: start;
+  gap: 9px;
+  min-height: 0;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.topoloni-goat-graveyard-dialog-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(201, 168, 76, .28);
+  border-radius: 10px;
+  color: #eeeaff;
+  background: rgba(13, 19, 34, .94);
+  text-align: left;
+  cursor: pointer;
+}
+.topoloni-goat-graveyard-dialog-card:hover {
+  border-color: rgba(232, 199, 128, .85);
+  background: rgba(37, 39, 62, .96);
+}
+.topoloni-goat-graveyard-dialog-card > .topoloni-goat-card-thumbnail {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 66px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #202944;
+}
+.topoloni-goat-graveyard-dialog-card > .topoloni-goat-card-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.topoloni-goat-graveyard-dialog-card > span:not(.topoloni-goat-card-thumbnail) {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+}
+.topoloni-goat-graveyard-dialog-card strong {
+  overflow-wrap: anywhere;
+  color: #f4f1ff;
+  font-size: .76rem;
+}
+.topoloni-goat-graveyard-dialog-card small {
+  color: #9ba9c8;
+  font-size: .6rem;
+  line-height: 1.3;
+}
+.topoloni-goat-graveyard-dialog-card > i {
+  color: #c9b57e;
+  font-size: 1.3rem;
+  font-style: normal;
+}
+.topoloni-goat-graveyard-dialog-empty {
+  grid-column: 1 / -1;
+  align-self: center;
+  margin: 0;
+  padding: 28px 12px;
+  color: #9ba9c8;
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .topoloni-goat-graveyard-dialog {
+    padding: 7px;
+  }
+  .topoloni-goat-graveyard-dialog-shell {
+    height: 94dvh;
+    border-radius: 11px;
+  }
+  .topoloni-goat-graveyard-dialog-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    padding: 9px;
+  }
+}
