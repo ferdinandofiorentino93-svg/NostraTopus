@@ -753,7 +753,11 @@ export default function TopoloniGoatPage(){
   return handleGameAction(state=>engineActivateEventAbility(state,state.activePlayerId,options),undefined,{action:"activate_event_ability",payload:{options}});
  }
  function handleActivateCommanderAbility(options={}){
-  handleGameAction(state=>engineActivateCommanderAbility(state,state.activePlayerId,options),undefined,{action:"activate_commander_ability",payload:{options}});
+  handleGameAction(
+   state=>engineActivateCommanderAbility(state,state.activePlayerId,options),
+   next=>next.pendingRuleResolution?.playerId||next.activePlayerId,
+   {action:"activate_commander_ability",payload:{options}}
+  );
  }
  function handleActivateCommanderFieldAbility(options={}){
   handleGameAction(state=>engineActivateCommanderFieldAbility(state,state.activePlayerId,options),undefined,{action:"activate_commander_field_ability",payload:{options}});
