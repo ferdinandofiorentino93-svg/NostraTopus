@@ -1,6 +1,6 @@
 import { canTroopAttack, getTroopAttackAllowance, getSpellActivationTiming, getEffectiveOmegaValue, isWomanTroop } from "./topoloni-goat-engine.js";
 import { isBattlePopupPhase, shouldSuppressBattlePopup } from "./topoloni-goat-presentation.js";
-import { getTopoloniGoatCardThumbnailUrl } from "./lib/topoloniGoatImages.js";
+import { getTopoloniGoatCardThumbnailUrl, getTopoloniGoatCardOriginalUrl } from "./lib/topoloniGoatImages.js";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 const PHASE_LABELS = {
@@ -50,24 +50,6 @@ function cardTypeLabel(card) {
 function cardNumber(card) {
   const number = card?.publicNumber ?? card?.public_number;
   return number == null ? "Outnumbered" : "#" + String(number).padStart(2, "0");
-}
-
-function cardImage(card, imageUrls) {
-  if (!card) return "";
-  const imageField = card.image_url || card.imageUrl || card.thumbnail_url || card.thumbnailUrl
-    || card.art_url || card.artUrl || card.artwork_url || card.artworkUrl;
-  const isDirectUrl = value => typeof value === "string" && (
-    value.startsWith("https://") || value.startsWith("http://") || value.startsWith("data:")
-  );
-  const rawPath = card.storagePath || card.storage_path || card.image_storage_path || card.imageStoragePath
-    || card.image_path || card.imagePath || card.thumbnail_path || card.thumbnailPath
-    || card.art_storage_path || card.artStoragePath || card.art_path || card.artPath
-    || card.artwork_path || card.artworkPath || card.asset_path || card.assetPath
-    || (!isDirectUrl(imageField) && typeof imageField === "string" ? imageField : "");
-  const path = typeof rawPath === "string" && !isDirectUrl(rawPath)
-    ? rawPath.trim().replace(/^game-q4\//, "")
-    : "";
-  return path ? imageUrls?.["game-q4/" + path] || "" : "";
 }
 
 function getArcadePresentation(entry, gameState, playerId) {
@@ -181,7 +163,7 @@ function familyZoneCandidates(player, card, requirement) {
   if (!family) return [];
   const entries = [
     ...(player.hand || []).map((item) => ({ card: item, zone: "Mano" })),
-    ...(player.troops || []).flatMap((item, index) => item ? [{ card: item, zone: "Terreno · slot " + (index + 1) }] : []),
+    ...(player.troops || []).flatMap((item) => item ? [{ card: item, zone: "Terreno" }] : []),
     ...(player.graveyard || []).map((item) => ({ card: item, zone: "Cimitero" }))
   ];
   return entries.filter(({ card: candidate }) => {
@@ -530,7 +512,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
 
   const description = cardDescription(card);
   const commanderSections = commanderEffectSections(card, description);
-  const src = cardImage(card, imageUrls, true);
+  const src = getTopoloniGoatCardOriginalUrl(card, imageUrls) || getTopoloniGoatCardThumbnailUrl(card, imageUrls);
   const aura = card?.auraCost ?? card?.aura_cost;
   const omega = card?.omega;
   const rarity = card?.rarityLabel || card?.rarity_key || card?.rarity || "";
@@ -948,6 +930,64 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
   );
 }
 
+
+function GraveyardDialog({ owner, imageUrls, onClose, onSelectCard }) {
+  useEffect(() => {
+    const onKeyDown = event => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  const cards = Array.isArray(owner?.graveyard) ? owner.graveyard : [];
+  const title = owner?.name ? "Cimitero di " + owner.name : "Cimitero";
+
+  return (
+    <div
+      className="topoloni-goat-graveyard-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onMouseDown={event => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section className="topoloni-goat-graveyard-dialog-shell">
+        <header className="topoloni-goat-graveyard-dialog-header">
+          <div>
+            <span>TOPOLONI GOAT · ZONA PUBBLICA</span>
+            <strong>{title}</strong>
+            <small>{cards.length} {cards.length === 1 ? "carta" : "carte"}</small>
+          </div>
+          <button type="button" aria-label="Chiudi cimitero" onClick={onClose}>×</button>
+        </header>
+        <div className="topoloni-goat-graveyard-dialog-cards">
+          {cards.length ? cards.map((card, index) => (
+            <button
+              type="button"
+              className="topoloni-goat-graveyard-dialog-card"
+              key={card.instanceId || card.cardId || card.id || index}
+              onClick={() => onSelectCard(card)}
+              aria-label={"Consulta " + (card.name || "carta senza nome")}
+            >
+              <CardThumbnail card={card} imageUrls={imageUrls} />
+              <span>
+                <strong>{card.name || "Carta senza nome"}</strong>
+                <small>{cardTypeLabel(card)}{card.rarity_key ? " · " + String(card.rarity_key).replace(/-/g, " ") : ""}</small>
+                <small>{cardNumber(card)}</small>
+              </span>
+              <i aria-hidden="true">›</i>
+            </button>
+          )) : (
+            <p className="topoloni-goat-graveyard-dialog-empty">Questo cimitero è vuoto.</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function TopoloniGoatCardDetailDialog({ card, imageUrls = {}, onClose, cardVariants = [], onSelectVariant }) {
   return (
     <CardDetailDialog
@@ -993,6 +1033,8 @@ export default function TopoloniGoatMatchUI({
   onTurnTimeout
 }) {
   const [selectedCard, setSelectedCard] = useState(null);
+  const [selectedCardReadOnly, setSelectedCardReadOnly] = useState(false);
+  const [openedGraveyardPlayerId, setOpenedGraveyardPlayerId] = useState(null);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
   const [mulliganSelectedIds, setMulliganSelectedIds] = useState([]);
   const presentationSeenRef = useRef(new Set());
@@ -1534,8 +1576,10 @@ export default function TopoloniGoatMatchUI({
     if (result?.ok) setMulliganSelectedIds([]);
   }
 
-  function openCard(card) {
-    if (card) setSelectedCard(card);
+  function openCard(card, readOnly = false) {
+    if (!card) return;
+    setSelectedCard(card);
+    setSelectedCardReadOnly(Boolean(readOnly));
   }
 
   return (
@@ -1796,9 +1840,9 @@ export default function TopoloniGoatMatchUI({
                     {Array.from({length:Math.max(0,Math.min(3,Number(fieldPlayer.shields)||0))},(_,index)=><svg key={index} viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg>)}
                     <small>SCUDI · {fieldPlayer.shields}</small>
                   </div>
-                  <div className="topoloni-goat-live-pile graveyard">
-                    <span>CIMITERO</span><strong>{fieldPlayer.graveyard?.length || 0}</strong><small>carte</small>
-                  </div>
+                  <button type="button" className="topoloni-goat-live-pile graveyard" onClick={() => setOpenedGraveyardPlayerId(fieldPlayer.id)} aria-haspopup="dialog" aria-label={"Apri il cimitero di " + fieldPlayer.name + " · " + (fieldPlayer.graveyard?.length || 0) + " carte"}>
+                    <span>CIMITERO</span><strong>{fieldPlayer.graveyard?.length || 0}</strong><small>Tocca per consultare</small>
+                  </button>
                 </div>
                 {isViewer ? <div className="topoloni-goat-field-hand" aria-label="La tua mano">
                   {(fieldPlayer.hand || []).map((card,index) => {
@@ -1933,7 +1977,11 @@ export default function TopoloniGoatMatchUI({
             ? onCommanderEntersField?.(options)
             : onActivateCommanderAbility?.(options)}
       /> : null}
-      <CardDetailDialog card={selectedCard} player={player} opponent={opponent} imageUrls={imageUrls} onClose={() => setSelectedCard(null)} readOnly={isMulliganPhase} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} canPlaySpell={canPlaySpell} canPlayBattleSpell={canPlayBattleSpell} onPlaySpell={onPlaySpell} canMulligan={Boolean(canChooseMulligan && selectedCard && hand.some(card => card.instanceId === selectedCard.instanceId))} isMulliganSelected={Boolean(selectedCard && mulliganSelectedIds.includes(selectedCard.instanceId))} onToggleMulligan={() => selectedCard && toggleMulliganCard(selectedCard)} />
+      {openedGraveyardPlayerId != null ? (() => {
+        const owner = gameState?.players?.find(item => item.id === openedGraveyardPlayerId);
+        return owner ? <GraveyardDialog owner={owner} imageUrls={imageUrls} onClose={() => setOpenedGraveyardPlayerId(null)} onSelectCard={card => { setOpenedGraveyardPlayerId(null); openCard(card, true); }} /> : null;
+      })() : null}
+      <CardDetailDialog card={selectedCard} player={player} opponent={opponent} imageUrls={imageUrls} onClose={() => { setSelectedCard(null); setSelectedCardReadOnly(false); }} readOnly={isMulliganPhase || selectedCardReadOnly} canPlayTroop={canPlayTroop} onPlayTroop={canPlayTroop ? onPlayTroop : null} canPlayEvent={canPlayEvent} onPlayEvent={canPlayEvent ? onPlayEvent : null} canPlaySpell={canPlaySpell} canPlayBattleSpell={canPlayBattleSpell} onPlaySpell={onPlaySpell} canMulligan={Boolean(canChooseMulligan && selectedCard && hand.some(card => card.instanceId === selectedCard.instanceId))} isMulliganSelected={Boolean(selectedCard && mulliganSelectedIds.includes(selectedCard.instanceId))} onToggleMulligan={() => selectedCard && toggleMulliganCard(selectedCard)} />
     </section>
   );
 }
