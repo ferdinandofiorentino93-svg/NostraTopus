@@ -16,11 +16,11 @@ test("ricava i percorsi immagine dai diversi formati del catalogo Goat", () => {
   assert.equal(getTopoloniGoatCardStoragePath(null), "");
 });
 
-test("raccoglie le carte visibili di entrambi i giocatori in mano, campo e Commander", () => {
+test("raccoglie carte scoperte di entrambi i giocatori ma solo la mano del visualizzatore", () => {
   const match = {
     players: [
       {
-        id: "host",
+        id: "mp-host",
         deck: [{ id: "hidden-deck-card", storage_path: "cmp/deck.webp" }],
         hand: [{ id: "a", storage_path: "cmp/a.webp" }],
         graveyard: [{ id: "b", storage_path: "omega/b.webp" }],
@@ -28,40 +28,41 @@ test("raccoglie le carte visibili di entrambi i giocatori in mano, campo e Comma
         commander: { card: { id: "d", storage_path: "profetica/d.webp" } }
       },
       {
-        id: "guest",
+        id: "mp-guest",
         deck: [{ id: "hidden-deck-card-2", storage_path: "cmp/deck2.webp" }],
-        hand: [{ id: "e", storage_path: "cmp/e.webp" }],
-        troops: [{ id: "f", storage_path: "dignitosa/f.webp" }],
-        commander: { card: { id: "g", storage_path: "profetica/g.webp" } }
+        hand: [{ id: "hidden-opponent-card", storage_path: "cmp/opponent-hand.webp" }],
+        troops: [{ id: "e", storage_path: "cmp/e.webp" }],
+        commander: { card: { id: "f", storage_path: "profetica/f.webp" } }
       }
     ]
   };
 
-  const cards = collectTopoloniGoatMatchCards(match);
+  const cards = collectTopoloniGoatMatchCards(match, "mp-host");
   assert.deepEqual(new Set(cards.map(card => card.storage_path)), new Set([
     "cmp/a.webp", "omega/b.webp", "dignitosa/c.webp", "profetica/d.webp",
-    "cmp/e.webp", "dignitosa/f.webp", "profetica/g.webp"
+    "cmp/e.webp", "profetica/f.webp"
   ]));
 });
 
-test("include eventi ed effetti in sospeso, ma ignora carte coperte e mazzi", () => {
+test("include eventi, Spell in catena ed effetti in sospeso e deduplica le immagini", () => {
   const sharedCard = { id: "same", storage_path: "omega/shared.webp" };
   const cards = collectTopoloniGoatMatchCards({
-    players: [{ deck: [sharedCard], hand: [sharedCard, { hidden: true, storage_path: "secret/hidden.webp" }] }],
+    players: [{ id: "mp-guest", deck: [sharedCard], hand: [sharedCard] }],
     eventZone: { card: { id: "event", storage_path: "event/event.webp" } },
-    battle: { defendingCard: { id: "defender", storage_path: "cmp/defender.webp" } },
+    battle: { stack: [{ card: { id: "spell", storage_path: "spell/source.webp" } }] },
     pendingRuleResolution: { selectedCard: { id: "choice", storage_path: "spell/choice.webp" } },
-    pendingTroopDestroyedSpellEffects: [{ sourceCard: { id: "spell", storage_path: "spell/source.webp" } }]
-  });
+    pendingTroopDestroyedSpellEffects: [{ sourceCard: { id: "destroyed", storage_path: "cmp/destroyed.webp" } }]
+  }, "mp-guest");
 
   assert.equal(cards.filter(card => card.storage_path === "omega/shared.webp").length, 1);
   assert.deepEqual(new Set(cards.map(card => card.storage_path)), new Set([
-    "omega/shared.webp", "event/event.webp", "cmp/defender.webp",
-    "spell/choice.webp", "spell/source.webp"
+    "omega/shared.webp", "event/event.webp", "spell/source.webp",
+    "spell/choice.webp", "cmp/destroyed.webp"
   ]));
 });
 
-test("ignora valori senza immagini e ritorna un array vuoto per uno stato nullo", () => {
+test("ignora valori senza immagini, carte coperte e stati nulli", () => {
   assert.deepEqual(collectTopoloniGoatMatchCards(null), []);
-  assert.deepEqual(collectTopoloniGoatMatchCards({ players: [{ hand: [{ id: "x", name: "Carta" }] }] }), []);
+  assert.deepEqual(collectTopoloniGoatMatchCards({ players: [{ id: "mp-guest", hand: [{ id: "x", name: "Carta" }] }] }, "mp-guest"), []);
+  assert.deepEqual(collectTopoloniGoatMatchCards({ players: [{ id: "mp-guest", hand: [{ hidden: true, storage_path: "secret/hidden.webp" }] }] }, "mp-guest"), []);
 });
