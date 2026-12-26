@@ -61,6 +61,14 @@ function isSpellActivationEntry(entry) {
   return entry?.type === "card_played" && cardType(entry.card) === "spell";
 }
 
+function isSpellResolutionEntry(entry) {
+  return entry?.type === "card_resolved" && cardType(entry.card) === "spell";
+}
+
+function isSpellPresentationEntry(entry) {
+  return isSpellActivationEntry(entry) || isSpellResolutionEntry(entry);
+}
+
 function getChefDiceRoll(entry) {
   if (Number.isInteger(entry?.dieRoll)) return entry.dieRoll;
   const match = /Chef a Funghi tira un d4:\s*([1-4])/i.exec(String(entry?.message || ""));
@@ -69,6 +77,20 @@ function getChefDiceRoll(entry) {
 
 function isChefDiceRollEntry(entry) {
   return entry?.type === "effect" && getChefDiceRoll(entry) !== null;
+}
+
+function getDestroyedCardsFromEntry(entry) {
+  const explicit = Array.isArray(entry?.destroyedCards) ? entry.destroyedCards.filter(Boolean) : [];
+  if (explicit.length) return explicit;
+  if (entry?.destroyed === true && entry.card) return [entry.card];
+  const message = String(entry?.message || "");
+  if (!/viene distrutt[oa]|vengono distrutt[ei]|entramb[ie].*distrutt|omega pari/i.test(message)) return [];
+  const cards = Array.isArray(entry?.cards) && entry.cards.length ? entry.cards.filter(Boolean) : entry?.card ? [entry.card] : [];
+  if (!cards.length) return [];
+  if (/entramb[ie]|omega pari/i.test(message)) return cards;
+  if (/difensiv/i.test(message)) return cards[1] ? [cards[1]] : [entry.card].filter(Boolean);
+  if (/attaccant/i.test(message)) return [cards[0]].filter(Boolean);
+  return entry?.card ? [entry.card] : [];
 }
 
 function cardTypeLabel(card) {
@@ -1072,8 +1094,10 @@ export default function TopoloniGoatMatchUI({
   const presentationNextTimerRef = useRef(null);
   const drawAnimationSeenRef = useRef(new Set());
   const battleAnimationSeenRef = useRef(new Set());
+  const destructionAnimationSeenRef = useRef(new Set());
   const [activeDrawAnimation, setActiveDrawAnimation] = useState(null);
   const [activeBattleAnimation, setActiveBattleAnimation] = useState(null);
+  const [activeDestructionAnimation, setActiveDestructionAnimation] = useState(null);
   const [finishScreenVisible, setFinishScreenVisible] = useState(false);
   const [eventRecoveryInstanceId, setEventRecoveryInstanceId] = useState("");
   const [eventDiscardInstanceId, setEventDiscardInstanceId] = useState("");
@@ -1114,7 +1138,8 @@ export default function TopoloniGoatMatchUI({
     (gameState?.players || []).findIndex(item => item.id === gameState?.mulligan?.playerId) + 1
   );
   const selectedAttackerCard = selectedAttackerSlot == null ? null : getFieldCharacterAtSlot(player, selectedAttackerSlot);
-  const activeSpellPresentation = isSpellActivationEntry(activePresentation);
+  const activeSpellPresentation = isSpellPresentationEntry(activePresentation);
+  const activeSpellResolved = isSpellResolutionEntry(activePresentation);
   const activeChefDicePresentation = isChefDiceRollEntry(activePresentation);
   const activeChefDiceRoll = getChefDiceRoll(activePresentation);
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
@@ -1264,6 +1289,8 @@ export default function TopoloniGoatMatchUI({
     if (!gameState) {
       presentationSeenRef.current.clear();
       dismissedBattleNoticeScopesRef.current.clear();
+      destructionAnimationSeenRef.current.clear();
+      setActiveDestructionAnimation(null);
       window.clearTimeout(presentationTimerRef.current);
       window.clearTimeout(presentationNextTimerRef.current);
       presentationTimerRef.current = null;
@@ -1291,7 +1318,7 @@ export default function TopoloniGoatMatchUI({
       const freshSpellEntries = [];
       log.forEach((entry, index) => {
         const key = String(entry.id || [entry.turn, index, entry.type, entry.message].join(":"));
-        if (!presentationSeenRef.current.has(key) && isSpellActivationEntry(entry)) {
+        if (!presentationSeenRef.current.has(key) && isSpellPresentationEntry(entry)) {
           freshSpellEntries.push({ ...entry, _presentationKey: key });
         }
         presentationSeenRef.current.add(key);
@@ -1304,7 +1331,7 @@ export default function TopoloniGoatMatchUI({
         presentationNextTimerRef.current = null;
         setActivePresentation(null);
         setPresentationQueue([freshSpellEntries[freshSpellEntries.length - 1]]);
-      } else if (!isSpellActivationEntry(activePresentation)) {
+      } else if (!isSpellPresentationEntry(activePresentation)) {
         window.clearTimeout(presentationTimerRef.current);
         window.clearTimeout(presentationNextTimerRef.current);
         presentationTimerRef.current = null;
@@ -1343,17 +1370,16 @@ export default function TopoloniGoatMatchUI({
     const recapEntries = freshEntries.filter(entry => {
       const spellActivation = isSpellActivationEntry(entry);
       if (!spellActivation && shouldSuppressBattlePopup(entry)) return false;
-      if (entry.type === "card_resolved" && cardType(entry.card) === "spell") return false;
       if (entry._presentationScope
         && dismissedBattleNoticeScopesRef.current.has(entry._presentationScope)
         && !spellActivation) return false;
-      return spellActivation
+      return isSpellPresentationEntry(entry)
         || isChefDiceRollEntry(entry)
         || ["card_played", "card_resolved", "combat", "result", "warning"].includes(String(entry.type || ""))
         || (entry.type === "effect" && (cardType(entry.card) === "event" || cardType(entry.sourceCard) === "event"));
     });
     if (recapEntries.length) {
-      const preferredEntry = recapEntries.filter(isSpellActivationEntry).at(-1)
+      const preferredEntry = recapEntries.filter(isSpellPresentationEntry).at(-1)
         || recapEntries.filter(isChefDiceRollEntry).at(-1)
         || recapEntries[recapEntries.length - 1];
       setPresentationQueue([preferredEntry]);
@@ -1443,8 +1469,10 @@ export default function TopoloniGoatMatchUI({
     if (!gameState) {
       drawAnimationSeenRef.current.clear();
       battleAnimationSeenRef.current.clear();
+      destructionAnimationSeenRef.current.clear();
       setActiveDrawAnimation(null);
       setActiveBattleAnimation(null);
+      setActiveDestructionAnimation(null);
       return;
     }
     const freshDraws = log.filter(entry => {
@@ -1464,25 +1492,47 @@ export default function TopoloniGoatMatchUI({
         cards: drawnCards
       });
     }
+    const freshDestructionEntries = log.filter(entry => {
+      const key = String(entry.id || [entry.turn, entry.type, entry.message].join(":"));
+      if (destructionAnimationSeenRef.current.has(key) || !getDestroyedCardsFromEntry(entry).length) return false;
+      destructionAnimationSeenRef.current.add(key);
+      return true;
+    });
+    if (freshDestructionEntries.length) {
+      const cardsById = new Map();
+      const addCard = (card, destroyed, entry) => {
+        if (!card) return;
+        const key = String(card.instanceId || card.id || card.name || cardsById.size);
+        const previous = cardsById.get(key);
+        cardsById.set(key, { card, destroyed: Boolean(destroyed || previous?.destroyed), sourceCard: entry.sourceCard || previous?.sourceCard || null });
+      };
+      freshDestructionEntries.forEach(entry => {
+        const destroyedCards = getDestroyedCardsFromEntry(entry);
+        const ids = new Set(destroyedCards.map(card => String(card.instanceId || card.id || card.name || "")));
+        if (entry.type === "combat" && Array.isArray(entry.cards)) entry.cards.forEach(card => addCard(card, ids.has(String(card.instanceId || card.id || card.name || "")), entry));
+        destroyedCards.forEach(card => addCard(card, true, entry));
+      });
+      const cards = [...cardsById.values()];
+      if (cards.length) setActiveDestructionAnimation({
+        _animationKey: freshDestructionEntries.map(entry => String(entry.id || entry.message || "")).join("-") || String(Date.now()),
+        cards, sourceCard: freshDestructionEntries.find(entry => entry.sourceCard)?.sourceCard || null,
+        double: cards.filter(item => item.destroyed).length > 1
+      });
+    }
+
     const freshBattles = log.filter(entry => {
       const key = String(entry.id || [entry.turn, entry.type, entry.message].join(":"));
       if (entry.type !== "combat" || battleAnimationSeenRef.current.has(key)) return false;
       battleAnimationSeenRef.current.add(key);
       return true;
     });
-    if (freshBattles.length) {
-      const entry = freshBattles[freshBattles.length - 1];
-      const message = String(entry.message || "");
+    const nonDestructiveBattle = [...freshBattles].reverse().find(entry => !getDestroyedCardsFromEntry(entry).length);
+    if (nonDestructiveBattle) {
+      const entry = nonDestructiveBattle;
       setActiveBattleAnimation({
-        ...entry,
-        _animationKey: String(entry.id || Date.now()),
+        ...entry, _animationKey: String(entry.id || Date.now()),
         cards: entry.cards?.length ? entry.cards : entry.card ? [entry.card] : [],
-        outcome: entry.target?.type === "player" ? "shield"
-          : /entrambe le Truppe vengono distrutte|Omega pari/i.test(message)
-            ? "double"
-            : /viene distrutta|viene distrutto/i.test(message) ? "ko" : "clash",
-        loser: /Truppa attaccante viene distrutta/i.test(message) ? "attacker"
-          : /Truppa difensiva viene distrutta/i.test(message) ? "defender" : ""
+        outcome: entry.target?.type === "player" ? "shield" : "clash", loser: ""
       });
     }
   }, [gameState, log]);
@@ -1498,6 +1548,12 @@ export default function TopoloniGoatMatchUI({
     const timeout = window.setTimeout(() => setActiveBattleAnimation(null), 2650);
     return () => window.clearTimeout(timeout);
   }, [activeBattleAnimation]);
+
+  useEffect(() => {
+    if (!activeDestructionAnimation) return undefined;
+    const timeout = window.setTimeout(() => setActiveDestructionAnimation(null), 2750);
+    return () => window.clearTimeout(timeout);
+  }, [activeDestructionAnimation]);
 
 
   function dismissPresentation(presentationKey) {
@@ -1719,17 +1775,17 @@ export default function TopoloniGoatMatchUI({
           {gameState.finishReason === "surrender" ? <small>Vittoria per resa</small> : null}
         </section> : null}
 
-        {activeSpellPresentation ? <aside className="topoloni-goat-spell-activation" key={activePresentation._presentationKey} role="dialog" aria-modal="true" aria-label={"Attivazione Spell " + (activePresentation.card?.name || "")}>
+        {activeSpellPresentation ? <aside className={"topoloni-goat-spell-activation" + (activeSpellResolved ? " is-resolved" : "")} key={activePresentation._presentationKey} role="dialog" aria-modal="true" aria-label={"Attivazione Spell " + (activePresentation.card?.name || "")}>
           <div className="topoloni-goat-spell-activation-art">
             {(getTopoloniGoatCardOriginalUrl(activePresentation.card, imageUrls) || getTopoloniGoatCardThumbnailUrl(activePresentation.card, imageUrls))
               ? <img src={getTopoloniGoatCardOriginalUrl(activePresentation.card, imageUrls) || getTopoloniGoatCardThumbnailUrl(activePresentation.card, imageUrls)} alt={activePresentation.card?.name || "Spell attivata"} />
               : <span>✦ SPELL ✦</span>}
           </div>
           <div className="topoloni-goat-spell-activation-copy">
-            <small>ATTIVAZIONE SPELL · CATENA MAGICA</small>
+            <small>{activeSpellResolved ? "RISOLUZIONE SPELL · EFFETTO APPLICATO" : "ATTIVAZIONE SPELL · CATENA MAGICA"}</small>
             <h3>{activePresentation.card?.name || "Spell attivata"}</h3>
-            <p>{cardDescription(activePresentation.card) || "La Spell è stata attivata e il suo effetto è in attesa di risoluzione."}</p>
-            <span>Giocata da {gameState.players?.find(item => item.id === activePresentation.playerId)?.name || "un giocatore"}</span>
+            <p>{activeSpellResolved ? "La Spell si è risolta: " + (cardDescription(activePresentation.card) || activePresentation.message || "il suo effetto è stato applicato.") : cardDescription(activePresentation.card) || "La Spell è stata attivata e il suo effetto è in attesa di risoluzione."}</p>
+            <span>{activeSpellResolved ? "Risolta da " : "Giocata da "}{gameState.players?.find(item => item.id === activePresentation.playerId)?.name || "un giocatore"}</span>
           </div>
           <button type="button" onClick={event => { event.preventDefault(); event.stopPropagation(); dismissPresentation(activePresentation._presentationKey); }} aria-label="Chiudi animazione Spell">×</button>
           <div className="topoloni-goat-spell-activation-timer"><span /></div>
@@ -1780,6 +1836,29 @@ export default function TopoloniGoatMatchUI({
           </div>
           <div className="topoloni-goat-battle-impact">SBAM!</div>
           <span className="topoloni-goat-battle-caption">{activeBattleAnimation.outcome === "shield" ? "SHIELD HIT!" : activeBattleAnimation.outcome === "double" ? "DOUBLE K.O." : activeBattleAnimation.outcome === "ko" ? "K.O." : "FIGHT!"}</span>
+        </div> : null}
+        {activeDestructionAnimation ? <div className="topoloni-goat-destruction-animation" key={activeDestructionAnimation._animationKey} role="status" aria-live="polite">
+          <div className="topoloni-goat-destruction-panel">
+            <small>GRAVEYARD · CARTA DISTRUTTA</small>
+            <strong>{activeDestructionAnimation.double ? "DOUBLE K.O." : "DISTRUTTA!"}</strong>
+            {activeDestructionAnimation.sourceCard?.name ? <span>EFFETTO DI {activeDestructionAnimation.sourceCard.name}</span> : null}
+            <div className="topoloni-goat-destruction-cards">
+              {activeDestructionAnimation.cards.map((item,index) => {
+                const card = item.card;
+                const image = getTopoloniGoatCardOriginalUrl(card,imageUrls) || getTopoloniGoatCardThumbnailUrl(card,imageUrls);
+                return <div className={"topoloni-goat-destruction-card " + (item.destroyed ? "is-destroyed" : "is-survivor")} key={card.instanceId || card.id || index} style={{ "--destroy-index": index }}>
+                  <div className="topoloni-goat-destruction-card-art">
+                    {image ? <img src={image} alt="" /> : <span>🃏</span>}
+                    {item.destroyed ? <><i aria-hidden="true">✕</i><b className="shard shard-a" aria-hidden="true" /><b className="shard shard-b" aria-hidden="true" /><b className="shard shard-c" aria-hidden="true" /></> : null}
+                  </div>
+                  <strong>{card.name || "Carta"}</strong>
+                  <span>{item.destroyed ? "DISTRUTTA" : "RESTA IN CAMPO"}</span>
+                  {item.destroyed ? <small>↓ NEL CIMITERO</small> : null}
+                </div>;
+              })}
+            </div>
+            <p>La carta lascia il campo e viene spostata nel cimitero.</p>
+          </div>
         </div> : null}
         {activeDrawAnimation?.cards?.length ? <div className="topoloni-goat-draw-flight" key={activeDrawAnimation._animationKey} aria-hidden="true">
           {activeDrawAnimation.cards.map((card,index) => {

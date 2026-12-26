@@ -372,11 +372,7 @@ function destroyTroopByInstance(state, playerId, instanceId, sourceCard = null) 
   const player = getPlayer(state, playerId);
   const found = getTroopByInstance(player, instanceId);
   if (!found) return null;
-  const destroyed = moveTroopToGraveyard(player, found.slotIndex, state);
-  addLog(state, `${destroyed.name || "Un personaggio"} viene distrutto.`, "effect", {
-    phase: "effect", playerId, card: destroyed, sourceCard
-  });
-  return destroyed;
+  return moveTroopToGraveyard(player, found.slotIndex, state, sourceCard);
 }
 
 function isCharacterCard(card) {
@@ -549,6 +545,8 @@ function addLog(state, message, type = "info", metadata = {}) {
   if (metadata.sourceCard) entry.sourceCard = cardLogSnapshot(metadata.sourceCard);
   if (Array.isArray(metadata.cards)) entry.cards = metadata.cards.map(cardLogSnapshot);
   if (metadata.target) entry.target = metadata.target;
+  if (metadata.destroyed === true) entry.destroyed = true;
+  if (Array.isArray(metadata.destroyedCards)) entry.destroyedCards = metadata.destroyedCards.map(cardLogSnapshot);
   state.log.push(entry);
 }
 
@@ -637,7 +635,8 @@ function destroyEventMutable(state, { playerId = null, sourceCard = null, reason
   state.eventZone = null;
   const reasonLabel = reason === "replaced" ? "viene sostituito" : "viene distrutto";
   addLog(state, `L'Evento ${active.card.name || "in gioco"} ${reasonLabel} e va nel cimitero del proprietario.`, "effect", {
-    phase: "effect", playerId, card: active.card, sourceCard
+    phase: "effect", playerId, card: active.card, sourceCard,
+    destroyed: reason !== "replaced"
   });
   return active.card;
 }
@@ -791,7 +790,7 @@ function resolvePendingTroopDestroyedSpellEffects(state, owner, destroyedTroop) 
   });
 }
 
-function moveTroopToGraveyard(player, slotIndex, state = null) {
+function moveTroopToGraveyard(player, slotIndex, state = null, sourceCard = null) {
   const card = player.troops[slotIndex];
   if (!card) return null;
   player.troops[slotIndex] = null;
@@ -800,16 +799,22 @@ function moveTroopToGraveyard(player, slotIndex, state = null) {
     const handler = TROOP_DESTROYED_EFFECTS.get(effectId(card));
     if (handler) handler({ state, playerId: player.id, card });
     resolvePendingTroopDestroyedSpellEffects(state, player, card);
+    addLog(state, `${card.name || "Un personaggio"} viene distrutto.`, "effect", {
+      phase: "effect", playerId: player.id, card, sourceCard, destroyed: true
+    });
   }
   return card;
 }
 
-function moveCommanderToGraveyard(player) {
+function moveCommanderToGraveyard(player, state = null, sourceCard = null) {
   if (!player.commander || player.commander.zone === "graveyard") return null;
   const card = player.commander.card;
   player.commander.zone = "graveyard";
   player.commander.slotIndex = null;
   player.graveyard.push(card);
+  if (state) addLog(state, `${card?.name || "Il Commander"} viene distrutto: la sua abilità passiva si disattiva.`, "effect", {
+    phase: "effect", playerId: player.id, card, sourceCard, destroyed: true
+  });
   return card;
 }
 
@@ -819,9 +824,9 @@ function getFieldCharacterAtSlot(player, slotIndex) {
   return player?.troops?.[slotIndex] || null;
 }
 
-function moveFieldCharacterToGraveyard(player, slotIndex, state = null) {
-  if (player?.commander?.zone === "field" && Number(player.commander.slotIndex) === slotIndex) return moveCommanderToGraveyard(player);
-  return moveTroopToGraveyard(player, slotIndex, state);
+function moveFieldCharacterToGraveyard(player, slotIndex, state = null, sourceCard = null) {
+  if (player?.commander?.zone === "field" && Number(player.commander.slotIndex) === slotIndex) return moveCommanderToGraveyard(player, state, sourceCard);
+  return moveTroopToGraveyard(player, slotIndex, state, sourceCard);
 }
 
 function beginTurnMutable(state, playerId) {
@@ -1560,7 +1565,7 @@ registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ sta
   addLog(state, "Criminal Bombshell lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId, card });
   if (result !== "testa") return;
   const opponent = getPlayer(state, target.playerId);
-  const destroyed = moveTroopToGraveyard(opponent, target.slotIndex, state);
+  const destroyed = moveTroopToGraveyard(opponent, target.slotIndex, state, card);
   if (destroyed) {
     addLog(state, destroyed.name + " viene distrutto da Criminal Bombshell.", "effect", { phase: "effect", playerId, card: destroyed, sourceCard: card });
     helpers.grantAdditionalAttack(playerId, card.instanceId, 1);
@@ -2351,12 +2356,12 @@ function executeCommanderEnterEffect(state, playerId, options = {}) {
         if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
           fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'abilità Commander non è valido.");
         }
-        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex, state);
+        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex, state, commander.card);
       },
       destroyCommander: (targetPlayerId) => {
         const target = getPlayer(state, targetPlayerId);
-        const destroyed = moveCommanderToGraveyard(target);
-        if (destroyed) addLog(state, `Il Commander di ${target.name} viene distrutto: la sua abilità passiva si disattiva.`, "combat");
+        const destroyed = moveCommanderToGraveyard(target, state, commander.card);
+        if (destroyed) addLog(state, `Il Commander di ${target.name} viene distrutto: la sua abilità passiva si disattiva.`, "combat", { phase: "effect", playerId: target.id, card: destroyed, sourceCard: commander.card });
       },
       grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
         grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
@@ -2468,7 +2473,7 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
         if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
           fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'effetto non è valido.");
         }
-        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex, state);
+        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex, state, card);
       },
       grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
         grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
@@ -2679,9 +2684,8 @@ export function destroyCommander(state, playerId) {
   const next = cloneState(state);
   ensureActiveGame(next);
   const player = getPlayer(next, playerId);
-  const destroyed = moveCommanderToGraveyard(player);
+  const destroyed = moveCommanderToGraveyard(player, next);
   if (!destroyed) fail("COMMANDER_ALREADY_IN_GRAVEYARD", "Il Commander è già nel cimitero.");
-  addLog(next, `Il Commander di ${player.name} viene distrutto: la sua abilità passiva non è più attiva.`, "combat");
   return next;
 }
 
@@ -3339,8 +3343,8 @@ function resolveDeclaredAttackMutable(state, attack) {
   const attackerOmega = effectiveOmegaValue(state, attack.attackerId, attackingCard);
   const defenderOmega = effectiveOmegaValue(state, attack.target.playerId, defendingCard);
   if (attackerOmega > defenderOmega) {
-    moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state);
-    addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega: il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state, attackerSnapshot);
+    addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega: il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [defenderSnapshot] });
     const commander = attacker.commander;
     if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
       drawCardsMutable(state, attacker.id, 1, commander.card);
@@ -3348,8 +3352,8 @@ function resolveDeclaredAttackMutable(state, attack) {
     }
     resolveNonSiMollaReactionsMutable(state, attack, defenderSnapshot.instanceId, attackerSnapshot.instanceId);
   } else if (attackerOmega < defenderOmega) {
-    moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state);
-    addLog(state, `${defendingCard.name || "Il personaggio difensivo"} prevale in Omega: il personaggio attaccante viene distrutto.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state, defendingCard);
+    addLog(state, `${defendingCard.name || "Il personaggio difensivo"} prevale in Omega: il personaggio attaccante viene distrutto.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot] });
     const commander = defender.commander;
     if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
       drawCardsMutable(state, defender.id, 1, commander.card);
@@ -3357,9 +3361,9 @@ function resolveDeclaredAttackMutable(state, attack) {
     }
     resolveNonSiMollaReactionsMutable(state, attack, attackerSnapshot.instanceId, defenderSnapshot.instanceId);
   } else {
-    moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state);
-    moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state);
-    addLog(state, `Omega pari a ${attackerOmega}: entrambi i personaggi vengono distrutti.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state, defenderSnapshot);
+    moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state, attackerSnapshot);
+    addLog(state, `Omega pari a ${attackerOmega}: entrambi i personaggi vengono distrutti.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
   }
 }
 

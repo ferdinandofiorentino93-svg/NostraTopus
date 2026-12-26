@@ -716,6 +716,8 @@ test("il Commander schierato può attaccare e può essere bersagliato in combatt
   assert.equal(playerOf(state, commanderAttackerId).commander.zone, "field");
   assert.equal(playerOf(state, commanderAttackerId).commander.card.attacksThisTurn, 1);
   assert.ok(playerOf(state, commanderDefenderId).graveyard.some(card => card.instanceId === weakDefender.instanceId));
+  assert.ok(state.log.some(entry => entry.destroyed === true && entry.card?.instanceId === weakDefender.instanceId), "la distruzione della Truppa deve produrre un evento dedicato");
+  assert.ok(state.log.some(entry => entry.type === "combat" && entry.destroyedCards?.some(card => card.instanceId === weakDefender.instanceId)), "il riepilogo del combattimento deve identificare la carta distrutta");
 
   let defenseState = startSecondTurn(keepAllMulligans(createFixture()));
   const troopAttackerId = defenseState.activePlayerId;
@@ -726,12 +728,14 @@ test("il Commander schierato può attaccare e può essere bersagliato in combatt
   commanderDefender.commander.zone = "field";
   commanderDefender.commander.slotIndex = 2;
   commanderDefender.commander.card.omega = 2;
+  const commanderCardId = commanderDefender.commander.card.instanceId;
   defenseState = beginBattlePhase(defenseState, troopAttackerId);
   defenseState = declareAttack(defenseState, troopAttackerId, 0, { type: "troop", playerId: commanderDefenderPlayerId, slotIndex: 2 });
   defenseState = passBattlePriority(defenseState, commanderDefenderPlayerId);
   defenseState = passBattlePriority(defenseState, troopAttackerId);
   assert.equal(playerOf(defenseState, commanderDefenderPlayerId).commander.zone, "graveyard");
-  assert.ok(playerOf(defenseState, commanderDefenderPlayerId).graveyard.some(card => card.instanceId === commanderDefender.commander.card.instanceId));
+  assert.ok(playerOf(defenseState, commanderDefenderPlayerId).graveyard.some(card => card.instanceId === commanderCardId));
+  assert.ok(defenseState.log.some(entry => entry.destroyed === true && entry.card?.instanceId === commanderCardId), "la distruzione del Commander deve produrre un evento dedicato");
 });
 
 test("My Secret può ridurre a zero l'Omega dell'attaccante anche con un bonus temporaneo", () => {
