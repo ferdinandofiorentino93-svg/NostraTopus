@@ -1,6 +1,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getGameImagePath, getSharedImageUrls, getSignedImageUrls } from "./lib/storageImages";
+import { getGameImagePath, getSharedImageUrls, getSignedImageUrls, getGoatThumbnailUrls } from "./lib/storageImages";
+import { getTopoloniGoatCardStoragePath, getTopoloniGoatCardThumbnailUrl } from "./lib/topoloniGoatImages";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI, { TopoloniGoatCardDetailDialog } from "./TopoloniGoatMatchUI.jsx";
@@ -211,29 +212,19 @@ export default function TopoloniGoatPage(){
  }),[cards,draft,characterGallery]);
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
- const getCardStoragePath=card=>{
-   const imageField=card?.image_url||card?.imageUrl||card?.thumbnail_url||card?.thumbnailUrl||card?.art_url||card?.artUrl||card?.artwork_url||card?.artworkUrl;
-   const isDirectUrl=value=>typeof value==="string"&&(value.startsWith("https://")||value.startsWith("http://")||value.startsWith("data:"));
-   const candidate=String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||card?.thumbnail_path||card?.thumbnailPath||card?.art_storage_path||card?.artStoragePath||card?.art_path||card?.artPath||card?.artwork_path||card?.artworkPath||card?.asset_path||card?.assetPath||(!isDirectUrl(imageField)&&typeof imageField==="string"?imageField:"")||"").trim();
-   return candidate&&!isDirectUrl(candidate)?candidate:"";
-  };
-  async function preloadGoatImages(sourceCards,generation){
-   const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
-   const q4Paths=sourcePaths.map(path=>getGameImagePath(path,"q4"));
-   if(!q4Paths.length)return;
-   const q4Urls=await getSharedImageUrls(q4Paths,{accessScope:"private"});
+ async function preloadGoatImages(sourceCards,generation){
+  const uniqueCards=[...new Map((sourceCards||[])
+   .filter(card=>card?.id)
+   .map(card=>[String(card.id),card])).values()];
+  if(!uniqueCards.length)return;
+  try{
+   const nextImages=await getGoatThumbnailUrls(uniqueCards);
    if(generation!==loadGeneration.current)return;
-   const nextImages={};
-   sourcePaths.forEach((path,index)=>{
-    const q4Path=q4Paths[index];
-    const url=q4Urls[q4Path]||"";
-    if(url){
-     nextImages[q4Path]=url;
-     nextImages[path]=url;
-    }
-   });
    if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
+  }catch(error){
+   console.warn("Miniature compatte Topoloni Goat temporaneamente non disponibili:",error?.message||error);
   }
+ }
  const load=useCallback(async(testMode=testingMode)=>{
   const generation=++loadGeneration.current;
   setLoading(true);setError("");
@@ -332,7 +323,7 @@ export default function TopoloniGoatPage(){
   return {...merged,gameType:merged.game_type??merged.gameType,publicNumber:merged.public_number??merged.publicNumber,auraCost:merged.aura_cost??merged.auraCost,characterFamily:merged.character_family??merged.characterFamily};
  }
  async function loadDetailImage(card){
-  const path=getCardStoragePath(card);
+  const path=getTopoloniGoatCardStoragePath(card);
   const q4Path=getGameImagePath(path,"q4");
   if(!path||images[q4Path])return;
   try{
@@ -429,7 +420,7 @@ export default function TopoloniGoatPage(){
  }
  function renderCardRows(list){
   return <div className="topoloni-goat-owned-list topoloni-goat-category-list">{list.map(c=>{
-   const q=Number(draft[c.id])||0,src=c.storage_path?(images[getGameImagePath(c.storage_path,"q4")]||""):"";
+   const q=Number(draft[c.id])||0,src=getTopoloniGoatCardThumbnailUrl(c,images);
    const type=cardType(c),maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0));
    const categoryCount=type==="troop"?composition.troops:type==="spell"?composition.spells:composition.events;
    const categoryCap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;
@@ -854,7 +845,7 @@ export default function TopoloniGoatPage(){
      <div className="topoloni-goat-character-grid">{commanderRoster.map(option=>{
       const owned=Boolean(option.ownedCard&&Number(option.ownedCard.quantity)>0);
       const isSelected=commanderId===option.id;
-      const src=option.storage_path?(images[getGameImagePath(option.storage_path,"q4")]||""):"";
+      const src=getTopoloniGoatCardThumbnailUrl(option,images);
       return <div className={`topoloni-goat-character-slot ${owned?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={option.id}>
        <button type="button" className="topoloni-goat-character-select" aria-pressed={isSelected} title={owned?`Commander posseduto · ${option.ownedCard.quantity} copia/e`:"Commander non posseduto"} onClick={()=>openCardDetails(option,commanderRoster)}>
         <span className="topoloni-goat-character-art">{src?<img src={src} alt={option.name} loading="lazy" decoding="async"/>:<span className="topoloni-goat-character-placeholder">?</span>}
@@ -880,7 +871,7 @@ export default function TopoloniGoatPage(){
       const canAdd=group.complete&&group.selectedCopies<maxSelectable;
       const isSelected=group.selectedCopies>0;
       const preview=group.profeticaPreview;
-      const src=preview?.storage_path?(images[getGameImagePath(preview.storage_path,"q4")]||""):"";
+      const src=getTopoloniGoatCardThumbnailUrl(preview,images);
       const tooltip=group.complete?group.availableCopies>0?`Quartetto completo · ${group.availableCopies} copia/e disponibili`:"Quartetto completo, ma copie già impegnate":`Bloccato · completa il quartetto per sbloccare ${group.family}`;
       return <div className={`topoloni-goat-character-slot ${group.complete?"is-unlocked":"is-locked"} ${isSelected?"is-selected":""}`} key={group.family}>
        <button type="button" className="topoloni-goat-character-select" title={tooltip} onClick={()=>openCardDetails(preview||group.orderedCards.find(Boolean),[...(preview?[preview]:[]),...group.orderedCards.filter(Boolean)])}>

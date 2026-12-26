@@ -1,5 +1,6 @@
 import { canTroopAttack, getTroopAttackAllowance, getSpellActivationTiming, getEffectiveOmegaValue, isWomanTroop } from "./topoloni-goat-engine.js";
 import { isBattlePopupPhase, shouldSuppressBattlePopup } from "./topoloni-goat-presentation.js";
+import { getTopoloniGoatCardThumbnailUrl } from "./lib/topoloniGoatImages.js";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 const PHASE_LABELS = {
@@ -193,7 +194,7 @@ function familyZoneCandidates(player, card, requirement) {
 }
 
 function CardThumbnail({ card, imageUrls = {}, className = "", preferOriginal = false }) {
-  const src = cardImage(card, imageUrls, preferOriginal);
+  const src = getTopoloniGoatCardThumbnailUrl(card, imageUrls);
   return (
     <span className={"topoloni-goat-card-thumbnail " + className}>
       {src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span aria-hidden="true">🃏</span>}
@@ -651,7 +652,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
             <h2>{card.name || "Carta senza nome"}</h2>
             <div className="topoloni-goat-card-dialog-meta"><span>{cardTypeLabel(card)}</span><span>{cardNumber(card)}</span>{rarity ? <span>{rarity}</span> : null}{card.character_family ? <span>Famiglia: {card.character_family}</span> : null}</div>
             {!readOnly && cardVariants.length > 1 ? <div className="topoloni-goat-card-variants"><small>ALTRE CARTE DELLA FAMIGLIA</small><div>{cardVariants.map(variant => {
-              const variantSrc = cardImage(variant, imageUrls);
+              const variantSrc = getTopoloniGoatCardThumbnailUrl(variant, imageUrls);
               const active = variant.id === card.id;
               const variantLabel = String(variant.rarity_key || cardTypeLabel(variant)).replace(/-/g, " ");
               return <button type="button" key={variant.id} className={active ? "active" : ""} aria-pressed={active} title={variant.name + " · " + variantLabel} onClick={() => onSelectVariant?.(variant)}>
@@ -1610,7 +1611,7 @@ export default function TopoloniGoatMatchUI({
           <div className="topoloni-goat-battle-fighters">
             {[0,1].map(index => {
               const card = activeBattleAnimation.cards?.[index] || null;
-              const image = card ? cardImage(card,imageUrls) : "";
+              const image = card ? getTopoloniGoatCardThumbnailUrl(card,imageUrls) : "";
               const fighterClass = index === 0 ? "attacker" : "defender";
               return <div className={"topoloni-goat-battle-fighter " + fighterClass} key={card?.instanceId || index}>
                 {image ? <img src={image} alt="" /> : <div className="topoloni-goat-battle-shield">🛡</div>}
@@ -1624,7 +1625,7 @@ export default function TopoloniGoatMatchUI({
         </div> : null}
         {activeDrawAnimation?.cards?.length ? <div className="topoloni-goat-draw-flight" key={activeDrawAnimation._animationKey} aria-hidden="true">
           {activeDrawAnimation.cards.map((card,index) => {
-            const image = cardImage(card,imageUrls);
+            const image = getTopoloniGoatCardThumbnailUrl(card,imageUrls);
             return <div className="topoloni-goat-draw-flight-card" key={card.instanceId || index} style={{ "--draw-index": index }}>
               {image ? <img src={image} alt="" /> : <div className="topoloni-goat-draw-flight-back"><CardBack /></div>}
               <strong>{card.name || "Carta pescata"}</strong>
@@ -1801,7 +1802,7 @@ export default function TopoloniGoatMatchUI({
                 </div>
                 {isViewer ? <div className="topoloni-goat-field-hand" aria-label="La tua mano">
                   {(fieldPlayer.hand || []).map((card,index) => {
-                    const src=cardImage(card,imageUrls);
+                    const src=getTopoloniGoatCardThumbnailUrl(card,imageUrls);
                     const isMulliganSelected=mulliganSelectedIds.includes(card.instanceId);
                     return <button type="button" className={"topoloni-goat-hand-card" + (canChooseMulligan && isMulliganSelected ? " is-mulligan-selected" : "")} key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-pressed={canChooseMulligan ? isMulliganSelected : undefined} aria-label={"Apri dettagli " + (card.name || "carta")} title={canChooseMulligan ? "Apri la carta per leggerne l'effetto e scegliere se sostituirla" : (card.name || "Apri carta")}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
                   })}
