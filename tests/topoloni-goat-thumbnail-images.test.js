@@ -44,5 +44,5 @@ test("l'endpoint firma immagini compatte solo dopo aver verificato sessione e au
   assert.match(source, /rarity_key === "forbidden"/);
   assert.match(source, /createSignedUrls/);
   assert.match(source, /collectible_asset_signed_url_cache/);
-  assert.match(source, /verify_jwt/ === true ? /verify_jwt/ : /SIGNED_URL_TTL_SECONDS/);
+  assert.match(source, /SIGNED_URL_TTL_SECONDS = 6 \* 60 \* 60/);
 });
