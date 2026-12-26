@@ -493,6 +493,11 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
   const forceRefreshAll = options.forceRefreshAll;
   const forceRefreshPaths = options.forceRefreshPaths;
   const userId = String(options.userId || "");
+  const onImageReady = typeof options.onImageReady === "function" ? options.onImageReady : null;
+  const publishImage = (path, url) => {
+    if (!url || !isCurrentGeneration() || !onImageReady) return;
+    try { onImageReady(path, url); } catch { /* Rendering callbacks must not interrupt image decryption. */ }
+  };
 
   if (!isCurrentGeneration() || !userId) return {};
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -552,6 +557,7 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
           );
         }
       }
+      if (cachedUrl) publishImage(tokenRow.path, cachedUrl);
       return cachedUrl;
     }));
   }
@@ -619,7 +625,10 @@ async function loadEncryptedCardImageBatch(supabase, batch, options) {
       if (forceRefreshAll || forceRefreshPaths.has(tokenRow.path)) {
         forgetDecryptedImageUrl(pack.id, tokenRow.path, userId);
       }
-      rememberDecryptedImageUrl(pack.id, tokenRow.path, plaintext, entry.contentType, userId);
+      const imageUrl = rememberDecryptedImageUrl(
+        pack.id, tokenRow.path, plaintext, entry.contentType, userId
+      );
+      publishImage(tokenRow.path, imageUrl);
       // Persist only after current server authorization and authenticated
       // decryption. IndexedDB failures never block the current screen.
       void writeCachedDecryptedImage(userId, pack.id, tokenRow.path, plaintext, entry.contentType);
@@ -663,6 +672,11 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   const result = {};
   const waits = [];
   const toStart = [];
+  const onImageReady = typeof options?.onImageReady === "function" ? options.onImageReady : null;
+  const publishImage = (path, url) => {
+    if (!url || generation !== encryptedCardImageCacheGeneration || !onImageReady) return;
+    try { onImageReady(path, url); } catch { /* Rendering callbacks must not interrupt image loading. */ }
+  };
 
   uniquePaths.forEach((path) => {
     const cachedUrl = activeEncryptedPackId &&
@@ -675,6 +689,7 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
       : "";
     if (cachedUrl) {
       result[path] = cachedUrl;
+      publishImage(path, cachedUrl);
       return;
     }
 
@@ -682,7 +697,10 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
     const existing = pendingEncryptedImageUrls.get(pendingKey);
     if (existing) {
       waits.push(existing.then((url) => {
-        if (url) result[path] = url;
+        if (url) {
+          result[path] = url;
+          publishImage(path, url);
+        }
       }));
       return;
     }
@@ -696,7 +714,8 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
       accessScope,
       forceRefreshAll,
       forceRefreshPaths,
-      userId
+      userId,
+      onImageReady: publishImage
     });
 
     batch.forEach((path) => {
