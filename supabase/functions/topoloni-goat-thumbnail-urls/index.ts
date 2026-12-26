@@ -119,18 +119,17 @@ Deno.serve(async (request: Request) => {
     const isAdmin = profile.role === "admin";
     const isVullex = String(profile.username || "").trim().toLowerCase() === "vullex";
 
-    const [{ data: ownedRows, error: ownedError }, { data: testingAllowed, error: testingError }] = await Promise.all([
-      serviceClient.from("user_collectible_cards")
-        .select("card_id")
-        .eq("user_id", userId)
-        .gt("quantity", 0)
-        .in("card_id", cardIds),
-      userClient.rpc("can_use_topoloni_goat_testing")
-    ]);
+    const { data: ownedRows, error: ownedError } = await serviceClient.from("user_collectible_cards")
+      .select("card_id")
+      .eq("user_id", userId)
+      .gt("quantity", 0)
+      .in("card_id", cardIds);
     if (ownedError) throw ownedError;
-    // A missing testing permission is treated as false; ownership and public
-    // gallery permissions remain available without weakening the authorization.
-    const canPreviewAll = isAdmin || isVullex || (!testingError && testingAllowed === true);
+
+    // Mirror Storage RLS exactly: only admins and Vullex can preview the
+    // complete Goat image set; everyone else sees owned cards plus the
+    // universally permitted Profetica troop and Commander gallery.
+    const canPreviewAll = isAdmin || isVullex;
     const ownedIds = new Set((ownedRows || []).map((row: any) => String(row.card_id)));
 
     const authorizedCards = (cards || []).filter((card: CardRow) => {
