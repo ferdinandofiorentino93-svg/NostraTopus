@@ -332,9 +332,12 @@ function simulateMatch(seed) {
           const opponentId = state.players.find(item => item.id !== playerId).id;
           const defender = playerOf(state, opponentId);
           const defenderSlot = defender.troops.findIndex(Boolean);
+          const commanderSlot = defender.commander?.zone === "field" ? Number(defender.commander.slotIndex) : -1;
           let target;
           if (defenderSlot >= 0) {
             target = { type: "troop", playerId: opponentId, slotIndex: defenderSlot };
+          } else if (commanderSlot >= 0) {
+            target = { type: "troop", playerId: opponentId, slotIndex: commanderSlot };
           } else {
             const eventId = state.eventZone?.card?.effect_id;
             const shieldLocked = eventId === "pit_niente_criminal_cup_no_shield_attacks"
@@ -344,7 +347,9 @@ function simulateMatch(seed) {
           }
           const payment = {};
           if (target.type === "troop") {
-            const defendingTroop = defender.troops[target.slotIndex];
+            const defendingTroop = commanderSlot === target.slotIndex
+              ? defender.commander.card
+              : defender.troops[target.slotIndex];
             if (defendingTroop?.effect_id === "giorgia_gothic_doll_discard_negate_attack" && defender.hand.length) {
               payment.defenseDiscardInstanceId = defender.hand[0].instanceId;
             }
