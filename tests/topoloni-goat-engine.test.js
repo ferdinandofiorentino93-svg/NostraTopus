@@ -3475,6 +3475,7 @@ test("Kuma Teddy Bear evoca dal cimitero nello slot libero e paga l'Aura aggiunt
     aura_cost: 1
   }));
   state = playTroop(state, id, troop.instanceId, null, { graveyardCharacterInstanceId: target.instanceId });
-  assert.equal(playerOf(state, id).troops[1].instanceId, target.instanceId);
+  assert.equal(playerOf(state, id).troops[1].instanceId, troop.instanceId);
+  assert.equal(playerOf(state, id).troops[2].instanceId, target.instanceId);
   assert.equal(playerOf(state, id).aura, 8);
 });

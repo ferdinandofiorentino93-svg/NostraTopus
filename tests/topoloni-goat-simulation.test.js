@@ -313,7 +313,7 @@ function simulateMatch(seed) {
       assertStateIntegrity(state, "truppa seed " + seed + " turno " + loop);
 
       const player = playerOf(state, playerId);
-      if (state.status === "active" && player.commander.zone === "commander" && player.aura >= Number(player.commander.card.aura_cost)) {
+      if (state.status === "active" && player.commander.zone === "commander" && player.aura >= Number(player.commander.card.aura_cost) && player.troops.some(slot => !slot)) {
         state = commanderEntersField(state, playerId);
         assertStateIntegrity(state, "Commander seed " + seed + " turno " + loop);
       }
