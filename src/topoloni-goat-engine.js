@@ -217,7 +217,7 @@ function addOmegaMutable(card, amount, duration = null) {
     // Omega value. This prevents a battle bonus from being captured inside a
     // turn bonus (or vice versa) when the two effects overlap.
     const existingBase = card.turnOmegaBase ?? card.battleOmegaBase;
-    const base = existingBase == null ? current : Math.max(0, Number(existingBase) || 0);
+    const base = existingBase == null ? current : (Number(existingBase) || 0);
     const baseKey = duration === "battle" ? "battleOmegaBase" : "turnOmegaBase";
     const bonusKey = duration === "battle" ? "battleOmegaBonus" : "turnOmegaBonus";
     card[baseKey] = base;
@@ -237,7 +237,8 @@ function addOmegaMutable(card, amount, duration = null) {
     return;
   }
 
-  const baseline = Math.max(0, Number(turnActive ? card.turnOmegaBase : card.battleOmegaBase) + delta);
+  // Keep the internal baseline negative while bonuses are active so a permanent reduction may bring visible Omega to zero.
+  const baseline = Number(turnActive ? card.turnOmegaBase : card.battleOmegaBase) + delta;
   if (turnActive) card.turnOmegaBase = baseline;
   if (battleActive) card.battleOmegaBase = baseline;
   card.omega = Math.max(0, baseline
@@ -292,7 +293,7 @@ function cleanupTemporaryOmega(state, duration) {
     ].filter(Boolean));
     cards.forEach(card => {
       if (card[baseKey] == null || card[bonusKey] == null) return;
-      const base = Math.max(0, Number(card[baseKey]) || 0);
+      const base = Number(card[baseKey]) || 0;
       delete card[baseKey];
       delete card[bonusKey];
 
@@ -300,7 +301,7 @@ function cleanupTemporaryOmega(state, duration) {
         card[otherBaseKey] = base;
         card.omega = Math.max(0, base + (Number(card[otherBonusKey]) || 0));
       } else {
-        card.omega = base;
+        card.omega = Math.max(0, base);
       }
     });
   });
@@ -540,6 +541,8 @@ function addLog(state, message, type = "info", metadata = {}) {
     phaseLabel: LOG_PHASE_LABELS[phase] ?? phase,
     type, message, at: new Date().toISOString()
   };
+  if (Number.isInteger(metadata.dieRoll)) entry.dieRoll = metadata.dieRoll;
+  if (Number.isInteger(metadata.dieSides)) entry.dieSides = metadata.dieSides;
   if (metadata.playerId) entry.playerId = metadata.playerId;
   if (actor?.name) entry.playerName = actor.name;
   if (metadata.card) entry.card = cardLogSnapshot(metadata.card);
@@ -710,12 +713,11 @@ function grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, am
     fail("INVALID_EXTRA_ATTACK_COUNT", "Il numero di attacchi aggiuntivi deve essere un intero positivo.");
   }
   const player = getPlayer(state, targetPlayerId);
-  const troop = (player.troops || []).find((card) => card?.instanceId === String(troopInstanceId));
-  if (!troop) {
-    fail("EXTRA_ATTACK_TROOP_NOT_FOUND", "La Truppa scelta per ricevere un attacco aggiuntivo non è sul campo.");
-  }
+  const troop = (player.troops || []).find((card) => card?.instanceId === String(troopInstanceId))
+    || (player.commander?.zone === "field" && player.commander.card?.instanceId === String(troopInstanceId) ? player.commander.card : null);
+  if (!troop) fail("EXTRA_ATTACK_TROOP_NOT_FOUND", "Il personaggio scelto per ricevere un attacco aggiuntivo non è sul campo.");
   troop.additionalAttacksThisTurn = (Number(troop.additionalAttacksThisTurn) || 0) + value;
-  addLog(state, `${troop.name || "La Truppa"} ottiene ${value} attacco/i aggiuntivo/i per questo turno.`, "effect", {
+  addLog(state, `${troop.name || "Il personaggio"} ottiene ${value} attacco/i aggiuntivo/i per questo turno.`, "effect", {
     phase: "effect", playerId: targetPlayerId, card: troop
   });
   return troop.additionalAttacksThisTurn;
@@ -811,6 +813,17 @@ function moveCommanderToGraveyard(player) {
   return card;
 }
 
+function getFieldCharacterAtSlot(player, slotIndex) {
+  if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) return null;
+  if (player?.commander?.zone === "field" && Number(player.commander.slotIndex) === slotIndex) return player.commander.card || null;
+  return player?.troops?.[slotIndex] || null;
+}
+
+function moveFieldCharacterToGraveyard(player, slotIndex, state = null) {
+  if (player?.commander?.zone === "field" && Number(player.commander.slotIndex) === slotIndex) return moveCommanderToGraveyard(player);
+  return moveTroopToGraveyard(player, slotIndex, state);
+}
+
 function beginTurnMutable(state, playerId) {
   const player = getPlayer(state, playerId);
   addLog(state, `${player.name}: inizia il turno ${state.turnNumber}.`, "phase", { phase: "turn_start", playerId });
@@ -845,6 +858,10 @@ function beginTurnMutable(state, playerId) {
     troop.attacksThisTurn = 0;
     troop.additionalAttacksThisTurn = 0;
   });
+  if (player.commander?.zone === "field" && player.commander.card) {
+    player.commander.card.attacksThisTurn = 0;
+    player.commander.card.additionalAttacksThisTurn = 0;
+  }
 
   const owner = getPlayer(state, playerId);
   const vulloRe = (owner.troops || []).find(unit => unit && effectId(unit) === "vullo_re_dei_giochi_summon_vullo_blatta");
@@ -1365,7 +1382,9 @@ registerTroopEnterEffect("samu_omega_reveal_top_penalty", ({ state, playerId, ca
 
 registerTroopEnterEffect("chef_a_funghi_d4_draw_two_bottom_one", ({ state, playerId, card, entryPayment }) => {
   const roll = rollDie(4);
-  addLog(state, "Chef a Funghi tira un d4: " + roll + ".", "effect", { phase: "effect", playerId, card });
+  addLog(state, "Chef a Funghi tira un d4: " + roll + ".", "effect", {
+    phase: "effect", playerId, card, dieRoll: roll, dieSides: 4
+  });
   if (![1, 4].includes(roll)) return;
   drawCardsMutable(state, playerId, 2, card);
   const player = getPlayer(state, playerId);
@@ -1680,7 +1699,7 @@ registerSpellEffect("you_are_next_goat_roll_extra_attack", ({ state, controllerI
   const attack = battle || state.battle?.attack;
   if (!attack) fail("YOU_ARE_NEXT_REQUIRES_ATTACK", "You are next, GOAT si attiva durante un attacco.");
   const player = getPlayer(state, attack.attackerId);
-  const attacker = player.troops[attack.attackerSlot];
+  const attacker = getFieldCharacterAtSlot(player, attack.attackerSlot);
   if (!attacker) return;
   const roll = rollDie(6);
   addLog(state, "You are next, GOAT tira un d6: " + roll + ".", "effect", { phase: "effect", playerId: controllerId, card });
@@ -1690,7 +1709,7 @@ registerSpellEffect("you_are_next_goat_roll_extra_attack", ({ state, controllerI
 registerSpellEffect("furiosa_e_nei_guai_negate_attack_reduce_omega", ({ state, controllerId, card, battle }) => {
   if (!battle) fail("SPELL_REQUIRES_ATTACK", "Furiosa è nei guai! si gioca quando l'avversario dichiara un attacco.");
   battle.cancelled = true;
-  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
+  const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
   if (attacker) addOmegaMutable(attacker, -1);
   addLog(state, "Furiosa è nei guai! nega l'attacco e riduce di 1 Omega l'attaccante.", "effect", { phase: "effect", playerId: controllerId, card, sourceCard: attacker });
 });
@@ -1704,7 +1723,7 @@ registerSpellEffect("guardare_ma_non_toccare_reveal_negate_attack", ({ state, co
 
 registerSpellEffect("who_is_she_shields_attack_omega", ({ state, controllerId, card, battle }) => {
   if (!battle) fail("SPELL_REQUIRES_ATTACK", "Who is she? si attiva dopo la dichiarazione di un attacco.");
-  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
+  const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
   if (attacker) addOmegaMutable(attacker, getPlayer(state, controllerId).shields, "turn");
 });
 
@@ -1713,15 +1732,18 @@ registerSpellEffect("my_secret_reveal_character_reduce_attacker_omega", ({ state
   const player = getPlayer(state, controllerId);
   const revealed = player.hand.find(item => item.instanceId === String(targets?.revealCharacterInstanceId || "") && isCharacterCard(item));
   if (!revealed) fail("MY_SECRET_REVEAL_REQUIRED", "Rivela una carta personaggio dalla tua mano.");
-  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
+  const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
   if (attacker) addOmegaMutable(attacker, -3);
-  addLog(state, "My Secret rivela " + revealed.name + " e riduce di 3 Omega il personaggio attaccante.", "effect", { phase: "effect", playerId: controllerId, card: revealed, sourceCard: card });
+  const remainingOmega = attacker ? omegaValue(attacker) : 0;
+  addLog(state, "My Secret rivela " + revealed.name + " e riduce di 3 Omega il personaggio attaccante: restano " + remainingOmega + " Omega.", "effect", {
+    phase: "effect", playerId: controllerId, card: revealed, sourceCard: card
+  });
 });
 
 registerSpellEffect("i_am_the_blade_destroy_defender_draw", ({ state, controllerId, card, battle }) => {
   if (!battle || battle.target?.type !== "troop") fail("SPELL_REQUIRES_CHARACTER_COMBAT", "I Am The Blade si gioca durante un combattimento tra personaggi.");
   const defender = getPlayer(state, battle.target.playerId);
-  const destroyed = moveTroopToGraveyard(defender, battle.target.slotIndex, state);
+  const destroyed = moveFieldCharacterToGraveyard(defender, battle.target.slotIndex, state);
   if (destroyed) addLog(state, destroyed.name + " viene distrutto da I Am The Blade.", "effect", { phase: "effect", playerId: controllerId, card: destroyed, sourceCard: card });
   drawCardsMutable(state, getOtherPlayerId(state, controllerId), 1, card);
 });
@@ -1736,16 +1758,16 @@ registerSpellEffect("l_ascensione_graveyard_shuffle_combat_omega", ({ state, con
   player.deck.push(...chosen);
   shufflePlayerDeck(player);
   const troop = battle.attackerId === controllerId
-    ? getPlayer(state, battle.attackerId).troops[battle.attackerSlot]
-    : battle.target.type === "troop" ? getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex] : null;
+    ? getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot)
+    : battle.target.type === "troop" ? getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex) : null;
   if (troop) addOmegaMutable(troop, chosen.length, "turn");
   addLog(state, "L'ascensione rimescola " + chosen.length + " carte e assegna altrettanti punti Omega.", "effect", { phase: "effect", playerId: controllerId, card, cards: chosen });
 });
 
 registerSpellEffect("mary_holmes_vs_swap_combat_omega", ({ state, controllerId, card, battle }) => {
   if (!battle || battle.target?.type !== "troop") fail("SPELL_REQUIRES_CHARACTER_COMBAT", "Mary Holmes vs ??? si gioca durante un combattimento tra personaggi.");
-  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
-  const defender = getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex];
+  const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
+  const defender = getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex);
   if (!attacker || !defender) return;
   const attackerOmega = omegaValue(attacker);
   const defenderOmega = omegaValue(defender);
@@ -1761,8 +1783,8 @@ registerSpellEffect("possessione_mill_reduce_enemy_omega", ({ state, controllerI
   const milled = player.deck.splice(0, amount);
   player.graveyard.push(...milled);
   const victim = battle.attackerId !== controllerId
-    ? getPlayer(state, battle.attackerId).troops[battle.attackerSlot]
-    : battle.target?.type === "troop" ? getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex] : null;
+    ? getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot)
+    : battle.target?.type === "troop" ? getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex) : null;
   if (victim) addOmegaMutable(victim, -milled.length);
   addLog(state, "Possessione manda " + milled.length + " carte al cimitero e riduce di altrettanti Omega il personaggio avversario.", "effect", { phase: "effect", playerId: controllerId, card, cards: milled, sourceCard: victim });
 });
@@ -1772,8 +1794,8 @@ registerSpellEffect("non_si_molla_battle_revenge_coin", ({ state, controllerId, 
     fail("NON_SI_MOLLA_REQUIRES_CHARACTER_COMBAT", "Non si molla si attiva soltanto durante un combattimento tra due Truppe.");
   }
 
-  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot];
-  const defender = getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex];
+  const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
+  const defender = getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex);
   if (!attacker || !defender) {
     fail("NON_SI_MOLLA_COMBATANTS_MISSING", "Le due Truppe devono essere ancora presenti sul campo quando Non si molla si risolve.");
   }
@@ -2244,7 +2266,7 @@ export function resolveTroopDefenseAbility(state, defenderId, troopInstanceId, o
   if (discardIndex < 0) fail("DEFENSE_DISCARD_REQUIRED", "Scegli una carta dalla tua mano da scartare per annullare l'attacco.");
   const discarded = defender.hand.splice(discardIndex, 1)[0];
   defender.graveyard.push(discarded);
-  const attacker = getPlayer(next, battle.attack.attackerId).troops[battle.attack.attackerSlot];
+  const attacker = getFieldCharacterAtSlot(getPlayer(next, battle.attack.attackerId), battle.attack.attackerSlot);
   if (attacker) addOmegaMutable(attacker, -1);
   addLog(next, "Giorgia Gothic Doll scarta una carta, nega l'attacco e riduce di 1 l'Omega dell'attaccante.", "effect", { phase: "effect", playerId: defenderId, card: troop.card, sourceCard: discarded });
   cleanupTemporaryOmega(next, "battle");
@@ -2347,9 +2369,9 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
   const battle = state.battle?.attack;
   if (!battle) fail("SPELL_REQUIRES_ATTACK", "Non c'è un attacco da cui rispondere.");
   const player = getPlayer(state, playerId);
-  const attacker = getPlayer(state, battle.attackerId).troops[battle.attackerSlot] || null;
+  const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot) || null;
   const defender = battle.target?.type === "troop"
-    ? getPlayer(state, battle.target.playerId).troops[battle.target.slotIndex] || null
+    ? getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex) || null
     : null;
   const id = effectId(card);
 
@@ -2643,6 +2665,8 @@ export function commanderEntersField(state, playerId, options = {}) {
   payAura(player, player.commander.card);
   player.commander.zone = "field";
   player.commander.slotIndex = slotIndex;
+  player.commander.card.attacksThisTurn = 0;
+  player.commander.card.additionalAttacksThisTurn = 0;
   addLog(next, player.name + " schiera " + (player.commander.card.name || "il Commander") + " nello slot " + (slotIndex + 1) + ".", "card_played", {
     phase: "main", playerId, card: player.commander.card
   });
@@ -3044,8 +3068,8 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
     fail("INVALID_ATTACKER_SLOT", "Lo slot dell'attaccante non è valido.");
   }
   const attacker = getPlayer(next, attackerId);
-  const attackingCard = attacker.troops[troopSlotIndex];
-  if (!attackingCard) fail("EMPTY_ATTACKER_SLOT", "Non c'è una Truppa da cui dichiarare l'attacco.");
+  const attackingCard = getFieldCharacterAtSlot(attacker, troopSlotIndex);
+  if (!attackingCard) fail("EMPTY_ATTACKER_SLOT", "Non c'è un personaggio da cui dichiarare l'attacco.");
 
   const attacksAlreadyMade = Number(attackingCard.attacksThisTurn) || 0;
   const attackAllowance = getTroopAttackAllowance(next, attackerId, attackingCard);
@@ -3061,7 +3085,7 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
     fail("INVALID_DEFENDER_SLOT", "Lo slot della Truppa difensiva non è valido.");
   }
   const defender = getPlayer(next, defenderId);
-  if (target.type === "troop" && !defender.troops[target.slotIndex]) {
+  if (target.type === "troop" && !getFieldCharacterAtSlot(defender, target.slotIndex)) {
     fail("EMPTY_DEFENDER_SLOT", "Non puoi attaccare uno slot che non contiene una Truppa avversaria.");
   }
   const canBypassTroopShield = effectId(attackingCard) === "marchett_nazgull_direct_shields";
@@ -3070,7 +3094,7 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
     if (activeEventId === "pit_niente_criminal_cup_no_shield_attacks") {
       fail("SHIELD_ATTACKS_LOCKED", "L'Evento in gioco impedisce di attaccare gli scudi.");
     }
-    if (defender.troops.some(Boolean) && !canBypassTroopShield) {
+    if (characterCount(defender) > 0 && !canBypassTroopShield) {
       fail("SHIELDS_PROTECTED_BY_TROOPS", "Non puoi attaccare gli scudi finché il difensore ha almeno una Truppa sul campo, salvo abilità che consentono l'attacco diretto.");
     }
   }
@@ -3098,7 +3122,7 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
   });
 
   if (target.type === "troop") {
-    const defendingCard = defender.troops[target.slotIndex];
+    const defendingCard = getFieldCharacterAtSlot(defender, target.slotIndex);
     if (defendingCard) {
       const defenseHandler = TROOP_DEFENSE_EFFECTS.get(effectId(defendingCard));
       if (defenseHandler) defenseHandler({
@@ -3149,7 +3173,7 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
     priorityPlayerId: defenderId,
     lastPassedBy: null
   };
-  const declaredDefender = target.type === "troop" ? defender.troops[target.slotIndex] : null;
+  const declaredDefender = target.type === "troop" ? getFieldCharacterAtSlot(defender, target.slotIndex) : null;
   addLog(next, attacker.name + " dichiara un attacco con " + (attackingCard.name || "una Truppa") + ": il difensore riceve la priorità sulle Spell.", "combat", {
     phase: "battle_response", playerId: attackerId, card: attackingCard,
     cards: [attackingCard, declaredDefender].filter(Boolean), target
@@ -3287,7 +3311,7 @@ function resolveNonSiMollaReactionsMutable(state, attack, destroyedOwnTroopInsta
 
 function resolveDeclaredAttackMutable(state, attack) {
   const attacker = getPlayer(state, attack.attackerId);
-  const attackingCard = attacker.troops[attack.attackerSlot];
+  const attackingCard = getFieldCharacterAtSlot(attacker, attack.attackerSlot);
   const attackerSnapshot = attackingCard ? { ...attackingCard } : null;
   if (!attackingCard) {
     addLog(state, "L'attacco non si risolve: la Truppa attaccante non è più sul campo.", "warning");
@@ -3296,7 +3320,7 @@ function resolveDeclaredAttackMutable(state, attack) {
 
   if (attack.target.type === "player") {
     const defender = getPlayer(state, attack.target.playerId);
-    if (defender.troops.some(Boolean) && effectId(attackingCard) !== "marchett_nazgull_direct_shields") {
+    if (characterCount(defender) > 0 && effectId(attackingCard) !== "marchett_nazgull_direct_shields") {
       addLog(state, `L'attacco agli scudi di ${defender.name} viene bloccato: ha ancora Truppe sul campo.`, "combat");
       return;
     }
@@ -3305,7 +3329,7 @@ function resolveDeclaredAttackMutable(state, attack) {
   }
 
   const defender = getPlayer(state, attack.target.playerId);
-  const defendingCard = defender.troops[attack.target.slotIndex];
+  const defendingCard = getFieldCharacterAtSlot(defender, attack.target.slotIndex);
   const defenderSnapshot = defendingCard ? { ...defendingCard } : null;
   if (!defendingCard) {
     addLog(state, "Il bersaglio non è più nello slot indicato: l'attacco non produce danno diretto.", "warning");
@@ -3315,8 +3339,8 @@ function resolveDeclaredAttackMutable(state, attack) {
   const attackerOmega = effectiveOmegaValue(state, attack.attackerId, attackingCard);
   const defenderOmega = effectiveOmegaValue(state, attack.target.playerId, defendingCard);
   if (attackerOmega > defenderOmega) {
-    moveTroopToGraveyard(defender, attack.target.slotIndex, state);
-    addLog(state, `${attackingCard.name || "La Truppa attaccante"} prevale in Omega: la Truppa difensiva viene distrutta.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state);
+    addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega: il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
     const commander = attacker.commander;
     if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
       drawCardsMutable(state, attacker.id, 1, commander.card);
@@ -3324,8 +3348,8 @@ function resolveDeclaredAttackMutable(state, attack) {
     }
     resolveNonSiMollaReactionsMutable(state, attack, defenderSnapshot.instanceId, attackerSnapshot.instanceId);
   } else if (attackerOmega < defenderOmega) {
-    moveTroopToGraveyard(attacker, attack.attackerSlot, state);
-    addLog(state, `${defendingCard.name || "La Truppa difensiva"} prevale in Omega: la Truppa attaccante viene distrutta.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state);
+    addLog(state, `${defendingCard.name || "Il personaggio difensivo"} prevale in Omega: il personaggio attaccante viene distrutto.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
     const commander = defender.commander;
     if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
       drawCardsMutable(state, defender.id, 1, commander.card);
@@ -3333,9 +3357,9 @@ function resolveDeclaredAttackMutable(state, attack) {
     }
     resolveNonSiMollaReactionsMutable(state, attack, attackerSnapshot.instanceId, defenderSnapshot.instanceId);
   } else {
-    moveTroopToGraveyard(attacker, attack.attackerSlot, state);
-    moveTroopToGraveyard(defender, attack.target.slotIndex, state);
-    addLog(state, `Omega pari a ${attackerOmega}: entrambe le Truppe vengono distrutte.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state);
+    moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state);
+    addLog(state, `Omega pari a ${attackerOmega}: entrambi i personaggi vengono distrutti.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
   }
 }
 
