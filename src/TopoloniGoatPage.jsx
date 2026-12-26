@@ -1,6 +1,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { getGameImagePath, getSharedImageUrls, getSignedImageUrls } from "./lib/storageImages";
+import { collectTopoloniGoatMatchCards, getTopoloniGoatCardStoragePath } from "./lib/topoloniGoatImages.js";
 import "./topoloni-goat.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI, { TopoloniGoatCardDetailDialog } from "./TopoloniGoatMatchUI.jsx";
@@ -172,6 +173,7 @@ export default function TopoloniGoatPage(){
  const remoteVersionRef=useRef(0);
  const remoteWritePendingRef=useRef(false);
  const remoteSessionIdRef=useRef("");
+ const imagePreloadPendingRef=useRef(new Set());
 
  const isMatchImmersive=view==="board" && matchState?.status==="active";
  useEffect(()=>{
@@ -211,28 +213,37 @@ export default function TopoloniGoatPage(){
  }),[cards,draft,characterGallery]);
  const spellCards=useMemo(()=>cards.filter(c=>cardType(c)==="spell"),[cards]);
  const eventCards=useMemo(()=>cards.filter(c=>cardType(c)==="event"),[cards]);
- const getCardStoragePath=card=>{
-   const imageField=card?.image_url||card?.imageUrl||card?.thumbnail_url||card?.thumbnailUrl||card?.art_url||card?.artUrl||card?.artwork_url||card?.artworkUrl;
-   const isDirectUrl=value=>typeof value==="string"&&(value.startsWith("https://")||value.startsWith("http://")||value.startsWith("data:"));
-   const candidate=String(card?.storage_path||card?.storagePath||card?.image_storage_path||card?.imageStoragePath||card?.image_path||card?.imagePath||card?.thumbnail_path||card?.thumbnailPath||card?.art_storage_path||card?.artStoragePath||card?.art_path||card?.artPath||card?.artwork_path||card?.artworkPath||card?.asset_path||card?.assetPath||(!isDirectUrl(imageField)&&typeof imageField==="string"?imageField:"")||"").trim();
-   return candidate&&!isDirectUrl(candidate)?candidate:"";
-  };
+ const getCardStoragePath=getTopoloniGoatCardStoragePath;
   async function preloadGoatImages(sourceCards,generation){
    const sourcePaths=[...new Set((sourceCards||[]).map(getCardStoragePath).filter(Boolean))];
-   const q4Paths=sourcePaths.map(path=>getGameImagePath(path,"q4"));
+   const pathByQ4Path=new Map(sourcePaths.map(path=>[getGameImagePath(path,"q4"),path]));
+   const q4Paths=[...pathByQ4Path.keys()].filter(path=>
+    !images[path]&&!imagePreloadPendingRef.current.has(path)
+   );
    if(!q4Paths.length)return;
-   const q4Urls=await getSharedImageUrls(q4Paths,{accessScope:"private"});
-   if(generation!==loadGeneration.current)return;
-   const nextImages={};
-   sourcePaths.forEach((path,index)=>{
-    const q4Path=q4Paths[index];
-    const url=q4Urls[q4Path]||"";
-    if(url){
-     nextImages[q4Path]=url;
-     nextImages[path]=url;
-    }
-   });
-   if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
+
+   q4Paths.forEach(path=>imagePreloadPendingRef.current.add(path));
+   const publishImage=(q4Path,url)=>{
+    if(generation!==loadGeneration.current||!url)return;
+    const originalPath=pathByQ4Path.get(q4Path);
+    setImages(previous=>{
+     if(previous[q4Path]===url&&(!originalPath||previous[originalPath]===url))return previous;
+     return {...previous,[q4Path]:url,...(originalPath?{[originalPath]:url}:{})};
+    });
+   };
+
+   try{
+    // Q4 images are decrypted independently; publish each thumbnail immediately
+    // instead of waiting for the slowest card in the requested batch.
+    const q4Urls=await getSharedImageUrls(q4Paths,{
+     accessScope:"private",
+     onImageReady:publishImage
+    });
+    if(generation!==loadGeneration.current)return;
+    q4Paths.forEach(path=>publishImage(path,q4Urls[path]||""));
+   }finally{
+    q4Paths.forEach(path=>imagePreloadPendingRef.current.delete(path));
+   }
   }
  const load=useCallback(async(testMode=testingMode)=>{
   const generation=++loadGeneration.current;
@@ -286,6 +297,16 @@ export default function TopoloniGoatPage(){
    setMatchState(null);setViewerPlayerId(null);setView("multiplayer");
   }
  },[multiplayerMatch?.id,multiplayerMatch?.version,multiplayerMatch?.status,multiplayerMatch?.game_state,multiplayerMatch?.viewer_role]);
+ useEffect(()=>{
+  if(!multiplayerMatch?.id||!multiplayerMatch.game_state||
+     !["active","finished"].includes(multiplayerMatch.status))return;
+  const visibleCards=collectTopoloniGoatMatchCards(multiplayerMatch.game_state);
+  if(visibleCards.length){
+   void preloadGoatImages(visibleCards,loadGeneration.current).catch(error=>
+    console.warn("Precaricamento miniature della partita online non riuscito:",error?.message||error)
+   );
+  }
+ },[multiplayerMatch?.id,multiplayerMatch?.version,multiplayerMatch?.status,multiplayerMatch?.game_state]);
  useEffect(()=>{
   if(!multiplayerMatch?.id||multiplayerMatch.status==="cancelled")return undefined;
   let active=true;
@@ -642,8 +663,6 @@ export default function TopoloniGoatPage(){
    remoteVersionRef.current=Number(startResult.version)||1;
    setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:startResult.game_state,version:Number(startResult.version)||1}:previous);
    setNotice("Partita multiplayer avviata. Il lancio della moneta ha assegnato il primo turno.");
-   const cardsForImages=requiredCardIds.map(id=>catalogById.get(id)).filter(Boolean);
-   if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current);
   }catch(error){setError(error?.message||"Impossibile avviare la partita multiplayer.");}
   finally{setMultiplayerStarting(false);}
  }
