@@ -1,5 +1,6 @@
 import { supabase, supabaseEgressGatewayUrl } from "./supabase";
 import { getEncryptedCardImageUrls, clearEncryptedCardImageUrlCache } from "./encryptedCardPack";
+import { getTopoloniGoatCardStoragePath, getTopoloniGoatThumbnailPath } from "./topoloniGoatImages";
 
 const BUCKET = "collectible-cards";
 const SIGNED_URL_TTL_SECONDS = 24 * 60 * 60;
@@ -171,6 +172,89 @@ async function requestSharedImageUrlBatch(paths, accessScope, userId) {
     console.warn("Miniature TCG temporaneamente non disponibili; nuovi tentativi messi in pausa:", error?.message || error);
     return {};
   }
+}
+
+/**
+ * Load compact Topoloni Goat card art through a purpose-built authorization
+ * endpoint. The server verifies the player's allowed card set once, then signs
+ * compact goat-thumbs assets in one batch; it does not decrypt the full Q4 pack.
+ */
+export async function getGoatThumbnailUrls(cards) {
+  if (!supabase || !Array.isArray(cards) || cards.length === 0) return {};
+  const userId = await getCurrentUserId();
+  if (!userId) return {};
+
+  const uniqueCards = new Map();
+  cards.forEach((card) => {
+    const id = String(card?.id || card?.cardId || "").trim();
+    const path = getTopoloniGoatThumbnailPath(card);
+    if (id && path && !uniqueCards.has(id)) uniqueCards.set(id, { id, path });
+  });
+  if (!uniqueCards.size) return {};
+
+  const result = {};
+  const pendingResults = [];
+  const cardsToRequest = [];
+
+  uniqueCards.forEach((card) => {
+    const cacheKey = sharedImageCacheKey(card.path, "private", userId);
+    const cachedUrl = readSharedImageUrl(card.path, "private", userId);
+    if (cachedUrl) {
+      result[card.path] = cachedUrl;
+      return;
+    }
+    const pending = sharedImageUrlPending.get(cacheKey);
+    if (pending) {
+      pendingResults.push(pending.then((url) => {
+        if (url) result[card.path] = url;
+      }));
+      return;
+    }
+    cardsToRequest.push(card);
+  });
+
+  if (cardsToRequest.length) {
+    const batchRequest = (async () => {
+      const { data, error } = await supabase.functions.invoke(
+        "topoloni-goat-thumbnail-urls",
+        { body: { cardIds: cardsToRequest.map((card) => card.id) } }
+      );
+      if (error) throw error;
+      if (!data?.ok || !Array.isArray(data?.urls)) {
+        throw new Error(data?.error || "Risposta delle miniature Topoloni Goat non valida.");
+      }
+
+      const expectedPathById = new Map(cardsToRequest.map((card) => [card.id, card.path]));
+      const urls = {};
+      data.urls.forEach((item) => {
+        const cardId = String(item?.cardId || "");
+        const expectedPath = expectedPathById.get(cardId);
+        if (!expectedPath || item?.path !== expectedPath ||
+            typeof item?.signedUrl !== "string" || !item.signedUrl) return;
+        urls[expectedPath] = item.signedUrl;
+        storeSharedImageUrl(expectedPath, item.signedUrl, item.expiresAt, "private", userId);
+      });
+      return urls;
+    })().catch((error) => {
+      console.warn("Miniature compatte Topoloni Goat non disponibili:", error?.message || error);
+      return {};
+    });
+
+    cardsToRequest.forEach((card) => {
+      const cacheKey = sharedImageCacheKey(card.path, "private", userId);
+      let pathPromise;
+      pathPromise = batchRequest.then((urls) => urls[card.path] || "").finally(() => {
+        if (sharedImageUrlPending.get(cacheKey) === pathPromise) sharedImageUrlPending.delete(cacheKey);
+      });
+      sharedImageUrlPending.set(cacheKey, pathPromise);
+      pendingResults.push(pathPromise.then((url) => {
+        if (url) result[card.path] = url;
+      }));
+    });
+  }
+
+  await Promise.all(pendingResults);
+  return applyImageDeliveryProxy(result);
 }
 
 export async function getSharedImageUrls(paths, options = {}) {
