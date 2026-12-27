@@ -156,7 +156,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
     if (!gameId || gameState?.game?.status !== "active" || busy) return;
 
     const confirmed = window.confirm(
-      "Vuoi davvero abbandonare questa partita?\n\nLa partita conterà tra le 5 disponibili, i 5 Aura di ingresso non verranno rimborsati e non riceverai il premio. Questa azione non può essere annullata."
+      "Vuoi davvero abbandonare questa partita?\n\nLa partita conterà nel limite delle 5 disponibili nel giorno in cui è stata avviata; i 5 Aura di ingresso non verranno rimborsati e non riceverai il premio. Questa azione non può essere annullata."
     );
     if (!confirmed) return;
 
@@ -227,7 +227,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
       <div className="crossword-economy">
         <div><small>INGRESSO</small><strong>5 <span>Aura</span></strong></div>
         <div><small>PREMIO</small><strong>100 <span>Aura</span></strong></div>
-        <div><small>PARTITE</small><strong>{status ? status.games_used + "/5" : "—"}</strong></div>
+        <div><small>PARTITE OGGI</small><strong>{status ? status.games_used + "/" + (status.games_limit ?? 5) : "—"}</strong></div>
       </div>
 
       {notice && <div className="crossword-notice" role="status">{notice}</div>}
@@ -238,11 +238,11 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
         <section className="crossword-start-panel">
           <div className="crossword-start-icon" aria-hidden="true">▦</div>
           <p className="section-kicker">UNA GRIGLIA CASUALE, OGNI VOLTA</p>
-          <h3>{status?.games_remaining > 0 ? "Pronto a mettere alla prova la mente?" : "Hai esaurito le partite disponibili"}</h3>
+          <h3>{status?.games_remaining > 0 ? "Pronto a mettere alla prova la mente?" : "Hai esaurito le partite disponibili per oggi"}</h3>
           <p>
             {status?.games_remaining > 0
               ? "Ogni partita assegna una griglia diversa tra 300 schemi. La tua partita resta disponibile anche se chiudi la pagina."
-              : "Hai già utilizzato tutte e cinque le partite. Hai comunque conservato le eventuali vincite ottenute."}
+              : "Hai già utilizzato tutte e cinque le partite di oggi. Il limite si azzera a mezzanotte (ora italiana). Le eventuali vincite restano nel tuo portafoglio."}
           </p>
           {status?.games_remaining > 0 && (
             <button type="button" className="crossword-primary" onClick={startGame} disabled={busy}>
@@ -250,7 +250,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
             </button>
           )}
           <small className="crossword-limit-note">
-            {status?.games_remaining ?? 0} {status?.games_remaining === 1 ? "partita disponibile" : "partite disponibili"} · nessuna griglia già giocata verrà riassegnata allo stesso utente.
+            {status?.games_remaining ?? 0} {status?.games_remaining === 1 ? "partita disponibile oggi" : "partite disponibili oggi"} · nessuna griglia già giocata verrà riassegnata allo stesso utente.
           </small>
         </section>
       ) : (
