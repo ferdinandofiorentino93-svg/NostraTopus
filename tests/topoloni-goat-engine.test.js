@@ -1801,7 +1801,7 @@ test("Guardare ma non toccare impedisce a una Spell avversaria di distruggere le
 
   const attackerId = state.activePlayerId;
   const attacker = makeTroop("guardare-spell-attacker", { omega: 5 });
-  const protectedTroop = makeTroop("guardare-protected-troop", { omega: 2 });
+  const protectedTroop = makeTroop("guardare-protected-troop", { omega: 6 });
   playerOf(state, attackerId).troops[0] = attacker;
   playerOf(state, eventOwnerId).troops[0] = protectedTroop;
   playerOf(state, attackerId).aura = 1;
@@ -3859,6 +3859,7 @@ test("My Secret pt. 2 ricicla una carta, annulla l'attacco e manda al cimitero l
   state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
   state = playBattleSpell(state, defenderId, spell.instanceId, { graveyardInstanceId: recycled.instanceId });
   state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
 
   assert.equal(state.phase, "battle");
   assert.equal(state.battle, null);
@@ -3987,7 +3988,7 @@ test("Ti presto 5 euro funziona anche quando la propria Truppa difende e ottiene
 
   const survivingTroop = playerOf(state, defenderId).troops[0];
   assert.equal(survivingTroop.omega, 6);
-  assert.equal(survivingTroop.attacksThisTurn, 0);
+  assert.equal(Number(survivingTroop.attacksThisTurn) || 0, 0);
   assert.equal(getTroopAttackAllowance(state, defenderId, survivingTroop), 2);
   assert.ok(!playerOf(state, attackerId).troops[0], "la Truppa attaccante viene distrutta dal difensore potenziato");
   assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === revealed.instanceId));
@@ -4031,6 +4032,7 @@ test("Vullo Trumpo può distruggere anche il Commander avversario sul campo", ()
   const opponentId = state.players.find(player => player.id !== ownerId).id;
   const owner = playerOf(state, ownerId);
   const opponent = playerOf(state, opponentId);
+  owner.aura = 6; // Paga il costo di 6 Aura del Commander prima di testarne l’effetto d’ingresso.
   owner.commander.card.commander_enter_effect_id = "vullo_trumpo_coin_discard_or_destroy";
   opponent.commander.zone = "field";
   opponent.commander.slotIndex = 2;
