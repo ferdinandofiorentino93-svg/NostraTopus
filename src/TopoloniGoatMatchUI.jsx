@@ -1063,6 +1063,7 @@ export default function TopoloniGoatMatchUI({
   onResolveReStregoneDrawChoice,
   onResolveVulloTrumpoChoice,
   onResolveLadyFuriosaChoice,
+  onResolveFinalBattleDiscardChoice,
   onCommanderEntersField,
   onResolveTroopDefenseAbility,
   onEndTurn,
@@ -1108,6 +1109,7 @@ export default function TopoloniGoatMatchUI({
   const [vulloTrumpoDestroyChoiceId, setVulloTrumpoDestroyChoiceId] = useState("");
   const [ladyFuriosaChoiceType, setLadyFuriosaChoiceType] = useState("");
   const [ladyFuriosaDiscardChoiceId, setLadyFuriosaDiscardChoiceId] = useState("");
+  const [finalBattleDiscardChoiceId, setFinalBattleDiscardChoiceId] = useState("");
   const [commanderActionOptions, setCommanderActionOptions] = useState({});
   const [commanderAbilityDialog, setCommanderAbilityDialog] = useState(null);
   const [troopActionOptions, setTroopActionOptions] = useState({});
@@ -1704,6 +1706,10 @@ export default function TopoloniGoatMatchUI({
 
 
   useEffect(() => {
+    setFinalBattleDiscardChoiceId("");
+  }, [gameState?.pendingRuleResolution?.type, gameState?.pendingRuleResolution?.playerId]);
+
+  useEffect(() => {
     const pending = gameState?.pendingRuleResolution;
     if (pending?.type !== "lady_furiosa_discard_choice") {
       setLadyFuriosaChoiceType("");
@@ -2019,7 +2025,19 @@ export default function TopoloniGoatMatchUI({
             <small>{advanceHint}</small>
           </button> : null}
         </section>
-        {gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
+{gameState.pendingRuleResolution?.type === "final_battle_discard_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule topoloni-goat-final-battle-pending">
+          <strong>Final Battle · scegli una carta da scartare</strong>
+          <p>Con Croce, Final Battle ha ridotto di 3 Omega la Truppa avversaria. Ora scegli una carta dalla tua mano da mandare al cimitero.</p>
+          <label><span>Carta da scartare</span><select value={finalBattleDiscardChoiceId} onChange={event => setFinalBattleDiscardChoiceId(event.target.value)}>
+            <option value="">Scegli dalla tua mano…</option>
+            {(player?.hand || []).map(card => <option key={card.instanceId} value={card.instanceId}>{card.name || "Carta senza nome"}</option>)}
+          </select></label>
+          <button type="button" disabled={!player?.hand?.some(card => card.instanceId === finalBattleDiscardChoiceId)} onClick={() => {
+            const result = onResolveFinalBattleDiscardChoice?.(finalBattleDiscardChoiceId);
+            if (result?.ok !== false) setFinalBattleDiscardChoiceId("");
+          }}>Conferma scarto</button>
+        </section> : null}
+                {gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
           <strong>Scarta la prigione, altrimenti…</strong>
           <p>Per continuare il turno, scegli se scartare una carta dalla mano oppure distruggere un personaggio che controlli.</p>
           <label><span>Scarta una carta</span><select value={prigioneDiscardChoiceId} onChange={event=>setPrigioneDiscardChoiceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
