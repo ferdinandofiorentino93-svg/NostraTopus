@@ -877,6 +877,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
 
             {!readOnly && spell && (onPlaySpell || canPlaySpell || canPlayBattleSpell) ? <section className="topoloni-goat-card-effect topoloni-goat-entry-requirement">
               <h3>Attivazione Spell</h3>
+              {cardEffectId === "final_battle_coin_combat_buff_or_discard" ? <p>Giocala mentre attacchi una Truppa avversaria. Testa: la tua Truppa raddoppia l'Omega, ottiene attacchi aggiuntivi fino a 3 totali e viene distrutta a fine turno. Croce: la Truppa avversaria perde 3 Omega e il suo controllore scarta una carta casuale dalla mano, se ne ha.</p> : null}
               {cardEffectId === "non_si_molla_battle_revenge_coin" ? <p>Giocala nella finestra di risposta quando una tua Truppa combatte contro una Truppa avversaria, sia da attaccante sia da difensore. Dopo il combattimento, se l'avversario distrugge la tua Truppa, lancia una moneta: testa distrugge anche la Truppa avversaria; croce non ha effetto. In caso di parità le due Truppe vengono distrutte insieme e la moneta non si lancia.</p> : null}
               {cardEffectId === "salva_anche_me_chef_recover_character" ? <>
                 <p>Scegli un personaggio dal tuo cimitero da aggiungere alla mano; la Spell tornerà in fondo al mazzo.</p>
@@ -1226,8 +1227,18 @@ export default function TopoloniGoatMatchUI({
     "final_battle_search_prophetic_then_bottom",
     "ci_rivedremo_put_bottom_recover_character",
     "momento_game_spend_aura_extra_attack",
-    "goffis_dynasty_family_bonus_recycle_opponent_grave"
+    "goffis_dynasty_family_bonus_recycle_opponent_grave",
+    "my_secret_graveyard_bottom_buff_troop",
+    "furiosa_bounce_team_omega_debuff",
+    "who_is_she_draw_dignitosa_mill",
+    "salva_anche_me_chef_spend_two_aura_recover_character",
+    "becoming_holmes_reveal_search_cmp_prophetic_bottom"
   ].includes(activeEventId);
+  const eventHolmesSearchCard = (player?.deck || []).find(card => card.instanceId === eventActionOptions.deckCardInstanceId) || null;
+  const eventHolmesBottomCandidates = [
+    ...(player?.hand || []),
+    ...(eventHolmesSearchCard && !(player?.hand || []).some(card => card.instanceId === eventHolmesSearchCard.instanceId) ? [eventHolmesSearchCard] : [])
+  ];
   const eventActionReady = activeEventId === "mai_far_arrabbiare_la_sposa_three_activations"
     ? Boolean(Number(activeEvent?.activationCount || 0) < 3 && eventActionOptions.discardInstanceId && eventActionOptions.targetTroopInstanceId)
     : activeEventId === "final_battle_search_prophetic_then_bottom"
@@ -1238,7 +1249,18 @@ export default function TopoloniGoatMatchUI({
           ? Boolean(eventActionOptions.troopInstanceId && Number(player?.aura) >= 1)
           : activeEventId === "goffis_dynasty_family_bonus_recycle_opponent_grave"
             ? Boolean(eventActionOptions.opponentGraveyardInstanceId)
-            : false;
+            : activeEventId === "my_secret_graveyard_bottom_buff_troop"
+              ? Boolean(eventActionOptions.graveyardInstanceId && eventActionOptions.targetTroopInstanceId)
+              : activeEventId === "furiosa_bounce_team_omega_debuff"
+                ? Boolean(eventActionOptions.troopInstanceId)
+                : activeEventId === "who_is_she_draw_dignitosa_mill"
+                  ? true
+                  : activeEventId === "salva_anche_me_chef_spend_two_aura_recover_character"
+                    ? Boolean(eventActionOptions.graveyardCharacterInstanceId && Number(player?.aura) >= 2)
+                    : activeEventId === "becoming_holmes_reveal_search_cmp_prophetic_bottom"
+                      ? Boolean(eventActionOptions.revealCharacterInstanceId && eventActionOptions.deckCardInstanceId
+                        && eventHolmesBottomCandidates.some(card => card.instanceId === eventActionOptions.bottomHandInstanceId))
+                      : false;
   const eventRecoveryCard = (player?.graveyard || []).find(card => card.instanceId === eventRecoveryInstanceId) || null;
   const eventDiscardCandidates = [
     ...(player?.hand || []),
@@ -1954,6 +1976,27 @@ export default function TopoloniGoatMatchUI({
                     <p>Scegli una carta dal cimitero avversario da rimescolare nel suo mazzo.</p>
                     <label><span>Carta avversaria</span><select value={eventActionOptions.opponentGraveyardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,opponentGraveyardInstanceId:event.target.value}))}><option value="">Scegli…</option>{(opponent?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
                   </> : null}
+                  {activeEventId === "my_secret_graveyard_bottom_buff_troop" ? <>
+                    <p>Metti una carta dal tuo cimitero in fondo al mazzo per dare +2 Omega a una tua Truppa fino alla fine del turno.</p>
+                    <label><span>Carta dal cimitero</span><select value={eventActionOptions.graveyardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,graveyardInstanceId:event.target.value}))}><option value="">Scegli una carta…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                    <label><span>Truppa da potenziare</span><select value={eventActionOptions.targetTroopInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,targetTroopInstanceId:event.target.value}))}><option value="">Scegli una tua Truppa…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {activeEventId === "furiosa_bounce_team_omega_debuff" ? <>
+                    <p>Riporta una tua Truppa dal terreno alla mano: tutte le Truppe avversarie perderanno 2 Omega fino alla fine del turno.</p>
+                    <label><span>Truppa da riportare in mano</span><select value={eventActionOptions.troopInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,troopInstanceId:event.target.value}))}><option value="">Scegli una tua Truppa…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {activeEventId === "who_is_she_draw_dignitosa_mill" ? <p>Pesca una carta. Se è una Truppa Dignitosa o CMP, la prima carta del mazzo avversario viene mandata al cimitero.</p> : null}
+                  {activeEventId === "salva_anche_me_chef_spend_two_aura_recover_character" ? <>
+                    <p>Tappa 2 Aura per aggiungere un personaggio dal tuo cimitero alla mano. Aura disponibili: {player?.aura ?? 0}.</p>
+                    <label><span>Personaggio da recuperare</span><select value={eventActionOptions.graveyardCharacterInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,graveyardCharacterInstanceId:event.target.value}))}><option value="">Scegli dal cimitero…</option>{(player?.graveyard||[]).filter(card=>cardType(card)==="troop"||cardType(card)==="commander").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                  </> : null}
+                  {activeEventId === "becoming_holmes_reveal_search_cmp_prophetic_bottom" ? <>
+                    <p>Rivela una carta Dignitosa o Non Dignitosa dalla mano, cerca una Truppa CMP o Profetica nel mazzo e poi metti una carta dalla mano in fondo.</p>
+                    <label><span>Carta da rivelare dalla mano</span><select value={eventActionOptions.revealCharacterInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,revealCharacterInstanceId:event.target.value}))}><option value="">Scegli una Truppa…</option>{(player?.hand||[]).filter(card=>cardType(card)==="troop"&&["dignitosa","non-dignitosa"].includes(String(card.rarity_key||"").toLowerCase())).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                    <label><span>Truppa CMP o Profetica dal mazzo</span><select value={eventActionOptions.deckCardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,deckCardInstanceId:event.target.value,bottomHandInstanceId:""}))}><option value="">Scegli dal mazzo…</option>{(player?.deck||[]).filter(card=>cardType(card)==="troop"&&["cmp","profetica"].includes(String(card.rarity_key||"").toLowerCase())).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+                    <label><span>Carta da mettere in fondo al mazzo</span><select value={eventActionOptions.bottomHandInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{eventHolmesBottomCandidates.map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}{card.instanceId===eventActionOptions.deckCardInstanceId?" · appena cercata":""}</option>)}</select></label>
+                  </> : null}
+                  {activeEventId === "guardare_ma_non_toccare_reveal_hand_spell_protection" ? <p>La mano del proprietario dell'Evento è rivelata. Le sue Truppe non subiscono gli effetti delle Spell avversarie finché l'Evento resta in gioco.</p> : null}
                   {canUseEventAbility ? <button type="button" disabled={!eventActionReady} onClick={()=>{
                     const result = onActivateEventAbility?.(eventActionOptions);
                     if (result?.ok !== false) setEventActionOptions({});
@@ -2083,10 +2126,16 @@ export default function TopoloniGoatMatchUI({
                     const isMulliganSelected=mulliganSelectedIds.includes(card.instanceId);
                     return <button type="button" className={"topoloni-goat-hand-card" + (canChooseMulligan && isMulliganSelected ? " is-mulligan-selected" : "")} key={card.instanceId || card.cardId || card.id || index} onClick={() => openCard(card)} aria-pressed={canChooseMulligan ? isMulliganSelected : undefined} aria-label={"Apri dettagli " + (card.name || "carta")} title={canChooseMulligan ? "Apri la carta per leggerne l'effetto e scegliere se sostituirla" : (card.name || "Apri carta")}>{src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span>🃏</span>}</button>;
                   })}
-                </div> : <div className="topoloni-goat-field-hand opponent-hand" aria-label={hiddenHandCount + " carte avversarie coperte"}>
-                  {Array.from({length:Math.min(5,hiddenHandCount)},(_,index)=><CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
-                  {hiddenHandCount>5 ? <small>+{hiddenHandCount-5}</small> : null}
-                </div>}
+                </div> : activeEvent?.card?.effect_id === "guardare_ma_non_toccare_reveal_hand_spell_protection" && activeEvent.controllerId === fieldPlayer.id
+                  ? <div className="topoloni-goat-field-hand opponent-hand is-revealed" aria-label={"Mano rivelata di " + fieldPlayer.name}>
+                      {(fieldPlayer.hand || []).map((card,index) => <button type="button" className="topoloni-goat-hand-card" key={card.instanceId || card.id || index} onClick={() => openCard(card,true)} aria-label={"Carta rivelata: " + (card.name || "carta")} title={card.name || "Carta rivelata"}>
+                        <CardThumbnail card={card} imageUrls={imageUrls} />
+                      </button>)}
+                    </div>
+                  : <div className="topoloni-goat-field-hand opponent-hand" aria-label={hiddenHandCount + " carte avversarie coperte"}>
+                      {Array.from({length:Math.min(5,hiddenHandCount)},(_,index)=><CardBack key={index} className="topoloni-goat-hidden-hand-card" />)}
+                      {hiddenHandCount>5 ? <small>+{hiddenHandCount-5}</small> : null}
+                    </div>}
                 <div className={"topoloni-goat-live-inner-zones " + (isViewer ? "is-player" : "is-opponent")}>
                   <div className="topoloni-goat-live-commander-zone">
                 <div className={"topoloni-goat-live-commander" + (isPresentationCard(fieldPlayer.commander?.card) ? " is-resolving" : "")}>
