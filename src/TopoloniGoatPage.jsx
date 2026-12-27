@@ -175,6 +175,7 @@ export default function TopoloniGoatPage(){
  const [multiplayerStarting,setMultiplayerStarting]=useState(false);
  const remoteVersionRef=useRef(0);
  const remoteWritePendingRef=useRef(false);
+ const remoteSyncInFlightRef=useRef(false);
  const remoteSessionIdRef=useRef("");
 
  const isMatchImmersive=view==="board" && matchState?.status==="active";
@@ -261,9 +262,22 @@ export default function TopoloniGoatPage(){
   }
  },[testingMode]);
  const handleMultiplayerMatchChange=useCallback(nextMatch=>{
-  setMultiplayerMatch(nextMatch||null);
-  if(nextMatch?.version!=null)remoteVersionRef.current=Number(nextMatch.version)||0;
-  if(nextMatch?.status==="lobby"||nextMatch?.status==="cancelled")setView("multiplayer");
+  if(!nextMatch){
+   remoteVersionRef.current=0;
+   remoteSessionIdRef.current="";
+   setMultiplayerMatch(null);
+   return;
+  }
+  const incomingVersion=Number(nextMatch.version)||0;
+  const sameMatch=remoteSessionIdRef.current===String(nextMatch.id||"");
+  if(sameMatch&&incomingVersion<Number(remoteVersionRef.current||0))return;
+  remoteSessionIdRef.current=String(nextMatch.id||"");
+  remoteVersionRef.current=incomingVersion;
+  setMultiplayerMatch(previous=>{
+   if(previous?.id===nextMatch.id&&incomingVersion<Number(previous.version||0))return previous;
+   return nextMatch;
+  });
+  if(nextMatch.status==="lobby"||nextMatch.status==="cancelled")setView("multiplayer");
  },[]);
  useEffect(()=>{
   if(!multiplayerMatch?.id)return;
@@ -283,28 +297,42 @@ export default function TopoloniGoatPage(){
  useEffect(()=>{
   if(!multiplayerMatch?.id||multiplayerMatch.status==="cancelled")return undefined;
   let active=true;
+  const matchId=multiplayerMatch.id;
   const refreshRemoteMatch=async()=>{
-   const{data,error}=await supabase.rpc("get_topoloni_goat_multiplayer_sync",{
-    p_match_id:multiplayerMatch.id,
-    p_known_version:Number(remoteVersionRef.current)||0,
-    p_known_status:multiplayerMatch.status,
-    p_known_guest_user_id:multiplayerMatch.guest_user_id||null
-   });
-   if(!active)return;
-   if(error){console.warn("Aggiornamento partita multiplayer non riuscito:",error.message||error);return;}
-   if(data&&!data.unchanged){
-    if(data.status==="finished"){
-     setMultiplayerMatch({...data,viewer_role:multiplayerMatch.viewer_role});
-     setMatchState(data.game_state||null);
-     setView("board");
-    }else if(data.status==="cancelled"){
+   // Never overlap polls, and never let a poll race an authoritative move.
+   if(!active||remoteSyncInFlightRef.current||remoteWritePendingRef.current)return;
+   remoteSyncInFlightRef.current=true;
+   const knownVersion=Number(remoteVersionRef.current)||0;
+   try{
+    const{data,error}=await supabase.rpc("get_topoloni_goat_multiplayer_sync",{
+     p_match_id:matchId,
+     p_known_version:knownVersion,
+     p_known_status:multiplayerMatch.status,
+     p_known_guest_user_id:multiplayerMatch.guest_user_id||null
+    });
+    if(!active||remoteWritePendingRef.current||remoteSessionIdRef.current!==String(matchId))return;
+    if(error){console.warn("Aggiornamento partita multiplayer non riuscito:",error.message||error);return;}
+    if(!data||data.unchanged)return;
+    const incomingVersion=Number(data.version)||0;
+    // Delayed network responses must never roll the board back to an older turn.
+    if(incomingVersion<Number(remoteVersionRef.current||0))return;
+    if(data.status==="cancelled"){
+     remoteVersionRef.current=0;
+     remoteSessionIdRef.current="";
      setMultiplayerMatch(null);setMatchState(null);setViewerPlayerId(null);setView("multiplayer");
-    }else handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
+     return;
+    }
+    handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});
+   }catch(syncError){
+    if(active)console.warn("Sincronizzazione multiplayer temporaneamente non disponibile:",syncError?.message||syncError);
+   }finally{
+    remoteSyncInFlightRef.current=false;
    }
   };
+  void refreshRemoteMatch();
   const timer=window.setInterval(()=>{void refreshRemoteMatch();},1400);
   return ()=>{active=false;window.clearInterval(timer);};
- },[multiplayerMatch?.id,multiplayerMatch?.status,multiplayerMatch?.viewer_role,handleMultiplayerMatchChange]);
+ },[multiplayerMatch?.id,multiplayerMatch?.status,multiplayerMatch?.guest_user_id,multiplayerMatch?.viewer_role,handleMultiplayerMatchChange]);
  useEffect(()=>{
   void load();
   return ()=>{loadGeneration.current+=1;};
@@ -683,25 +711,38 @@ export default function TopoloniGoatPage(){
     const message="Azione non ancora collegata al motore autorevole del server.";
     setError(message);return {ok:false,error:message};
    }
+   const actionMatchId=multiplayerMatch.id;
+   const expectedVersion=Number(remoteVersionRef.current)||0;
+   const actionViewerId=viewerPlayerId;
    remoteWritePendingRef.current=true;
    setError("");
    void supabase.functions.invoke("topoloni-goat-multiplayer-action",{
-    body:{matchId:multiplayerMatch.id,expectedVersion:remoteVersionRef.current,action:multiplayerCommand.action,payload:multiplayerCommand.payload||{}}
+    body:{matchId:actionMatchId,expectedVersion,action:multiplayerCommand.action,payload:multiplayerCommand.payload||{}}
    }).then(async({data,error:syncError})=>{
     remoteWritePendingRef.current=false;
+    if(remoteSessionIdRef.current!==String(actionMatchId))return;
     if(syncError||data?.error){
      setError(data?.error||syncError?.message||"Mossa rifiutata dal server.");
-     const{data:latest,error:refreshError}=await supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:multiplayerMatch.id});
+     const{data:latest,error:refreshError}=await supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:actionMatchId});
      if(!refreshError&&latest)handleMultiplayerMatchChange({...latest,viewer_role:multiplayerMatch.viewer_role});
      return;
     }
-    remoteVersionRef.current=Number(data.version)||remoteVersionRef.current+1;
+    const responseVersion=Number(data.version)||expectedVersion+1;
+    if(responseVersion<Number(remoteVersionRef.current||0))return;
+    remoteVersionRef.current=responseVersion;
     setMatchState(data.game_state);
-    setViewerPlayerId(viewerPlayerId);
-    setMultiplayerMatch(previous=>previous?{...previous,game_state:data.game_state,version:remoteVersionRef.current,status:data.status||"active"}:previous);
+    setViewerPlayerId(actionViewerId);
+    setMultiplayerMatch(previous=>{
+     if(!previous||previous.id!==actionMatchId||responseVersion<Number(previous.version||0))return previous;
+     return {...previous,game_state:data.game_state,version:responseVersion,status:data.status||"active"};
+    });
    }).catch(syncError=>{
     remoteWritePendingRef.current=false;
     setError(syncError?.message||"Connessione multiplayer interrotta.");
+    // Recover the authoritative snapshot after timeouts/network failures.
+    void supabase.rpc("get_topoloni_goat_multiplayer_match",{p_match_id:actionMatchId})
+     .then(({data,error})=>{if(!error&&data&&remoteSessionIdRef.current===String(actionMatchId))handleMultiplayerMatchChange({...data,viewer_role:multiplayerMatch.viewer_role});})
+     .catch(()=>{});
    });
    return {ok:true};
   }
