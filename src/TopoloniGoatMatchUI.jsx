@@ -1201,6 +1201,8 @@ export default function TopoloniGoatMatchUI({
     && getSpellActivationTiming(selectedCard) === "battle_response"
     && (String(selectedCard.effect_id || "") !== "non_si_molla_battle_revenge_coin"
       || (battleAttack?.target?.type === "troop" && Boolean(nonSiMollaOwnCombatant)))
+    && (String(selectedCard.effect_id || "") !== "final_battle_coin_combat_buff_or_discard"
+      || (battleAttack?.attackerId === playerId && battleAttack?.target?.type === "troop"))
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
@@ -1952,6 +1954,9 @@ export default function TopoloniGoatMatchUI({
                     }}>Recupera e scarta</button>
                   </> : <small>{activeEvent.turnEffectUsed ? "Effetto già usato in questo turno." : isActivePlayer && isMainPhase ? "Non hai carte nel cimitero da recuperare." : "L'azione è disponibile al giocatore attivo durante il proprio turno."}</small>}
                 </div> : null}
+                {activeEventId === "guardare_ma_non_toccare_reveal_hand_spell_protection" ? <div className="topoloni-goat-event-turn-action">
+                  <p>La mano del proprietario dell'Evento è rivelata all'avversario. Le sue Truppe sono protette dagli effetti delle Spell avversarie finché Guardare ma non toccare resta nella Zona Evento.</p>
+                </div> : null}
                 {!isGiAvengersActive && eventHasManualAction ? <div className="topoloni-goat-event-turn-action">
                   {activeEventId === "mai_far_arrabbiare_la_sposa_three_activations" ? <>
                     <p>Scarta una carta per dare +3 Omega a un personaggio in gioco. Attivazioni: {Number(activeEvent.activationCount)||0}/3.</p>
@@ -1996,7 +2001,6 @@ export default function TopoloniGoatMatchUI({
                     <label><span>Truppa CMP o Profetica dal mazzo</span><select value={eventActionOptions.deckCardInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,deckCardInstanceId:event.target.value,bottomHandInstanceId:""}))}><option value="">Scegli dal mazzo…</option>{(player?.deck||[]).filter(card=>cardType(card)==="troop"&&["cmp","profetica"].includes(String(card.rarity_key||"").toLowerCase())).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
                     <label><span>Carta da mettere in fondo al mazzo</span><select value={eventActionOptions.bottomHandInstanceId||""} onChange={event=>setEventActionOptions(old=>({...old,bottomHandInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{eventHolmesBottomCandidates.map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}{card.instanceId===eventActionOptions.deckCardInstanceId?" · appena cercata":""}</option>)}</select></label>
                   </> : null}
-                  {activeEventId === "guardare_ma_non_toccare_reveal_hand_spell_protection" ? <p>La mano del proprietario dell'Evento è rivelata. Le sue Truppe non subiscono gli effetti delle Spell avversarie finché l'Evento resta in gioco.</p> : null}
                   {canUseEventAbility ? <button type="button" disabled={!eventActionReady} onClick={()=>{
                     const result = onActivateEventAbility?.(eventActionOptions);
                     if (result?.ok !== false) setEventActionOptions({});
