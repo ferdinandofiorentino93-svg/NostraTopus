@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { getSignedImageUrls, getGameImagePath } from "./lib/storageImages";
+import { getSignedImageUrls, getThumbnailPath } from "./lib/storageImages";
 import "./card-beauty-multiplayer.css";
 
 function formatRemaining(deadline, now) {
@@ -90,8 +90,8 @@ export default function CardBeautyMultiplayer({ compact = false, onOpen }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "card_beauty_multiplayer_state" }, scheduleLoad)
       .on("postgres_changes", { event: "*", schema: "public", table: "card_beauty_multiplayer_duels" }, scheduleLoad)
       .subscribe();
-    const refreshTimer = window.setInterval(() => { void load(); }, 30_000);
-    const clockTimer = window.setInterval(() => setNow(Date.now()), 1000);
+    const refreshTimer = window.setInterval(() => { void load(); }, compact ? 60_000 : 30_000);
+    const clockTimer = window.setInterval(() => setNow(Date.now()), compact ? 10_000 : 1000);
     return () => {
       active = false;
       window.clearInterval(refreshTimer);
@@ -99,7 +99,7 @@ export default function CardBeautyMultiplayer({ compact = false, onOpen }) {
       if (timerId !== null) window.clearTimeout(timerId);
       if (channel && supabase) void supabase.removeChannel(channel);
     };
-  }, [refresh]);
+  }, [refresh, compact]);
 
   const duels = snapshot?.duels || [];
   const artworkKey = duels.flatMap(duel => [
@@ -110,20 +110,20 @@ export default function CardBeautyMultiplayer({ compact = false, onOpen }) {
   useEffect(() => {
     let active = true;
     const cardPaths = [...new Set(artworkKey.split("|").filter(Boolean))];
-    const q4Paths = cardPaths.map(path => getGameImagePath(path, "q4"));
+    const thumbnailPaths = cardPaths.map(path => getThumbnailPath(path));
     setImageError("");
-    if (!q4Paths.length) {
+    if (!thumbnailPaths.length) {
       setImageLoading(false);
       return undefined;
     }
     setImageLoading(true);
-    getSignedImageUrls(q4Paths, { accessScope: "beauty" })
+    getSignedImageUrls(thumbnailPaths, { accessScope: "private" })
       .then(urls => {
         if (!active) return;
         const mapped = {};
         cardPaths.forEach(path => {
-          const q4Path = getGameImagePath(path, "q4");
-          if (urls?.[q4Path]) mapped[path] = urls[q4Path];
+          const thumbnailPath = getThumbnailPath(path);
+          if (urls?.[thumbnailPath]) mapped[path] = urls[thumbnailPath];
         });
         setImageUrls(current => ({ ...current, ...mapped }));
         const missing = cardPaths.filter(path => !mapped[path] && !imageUrls[path]);
@@ -235,7 +235,7 @@ export default function CardBeautyMultiplayer({ compact = false, onOpen }) {
           </div>
 
           {duels.length === 0 && <p className="nt-beauty-mp-empty">Nuove sfide in preparazione. La classifica si aggiornerà automaticamente.</p>}
-          {imageLoading && <p className="nt-beauty-mp-footnote">Caricamento delle otto anteprime Q4 cifrate…</p>}
+          {imageLoading && <p className="nt-beauty-mp-footnote">Caricamento delle miniature delle otto carte…</p>}
           {imageError && <div className="nt-beauty-mp-error" role="alert"><span>{imageError}</span><button type="button" onClick={() => { setImageErrors({}); setImageRetry(value => value + 1); }}>Riprova immagini</button></div>}
           {notice && <p className="nt-beauty-mp-notice" role="status">{notice}</p>}
           <p className="nt-beauty-mp-footnote">Ogni account può votare una volta per sfida e cambiare voto fino alla chiusura del gruppo. Se tutti e quattro i duelli raggiungono il quorum avanzano subito; altrimenti il gruppo si chiude dopo sei ore. In caso di parità passano entrambe le carte.</p>
