@@ -151,7 +151,6 @@ export function CardsHub({ onNavigate, isAdmin, canUseGoat }) {
         <HubCard icon="▤" title="Carte collezionabili" description="Esplora l'espansione Before The K.O." onClick={() => onNavigate("cards")} />
         <HubCard icon="▣" title="Catalogo personale" description="Le carte che hai raccolto" onClick={() => onNavigate("collection")} />
         <HubCard icon="🏆" title="La carta più bella" description="Torneo a eliminazione diretta tra tutte le illustrazioni" onClick={() => onNavigate("beauty-tournament")} />
-        <HubCard icon="🏆" title="La carta più bella" description="Torneo uno contro uno tra tutte le illustrazioni" onClick={() => onNavigate("beauty-tournament")} />
         <HubCard icon="☠" title="THE GENERAL IS COMING" description="Il Generale sta arrivando…" onClick={() => onNavigate("generals-coming")} />
         {isAdmin && <HubCard icon="▧" title="Preview TCG" description="Strumenti di anteprima del catalogo" onClick={() => onNavigate("preview")} />}
       </HubGroup>
