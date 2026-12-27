@@ -3961,3 +3961,34 @@ test("GiAvengers dà +3 Omega soltanto alle Truppe proprie delle famiglie Ste, C
   assert.equal(playerOf(state, id).troops[0].omega, 2, "il bonus temporaneo viene rimosso alla fine del turno");
   assert.equal(playerOf(state, id).troops[1].omega, 3);
 });
+
+
+test("Ti presto 5 euro funziona anche quando la propria Truppa difende e ottiene il secondo attacco se vince", () => {
+  let state = keepAllMulligans(createFixture());
+  state = startSecondTurn(state);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("ti-presto-defending-opponent", { omega: 2 });
+  defender.troops[0] = makeTroop("ti-presto-defending-own", { omega: 3 });
+  defender.aura = 5;
+  const revealed = addCard(defender, "hand", makeTroop("ti-presto-defending-revealed", { omega: 3 }));
+  const spell = addCard(defender, "hand", {
+    id: "ti-presto-defending-spell", name: "Ti presto 5 euro", game_type: "spell",
+    aura_cost: 5, effect_id: "ti_presto_5_euro_reveal_omega_and_extra_attack"
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = playBattleSpell(state, defenderId, spell.instanceId, { revealCharacterInstanceId: revealed.instanceId });
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+
+  const survivingTroop = playerOf(state, defenderId).troops[0];
+  assert.equal(survivingTroop.omega, 6);
+  assert.equal(survivingTroop.attacksThisTurn, 0);
+  assert.equal(getTroopAttackAllowance(state, defenderId, survivingTroop), 2);
+  assert.ok(!playerOf(state, attackerId).troops[0], "la Truppa attaccante viene distrutta dal difensore potenziato");
+  assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === revealed.instanceId));
+});
