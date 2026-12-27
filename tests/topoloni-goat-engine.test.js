@@ -3862,11 +3862,11 @@ test("My Secret pt. 2 ricicla una carta, annulla l'attacco e manda al cimitero l
 
   assert.equal(state.phase, "battle");
   assert.equal(state.battle, null);
-  assert.equal(defender.deck.at(-1).instanceId, recycled.instanceId);
-  assert.ok(!defender.graveyard.some(card => card.instanceId === recycled.instanceId));
-  assert.ok(attacker.graveyard.some(card => card.instanceId === opponentTop.instanceId));
-  assert.equal(defender.shields, 3, "l'attacco diretto annullato non danneggia gli scudi");
-  assert.ok(defender.graveyard.some(card => card.instanceId === spell.instanceId));
+  assert.equal(playerOf(state, defenderId).deck.at(-1).instanceId, recycled.instanceId);
+  assert.ok(!playerOf(state, defenderId).graveyard.some(card => card.instanceId === recycled.instanceId));
+  assert.ok(playerOf(state, attackerId).graveyard.some(card => card.instanceId === opponentTop.instanceId));
+  assert.equal(playerOf(state, defenderId).shields, 3, "l'attacco diretto annullato non danneggia gli scudi");
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === spell.instanceId));
 });
 
 test("Mai fare arrabbiare la sposa pesca e rivela un Personaggio dopo che una Truppa avversaria distrugge la propria", () => {
@@ -3895,14 +3895,14 @@ test("Mai fare arrabbiare la sposa pesca e rivela un Personaggio dopo che una Tr
 
   assert.equal(state.pendingRuleResolution?.type, "mai_fare_arrabbiare_la_sposa_destroy_choice");
   assert.equal(state.pendingRuleResolution?.playerId, defenderId);
-  assert.ok(defender.hand.some(card => card.instanceId === revealed.instanceId));
-  assert.ok(defender.graveyard.some(card => card.instanceId === spell.instanceId));
-  assert.ok(!defender.troops[0], "la Truppa difensiva viene distrutta dal combattimento");
+  assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === revealed.instanceId));
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === spell.instanceId));
+  assert.ok(!playerOf(state, defenderId).troops[0], "la Truppa difensiva viene distrutta dal combattimento");
 
   state = resolveMaiFareArrabbiareLaSposaChoice(state, defenderId, attacker.troops[1].instanceId);
   assert.equal(state.pendingRuleResolution, null);
   assert.equal(state.phase, "battle");
-  assert.ok(!attacker.troops[1], "la Truppa avversaria selezionata viene distrutta");
+  assert.ok(!playerOf(state, attackerId).troops[1], "la Truppa avversaria selezionata viene distrutta");
 });
 
 test("Ti presto 5 euro assegna Omega pari al Personaggio rivelato e un secondo attacco solo dopo la vittoria", () => {
