@@ -85,7 +85,7 @@ export default function CardPreviewCatalog({ profile }) {
       const cardsWithPaths = availableCards.filter(card => card.storage_path);
       const q4Paths = [...new Set(cardsWithPaths.map(card => getGameImagePath(card.storage_path, "q4")))];
       const q4Urls = q4Paths.length
-        ? await getSignedImageUrls(q4Paths, { accessScope: "private" })
+        ? await getSignedImageUrls(q4Paths)
         : {};
       const nextImageUrls = {};
       cardsWithPaths.forEach(card => {
@@ -140,7 +140,7 @@ export default function CardPreviewCatalog({ profile }) {
     const loadActiveImage = async () => {
       try {
         const q4Path = getGameImagePath(path, "q4");
-        const signedUrl = await getSignedImageUrl(q4Path, { accessScope: "private" });
+        const signedUrl = await getSignedImageUrl(q4Path);
         if (active && signedUrl) setImageUrls(current => ({ ...current, [path]: signedUrl }));
       } catch (error) {
         console.warn("Caricamento immagine della carta non riuscito:", error?.message || error);
