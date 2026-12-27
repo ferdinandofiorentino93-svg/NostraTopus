@@ -104,11 +104,17 @@ function summarize(rounds) {
   return { decided, total: regularMatches.length, remaining: regularMatches.length - decided, champion };
 }
 
-function CardArtwork({ card, url }) {
+function CardArtwork({ card, url, onImageError }) {
   return (
     <div className="nt-beauty-art">
       {url
-        ? <img src={url} alt={"Illustrazione di " + card.name} loading="eager" decoding="async" />
+        ? <img
+            src={url}
+            alt={"Illustrazione di " + card.name}
+            loading="eager"
+            decoding="async"
+            onError={() => onImageError?.(card)}
+          />
         : <span className="nt-beauty-no-art">{card.storage_path ? "ILLUSTRAZIONE NON DISPONIBILE" : "NESSUNA ILLUSTRAZIONE"}</span>}
     </div>
   );
@@ -120,6 +126,7 @@ export default function CardBeautyTournament() {
   const [rounds, setRounds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [activeRoundIndex, setActiveRoundIndex] = useState(0);
@@ -131,6 +138,10 @@ export default function CardBeautyTournament() {
   const activeRound = rounds[activeRoundIndex] || null;
   const activeMatchIndex = activeRound?.matches.findIndex(match => !match.winner && !match.bye) ?? -1;
   const activeMatch = activeMatchIndex >= 0 ? activeRound.matches[activeMatchIndex] : null;
+  const artworkCards = useMemo(() => {
+    if (stats.champion) return [stats.champion];
+    return activeMatch ? [activeMatch.cardA, activeMatch.cardB].filter(Boolean) : [];
+  }, [stats.champion?.id, activeMatch?.id]);
 
   const loadCatalog = useCallback(async () => {
     if (!supabase) throw new Error("Connessione al catalogo non disponibile.");
@@ -189,36 +200,65 @@ export default function CardBeautyTournament() {
     persist(accountId, cards, rounds);
   }, [accountId, cards, rounds]);
 
-  useEffect(() => {
-    if (!cards.length) return undefined;
-    let active = true;
+  const loadArtwork = useCallback(async (forceRefresh = false) => {
+    const requestedCards = artworkCards.filter(card => card?.storage_path);
+    const paths = [...new Set(requestedCards.map(card => getGameImagePath(card.storage_path, "q4")).filter(Boolean))];
     const thisRequest = ++requestId.current;
-    const paths = [...new Set(cards
-      .map(card => card.storage_path ? getGameImagePath(card.storage_path, "q4") : "")
-      .filter(Boolean))];
+
+    setImageError("");
     if (!paths.length) {
-      setImageUrls({});
       setImageLoading(false);
-      return undefined;
+      return;
     }
+
     setImageLoading(true);
-    getSignedImageUrls(paths, { accessScope: "auto" })
-      .then(urls => {
-        if (!active || thisRequest !== requestId.current) return;
-        const mapped = {};
-        cards.forEach(card => {
-          if (!card.storage_path) return;
-          const path = getGameImagePath(card.storage_path, "q4");
-          if (urls?.[path]) mapped[card.storage_path] = urls[path];
-        });
-        setImageUrls(mapped);
-      })
-      .catch(cause => console.warn("Immagini del torneo non disponibili:", cause?.message || cause))
-      .finally(() => {
-        if (active && thisRequest === requestId.current) setImageLoading(false);
+    try {
+      // Only unlock the two artworks currently shown. The encrypted Q4 helper
+      // still shares the same pack bytes and decrypted-image cache as bustine.
+      const urls = await getSignedImageUrls(paths, {
+        accessScope: "private",
+        forceRefreshPaths: forceRefresh ? paths : []
       });
-    return () => { active = false; };
-  }, [cards]);
+      if (thisRequest !== requestId.current) return;
+
+      const mapped = {};
+      requestedCards.forEach(card => {
+        const path = getGameImagePath(card.storage_path, "q4");
+        if (urls?.[path]) mapped[card.storage_path] = urls[path];
+      });
+      setImageUrls(current => ({ ...current, ...mapped }));
+
+      const missing = requestedCards.filter(card => !mapped[card.storage_path]);
+      if (missing.length) {
+        setImageError("Non è stato possibile recuperare l’anteprima di " +
+          missing.map(card => card.name).join(" e ") +
+          ". Riprova a caricare le due immagini.");
+      }
+    } catch (cause) {
+      if (thisRequest === requestId.current) {
+        setImageError(cause?.message || "Errore durante lo sblocco delle due illustrazioni.");
+      }
+      console.warn("Immagini del duello non disponibili:", cause?.message || cause);
+    } finally {
+      if (thisRequest === requestId.current) setImageLoading(false);
+    }
+  }, [artworkCards]);
+
+  const handleArtworkError = useCallback((card) => {
+    if (card?.storage_path) {
+      setImageUrls(current => {
+        const next = { ...current };
+        delete next[card.storage_path];
+        return next;
+      });
+    }
+    setImageError("Il browser non è riuscito a visualizzare l’anteprima. Puoi richiederla di nuovo.");
+  }, []);
+
+  useEffect(() => {
+    void loadArtwork();
+    return () => { requestId.current += 1; };
+  }, [loadArtwork]);
 
   function chooseWinner(cardId) {
     if (!activeMatch) return;
@@ -321,7 +361,11 @@ export default function CardBeautyTournament() {
         <div className="nt-beauty-winner">
           <p className="section-kicker">LA REGINA DELLE ILLUSTRAZIONI</p>
           <h3>🏆 {stats.champion.name}</h3>
-          <CardArtwork card={stats.champion} url={imageUrls[stats.champion.storage_path]} />
+          <CardArtwork
+            card={stats.champion}
+            url={imageUrls[stats.champion.storage_path]}
+            onImageError={handleArtworkError}
+          />
           <p>Ha vinto tutti gli scontri del tabellone. È la carta più bella secondo le tue scelte.</p>
           <button type="button" className="primary" onClick={restartTournament}>Ricomincia il torneo</button>
         </div>
@@ -334,16 +378,29 @@ export default function CardBeautyTournament() {
           <div className="nt-beauty-duel">
             {[activeMatch.cardA, activeMatch.cardB].map((card, index) => (
               <div className="nt-beauty-card" key={card.id}>
-                <CardArtwork card={card} url={imageUrls[card.storage_path]} />
+                <CardArtwork
+                  card={card}
+                  url={imageUrls[card.storage_path]}
+                  onImageError={handleArtworkError}
+                />
                 <strong>{card.name}</strong>
                 <small>{card.public_number == null ? "FUORI NUMERAZIONE" : "CARTA #" + String(card.public_number).padStart(2, "0")} · {LABEL[card.rarity_key] || card.rarity_key}</small>
-                <button type="button" disabled={imageLoading && card.storage_path && !imageUrls[card.storage_path]} onClick={() => chooseWinner(card.id)}>
+                <button type="button" disabled={imageLoading || Boolean(card.storage_path && !imageUrls[card.storage_path])} onClick={() => chooseWinner(card.id)}>
                   SCEGLI QUESTA CARTA
                 </button>
               </div>
             ))}
             <div className="nt-beauty-vs">VS</div>
           </div>
+          {imageLoading && <p className="nt-beauty-hint">Sto sbloccando le due illustrazioni cifrate…</p>}
+          {imageError && (
+            <div className="nt-beauty-error" role="alert">
+              <p>{imageError}</p>
+              <button type="button" className="ghost small-btn" disabled={imageLoading} onClick={() => loadArtwork(true)}>
+                Riprova anteprime
+              </button>
+            </div>
+          )}
           <p className="nt-beauty-hint">Conta soltanto l’illustrazione. Rarità, forza, abilità e valore non influiscono sul risultato.</p>
           <div className="nt-beauty-controls">
             <button type="button" className="ghost small-btn" disabled={stats.decided === 0} onClick={undoLastVote}>Annulla ultima scelta</button>
