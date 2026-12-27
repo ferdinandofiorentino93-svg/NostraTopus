@@ -1113,7 +1113,6 @@ test("Future Bera recupera la Spell scelta dal cimitero quando entra", () => {
   }));
 
   state = playTroop(state, playerId, futureBera.instanceId, null, {
-    revealInstanceId: reveal.instanceId,
     graveyardSpellInstanceId: spell.instanceId
   });
 
@@ -2223,7 +2222,7 @@ test("The Iacker si può evocare rivelando un'altra Truppa della famiglia Iaio d
     effect_id: "the_iacker_opponent_top_three_once_turn"
   }));
 
-  state = playTroop(state, id, iacker.instanceId, null, { revealInstanceId: iaioWoods.instanceId });
+  state = playTroop(state, id, iacker.instanceId);
 
   assert.ok(playerOf(state, id).troops.some(card => card?.instanceId === iacker.instanceId),
     "The Iacker deve entrare sul terreno");
@@ -2233,7 +2232,7 @@ test("The Iacker si può evocare rivelando un'altra Truppa della famiglia Iaio d
   assert.ok(state.log.some(entry => entry.type === "card_revealed" && entry.card?.instanceId === iaioWoods.instanceId));
 });
 
-test("The Iacker non si evoca senza rivelare una Truppa della famiglia Iaio", () => {
+test("The Iacker non si evoca se non ha una Truppa valida della famiglia Iaio da rivelare automaticamente", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
   const player = playerOf(state, id);
@@ -2254,7 +2253,7 @@ test("The Iacker non si evoca senza rivelare una Truppa della famiglia Iaio", ()
   const handBefore = player.hand.map(card => card.instanceId);
 
   assert.throws(
-    () => playTroop(state, id, iacker.instanceId, null, { revealInstanceId: wrongFamily.instanceId }),
+    () => playTroop(state, id, iacker.instanceId),
     error => error?.code === "CHARACTER_REVEAL_REQUIRED"
   );
   assert.deepEqual(playerOf(state, id).hand.map(card => card.instanceId), handBefore);
