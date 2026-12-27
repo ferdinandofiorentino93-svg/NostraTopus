@@ -1,0 +1,45 @@
+
+/* Card beauty tournament */
+.nt-beauty-tournament{display:grid;gap:16px}
+.nt-beauty-hero{position:relative;overflow:hidden;padding:24px 20px;border:1px solid rgba(226,192,119,.5);border-radius:20px;background:radial-gradient(circle at 90% 10%,rgba(195,147,72,.25),transparent 13rem),linear-gradient(125deg,#2c1b42,#121c3c)}
+.nt-beauty-hero .section-kicker{color:#e7c987}
+.nt-beauty-hero h2{margin:5px 0 7px;color:#fff3d4;font:700 clamp(1.7rem,5vw,2.4rem)/1.1 Georgia,serif}
+.nt-beauty-hero p{color:#d5c8e5;max-width:42rem;margin-bottom:0;line-height:1.55}
+.nt-beauty-stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nt-beauty-stat{padding:11px 9px;border:1px solid rgba(155,132,215,.3);border-radius:13px;background:rgba(22,24,61,.9);text-align:center}
+.nt-beauty-stat strong{display:block;color:#f0d38d;font:700 1.4rem Georgia,serif}
+.nt-beauty-stat small{color:#bdb4d8;font-size:.62rem}
+.nt-beauty-progress{display:grid;gap:7px;padding:14px;border:1px solid rgba(155,132,215,.3);border-radius:14px;background:rgba(18,23,55,.85)}
+.nt-beauty-progress-line{display:flex;justify-content:space-between;gap:8px;color:#c9c0df;font-size:.72rem}
+.nt-beauty-progress-track{overflow:hidden;height:7px;border-radius:9px;background:#272449}
+.nt-beauty-progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8c6bda,#e1c17d);transition:width .25s ease}
+.nt-beauty-controls{display:flex;flex-wrap:wrap;gap:8px}
+.nt-beauty-controls button{flex:1 1 125px;min-height:40px}
+.nt-beauty-match{padding:15px;border:1px solid rgba(225,193,118,.35);border-radius:17px;background:linear-gradient(145deg,rgba(31,25,66,.96),rgba(14,22,53,.98))}
+.nt-beauty-match-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.nt-beauty-match-head strong{color:#f0d38d;font-size:.76rem;letter-spacing:.09em}
+.nt-beauty-match-head small{color:#b7aed3;font-size:.65rem}
+.nt-beauty-duel{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);align-items:center;gap:7px}
+.nt-beauty-card{min-width:0;display:grid;gap:9px;padding:9px;border:1px solid rgba(174,151,226,.32);border-radius:13px;background:rgba(9,15,37,.72);color:#fff;text-align:center}
+.nt-beauty-art{display:grid;place-items:center;overflow:hidden;width:100%;aspect-ratio:3/4;border-radius:7px;background:rgba(0,0,0,.24)}
+.nt-beauty-art img{display:block;width:100%;height:100%;object-fit:contain}
+.nt-beauty-no-art{padding:8px;color:#b5aacd;font-size:.62rem;text-align:center}
+.nt-beauty-card>strong{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:.78rem;line-height:1.25}
+.nt-beauty-card>small{color:#b5acd1;font-size:.61rem;line-height:1.3}
+.nt-beauty-card>button{min-height:37px;padding:7px 4px;border:1px solid rgba(226,192,119,.48);border-radius:9px;background:linear-gradient(145deg,#8a6835,#c6a45e);color:#1e1730;font-size:.66rem;font-weight:900}
+.nt-beauty-vs{color:#e8c77d;text-align:center;font:700 .78rem Georgia,serif}
+.nt-beauty-hint,.nt-beauty-footnote{margin:12px 0 0;color:#bcb3d7;font-size:.72rem;line-height:1.5}
+.nt-beauty-bracket{display:grid;gap:10px}
+.nt-beauty-round{padding:12px;border:1px solid rgba(143,127,207,.26);border-radius:14px;background:rgba(18,22,54,.74)}
+.nt-beauty-round h3{margin:0 0 8px;color:#e4d7ff;font:700 .9rem Georgia,serif}
+.nt-beauty-match-list{display:grid;gap:6px}
+.nt-beauty-match-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;background:rgba(8,15,37,.54);color:#c9c3df;font-size:.66rem}
+.nt-beauty-match-row.is-done{border:1px solid rgba(225,193,118,.2)}
+.nt-beauty-match-row strong{color:#e8ce91;font-weight:700;text-align:right}
+.nt-beauty-winner{padding:18px;border:1px solid rgba(226,192,119,.55);border-radius:17px;text-align:center;background:radial-gradient(circle at 50% 0%,rgba(208,169,93,.2),transparent 70%),rgba(28,22,58,.92)}
+.nt-beauty-winner h3{color:#f1d795;font:700 1.4rem Georgia,serif}
+.nt-beauty-winner .nt-beauty-art{width:min(64%,250px);max-height:330px;margin:0 auto 12px}
+.nt-beauty-winner .nt-beauty-art img{max-height:330px}
+.nt-beauty-error{padding:12px;border:1px solid #945e78;border-radius:10px;color:#ffd2dd;background:rgba(90,31,56,.25)}
+.nt-beauty-empty{padding:17px;border:1px dashed rgba(178,157,221,.35);border-radius:13px;color:#c5bbde;text-align:center}
+@media(min-width:760px){.nt-beauty-duel{gap:16px}.nt-beauty-match{padding:19px}.nt-beauty-card{padding:12px}.nt-beauty-card>strong{font-size:.9rem}.nt-beauty-card>button{min-height:43px;font-size:.8rem}}
