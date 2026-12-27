@@ -15,7 +15,7 @@ The enemy bots operate as separate virtual profiles, never as Auth users or ordi
 - **Cacca reward:** the first pack opened within the one-hour effect gets a 70% Indegna roll on each card draw. The bot earns 10 Aura points for every Indegna card actually drawn; multiple Indegne in one pack are counted individually.
 - **Scaccolata:** for 24 hours the victim can burn only Dignitosa and Non Dignitosa cards.
 - **Shields:** each successful use of Trollata, Cacca ad orologeria or Scaccolata gives the victim a 72-hour shield against the same tool. Pioggia di tunori can invalidate these shields, as it does the other Strumentopoli shields.
-- **Inventory:** each bot has been provisioned with one copy of each new tool. Successful activations consume one item; weekly refill adds one item of each supported type up to a cap of three.
+- **Inventory:** each active bot has at least one copy of every one of the eight supported tools, including the three Strumentopoli. Successful activations consume one item; weekly refill adds one item of each supported type up to a cap of three.
 - **Scheduling:** the active private pg_cron job runs maintenance every 15 minutes. Expiry, refill, challenge-cycle and sabotage functions enforce their own idempotent time windows.
 - **Protection:** a match started before its challenge deadline is allowed to finish its 90-second run. Expiry maintenance closes a timed-out run and resolves its recorded score rather than prematurely treating an in-progress match as a no-show.
 
