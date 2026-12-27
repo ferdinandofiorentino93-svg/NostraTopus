@@ -158,7 +158,7 @@ function isTokyoRoomNotification(notification) {
 }
 
 function getAbilityNameFromNotification(body = "") {
-  return ["Sbugbata Tecnofolle", "Sbugbata finale", "Smarmellata", "Macumba", "Stalking"]
+  return ["Sbugbata Tecnofolle", "Sbugbata finale", "Smarmellata", "Macumba", "Stalking", "Trollata", "Cacca ad orologeria", "Scaccolata"]
     .find((name) => body.includes(name)) || "EFFETTO MISTERIOSO";
 }
 
@@ -1880,7 +1880,7 @@ function App() {
         return;
       }
     }
-    if (["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle"].includes(item.ability_code) && !targetUserId) {
+    if (["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle", "trollata", "cacca_ad_orologia", "scaccolata"].includes(item.ability_code) && !targetUserId) {
       setNotice("Seleziona prima il Topolone da bersagliare.");
       return;
     }
@@ -3371,7 +3371,7 @@ function App() {
                       return <div className="ability-active-note" key={activeAbility.id}>Unità attiva.</div>;
                     })}
 
-                    {activationAbility && ["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle"].includes(group.ability_code) && (
+                    {activationAbility && ["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle", "trollata", "cacca_ad_orologia", "scaccolata"].includes(group.ability_code) && (
                       <label className="ability-target-select">Scegli il Topolone
                         <select
                           value={targetId}
@@ -3427,11 +3427,11 @@ function App() {
                         className="primary prediction-submit"
                         disabled={busy ||
                           macumbaWaitingForExpiration ||
-                          (["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle"].includes(group.ability_code) && !targetId) ||
+                          (["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle", "trollata", "cacca_ad_orologia", "scaccolata"].includes(group.ability_code) && !targetId) ||
                           (group.ability_code === "smarmellata" && !(abilityTargets[activationAbility.id] || ""))}
                         onClick={() => activateAbility(
                           activationAbility,
-                          ["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle"].includes(group.ability_code) ? targetId || null : null,
+                          ["macumba", "stalking", "pioggia_di_tunori", "sbugbata_tecnofolle", "trollata", "cacca_ad_orologia", "scaccolata"].includes(group.ability_code) ? targetId || null : null,
                           group.ability_code === "smarmellata" ? abilityTargets[activationAbility.id] || null : null
                         )}
                       >
@@ -3441,7 +3441,10 @@ function App() {
                           : group.ability_code === "dignita" ? "Attiva una copia di Dignità"
                           : group.ability_code === "non_e_dignitoso" ? "Attiva una copia di protezione"
                           : group.ability_code === "massimo_boldi" ? "Scansiona gli scudi"
-                          : group.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
+                          : group.ability_code === "trollata" ? "Attiva Trollata su un Topolone"
+                          : group.ability_code === "cacca_ad_orologia" ? "Attiva Cacca ad orologeria su un Topolone"
+                          : group.ability_code === "scaccolata" ? "Attiva Scaccolata su un Topolone"
+: group.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
                           : group.ability_code === "prep_time" ? "Attiva Prep Time"
                           : group.ability_code === "sono_batman" ? "Attiva una copia di invisibilità"
                           : group.ability_code === "scooter" ? "Mostra la classifica Aura"
