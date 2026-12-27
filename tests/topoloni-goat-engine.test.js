@@ -4020,7 +4020,7 @@ test("Mai fare arrabbiare la sposa viene risolta automaticamente quando scade il
 
   state = expireTurn(state, attackerId);
   assert.equal(state.pendingRuleResolution, null);
-  assert.ok(!playerOf(state, attackerId).troops[1], "alla scadenza viene distrutta la prima Truppa avversaria disponibile");
+  assert.ok(!playerOf(state, attackerId).troops[0], "alla scadenza viene distrutta la prima Truppa avversaria disponibile");
   assert.equal(state.activePlayerId, defenderId);
 });
 
