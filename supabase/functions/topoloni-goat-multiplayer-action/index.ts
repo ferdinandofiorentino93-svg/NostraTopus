@@ -6,7 +6,10 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
 function privateView(state: any, viewerId: string) {
   const copy = structuredClone(state);
-  copy.players = copy.players.map((p: any) => p.id === viewerId ? p : ({ ...p, hand: (p.hand || []).map((c: any) => ({ instanceId: c.instanceId, hidden: true, name: "Carta coperta" })) }));
+  const revealedHandPlayerId = copy.eventZone?.card?.effect_id === "guardare_ma_non_toccare_reveal_hand_spell_protection"
+    ? copy.eventZone.controllerId
+    : null;
+  copy.players = copy.players.map((p: any) => p.id === viewerId || p.id === revealedHandPlayerId ? p : ({ ...p, hand: (p.hand || []).map((c: any) => ({ instanceId: c.instanceId, hidden: true, name: "Carta coperta" })) }));
   copy.log = (copy.log || []).map((entry: any) => {
     const { cards, ...safe } = entry || {};
     // Combatants are public face-up cards; preserve them so both sides render in the duel animation.
