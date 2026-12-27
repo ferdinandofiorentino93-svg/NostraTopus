@@ -11,6 +11,10 @@ begin
 end;
 $cron$;
 
+drop policy if exists "Signed-in users can read active card beauty thumbnails"
+  on storage.objects;
+drop function if exists public.can_read_active_card_beauty_thumbnail(text);
+
 drop function if exists public.cast_card_beauty_multiplayer_vote(uuid, uuid);
 drop function if exists public.get_card_beauty_multiplayer_state();
 drop function if exists private.process_card_beauty_multiplayer();
