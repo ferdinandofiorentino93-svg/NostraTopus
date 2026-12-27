@@ -1857,9 +1857,9 @@ registerSpellEffect("ti_presto_5_euro_reveal_omega_and_extra_attack", ({ state, 
 
 registerSpellEffect("giavengers_own_family_plus_three_omega", ({ state, controllerId, card }) => {
   const player = getPlayer(state, controllerId);
-  const eligibleFamilies = new Set(["Ste", "Chef", "Mary"]);
+  const eligibleFamilies = new Set(["ste", "chef", "mary"]);
   const affected = (player.troops || []).filter(troop =>
-    troop && eligibleFamilies.has(String(troop.character_family ?? troop.characterFamily ?? "").trim())
+    troop && eligibleFamilies.has(String(troop.character_family ?? troop.characterFamily ?? "").trim().toLowerCase())
   );
   affected.forEach(troop => addOmegaMutable(troop, 3, "turn"));
   addLog(state, "GiAvengers assegna +3 Omega fino alla fine del turno alle tue Truppe delle famiglie Ste, Chef e Mary.", "effect", {
@@ -3712,6 +3712,7 @@ function resolveMaiFareArrabbiareLaSposaReactionsMutable(state, attack, destroye
       playerId: reaction.controllerId,
       opponentId: reaction.opponentId,
       revealedInstanceId: revealed.instanceId,
+      revealedCard: { ...revealed },
       sourceCard: reaction.sourceCard
     };
     addLog(state, "La carta rivelata è un Personaggio: scegli una Truppa avversaria da distruggere con Mai fare arrabbiare la sposa.", "effect", {
