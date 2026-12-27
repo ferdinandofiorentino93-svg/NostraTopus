@@ -250,7 +250,7 @@ export default function CrosswordPage({ session, onWalletUpdate }) {
             </button>
           )}
           <small className="crossword-limit-note">
-            {status?.games_remaining ?? 0} {status?.games_remaining === 1 ? "partita disponibile oggi" : "partite disponibili oggi"} · nessuna griglia già giocata verrà riassegnata allo stesso utente.
+            {status?.games_remaining ?? 0} {status?.games_remaining === 1 ? "partita disponibile oggi" : "partite disponibili oggi"} · prima vengono proposte griglie mai affrontate; esaurito il catalogo, si riutilizzano quelle dei giorni precedenti, mai nella stessa giornata.
           </small>
         </section>
       ) : (
