@@ -1153,6 +1153,10 @@ export default function TopoloniGoatMatchUI({
     && iackerOrderedIds.every(id => Boolean(id) && iackerTopCards.some(card => card.instanceId === id))
     && new Set(iackerOrderedIds).size === iackerTopCards.length;
   const hand = player?.hand || [];
+  const vulloTrumpoDestroyCandidates = [
+    ...(player?.troops || []).filter(Boolean),
+    ...(player?.commander?.zone === "field" && player.commander.card ? [player.commander.card] : [])
+  ];
   const isMulliganPhase = gameState?.phase === "mulligan" && Boolean(gameState?.mulligan);
   const canChooseMulligan = Boolean(isMulliganPhase && gameState.mulligan.playerId === playerId);
   const mulliganAttempt = Number(gameState?.mulligan?.attempt) || 1;
@@ -2096,14 +2100,14 @@ export default function TopoloniGoatMatchUI({
         </section> : null}
         {gameState.pendingRuleResolution?.type === "vullo_trumpo_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
           <strong>Vullo Trumpo · scegli una penalità</strong>
-          <p>Scegli se scartare una carta dalla mano oppure distruggere una tua Truppa.</p>
+          <p>Scegli se scartare una carta dalla mano oppure distruggere un tuo Personaggio sul campo.</p>
           {(player?.hand||[]).length ? <>
             <label><span>Carta da scartare</span><select value={vulloTrumpoDiscardChoiceId} onChange={event=>{setVulloTrumpoDiscardChoiceId(event.target.value);setVulloTrumpoDestroyChoiceId("");}}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
             <button type="button" disabled={!vulloTrumpoDiscardChoiceId} onClick={()=>{onResolveVulloTrumpoChoice?.({type:"discard",instanceId:vulloTrumpoDiscardChoiceId});setVulloTrumpoDiscardChoiceId("");}}>Scarta carta</button>
           </> : null}
-          {(player?.troops||[]).some(Boolean) ? <>
-            <label><span>Truppa da distruggere</span><select value={vulloTrumpoDestroyChoiceId} onChange={event=>{setVulloTrumpoDestroyChoiceId(event.target.value);setVulloTrumpoDiscardChoiceId("");}}><option value="">Scegli una tua Truppa…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
-            <button type="button" disabled={!vulloTrumpoDestroyChoiceId} onClick={()=>{onResolveVulloTrumpoChoice?.({type:"destroy",instanceId:vulloTrumpoDestroyChoiceId});setVulloTrumpoDestroyChoiceId("");}}>Distruggi Truppa</button>
+          {vulloTrumpoDestroyCandidates.length ? <>
+            <label><span>Personaggio da distruggere</span><select value={vulloTrumpoDestroyChoiceId} onChange={event=>{setVulloTrumpoDestroyChoiceId(event.target.value);setVulloTrumpoDiscardChoiceId("");}}><option value="">Scegli un tuo Personaggio…</option>{vulloTrumpoDestroyCandidates.map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}{card.game_type === "commander" ? " · Commander" : ""}</option>)}</select></label>
+            <button type="button" disabled={!vulloTrumpoDestroyChoiceId} onClick={()=>{onResolveVulloTrumpoChoice?.({type:"destroy",instanceId:vulloTrumpoDestroyChoiceId});setVulloTrumpoDestroyChoiceId("");}}>Distruggi Personaggio</button>
           </> : null}
         </section> : null}
 
