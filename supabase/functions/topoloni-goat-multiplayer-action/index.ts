@@ -129,7 +129,9 @@ Deno.serve(async (req: Request) => {
     const next = dispatch(state, playerId, action, body.payload || {});
     const nextStatus = next.status === "finished" ? "finished" : "active";
     const now = new Date().toISOString();
-    const startsNewClock = (state.phase === "mulligan" && next.phase !== "mulligan") || Number(next.turnNumber) > Number(state.turnNumber);
+    const startsNewClock = (state.phase === "mulligan" && next.phase !== "mulligan")
+      || Number(next.turnNumber) > Number(state.turnNumber)
+      || next.activePlayerId !== state.activePlayerId;
     const { data: updated, error: updateError } = await admin.from("topoloni_goat_multiplayer_matches").update({ game_state: next, status: nextStatus, version: Number(match.version) + 1, updated_at: now, turn_started_at: startsNewClock ? now : match.turn_started_at, completed_at: nextStatus === "finished" ? now : null }).eq("id", matchId).eq("version", match.version).eq("status", "active").select("version").maybeSingle();
     if (updateError || !updated) return reply({ error: "Conflitto di sincronizzazione: l'altra sessione ha già aggiornato la partita." }, 409);
     return reply({ version: updated.version, game_state: privateView(next, viewerId), status: nextStatus });
