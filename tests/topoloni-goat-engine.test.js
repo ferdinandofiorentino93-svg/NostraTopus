@@ -1692,12 +1692,12 @@ test("My Secret rimette una carta dal cimitero in fondo al mazzo e dà +2 Omega 
 
   assert.ok(!playerOf(state, id).graveyard.some(card => card.instanceId === graveCard.instanceId));
   assert.equal(playerOf(state, id).deck.at(-1).instanceId, graveCard.instanceId);
-  assert.equal(troop.omega, 5);
-  assert.equal(troop.turnOmegaBonus, 2);
+  assert.equal(playerOf(state, id).troops[0].omega, 5);
+  assert.equal(playerOf(state, id).troops[0].turnOmegaBonus, 2);
 
   state = skipBattlePhase(state, id);
   state = endTurn(state, id);
-  assert.equal(troop.omega, 3, "il bonus Omega deve scadere alla fine del turno");
+  assert.equal(playerOf(state, id).troops[0].omega, 3, "il bonus Omega deve scadere alla fine del turno");
 });
 
 test("Furiosa è nei guai! riporta una propria Truppa in mano e riduce di 2 Omega tutte le Truppe avversarie", () => {
@@ -1717,15 +1717,15 @@ test("Furiosa è nei guai! riporta una propria Truppa in mano e riduce di 2 Omeg
 
   assert.equal(playerOf(state, id).troops[0], null);
   assert.ok(playerOf(state, id).hand.some(card => card.instanceId === own.instanceId));
-  assert.equal(enemyOne.omega, 2);
-  assert.equal(enemyTwo.omega, 0);
-  assert.equal(enemyOne.turnOmegaBonus, -2);
-  assert.equal(enemyTwo.turnOmegaBonus, -2);
+  assert.equal(playerOf(state, opponentId).troops[0].omega, 2);
+  assert.equal(playerOf(state, opponentId).troops[1].omega, 0);
+  assert.equal(playerOf(state, opponentId).troops[0].turnOmegaBonus, -2);
+  assert.equal(playerOf(state, opponentId).troops[1].turnOmegaBonus, -2);
 
   state = skipBattlePhase(state, id);
   state = endTurn(state, id);
-  assert.equal(enemyOne.omega, 4);
-  assert.equal(enemyTwo.omega, 2);
+  assert.equal(playerOf(state, opponentId).troops[0].omega, 4);
+  assert.equal(playerOf(state, opponentId).troops[1].omega, 2);
 });
 
 test("You are next, goat. assegna l'attacco aggiuntivo al giocatore attivo anche se non controlla l'Evento", () => {
@@ -1750,7 +1750,7 @@ test("You are next, goat. assegna l'attacco aggiuntivo al giocatore attivo anche
   state = withRandom(0, () => passBattlePriority(state, activeId));
 
   assert.ok(playerOf(state, eventOwnerId).graveyard.some(card => card.instanceId === defender.instanceId));
-  assert.equal(attacker.additionalAttacksThisTurn, 1);
+  assert.equal(playerOf(state, activeId).troops[0].additionalAttacksThisTurn, 1);
   assert.ok(state.log.some(entry => /You are next, goat\. lancia una moneta: testa/i.test(entry.message)));
 });
 
@@ -1844,8 +1844,8 @@ test("Final Battle con testa raddoppia Omega, porta a 3 attacchi totali e distru
   state = passBattlePriority(state, opponentId);
   state = withRandom(0, () => passBattlePriority(state, id));
 
-  assert.equal(attacker.omega, 6);
-  assert.equal(attacker.additionalAttacksThisTurn, 2, "l'attacco in corso più due aggiuntivi fanno tre attacchi totali");
+  assert.equal(playerOf(state, id).troops[0].omega, 6);
+  assert.equal(playerOf(state, id).troops[0].additionalAttacksThisTurn, 2, "l'attacco in corso più due aggiuntivi fanno tre attacchi totali");
   assert.ok(state.delayedDestruction.some(entry => entry.instanceId === attacker.instanceId));
   assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === defender.instanceId));
 
@@ -1879,7 +1879,7 @@ test("Final Battle con croce riduce di 3 Omega e permette all'avversario di sceg
   state = passBattlePriority(state, opponentId);
   state = withRandom(0.75, () => passBattlePriority(state, id));
 
-  assert.equal(defender.omega, 1);
+  assert.equal(playerOf(state, opponentId).graveyard.find(card => card.instanceId === defender.instanceId)?.omega, 1);
   assert.equal(state.pendingRuleResolution?.type, "final_battle_discard_choice");
   assert.equal(state.pendingRuleResolution?.playerId, opponentId);
   assert.ok(!playerOf(state, opponentId).graveyard.some(card => card.instanceId === opponentDiscard.instanceId));
