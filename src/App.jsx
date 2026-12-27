@@ -3444,7 +3444,7 @@ function App() {
                           : group.ability_code === "trollata" ? "Attiva Trollata su un Topolone"
                           : group.ability_code === "cacca_ad_orologia" ? "Attiva Cacca ad orologeria su un Topolone"
                           : group.ability_code === "scaccolata" ? "Attiva Scaccolata su un Topolone"
-: group.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
+                          : group.ability_code === "pioggia_di_tunori" ? "Disattiva tutti gli scudi"
                           : group.ability_code === "prep_time" ? "Attiva Prep Time"
                           : group.ability_code === "sono_batman" ? "Attiva una copia di invisibilità"
                           : group.ability_code === "scooter" ? "Mostra la classifica Aura"
