@@ -405,7 +405,8 @@ const SPELL_ACTIVATION_TIMING = new Map([
   ["l_ascensione_graveyard_shuffle_combat_omega", "battle_response"],
   ["mary_holmes_vs_swap_combat_omega", "battle_response"],
   ["possessione_mill_reduce_enemy_omega", "battle_response"],
-  ["non_si_molla_battle_revenge_coin", "battle_response"]
+  ["non_si_molla_battle_revenge_coin", "battle_response"],
+  ["final_battle_coin_combat_buff_or_discard", "battle_response"]
 ]);
 
 export function getSpellActivationTiming(card) {
@@ -793,6 +794,12 @@ function resolvePendingTroopDestroyedSpellEffects(state, owner, destroyedTroop) 
 function moveTroopToGraveyard(player, slotIndex, state = null, sourceCard = null) {
   const card = player.troops[slotIndex];
   if (!card) return null;
+  if (state?._spellTroopProtectionPlayerId === player.id) {
+    addLog(state, "Guardare ma non toccare impedisce alla Spell avversaria di distruggere " + card.name + ".", "effect", {
+      phase: "effect", playerId: player.id, card, sourceCard: state._spellTroopProtectionCard
+    });
+    return null;
+  }
   player.troops[slotIndex] = null;
   player.graveyard.push(card);
   if (state) {
@@ -1700,6 +1707,58 @@ registerSpellEffect("salva_anche_me_chef_recover_character", ({ state, controlle
   return { destination: "deck_bottom", recovered };
 });
 
+
+registerSpellEffect("final_battle_coin_combat_buff_or_discard", ({ state, controllerId, card, battle, helpers }) => {
+  if (!battle || battle.target?.type !== "troop") {
+    fail("FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT", "Final Battle si gioca durante un combattimento tra due Truppe.");
+  }
+  if (battle.attackerId !== controllerId) {
+    fail("FINAL_BATTLE_ATTACKER_REQUIRED", "Final Battle può essere attivata dal giocatore che sta attaccando con la propria Truppa.");
+  }
+  const player = getPlayer(state, controllerId);
+  const opponent = getPlayer(state, battle.target.playerId);
+  const attacker = getFieldCharacterAtSlot(player, battle.attackerSlot);
+  const defender = getFieldCharacterAtSlot(opponent, battle.target.slotIndex);
+  if (!attacker || !defender) fail("FINAL_BATTLE_COMBATANTS_MISSING", "Le due Truppe devono essere ancora sul terreno.");
+  const result = flipCoin();
+  addLog(state, "Final Battle lancia una moneta: " + result + ".", "effect", {
+    phase: "effect", playerId: controllerId, card, cards: [attacker, defender]
+  });
+  if (result === "testa") {
+    const currentOmega = effectiveOmegaValue(state, controllerId, attacker);
+    addOmegaMutable(attacker, currentOmega, "turn");
+    const attacksMade = Number(attacker.attacksThisTurn) || 0;
+    const alreadyGranted = Number(attacker.additionalAttacksThisTurn) || 0;
+    const extraAttacks = Math.max(0, 3 - attacksMade - alreadyGranted);
+    if (extraAttacks > 0) helpers.grantAdditionalAttack(controllerId, attacker.instanceId, extraAttacks);
+    state.delayedDestruction = state.delayedDestruction || [];
+    state.delayedDestruction.push({
+      instanceId: attacker.instanceId,
+      ownerId: controllerId,
+      activatorId: controllerId,
+      dueTurnNumber: state.turnNumber,
+      sourceCard: card
+    });
+    addLog(state, "Final Battle fa raddoppiare l'Omega di " + attacker.name + " e gli assegna attacchi aggiuntivi fino a 3 totali. La Truppa sarà distrutta alla fine del turno.", "effect", {
+      phase: "effect", playerId: controllerId, card: attacker, sourceCard: card
+    });
+  } else {
+    addOmegaMutable(defender, -3);
+    if (opponent.hand.length) {
+      const discardIndex = Math.floor(Math.random() * opponent.hand.length);
+      const [discarded] = opponent.hand.splice(discardIndex, 1);
+      opponent.graveyard.push(discarded);
+      addLog(state, "Final Battle: " + defender.name + " perde 3 Omega e " + opponent.name + " scarta " + discarded.name + ".", "effect", {
+        phase: "effect", playerId: controllerId, card: defender, sourceCard: card, cards: [discarded]
+      });
+    } else {
+      addLog(state, "Final Battle: " + defender.name + " perde 3 Omega; " + opponent.name + " non ha carte in mano da scartare.", "effect", {
+        phase: "effect", playerId: controllerId, card: defender, sourceCard: card
+      });
+    }
+  }
+});
+
 registerSpellEffect("you_are_next_goat_roll_extra_attack", ({ state, controllerId, card, battle, helpers }) => {
   const attack = battle || state.battle?.attack;
   if (!attack) fail("YOU_ARE_NEXT_REQUIRES_ATTACK", "You are next, GOAT si attiva durante un attacco.");
@@ -1873,6 +1932,148 @@ registerSpellEffect("l_inizio_della_fine_bounce_destroy", ({ state, controllerId
   player.hand.push(bounced);
   destroyTroopByInstance(state, opponent.id, enemy.card.instanceId, card);
   addLog(state, "L'inizio della fine riporta " + bounced.name + " in mano e distrugge " + enemy.card.name + ".", "effect", { phase: "effect", playerId: controllerId, card, cards: [bounced, enemy.card] });
+});
+
+
+registerEventEffect("my_secret_graveyard_bottom_buff_troop", {
+  onEnter: ({ state, playerId, eventCard }) => addLog(state,
+    "My Secret è attivo: durante il proprio turno puoi mettere una carta dal cimitero in fondo al mazzo per dare +2 Omega a una tua Truppa fino alla fine del turno.",
+    "effect", { phase: "effect", playerId, card: eventCard }),
+  activateTurn: ({ state, playerId, eventCard, options }) => {
+    const player = getPlayer(state, playerId);
+    const graveyardIndex = player.graveyard.findIndex(item => item.instanceId === String(options?.graveyardInstanceId || ""));
+    if (graveyardIndex < 0) fail("MY_SECRET_GRAVEYARD_CARD_REQUIRED", "Scegli una carta presente nel tuo cimitero.");
+    const target = getTroopByInstance(player, options?.targetTroopInstanceId);
+    if (!target) fail("MY_SECRET_TROOP_REQUIRED", "Scegli una tua Truppa sul terreno.");
+    const [returned] = player.graveyard.splice(graveyardIndex, 1);
+    player.deck.push(returned);
+    addOmegaMutable(target.card, 2, "turn");
+    addLog(state, "My Secret rimette " + returned.name + " in fondo al mazzo e assegna +2 Omega a " + target.card.name + " fino alla fine del turno.", "effect", {
+      phase: "effect", playerId, card: target.card, sourceCard: eventCard, cards: [returned]
+    });
+  }
+});
+
+registerEventEffect("furiosa_bounce_team_omega_debuff", {
+  onEnter: ({ state, playerId, eventCard }) => addLog(state,
+    "Furiosa è nei guai! è attivo: durante il proprio turno puoi riportare una tua Truppa in mano per ridurre di 2 Omega tutte le Truppe avversarie fino alla fine del turno.",
+    "effect", { phase: "effect", playerId, card: eventCard }),
+  activateTurn: ({ state, playerId, eventCard, options }) => {
+    const player = getPlayer(state, playerId);
+    const target = getTroopByInstance(player, options?.troopInstanceId);
+    if (!target) fail("FURIOSA_BOUNCE_TROOP_REQUIRED", "Scegli una tua Truppa sul terreno da riportare in mano.");
+    const [bounced] = player.troops.splice(target.slotIndex, 1, null);
+    player.hand.push(bounced);
+    const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+    const affected = (opponent.troops || []).filter(Boolean);
+    affected.forEach(troop => addOmegaMutable(troop, -2, "turn"));
+    addLog(state, "Furiosa è nei guai! riporta " + bounced.name + " in mano: tutte le Truppe avversarie perdono 2 Omega fino alla fine del turno.", "effect", {
+      phase: "effect", playerId, card: bounced, sourceCard: eventCard, cards: affected
+    });
+  }
+});
+
+registerEventEffect("you_are_next_goat_kill_coin_extra_attack", {
+  onEnter: ({ state, playerId, eventCard }) => addLog(state,
+    "You are next, goat. è attivo: quando una tua Truppa distrugge una Truppa avversaria in combattimento, lancia una moneta; testa assegna un attacco aggiuntivo.",
+    "effect", { phase: "effect", playerId, card: eventCard }),
+  onCombatVictory: ({ state, playerId, eventCard, attack, attackingTroop, helpers }) => {
+    if (attack?.attackerId !== playerId || !attackingTroop) return;
+    const result = flipCoin();
+    addLog(state, "You are next, goat. lancia una moneta: " + result + ".", "effect", {
+      phase: "effect", playerId, card: eventCard, sourceCard: attackingTroop
+    });
+    if (result === "testa") helpers.grantAdditionalAttack(playerId, attackingTroop.instanceId, 1);
+  }
+});
+
+registerEventEffect("who_is_she_draw_dignitosa_mill", {
+  onEnter: ({ state, playerId, eventCard }) => addLog(state,
+    "Who is she? è attivo: durante il proprio turno puoi pescare una carta; se è una Truppa Dignitosa o CMP, l'avversario manda la prima carta del proprio mazzo al cimitero.",
+    "effect", { phase: "effect", playerId, card: eventCard }),
+  activateTurn: ({ state, playerId, eventCard }) => {
+    const player = getPlayer(state, playerId);
+    const drawn = drawCardsMutable(state, playerId, 1, eventCard);
+    const card = drawn[0];
+    if (!card || cardType(card) !== "troop" || !["dignitosa", "cmp"].includes(String(card.rarity_key || "").toLowerCase())) {
+      addLog(state, card
+        ? "Who is she? rivela " + card.name + ": non è una Truppa Dignitosa o CMP, quindi non manda carte avversarie al cimitero."
+        : "Who is she? non può pescare: il tuo mazzo è vuoto.",
+        "effect", { phase: "effect", playerId, card: card || eventCard, sourceCard: eventCard });
+      return;
+    }
+    const opponent = getPlayer(state, getOtherPlayerId(state, playerId));
+    const milled = opponent.deck.length ? opponent.deck.splice(0, 1) : [];
+    opponent.graveyard.push(...milled);
+    addLog(state, milled.length
+      ? "Who is she? rivela " + card.name + " e manda " + milled[0].name + " dalla cima del mazzo avversario al cimitero."
+      : "Who is she? rivela " + card.name + ", ma il mazzo avversario è vuoto.",
+      "effect", { phase: "effect", playerId, card, sourceCard: eventCard, cards: milled });
+  }
+});
+
+registerEventEffect("guardare_ma_non_toccare_reveal_hand_spell_protection", {
+  onEnter: ({ state, playerId, eventCard }) => {
+    const player = getPlayer(state, playerId);
+    addLog(state, player.name + " rivela la propria mano grazie a Guardare ma non toccare. Le sue Truppe sono protette dagli effetti delle Spell avversarie finché l'Evento resta in gioco.", "effect", {
+      phase: "effect", playerId, card: eventCard, cards: player.hand
+    });
+  }
+});
+
+registerEventEffect("salva_anche_me_chef_spend_two_aura_recover_character", {
+  onEnter: ({ state, playerId, eventCard }) => addLog(state,
+    "Salva anche me, Chef! è attivo: durante il proprio turno puoi tappare 2 Aura per recuperare un personaggio dal cimitero.",
+    "effect", { phase: "effect", playerId, card: eventCard }),
+  activateTurn: ({ state, playerId, eventCard, options }) => {
+    const player = getPlayer(state, playerId);
+    if (Number(player.aura) < 2) fail("SALVA_CHEF_AURA_REQUIRED", "Servono 2 Aura disponibili per attivare Salva anche me, Chef!.");
+    const index = player.graveyard.findIndex(item =>
+      item.instanceId === String(options?.graveyardCharacterInstanceId || "") && isCharacterCard(item)
+    );
+    if (index < 0) fail("SALVA_CHEF_CHARACTER_REQUIRED", "Scegli un personaggio presente nel tuo cimitero.");
+    player.aura -= 2;
+    player.auraTapped = (Number(player.auraTapped) || 0) + 2;
+    const [recovered] = player.graveyard.splice(index, 1);
+    player.hand.push(recovered);
+    addLog(state, player.name + " tappa 2 Aura e recupera " + recovered.name + " dal cimitero grazie a Salva anche me, Chef!.", "effect", {
+      phase: "effect", playerId, card: recovered, sourceCard: eventCard
+    });
+  }
+});
+
+registerEventEffect("becoming_holmes_reveal_search_cmp_prophetic_bottom", {
+  onEnter: ({ state, playerId, eventCard }) => addLog(state,
+    "Becoming Holmes è attivo: durante il proprio turno puoi rivelare una carta personaggio Dignitosa o Non Dignitosa dalla mano per cercare una Truppa CMP o Profetica; poi metti una carta dalla mano in fondo al mazzo.",
+    "effect", { phase: "effect", playerId, card: eventCard }),
+  activateTurn: ({ state, playerId, eventCard, options }) => {
+    const player = getPlayer(state, playerId);
+    const revealedIndex = player.hand.findIndex(item =>
+      item.instanceId === String(options?.revealCharacterInstanceId || "")
+      && cardType(item) === "troop"
+      && ["dignitosa", "non-dignitosa"].includes(String(item.rarity_key || "").toLowerCase())
+    );
+    if (revealedIndex < 0) fail("BECOMING_HOLMES_REVEAL_REQUIRED", "Rivela una Truppa Dignitosa o Non Dignitosa dalla tua mano.");
+    const deckIndex = player.deck.findIndex(item =>
+      item.instanceId === String(options?.deckCardInstanceId || "")
+      && cardType(item) === "troop"
+      && ["cmp", "profetica"].includes(String(item.rarity_key || "").toLowerCase())
+    );
+    if (deckIndex < 0) fail("BECOMING_HOLMES_SEARCH_REQUIRED", "Scegli una Truppa CMP o Profetica dal tuo mazzo.");
+    const revealed = player.hand[revealedIndex];
+    const found = player.deck.splice(deckIndex, 1)[0];
+    player.hand.push(found);
+    addLog(state, player.name + " rivela " + revealed.name + " e aggiunge " + found.name + " dal mazzo alla mano grazie a Becoming Holmes.", "card_revealed", {
+      phase: "effect", playerId, card: revealed, sourceCard: eventCard, cards: [revealed, found]
+    });
+    const bottomIndex = player.hand.findIndex(item => item.instanceId === String(options?.bottomHandInstanceId || ""));
+    if (bottomIndex < 0) fail("BECOMING_HOLMES_BOTTOM_REQUIRED", "Scegli una carta dalla mano da mettere in fondo al mazzo.");
+    const [bottom] = player.hand.splice(bottomIndex, 1);
+    player.deck.push(bottom);
+    addLog(state, "Becoming Holmes mette " + bottom.name + " in fondo al mazzo.", "effect", {
+      phase: "effect", playerId, card: bottom, sourceCard: eventCard
+    });
+  }
 });
 
 // Eventi: attivazioni di turno, durata e trigger sulle dichiarazioni di attacco.
@@ -2398,6 +2599,9 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       if (!revealed) fail("MY_SECRET_REVEAL_REQUIRED", "Scegli una carta personaggio dalla tua mano da rivelare.");
       break;
     }
+    case "final_battle_coin_combat_buff_or_discard":
+      if (battle.attackerId !== playerId || !defender) fail("FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT", "Final Battle si attiva soltanto dal lato dell'attaccante durante un combattimento tra Truppe.");
+      break;
     case "i_am_the_blade_destroy_defender_draw":
       if (battle.attackerId !== playerId) fail("SPELL_WRONG_CONTROLLER", "I Am The Blade si attiva dal lato del giocatore che sta attaccando.");
       if (!defender) fail("SPELL_REQUIRES_CHARACTER_COMBAT", "I Am The Blade è attivabile soltanto contro una Truppa durante un combattimento.");
@@ -2443,47 +2647,86 @@ function executeSpellEffect(state, card, controllerId, targets, battle) {
   if (!handler) {
     fail("SPELL_EFFECT_NOT_REGISTERED", `L'effetto della Spell "${card.name || card.id}" non è ancora implementato.`);
   }
-  const result = handler({
-    state,
-    card,
-    controllerId,
-    targets: targets || {},
-    battle: battle || null,
-    helpers: {
-      dealDirectDamage: (targetPlayerId, amount = 1) =>
-        applyDirectDamageMutable(state, targetPlayerId, amount, controllerId),
-      gainAura: (targetPlayerId, amount = 1) => {
-        gainAuraMutable(state, targetPlayerId, amount);
-      },
-      drawCards: (targetPlayerId, amount = 1) => {
-        const value = Number(amount);
-        if (!Number.isInteger(value) || value < 0) fail("INVALID_DRAW_COUNT", "Il numero di carte da pescare deve essere un intero non negativo.");
-        const target = getPlayer(state, targetPlayerId);
-        for (let index = 0; index < value; index += 1) {
-          if (!target.deck.length) {
-            addLog(state, `${target.name} non può pescare: il mazzo è vuoto.`, "warning");
-            break;
+
+  const revealEvent = state.eventZone?.card;
+  const protectedPlayerId = revealEvent?.effect_id === "guardare_ma_non_toccare_reveal_hand_spell_protection"
+    && String(state.eventZone.controllerId) !== String(controllerId)
+    ? state.eventZone.controllerId
+    : null;
+  const protectedPlayer = protectedPlayerId ? getPlayer(state, protectedPlayerId) : null;
+  const protectedTroops = protectedPlayer
+    ? (protectedPlayer.troops || []).map(troop => troop ? JSON.parse(JSON.stringify(troop)) : null)
+    : null;
+  if (protectedPlayer) {
+    state._spellTroopProtectionPlayerId = protectedPlayerId;
+    state._spellTroopProtectionCard = card;
+  }
+
+  let result;
+  try {
+    result = handler({
+      state,
+      card,
+      controllerId,
+      targets: targets || {},
+      battle: battle || null,
+      helpers: {
+        dealDirectDamage: (targetPlayerId, amount = 1) =>
+          applyDirectDamageMutable(state, targetPlayerId, amount, controllerId),
+        gainAura: (targetPlayerId, amount = 1) => {
+          gainAuraMutable(state, targetPlayerId, amount);
+        },
+        drawCards: (targetPlayerId, amount = 1) => {
+          const value = Number(amount);
+          if (!Number.isInteger(value) || value < 0) fail("INVALID_DRAW_COUNT", "Il numero di carte da pescare deve essere un intero non negativo.");
+          const target = getPlayer(state, targetPlayerId);
+          for (let index = 0; index < value; index += 1) {
+            if (!target.deck.length) {
+              addLog(state, `${target.name} non può pescare: il mazzo è vuoto.`, "warning");
+              break;
+            }
+            const drawn = target.deck.shift();
+            target.hand.push(drawn);
+            addLog(state, `${target.name} pesca una carta per effetto Spell.`, "draw", { phase: "effect", playerId: targetPlayerId, card: drawn, cards: [drawn], sourceCard: card });
           }
-          const drawn = target.deck.shift();
-          target.hand.push(drawn);
-          addLog(state, `${target.name} pesca una carta per effetto Spell.`, "draw", { phase: "effect", playerId: targetPlayerId, card: drawn, cards: [drawn], sourceCard: card });
-        }
-      },
-      destroyTroop: (targetPlayerId, slotIndex) => {
-        if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
-          fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'effetto non è valido.");
-        }
-        moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex, state, card);
-      },
-      grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
-        grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+        },
+        destroyTroop: (targetPlayerId, slotIndex) => {
+          if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= GAME_RULES.maxTroops) {
+            fail("INVALID_TROOP_SLOT", "Lo slot Truppa indicato dall'effetto non è valido.");
+          }
+          moveTroopToGraveyard(getPlayer(state, targetPlayerId), slotIndex, state, card);
+        },
+        grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+          grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+      }
+    });
+  } finally {
+    if (protectedPlayer && protectedTroops) {
+      delete state._spellTroopProtectionPlayerId;
+      delete state._spellTroopProtectionCard;
+      const current = getPlayer(state, protectedPlayerId);
+      const protectedIds = new Set(protectedTroops.filter(Boolean).map(troop => troop.instanceId));
+      const changed = protectedTroops.some((troop, index) =>
+        troop && JSON.stringify(current.troops?.[index] || null) !== JSON.stringify(troop)
+      );
+      if (changed) {
+        current.hand = current.hand.filter(item => !protectedIds.has(item.instanceId));
+        current.deck = current.deck.filter(item => !protectedIds.has(item.instanceId));
+        current.graveyard = current.graveyard.filter(item => !protectedIds.has(item.instanceId));
+        current.troops = protectedTroops;
+        addLog(state, "Guardare ma non toccare protegge le Truppe di " + current.name + ": gli effetti della Spell avversaria non modificano il loro stato.", "effect", {
+          phase: "effect", playerId: protectedPlayerId, card: revealEvent, sourceCard: card, cards: protectedTroops.filter(Boolean)
+        });
+      }
+    } else {
+      delete state._spellTroopProtectionPlayerId;
+      delete state._spellTroopProtectionCard;
     }
-  });
+  }
   // The caller must move the resolved Spell to its final zone before checking
   // deck exhaustion: some effects return the Spell itself to the bottom deck.
   return result;
 }
-
 export function getTroopAttackAllowance(state, playerId, troop) {
   if (!troop) return 0;
   const temporaryBonus = Math.max(0, Number(troop.additionalAttacksThisTurn) || 0);
@@ -3351,6 +3594,16 @@ function resolveDeclaredAttackMutable(state, attack) {
       drawCardsMutable(state, attacker.id, 1, commander.card);
       addLog(state, "Criminal Dux fa pescare una carta dopo la vittoria in combattimento.", "effect", { phase: "effect", playerId: attacker.id, card: commander.card });
     }
+    const activeEvent = state.eventZone;
+    const eventHandlers = EVENT_EFFECTS.get(effectId(activeEvent?.card));
+    if (eventHandlers?.onCombatVictory) eventHandlers.onCombatVictory({
+      state, playerId: activeEvent.controllerId, eventCard: activeEvent.card,
+      attack, attackingTroop: attackingCard, destroyedTroop: defenderSnapshot,
+      helpers: {
+        grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+          grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+      }
+    });
     resolveNonSiMollaReactionsMutable(state, attack, defenderSnapshot.instanceId, attackerSnapshot.instanceId);
   } else if (attackerOmega < defenderOmega) {
     moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state, defendingCard);
@@ -3660,7 +3913,7 @@ export function endTurn(state, playerId) {
     const target = getTroopByInstance(targetPlayer, entry.instanceId);
     if (target) {
       destroyTroopByInstance(next, targetPlayer.id, target.card.instanceId, entry.sourceCard);
-      addLog(next, target.card.name + " viene distrutto per l'effetto ritardato di Ivan Kira.", "effect", { phase: "effect", playerId, card: target.card, sourceCard: entry.sourceCard });
+      addLog(next, target.card.name + " viene distrutto alla fine del turno per l'effetto di " + (entry.sourceCard?.name || "una carta") + ".", "effect", { phase: "effect", playerId, card: target.card, sourceCard: entry.sourceCard });
     }
     return false;
   });
