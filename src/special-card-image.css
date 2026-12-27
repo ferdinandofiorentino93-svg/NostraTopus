@@ -8,3 +8,5 @@
 .nt-special-card-flip-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 14px;border:1px solid rgba(126,190,235,.52);border-radius:999px;background:linear-gradient(145deg,#173b58,#28688d);color:#eff8ff;font-size:.76rem;font-weight:850;cursor:pointer}
 .nt-special-card-flip-button:disabled{opacity:.55;cursor:wait}
 .nt-special-card-flip-button:focus-visible{outline:2px solid #c5e7ff;outline-offset:3px}
+
+@media (prefers-reduced-motion: reduce){.nt-special-card-image-inner{transition:none}}
