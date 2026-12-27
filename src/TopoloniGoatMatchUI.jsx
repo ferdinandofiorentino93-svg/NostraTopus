@@ -1106,6 +1106,9 @@ export default function TopoloniGoatMatchUI({
   const [openedGraveyardPlayerId, setOpenedGraveyardPlayerId] = useState(null);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
   const [mulliganSelectedIds, setMulliganSelectedIds] = useState([]);
+  useEffect(() => {
+    setSelectedAttackerSlot(null);
+  }, [gameState?.activePlayerId, gameState?.turnNumber, gameState?.phase]);
   const presentationSeenRef = useRef(new Set());
   // A manually dismissed recap suppresses every later log notice belonging to
   // the same declared attack. A new attack gets a different log ID and remains visible.
