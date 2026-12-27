@@ -2796,3 +2796,8 @@
     font-size: .56rem;
   }
 }
+
+/* Double-sided Special card controls in pack reveals and fullscreen view. */
+.collectible-single-actions .nt-special-card-flip-button{flex:1 1 125px;min-width:0}
+.collectible-card-detail-fullscreen>.nt-special-card-flip-button{z-index:2;margin-top:12px;flex:none;min-width:160px}
+.nt-special-card-image{width:100%;height:100%;min-height:0}
