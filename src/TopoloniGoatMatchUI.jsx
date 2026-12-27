@@ -521,6 +521,7 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
 function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent, canPlaySpell, canPlayBattleSpell, onPlaySpell, readOnly = false, cardVariants = [], onSelectVariant, canMulligan = false, isMulliganSelected = false, onToggleMulligan }) {
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
   const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
+  const [graveyardRecycleInstanceId, setGraveyardRecycleInstanceId] = useState("");
   const [graveyardEventInstanceId, setGraveyardEventInstanceId] = useState("");
   const [handRecycleInstanceId, setHandRecycleInstanceId] = useState("");
   const [graveyardCharacterInstanceId, setGraveyardCharacterInstanceId] = useState("");
@@ -536,6 +537,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
     setActionError("");
     setReturnInstanceIds([]);
     setGraveyardSpellInstanceId("");
+    setGraveyardRecycleInstanceId("");
     setGraveyardEventInstanceId("");
     setHandRecycleInstanceId("");
     setGraveyardCharacterInstanceId("");
@@ -886,6 +888,22 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                   {graveyardCharacterCandidates.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}
                 </select>
               </> : null}
+              {cardEffectId === "mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy" ? <p>Attivala nella finestra di risposta quando una Truppa avversaria attacca una tua Truppa. Se la tua Truppa viene distrutta in battaglia, pesca e rivela una carta: se è un Personaggio, scegli una Truppa avversaria da distruggere.</p> : null}
+              {cardEffectId === "my_secret_part_2_recycle_cancel_attack_mill" ? <>
+                <p>Scegli una carta dal tuo cimitero da rimescolare in fondo al mazzo. L'attacco avversario verrà annullato e la prima carta del suo mazzo andrà al cimitero.</p>
+                <select value={graveyardRecycleInstanceId} onChange={event => setGraveyardRecycleInstanceId(event.target.value)}>
+                  <option value="">Scegli una carta dal cimitero…</option>
+                  {(player?.graveyard || []).map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}
+                </select>
+              </> : null}
+              {cardEffectId === "ti_presto_5_euro_reveal_omega_and_extra_attack" ? <>
+                <p>Quando una tua Truppa attacca una Truppa avversaria, rivela un Personaggio dalla mano: la tua Truppa guadagna Omega pari al valore del Personaggio. Se vince il combattimento, ottiene un secondo attacco.</p>
+                <select value={revealedCharacterInstanceId} onChange={event => setRevealedCharacterInstanceId(event.target.value)}>
+                  <option value="">Scegli un Personaggio da rivelare…</option>
+                  {revealCharacterCandidates.map(candidate => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name}</option>)}
+                </select>
+              </> : null}
+              {cardEffectId === "giavengers_own_family_plus_three_omega" ? <p>Le tue Truppe delle famiglie Ste, Chef e Mary guadagnano +3 Omega fino alla fine del turno.</p> : null}
               {cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" ? <>
                 <p>Rivela una carta personaggio dalla tua mano per ridurre di 3 Omega il personaggio attaccante.</p>
                 <select value={revealedCharacterInstanceId} onChange={event => setRevealedCharacterInstanceId(event.target.value)}>
@@ -939,10 +957,14 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
                 }}>Gioca Spell · {aura ?? "—"} Aura</button> : null}
                 {canPlayBattleSpell ? <button type="button" disabled={
                   (cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" && !revealCharacterCandidates.some(item => item.instanceId === revealedCharacterInstanceId))
+                  || (cardEffectId === "my_secret_part_2_recycle_cancel_attack_mill" && !(player?.graveyard || []).some(item => item.instanceId === graveyardRecycleInstanceId))
+                  || (cardEffectId === "ti_presto_5_euro_reveal_omega_and_extra_attack" && !revealCharacterCandidates.some(item => item.instanceId === revealedCharacterInstanceId))
                   || (cardEffectId === "l_ascensione_graveyard_shuffle_combat_omega" && graveyardInstanceIds.some(id => !(player?.graveyard || []).some(item => item.instanceId === id)))
                 } onClick={() => {
                   const targets = {
                     ...(cardEffectId === "my_secret_reveal_character_reduce_attacker_omega" ? { revealCharacterInstanceId } : {}),
+                    ...(cardEffectId === "my_secret_part_2_recycle_cancel_attack_mill" ? { graveyardInstanceId: graveyardRecycleInstanceId } : {}),
+                    ...(cardEffectId === "ti_presto_5_euro_reveal_omega_and_extra_attack" ? { revealCharacterInstanceId } : {}),
                     ...(cardEffectId === "l_ascensione_graveyard_shuffle_combat_omega" ? { graveyardInstanceIds } : {}),
                     ...(cardEffectId === "possessione_mill_reduce_enemy_omega" ? { millCount: Number(millCount) } : {})
                   };
@@ -1062,6 +1084,7 @@ export default function TopoloniGoatMatchUI({
   onResolveGiorgiaDarcoDrawChoice,
   onResolveReStregoneDrawChoice,
   onResolveVulloTrumpoChoice,
+  onResolveMaiFareArrabbiareLaSposaChoice,
   onResolveLadyFuriosaChoice,
   onResolveFinalBattleDiscardChoice,
   onCommanderEntersField,
@@ -1107,6 +1130,7 @@ export default function TopoloniGoatMatchUI({
   const [sburrazioBottomChoiceId, setSburrazioBottomChoiceId] = useState("");
   const [vulloTrumpoDiscardChoiceId, setVulloTrumpoDiscardChoiceId] = useState("");
   const [vulloTrumpoDestroyChoiceId, setVulloTrumpoDestroyChoiceId] = useState("");
+  const [maiFareArrabbiareTargetId, setMaiFareArrabbiareTargetId] = useState("");
   const [ladyFuriosaChoiceType, setLadyFuriosaChoiceType] = useState("");
   const [ladyFuriosaDiscardChoiceId, setLadyFuriosaDiscardChoiceId] = useState("");
   const [finalBattleDiscardChoiceId, setFinalBattleDiscardChoiceId] = useState("");
@@ -1205,6 +1229,12 @@ export default function TopoloniGoatMatchUI({
       || (battleAttack?.target?.type === "troop" && Boolean(nonSiMollaOwnCombatant)))
     && (String(selectedCard.effect_id || "") !== "final_battle_coin_combat_buff_or_discard"
       || (battleAttack?.attackerId === playerId && battleAttack?.target?.type === "troop"))
+    && (String(selectedCard.effect_id || "") !== "mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy"
+      || (battleAttack?.attackerId !== playerId && battleAttack?.target?.type === "troop" && battleAttack?.target?.playerId === playerId && cardType(nonSiMollaOwnCombatant) === "troop"))
+    && (String(selectedCard.effect_id || "") !== "my_secret_part_2_recycle_cancel_attack_mill"
+      || (battleAttack?.attackerId !== playerId && (player?.graveyard || []).length > 0))
+    && (String(selectedCard.effect_id || "") !== "ti_presto_5_euro_reveal_omega_and_extra_attack"
+      || (battleAttack?.attackerId === playerId && battleAttack?.target?.type === "troop" && cardType(nonSiMollaOwnCombatant) === "troop"))
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
@@ -2050,6 +2080,13 @@ export default function TopoloniGoatMatchUI({
           <p>Scegli una carta dal tuo cimitero da mettere in fondo al tuo mazzo.</p>
           <label><span>Carta da rimettere nel mazzo</span><select value={beraKumaGraveyardChoiceId} onChange={event=>setBeraKumaGraveyardChoiceId(event.target.value)}><option value="">Scegli dal cimitero…</option>{(player?.graveyard||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
           <button type="button" disabled={!beraKumaGraveyardChoiceId} onClick={()=>{onResolveBeraKumaGraveyardChoice?.(beraKumaGraveyardChoiceId);setBeraKumaGraveyardChoiceId("");}}>Conferma scelta</button>
+        </section> : null}
+        {gameState.pendingRuleResolution?.type === "mai_fare_arrabbiare_la_sposa_destroy_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
+          <strong>Mai fare arrabbiare la sposa · scegli la Truppa da distruggere</strong>
+          <p>Hai rivelato un Personaggio: scegli una Truppa avversaria da distruggere.</p>
+          <small>Carta rivelata: {gameState.pendingRuleResolution.revealedCard?.name || "Personaggio"}</small>
+          <label><span>Truppa avversaria</span><select value={maiFareArrabbiareTargetId} onChange={event => setMaiFareArrabbiareTargetId(event.target.value)}><option value="">Scegli una Truppa…</option>{(opponent?.troops || []).filter(Boolean).map(card => <option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+          <button type="button" disabled={!opponent?.troops?.some(card => card?.instanceId === maiFareArrabbiareTargetId)} onClick={() => { onResolveMaiFareArrabbiareLaSposaChoice?.(maiFareArrabbiareTargetId); setMaiFareArrabbiareTargetId(""); }}>Distruggi Truppa</button>
         </section> : null}
         {gameState.pendingRuleResolution?.type === "vullo_trumpo_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
           <strong>Vullo Trumpo · scegli una penalità</strong>
