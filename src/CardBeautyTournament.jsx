@@ -10,6 +10,22 @@ const LABEL = {
 const STORAGE_PREFIX = "nostratopus:card-beauty-tournament:v1:";
 const PAGE_SIZE = 500;
 
+function isForbiddenCard(card) {
+  return String(card?.rarity_key || "").trim().toLowerCase() === "forbidden";
+}
+
+function hasCompatibleSavedBracket(saved, availableIds) {
+  if (!saved || !Array.isArray(saved.cards) || !Array.isArray(saved.rounds)) return false;
+  if (saved.cards.some(isForbiddenCard)) return false;
+  return saved.rounds.every(round =>
+    Array.isArray(round?.matches) && round.matches.every(match =>
+      [match?.cardA, match?.cardB, match?.winner].every(card =>
+        !card || (!isForbiddenCard(card) && availableIds.has(card.id))
+      )
+    )
+  );
+}
+
 function sortCards(cards) {
   return [...cards].sort((a, b) => {
     const an = a.public_number == null ? Number.MAX_SAFE_INTEGER : Number(a.public_number);
@@ -136,14 +152,16 @@ export default function CardBeautyTournament() {
       rows.push(...(data || []));
       if (!data || data.length < PAGE_SIZE) break;
     }
-    const available = sortCards(rows.filter(card => card?.id && card?.name && card.rarity_key !== "forbidden"));
+    const available = sortCards(rows.filter(card => card?.id && card?.name && !isForbiddenCard(card)));
     if (available.length < 2) throw new Error("Servono almeno due carte disponibili per avviare il torneo.");
     setCards(available);
 
     const saved = readSaved(userId);
     const currentIds = new Set(available.map(card => card.id));
     const savedIds = new Set((saved?.cards || []).map(card => card.id));
-    if (saved && currentIds.size === savedIds.size && [...currentIds].every(id => savedIds.has(id))) {
+    if (hasCompatibleSavedBracket(saved, currentIds) &&
+        currentIds.size === savedIds.size &&
+        [...currentIds].every(id => savedIds.has(id))) {
       setRounds(saved.rounds);
       const pendingRound = saved.rounds.findIndex(round =>
         round.matches.some(match => !match.winner && !match.bye)
@@ -184,7 +202,7 @@ export default function CardBeautyTournament() {
       return undefined;
     }
     setImageLoading(true);
-    getSignedImageUrls(paths, { accessScope: "private" })
+    getSignedImageUrls(paths, { accessScope: "auto" })
       .then(urls => {
         if (!active || thisRequest !== requestId.current) return;
         const mapped = {};
