@@ -125,7 +125,7 @@ Deno.serve(async (req: Request) => {
       if (state.phase === "mulligan" || (state.phase === "battle_response" && !finalBattleDiscardPending) || elapsed < 220000) return reply({ error: "Il timer del turno non è ancora scaduto secondo l’orologio del server." }, 409);
     }
     const playerId = action === "surrender" ? viewerId : action === "expire_turn" ? state.activePlayerId : actorFor(state);
-    if (action !== "surrender" && playerId !== viewerId) return reply({ error: "Non è il tuo turno o non hai la priorità." }, 403);
+    if (action !== "surrender" && playerId !== viewerId) return reply({ error: "Il turno o la priorità sono già cambiati. Aggiorno lo stato più recente della partita." }, 409);
     const next = dispatch(state, playerId, action, body.payload || {});
     const nextStatus = next.status === "finished" ? "finished" : "active";
     const now = new Date().toISOString();
