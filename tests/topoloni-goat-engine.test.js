@@ -1891,6 +1891,39 @@ test("Final Battle con croce riduce di 3 Omega e permette all'avversario di sceg
   assert.equal(state.phase, "battle");
 });
 
+
+test("Final Battle completa automaticamente lo scarto se il timer scade", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const id = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== id).id;
+  const attacker = makeTroop("final-battle-timeout-attacker", { omega: 3 });
+  const defender = makeTroop("final-battle-timeout-defender", { omega: 4 });
+  playerOf(state, id).troops[0] = attacker;
+  playerOf(state, opponentId).troops[0] = defender;
+  playerOf(state, id).aura = 5;
+  const spell = addCard(playerOf(state, id), "hand", {
+    id: "final-battle-timeout-spell", name: "Final Battle", game_type: "spell",
+    aura_cost: 5, effect_id: "final_battle_coin_combat_buff_or_discard"
+  });
+
+  state = beginBattlePhase(state, id);
+  state = declareAttack(state, id, 0, { type: "troop", playerId: opponentId, slotIndex: 0 });
+  state = passBattlePriority(state, opponentId);
+  state = playBattleSpell(state, id, spell.instanceId, {});
+  state = passBattlePriority(state, opponentId);
+  state = withRandom(0.75, () => passBattlePriority(state, id));
+
+  const automaticDiscard = playerOf(state, opponentId).hand[0];
+  assert.ok(automaticDiscard);
+  assert.equal(state.pendingRuleResolution?.type, "final_battle_discard_choice");
+
+  state = expireTurn(state, id);
+
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === automaticDiscard.instanceId));
+  assert.equal(state.pendingRuleResolution, null);
+  assert.equal(state.activePlayerId, opponentId);
+});
+
 test("Salva anche me, Chef! tappa 2 Aura e recupera un personaggio dal cimitero", () => {
   let state = keepAllMulligans(createFixture());
   const id = state.activePlayerId;
