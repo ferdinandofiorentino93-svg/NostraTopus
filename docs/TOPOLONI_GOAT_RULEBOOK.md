@@ -50,8 +50,8 @@ Ogni carta giocabile avrà:
 ## 5. Classificazione delle carte
 
 - Le Truppe ammesse sono le carte **Non Dignitose**, **Dignitose CMP** e **Profetiche**, quando il loro campo `game_type` è `troop`.
-- Le 10 carte **Evento** sono: **Goffy's Dynasty** (#39), **Momento Game** (#50), **Pit. Niente Criminal Cup!** (#51), **Ci rivedremo, lo promett** (#52), **Scarta la prigione, altrimenti...** (#53), **Final Battle** (#54), **Mai far arrabbiare la sposa** (#66), **Ti presto 5 euro** (#79), **Giavengers** (#80) e **My Secret Parte 2** (Omega Outnumbered). **Lesbian Love** (#56) è stata riclassificata come Spell.
-- Le 14 **Spell** sono: **I Am The Blade** (#41), **My Secret** (#42), **Furiosa è nei guai!** (#48), **You are next, GOAT** (#49), **Lesbian Love** (#56), **Who is she?** (#58), **Guardare ma non toccare** (#64), **Salva anche me. Chef** (#78), **Non si molla** (Omega Outnumbered), **L'ascensione** (Omega Outnumbered), **L'inizio della fine** (Omega Outnumbered), **Mary Holmes vs ???** (Omega Outnumbered), **Possessione** (Omega Outnumbered) e **Becoming Holmes** (#89). **Lesbian Love** costa 5 Aura e, se controlli esattamente 2 Truppe donna, distrugge tutte le Truppe avversarie. Per questa carta soltanto sono considerate donne tutte le Truppe delle famiglie **Giorgia**, **Mary** e **Furiosa** (quattro carte per famiglia), più le due carte singole **Gabray Punk Rocker** (#19) e **Criminal Bombshell** (#71). Le Truppe delle altre 15 famiglie non contano per il requisito; eventuali Truppe maschili aggiuntive non impediscono l'attivazione, purché le donne controllate siano esattamente due. Questa classificazione è specifica di Lesbian Love e non introduce una regola generale di genere per il motore. **Becoming Holmes** costa 2 Aura e prepara un effetto una tantum: alla prossima distruzione di una tua Truppa, aggiunge alla mano una Truppa della stessa famiglia dal mazzo.
+- Le 16 carte **Evento** sono: **My Secret** (#42), **Furiosa è nei guai!** (#48), **You are next, goat.** (#49), **Who is she?** (#58), **Guardare ma non toccare** (#64), **Salva anche me, Chef!** (#78), **Becoming Holmes** (#89), **Goffy's Dynasty** (#39), **Momento Game** (#50), **Pit. Niente Criminal Cup!** (#51), **Ci rivedremo, lo promett** (#52), **Scarta la prigione, altrimenti...** (#53), **Mai far arrabbiare la sposa** (#66), **Ti presto 5 euro** (#79), **Giavengers** (#80) e **My Secret Parte 2** (Omega Outnumbered).
+- Le 8 **Spell** sono: **I Am The Blade** (#41), **Final Battle** (#54), **Lesbian Love** (#56), **Non si molla** (Omega Outnumbered), **L'ascensione** (Omega Outnumbered), **L'inizio della fine** (Omega Outnumbered), **Mary Holmes vs ???** (Omega Outnumbered) e **Possessione** (Omega Outnumbered). **Final Battle** costa 5 Aura e si attiva durante un combattimento tra Truppe; **Lesbian Love** costa 5 Aura e, se controlli esattamente 2 Truppe donna, distrugge tutte le Truppe avversarie. Per Lesbian Love soltanto sono considerate donne tutte le Truppe delle famiglie **Giorgia**, **Mary** e **Furiosa** (quattro carte per famiglia), più le due carte singole **Gabray Punk Rocker** (#19) e **Criminal Bombshell** (#71). Le Truppe delle altre 15 famiglie non contano per il requisito; eventuali Truppe maschili aggiuntive non impediscono l'attivazione, purché le donne controllate siano esattamente due. Questa classificazione è specifica di Lesbian Love e non introduce una regola generale di genere per il motore. **Becoming Holmes** costa 2 Aura e prepara un effetto una tantum: alla prossima distruzione di una tua Truppa, aggiunge alla mano una Truppa della stessa famiglia dal mazzo.
 - Le carte Forbidden restano escluse.
 - La categoria di ogni carta è determinata dal `game_type` effettivo del catalogo. Le 10 **Profetiche Outnumbered** restano invece i Commander.
 
@@ -74,7 +74,7 @@ Le condizioni sono controllate dal motore al momento dell'evocazione. Le carte r
 - Producono effetti specifici, che potranno essere corretti e rifiniti durante la fase di testing.
 - Fuori dalla finestra di combattimento, il giocatore attivo può giocare Spell durante il proprio turno quando vuole, se ha Aura sufficiente.
 - **Lesbian Love** costa 5 Aura. Puoi risolverla soltanto se controlli esattamente 2 Truppe donna; quando si risolve, tutte le Truppe controllate dall'avversario vengono distrutte. Sono conteggiate le Truppe delle famiglie Giorgia, Mary e Furiosa, più Gabray Punk Rocker (#19) e Criminal Bombshell (#71). Le Truppe maschili non contano per il requisito; quindi puoi avere anche altre Truppe maschili sul tuo terreno. La distinzione è usata soltanto da questa carta.
-- **Becoming Holmes** costa 2 Aura. Quando la giochi, prepara un trigger una tantum: alla prima successiva distruzione di una tua Truppa, aggiungi alla mano una Truppa della stessa famiglia-personaggio dal tuo mazzo. Se il mazzo non contiene una Truppa di quella famiglia, il trigger si consuma senza recuperare carte.
+- **Final Battle** costa 5 Aura e si gioca durante un combattimento tra due Truppe dal lato dell'attaccante. Si lancia una moneta: con testa la propria Truppa raddoppia il suo Omega, ottiene attacchi aggiuntivi fino a effettuare 3 attacchi totali nel turno e viene distrutta alla fine del turno; con croce la Truppa avversaria perde 3 Omega e il suo controllore scarta una carta casuale dalla mano, se ne ha.
 - **Non si molla** costa 2 Aura e si gioca nella finestra di risposta quando una propria Truppa combatte una Truppa avversaria, sia come attaccante sia come difensore. Dopo il combattimento, se l'avversario distrugge la propria Truppa, il controllore lancia una moneta: con testa viene distrutta anche la Truppa avversaria che ha combattuto; con croce resta in campo. Se le due Truppe hanno Omega pari, vengono distrutte entrambe e la moneta non viene lanciata.
 
 ## 7. Risposte durante il combattimento
@@ -98,11 +98,18 @@ La chiusura con due passaggi consecutivi è la convenzione tecnica adottata nell
   2. **Abilità all'ingresso:** si attiva quando il Commander entra sul campo di gioco. È un effetto di ingresso, non un effetto passivo continuo.
 - Quando il Commander viene distrutto e passa al cimitero, la sua abilità passiva si disattiva.
 - Gli effetti specifici delle due abilità saranno definiti carta per carta.
-- La Zona Evento è condivisa. Gli effetti specifici degli Eventi e le loro interazioni saranno verificati e, se necessario, corretti durante la fase di testing.
+- La Zona Evento è condivisa e contiene un solo Evento attivo. Gli effetti azionabili durante il turno sono utilizzabili dal giocatore attivo nella propria fase principale, salvo diversa indicazione della carta.
+- **My Secret:** il giocatore attivo può mettere una carta dal proprio cimitero in fondo al mazzo per dare +2 Omega a una propria Truppa fino alla fine del turno.
+- **Furiosa è nei guai!:** il giocatore attivo può riportare una propria Truppa dal terreno alla mano; tutte le Truppe avversarie perdono 2 Omega fino alla fine del turno.
+- **You are next, goat.:** quando il giocatore attivo distrugge una Truppa avversaria in combattimento con una propria Truppa, lancia una moneta; testa assegna un attacco aggiuntivo alla Truppa attaccante.
+- **Who is she?:** il giocatore attivo pesca una carta; se è una Truppa Dignitosa o CMP, la prima carta del mazzo avversario viene mandata al cimitero.
+- **Guardare ma non toccare:** la mano del controllore dell'Evento è rivelata all'avversario; finché resta nella Zona Evento, le sue Truppe non subiscono gli effetti delle Spell avversarie.
+- **Salva anche me, Chef!:** il giocatore attivo può tappare 2 Aura per aggiungere alla mano un personaggio dal proprio cimitero.
+- **Becoming Holmes:** il giocatore attivo rivela dalla mano una Truppa Dignitosa o Non Dignitosa, aggiunge alla mano dal mazzo una Truppa CMP o Profetica e poi mette una carta dalla mano in fondo al mazzo.
 
 ## 9. Abilità ed eccezioni
 
-Le abilità specifiche delle carte possono modificare o sovrascrivere le regole generali. Il motore prevede un registro di effetti Spell: quando vengono definite le carte, si implementa il relativo effetto e lo si collega alla carta.
+Le abilità specifiche delle carte possono modificare o sovrascrivere le regole generali. Il motore dispone di registri separati per gli effetti di Truppe, Spell, Eventi e Commander; ogni `effect_id` collega la carta al relativo comportamento. Gli Eventi possono avere effetti all'ingresso, azioni durante il turno e trigger legati al combattimento.
 
 ## 10. Esaurimento dei mazzi e conclusione della partita
 
@@ -131,7 +138,7 @@ Le definizioni delle carte passate al motore devono essere normalizzate almeno c
 - `omega`, come valore di combattimento per le Truppe; non va confuso con `rarity_key = omega`, che identifica le carte Evento.
 - `effect_id`, per collegare gli effetti delle Spell.
 
-Gli effetti vengono registrati tramite `registerSpellEffect(effectId, handler)`. Il gestore riceve lo stato e funzioni di supporto per danno diretto, incremento Aura, pesca e distruzione di una Truppa. Al momento non sono registrati effetti specifici, perché le singole carte non sono ancora state definite.
+Gli effetti Spell vengono registrati tramite `registerSpellEffect(effectId, handler)`; gli Eventi tramite `registerEventEffect(effectId, handlers)`, con supporto per ingresso nella Zona Evento, azioni del turno e trigger di combattimento. Il motore include anche la protezione delle Truppe dagli effetti delle Spell avversarie quando è attivo **Guardare ma non toccare**.
 
 Il motore verifica la composizione fissa 12/5/3 (20 carte), la presenza del Commander e la proprietà di tutte le copie selezionate attraverso la collezione personale fornita al giocatore (`ownedCards`, `collection` o `owned_cards`).
 
