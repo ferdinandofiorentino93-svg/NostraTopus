@@ -3395,9 +3395,15 @@ export function resolveVulloTrumpoChoice(state, playerId, choice = {}) {
     addLog(next, player.name + " scarta " + discarded.name + " per Vullo Trumpo.", "effect", { phase: "effect", playerId, card: discarded });
   } else if (choice.type === "destroy") {
     const target = getTroopByInstance(player, choice.instanceId);
-    if (!target) fail("VULLO_TRUMPO_DESTROY_REQUIRED", "Scegli una tua Truppa ancora sul campo.");
-    destroyTroopByInstance(next, playerId, target.card.instanceId, null);
-  } else fail("VULLO_TRUMPO_CHOICE_REQUIRED", "Scegli se scartare una carta o distruggere una tua Truppa.");
+    if (target) {
+      destroyTroopByInstance(next, playerId, target.card.instanceId, null);
+    } else if (player.commander?.zone === "field"
+      && player.commander.card?.instanceId === String(choice.instanceId || "")) {
+      moveCommanderToGraveyard(player, next, null);
+    } else {
+      fail("VULLO_TRUMPO_DESTROY_REQUIRED", "Scegli un tuo personaggio ancora sul campo.");
+    }
+  } else fail("VULLO_TRUMPO_CHOICE_REQUIRED", "Scegli se scartare una carta o distruggere un tuo personaggio.");
   next.pendingRuleResolution = null;
   finishWhenBothDecksEmptyMutable(next);
   return next;
@@ -4059,7 +4065,9 @@ export function expireTurn(state, playerId) {
     else {
       const firstTroop = (owner.troops || []).find(Boolean);
       if (firstTroop) next = resolveVulloTrumpoChoice(next, pending.playerId, { type: "destroy", instanceId: firstTroop.instanceId });
-      else next.pendingRuleResolution = null;
+      else if (owner.commander?.zone === "field" && owner.commander.card) {
+        next = resolveVulloTrumpoChoice(next, pending.playerId, { type: "destroy", instanceId: owner.commander.card.instanceId });
+      } else next.pendingRuleResolution = null;
     }
   } else if (next.pendingRuleResolution?.type === "mai_fare_arrabbiare_la_sposa_destroy_choice") {
     const pending = next.pendingRuleResolution;
