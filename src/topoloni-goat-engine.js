@@ -2759,13 +2759,14 @@ export function playTroop(state, playerId, instanceId, slotIndex = null, entryPa
     });
 
     if (rule.mode === "reveal") {
-      const revealId = String(entryPayment?.revealInstanceId ?? "");
-      const selected = eligible.find(({ card: candidate }) => candidate.instanceId === revealId);
+      // Dignitose e CMP rivelano automaticamente una carta valida.
+      // L'ordine delle zone è mano, terreno, cimitero; la carta resta dov'è.
+      const selected = eligible[0];
       if (!selected) {
         const requirementName = String(card.rarity_key).toLowerCase() === "cmp"
           ? "una versione Dignitosa o Non Dignitosa"
           : "un'altra versione";
-        fail("CHARACTER_REVEAL_REQUIRED", `Per evocare ${card.name} devi rivelare ${requirementName} della famiglia ${rule.family} dalla mano, dal terreno o dal cimitero.`);
+        fail("CHARACTER_REVEAL_REQUIRED", `Per evocare ${card.name} serve ${requirementName} della famiglia ${rule.family} dalla mano, dal terreno o dal cimitero.`);
       }
       revealedCard = selected.card;
     } else if (rule.mode === "recycle") {
