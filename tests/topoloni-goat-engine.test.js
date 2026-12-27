@@ -28,6 +28,7 @@ import {
   resolveBeraKumaGraveyardChoice,
   resolveGiorgiaDarcoDrawChoice,
   resolveLadyFuriosaDiscardChoice,
+  resolveFinalBattleDiscardChoice,
   resolveReStregoneDrawChoice,
   resolveScartaLaPrigioneChoice,
   resolveTroopDefenseAbility,
@@ -1854,7 +1855,7 @@ test("Final Battle con testa raddoppia Omega, porta a 3 attacchi totali e distru
   assert.ok(!playerOf(state, id).troops.some(card => card?.instanceId === attacker.instanceId));
 });
 
-test("Final Battle con croce riduce di 3 Omega la Truppa avversaria e fa scartare una carta", () => {
+test("Final Battle con croce riduce di 3 Omega e permette all'avversario di scegliere la carta da scartare", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const id = state.activePlayerId;
   const opponentId = state.players.find(player => player.id !== id).id;
@@ -1879,8 +1880,15 @@ test("Final Battle con croce riduce di 3 Omega la Truppa avversaria e fa scartar
   state = withRandom(0.75, () => passBattlePriority(state, id));
 
   assert.equal(defender.omega, 1);
-  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === opponentDiscard.instanceId));
+  assert.equal(state.pendingRuleResolution?.type, "final_battle_discard_choice");
+  assert.equal(state.pendingRuleResolution?.playerId, opponentId);
+  assert.ok(!playerOf(state, opponentId).graveyard.some(card => card.instanceId === opponentDiscard.instanceId));
   assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === defender.instanceId));
+
+  state = resolveFinalBattleDiscardChoice(state, opponentId, opponentDiscard.instanceId);
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === opponentDiscard.instanceId));
+  assert.equal(state.pendingRuleResolution, null);
+  assert.equal(state.phase, "battle");
 });
 
 test("Salva anche me, Chef! tappa 2 Aura e recupera un personaggio dal cimitero", () => {
