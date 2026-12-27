@@ -1727,9 +1727,8 @@ registerSpellEffect("final_battle_coin_combat_buff_or_discard", ({ state, contro
   if (result === "testa") {
     const currentOmega = effectiveOmegaValue(state, controllerId, attacker);
     addOmegaMutable(attacker, currentOmega, "turn");
-    const attacksMade = Number(attacker.attacksThisTurn) || 0;
-    const alreadyGranted = Number(attacker.additionalAttacksThisTurn) || 0;
-    const extraAttacks = Math.max(0, 3 - attacksMade - alreadyGranted);
+    const currentAttackAllowance = getTroopAttackAllowance(state, controllerId, attacker);
+    const extraAttacks = Math.max(0, 3 - currentAttackAllowance);
     if (extraAttacks > 0) helpers.grantAdditionalAttack(controllerId, attacker.instanceId, extraAttacks);
     state.delayedDestruction = state.delayedDestruction || [];
     state.delayedDestruction.push({
