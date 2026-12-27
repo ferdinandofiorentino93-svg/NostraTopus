@@ -6754,3 +6754,50 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
 @keyframes goatGraveyardDrop{0%{opacity:0;transform:translateY(-13px)}65%{opacity:1;transform:translateY(2px)}100%{opacity:1;transform:translateY(0)}}
 @media(max-width:520px){.topoloni-goat-destruction-panel{width:95vw!important;padding:13px 9px!important;gap:8px!important}.topoloni-goat-destruction-card{min-width:92px!important;flex-basis:42%!important}.topoloni-goat-destruction-card>strong{font-size:.61rem!important}.topoloni-goat-destruction-panel>p{font-size:.64rem!important}}
 @media(prefers-reduced-motion:reduce){.topoloni-goat-spell-activation::before,.topoloni-goat-spell-activation-art::before,.topoloni-goat-spell-activation-art::after,.topoloni-goat-spell-activation-art img,.topoloni-goat-spell-activation-art>.topoloni-goat-spell-activation-orbit,.topoloni-goat-spell-activation-art>.topoloni-goat-spell-activation-spark,.topoloni-goat-spell-activation-copy>h3,.topoloni-goat-destruction-animation *,.topoloni-goat-destruction-animation{animation:none!important;transition:none!important}.topoloni-goat-destruction-animation{opacity:1!important}.topoloni-goat-destruction-card.is-destroyed .topoloni-goat-destruction-card-art{opacity:.7!important;filter:grayscale(1)!important}}
+
+
+/* Topoloni Goat: text-only checkbox list for Profetica summon materials. */
+.topoloni-goat-card-dialog .topoloni-goat-entry-recycle-list {
+  display: grid !important;
+  gap: 5px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.topoloni-goat-card-dialog .topoloni-goat-entry-recycle-choice {
+  display: grid !important;
+  grid-template-columns: 19px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 9px !important;
+  min-width: 0 !important;
+  min-height: 38px !important;
+  padding: 7px 9px !important;
+  border: 1px solid rgba(151, 164, 196, .28) !important;
+  border-radius: 7px !important;
+  color: #f0efff !important;
+  background: rgba(17, 26, 45, .78) !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+}
+.topoloni-goat-card-dialog .topoloni-goat-entry-recycle-choice:has(input:checked) {
+  border-color: rgba(132, 224, 199, .72) !important;
+  background: rgba(39, 101, 91, .2) !important;
+}
+.topoloni-goat-card-dialog .topoloni-goat-entry-recycle-choice:has(input:disabled) {
+  opacity: .48 !important;
+  cursor: not-allowed !important;
+}
+.topoloni-goat-card-dialog .topoloni-goat-entry-recycle-choice input {
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px !important;
+  margin: 0 !important;
+  accent-color: #80dfc6 !important;
+}
+.topoloni-goat-card-dialog .topoloni-goat-entry-recycle-choice span {
+  min-width: 0 !important;
+  color: #f0efff !important;
+  font-size: .75rem !important;
+  font-weight: 750 !important;
+  line-height: 1.25 !important;
+  overflow-wrap: anywhere !important;
+}
