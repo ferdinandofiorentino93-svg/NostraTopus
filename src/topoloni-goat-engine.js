@@ -3829,6 +3829,18 @@ export function expireTurn(state, playerId) {
         });
       }
     }
+  } else if (next.pendingRuleResolution?.type === "final_battle_discard_choice") {
+    const pending = next.pendingRuleResolution;
+    const responder = getPlayer(next, pending.playerId);
+    if (responder.hand.length) {
+      next = resolveFinalBattleDiscardChoice(next, responder.id, responder.hand[0].instanceId);
+      addLog(next, "Tempo scaduto: Final Battle viene risolta scartando la prima carta della mano del difensore.", "warning", {
+        phase: "effect", playerId: responder.id
+      });
+    } else {
+      next.pendingRuleResolution = null;
+      if (next.phase === "battle_response" && !next.battle) next.phase = "battle";
+    }
   } else if (next.pendingRuleResolution?.type === "bera_e_kuma_graveyard_choice") {
     const pending = next.pendingRuleResolution;
     const owner = getPlayer(next, pending.playerId);
