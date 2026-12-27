@@ -69,6 +69,54 @@ function originalPath(q4Path: string): string {
   return q4Path.slice("game-q4/".length);
 }
 
+async function getBeautyTournamentAuthorizedPaths(serviceClient: any, paths: string[]): Promise<Set<string>> {
+  if (!paths.length) return new Set();
+  const { data: state, error: stateError } = await serviceClient
+    .from("card_beauty_multiplayer_state")
+    .select("tournament_id,round_number,batch_number,status,deadline_at")
+    .eq("singleton", true)
+    .maybeSingle();
+  if (stateError) throw stateError;
+  if (!state || state.status !== "active" || new Date(state.deadline_at).getTime() <= Date.now()) {
+    return new Set();
+  }
+
+  const { data: duels, error: duelsError } = await serviceClient
+    .from("card_beauty_multiplayer_duels")
+    .select("card_a_id,card_b_id")
+    .eq("tournament_id", state.tournament_id)
+    .eq("round_number", state.round_number)
+    .eq("batch_number", state.batch_number)
+    .eq("status", "active");
+  if (duelsError) throw duelsError;
+
+  const activeCardIds = new Set<string>();
+  for (const duel of duels || []) {
+    if (duel.card_a_id) activeCardIds.add(String(duel.card_a_id));
+    if (duel.card_b_id) activeCardIds.add(String(duel.card_b_id));
+  }
+  if (!activeCardIds.size) return new Set();
+
+  const originals = [...new Set(paths.map(originalPath))];
+  const { data: cards, error: cardsError } = await serviceClient
+    .from("collectible_cards")
+    .select("id,storage_path,rarity_key")
+    .in("storage_path", originals);
+  if (cardsError) throw cardsError;
+
+  const allowedOriginals = new Set(
+    (cards || [])
+      .filter((card: any) =>
+        card?.id &&
+        card?.storage_path &&
+        activeCardIds.has(String(card.id)) &&
+        String(card.rarity_key || "").trim().toLowerCase() !== "forbidden"
+      )
+      .map((card: any) => String(card.storage_path))
+  );
+  return new Set(paths.filter((path) => allowedOriginals.has(originalPath(path))));
+}
+
 async function getMarketAuthorizedPaths(serviceClient: any, paths: string[]): Promise<Set<string>> {
   const originals = [...new Set(paths.map(originalPath))];
   if (!originals.length) return new Set();
@@ -129,7 +177,7 @@ Deno.serve(async (request: Request) => {
     if (!Array.isArray(body?.paths) || body.paths.length === 0 || body.paths.length > MAX_PATHS) {
       return json({ ok: false, error: "Elenco delle immagini non valido." }, 400);
     }
-    const scope = body?.accessScope === "private" || body?.accessScope === "market"
+    const scope = ["private", "market", "beauty"].includes(body?.accessScope)
       ? body.accessScope
       : "auto";
     const requestedPaths: string[] = [...new Set((body.paths as unknown[]).filter(isSafeQ4Path))];
@@ -146,7 +194,7 @@ Deno.serve(async (request: Request) => {
     });
 
     let rlsAuthorized = new Set<string>();
-    if (scope !== "market") {
+    if (scope === "private" || scope === "auto") {
       rlsAuthorized = await getRlsAuthorizedQ4Paths(
         userClient.storage,
         BUCKET,
@@ -155,12 +203,17 @@ Deno.serve(async (request: Request) => {
     }
 
     let marketAuthorized = new Set<string>();
-    if (scope !== "private") {
+    if (scope === "market" || scope === "auto") {
       marketAuthorized = await getMarketAuthorizedPaths(serviceClient, requestedPaths);
     }
 
+    let beautyAuthorized = new Set<string>();
+    if (scope === "beauty") {
+      beautyAuthorized = await getBeautyTournamentAuthorizedPaths(serviceClient, requestedPaths);
+    }
+
     const authorizedPaths = requestedPaths.filter((path) =>
-      rlsAuthorized.has(path) || marketAuthorized.has(path)
+      rlsAuthorized.has(path) || marketAuthorized.has(path) || beautyAuthorized.has(path)
     );
     if (!authorizedPaths.length) {
       return json({ ok: true, pack: null, tokens: [], deniedPaths: requestedPaths });
