@@ -1977,13 +1977,16 @@ registerEventEffect("you_are_next_goat_kill_coin_extra_attack", {
   onEnter: ({ state, playerId, eventCard }) => addLog(state,
     "You are next, goat. è attivo: quando una tua Truppa distrugge una Truppa avversaria in combattimento, lancia una moneta; testa assegna un attacco aggiuntivo.",
     "effect", { phase: "effect", playerId, card: eventCard }),
-  onCombatVictory: ({ state, playerId, eventCard, attack, attackingTroop, helpers }) => {
-    if (attack?.attackerId !== playerId || !attackingTroop) return;
+  onCombatVictory: ({ state, eventCard, attack, attackingTroop, helpers }) => {
+    // The benefit belongs to the active player on this turn, not necessarily
+    // to the player who originally placed the shared Event in the zone.
+    const activePlayerId = state.activePlayerId;
+    if (attack?.attackerId !== activePlayerId || !attackingTroop) return;
     const result = flipCoin();
     addLog(state, "You are next, goat. lancia una moneta: " + result + ".", "effect", {
-      phase: "effect", playerId, card: eventCard, sourceCard: attackingTroop
+      phase: "effect", playerId: activePlayerId, card: eventCard, sourceCard: attackingTroop
     });
-    if (result === "testa") helpers.grantAdditionalAttack(playerId, attackingTroop.instanceId, 1);
+    if (result === "testa") helpers.grantAdditionalAttack(activePlayerId, attackingTroop.instanceId, 1);
   }
 });
 
