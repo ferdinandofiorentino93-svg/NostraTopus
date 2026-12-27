@@ -1,9 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { getRlsAuthorizedQ4Paths } from "./authorization.ts";
 
 const BUCKET = "collectible-cards";
 const TOKEN_TTL_SECONDS = 10 * 60;
+const AUTHORIZATION_PROOF_TTL_SECONDS = 60;
 const MAX_PATHS = 50;
 
 const CORS = {
@@ -68,23 +68,15 @@ function originalPath(q4Path: string): string {
   return q4Path.slice("game-q4/".length);
 }
 
-async function getCardsForPaths(serviceClient: any, paths: string[]): Promise<any[]> {
+async function getMarketAuthorizedPaths(serviceClient: any, paths: string[]): Promise<Set<string>> {
   const originals = [...new Set(paths.map(originalPath))];
-  if (!originals.length) return [];
-  const { data: cards, error } = await serviceClient
+  if (!originals.length) return new Set();
+  const { data: cards, error: cardError } = await serviceClient
     .from("collectible_cards")
     .select("id,storage_path")
     .in("storage_path", originals);
-  if (error) throw error;
-  return Array.isArray(cards) ? cards : [];
-}
-
-async function getMarketAuthorizedPaths(
-  serviceClient: any,
-  paths: string[],
-  cards: any[]
-): Promise<Set<string>> {
-  if (!cards.length) return new Set();
+  if (cardError) throw cardError;
+  if (!cards?.length) return new Set();
 
   const cardIdByPath = new Map<string, string>(
     cards.filter((card: any) => card.id && card.storage_path)
@@ -152,22 +144,27 @@ Deno.serve(async (request: Request) => {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
 
-    // RLS protects both object listing and signed-URL creation. Listing only
-    // the requested folders preserves the exact Storage SELECT policies while
-    // avoiding creation of temporary URLs that this endpoint immediately threw
-    // away. Run this alongside the service-side card lookup for market scope.
-    const [rlsAuthorized, requestedCardRows] = await Promise.all([
-      scope !== "market"
-        ? getRlsAuthorizedQ4Paths(userClient.storage, BUCKET, requestedPaths)
-        : Promise.resolve(new Set<string>()),
-      scope !== "private"
-        ? getCardsForPaths(serviceClient, requestedPaths)
-        : Promise.resolve(null)
-    ]);
+    let rlsAuthorized = new Set<string>();
+    if (scope !== "market") {
+      const { data: proofRows, error: proofError } = await userClient.storage
+        .from(BUCKET)
+        .createSignedUrls(requestedPaths, AUTHORIZATION_PROOF_TTL_SECONDS);
+      if (proofError) throw proofError;
+      const proofPaths = new Set<string>();
+      (Array.isArray(proofRows) ? proofRows : []).forEach((row: any, index: number) => {
+        const path = String(row?.path || requestedPaths[index] || "");
+        if (requestedPaths.includes(path) &&
+            typeof row?.signedUrl === "string" && row.signedUrl && !row?.error) {
+          proofPaths.add(path);
+        }
+      });
+      rlsAuthorized = proofPaths;
+    }
 
-    const marketAuthorized = scope !== "private"
-      ? await getMarketAuthorizedPaths(serviceClient, requestedPaths, requestedCardRows || [])
-      : new Set<string>();
+    let marketAuthorized = new Set<string>();
+    if (scope !== "private") {
+      marketAuthorized = await getMarketAuthorizedPaths(serviceClient, requestedPaths);
+    }
 
     const authorizedPaths = requestedPaths.filter((path) =>
       rlsAuthorized.has(path) || marketAuthorized.has(path)
@@ -176,11 +173,15 @@ Deno.serve(async (request: Request) => {
       return json({ ok: true, pack: null, tokens: [], deniedPaths: requestedPaths });
     }
 
-    // Reuse the market lookup above. Private-only requests read card metadata
-    // only after Storage RLS has confirmed the requested paths.
-    const cards = requestedCardRows || await getCardsForPaths(serviceClient, authorizedPaths);
+    const originals = [...new Set(authorizedPaths.map(originalPath))];
+    const { data: cards, error: cardsError } = await serviceClient
+      .from("collectible_cards")
+      .select("id,storage_path")
+      .in("storage_path", originals);
+    if (cardsError) throw cardsError;
+
     const cardByPath = new Map<string, any>(
-      cards.map((card: any) => [String(card.storage_path), card])
+      (cards || []).map((card: any) => [String(card.storage_path), card])
     );
     const authorizedCards = authorizedPaths
       .map((path) => ({ path, card: cardByPath.get(originalPath(path)) }))
@@ -199,6 +200,7 @@ Deno.serve(async (request: Request) => {
       return json({ ok: false, error: "Archivio cifrato non disponibile o versione non compatibile." }, 503);
     }
 
+    const cardIds = [...new Set(authorizedCards.map((item) => String(item.card.id)))];
     // One bounded key-index read replaces the per-requested-card lookup plus
     // a separate exact-count query. No decryption key material leaves this function.
     const { data: keyRows, error: keysError } = await serviceClient
