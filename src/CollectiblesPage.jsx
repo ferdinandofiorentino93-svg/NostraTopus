@@ -515,7 +515,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     );
     const paths = [...new Set(backCards.map(card => card.storage_back_path))];
     if (!paths.length) return {};
-    const urls = await getSignedImageUrls(paths, { accessScope: "private" });
+    const urls = await getSignedImageUrls(paths);
     setPackCards(current => current.map(card => {
       const backImageUrl = urls?.[card.storage_back_path];
       return card.rarity_key === "special" && backImageUrl
