@@ -7,7 +7,7 @@ const PAGE_CONTEXT = {
   bacheca: ["Altro", "Bacheca"], circolo: ["Altro", "Il Circolo"], store: ["Altro", "Strumentopoli"],
   lab: ["Altro", "Laboratorio"], archive: ["Altro", "Archivio"], watch: ["Altro", "Cosa guardo stasera?"],
   topoloni: ["Altro", "Topoloni K.O."], admin: ["Altro", "Amministrazione"], cards: ["Carte", "Carte collezionabili"],
-  collection: ["Carte", "Catalogo personale"], preview: ["Carte", "Preview TCG"],
+  collection: ["Carte", "Catalogo personale"], preview: ["Carte", "Preview TCG"], "beauty-tournament": ["Carte", "La carta più bella"],
   "topoloni-goat": ["Carte", "Topoloni Goat"], "generals-coming": ["Carte", "THE GENERAL IS COMING"],
   ranking: ["Classifica", "Classifica generale"]
 };
@@ -64,7 +64,7 @@ export function NavigationPageHeader({ tab, onHome, onNavigate }) {
 const destinations = [
   { id: "home", label: "Home", icon: "⌂", matches: ["home"] },
   { id: "play", label: "Gioca", icon: "⚔", matches: ["play", "bets", "challenges", "wheel", "bingo", "jumanji", "crosswords"] },
-  { id: "card-hub", label: "Carte", icon: "▣", matches: ["card-hub", "cards", "collection", "preview", "topoloni-goat", "generals-coming"] },
+  { id: "card-hub", label: "Carte", icon: "▣", matches: ["card-hub", "cards", "collection", "preview", "topoloni-goat", "generals-coming", "beauty-tournament"] },
   { id: "ranking", label: "Classifica", icon: "♛", matches: ["ranking"] },
   { id: "more", label: "Altro", icon: "•••", matches: ["more", "predictions", "archive", "bacheca", "circolo", "store", "lab", "watch", "topoloni", "admin"] }
 ];
@@ -150,6 +150,8 @@ export function CardsHub({ onNavigate, isAdmin, canUseGoat }) {
       <HubGroup icon="▣" title="La collezione" tone="violet">
         <HubCard icon="▤" title="Carte collezionabili" description="Esplora l'espansione Before The K.O." onClick={() => onNavigate("cards")} />
         <HubCard icon="▣" title="Catalogo personale" description="Le carte che hai raccolto" onClick={() => onNavigate("collection")} />
+        <HubCard icon="🏆" title="La carta più bella" description="Torneo a eliminazione diretta tra tutte le illustrazioni" onClick={() => onNavigate("beauty-tournament")} />
+        <HubCard icon="🏆" title="La carta più bella" description="Torneo uno contro uno tra tutte le illustrazioni" onClick={() => onNavigate("beauty-tournament")} />
         <HubCard icon="☠" title="THE GENERAL IS COMING" description="Il Generale sta arrivando…" onClick={() => onNavigate("generals-coming")} />
         {isAdmin && <HubCard icon="▧" title="Preview TCG" description="Strumenti di anteprima del catalogo" onClick={() => onNavigate("preview")} />}
       </HubGroup>

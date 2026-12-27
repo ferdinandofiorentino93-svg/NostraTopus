@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { getRlsAuthorizedQ4Paths } from "./authorization.ts";
 
 const BUCKET = "collectible-cards";
 const TOKEN_TTL_SECONDS = 10 * 60;
@@ -146,19 +147,11 @@ Deno.serve(async (request: Request) => {
 
     let rlsAuthorized = new Set<string>();
     if (scope !== "market") {
-      const { data: proofRows, error: proofError } = await userClient.storage
-        .from(BUCKET)
-        .createSignedUrls(requestedPaths, AUTHORIZATION_PROOF_TTL_SECONDS);
-      if (proofError) throw proofError;
-      const proofPaths = new Set<string>();
-      (Array.isArray(proofRows) ? proofRows : []).forEach((row: any, index: number) => {
-        const path = String(row?.path || requestedPaths[index] || "");
-        if (requestedPaths.includes(path) &&
-            typeof row?.signedUrl === "string" && row.signedUrl && !row?.error) {
-          proofPaths.add(path);
-        }
-      });
-      rlsAuthorized = proofPaths;
+      rlsAuthorized = await getRlsAuthorizedQ4Paths(
+        userClient.storage,
+        BUCKET,
+        requestedPaths
+      );
     }
 
     let marketAuthorized = new Set<string>();

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
+import "./card-beauty-tournament.css";
 import { BottomNavigation, NavigationPageHeader, MoreHub, PlayHub, CardsHub, SpecialFindHub } from "./MainNavigation.jsx";
 const GeneralTeaser = lazy(() => import("./GeneralTeaser.jsx"));
 
@@ -22,6 +23,7 @@ const CollectiblesPage = lazy(() => import("./CollectiblesPage.jsx"));
 const CardCatalogAdmin = lazy(() => import("./CardCatalogAdmin.jsx"));
 const PersonalCardCatalog = lazy(() => import("./PersonalCardCatalog.jsx"));
 const CardPreviewCatalog = lazy(() => import("./CardPreviewCatalog.jsx"));
+const CardBeautyTournament = lazy(() => import("./CardBeautyTournament.jsx"));
 const Bacheca = lazy(() => import("./Bacheca.jsx"));
 const ChallengePage = lazy(() => import("./ChallengePage.jsx"));
 const BingoPage = lazy(() => import("./BingoPage.jsx"));
@@ -347,7 +349,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "bacheca", "watch", "topoloni", "jumanji", "crosswords", "topoloni-goat", "admin", "preview", "play", "card-hub", "more", "circolo", "special"].includes(requestedTab)) {
+    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "beauty-tournament", "bacheca", "watch", "topoloni", "jumanji", "crosswords", "topoloni-goat", "admin", "preview", "play", "card-hub", "more", "circolo", "special"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -2511,6 +2513,11 @@ function App() {
         {!loading && tab === "topoloni-goat" && canAccessTopoloniGoat(profile) && (
           <Suspense fallback={<PageLoadingFallback />}>
             <TopoloniGoatPage />
+          </Suspense>
+        )}
+        {!loading && tab === "beauty-tournament" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <CardBeautyTournament profile={profile} />
           </Suspense>
         )}
         {!loading && tab === "cards" && (
