@@ -112,6 +112,7 @@ DECLARE
   v_branch text;
 BEGIN
   v_definition:=pg_catalog.pg_get_functiondef('private.activate_ability(uuid,uuid,uuid)'::pg_catalog.regprocedure);
+  IF pg_catalog.strpos(v_definition,'elsif v_item.ability_code in (''trollata'',''cacca_ad_orologia'',''scaccolata'') then')=0 THEN
   v_anchor:='  elsif v_item.ability_code = ''massimo_boldi'' then';
   IF pg_catalog.strpos(v_definition,v_anchor)=0 THEN
     RAISE EXCEPTION 'Non trovo il punto di inserimento di activate_ability.';
@@ -194,6 +195,7 @@ BEGIN
 
   v_definition:=pg_catalog.replace(v_definition,v_anchor,v_branch||E'\n'||v_anchor);
   EXECUTE v_definition;
+  END IF;
 END;
 $migration$;
 
@@ -204,6 +206,7 @@ DECLARE
   v_branch text;
 BEGIN
   v_definition:=pg_catalog.pg_get_functiondef('private.nt_api_secdef_impl_19035(uuid,integer)'::pg_catalog.regprocedure);
+  IF pg_catalog.strpos(v_definition,'Scaccolata è attiva')=0 THEN
   v_anchor:='  v_reward := case v_rarity';
   IF pg_catalog.strpos(v_definition,v_anchor)=0 THEN
     RAISE EXCEPTION 'Non trovo il punto di controllo della rarità in burn_collectible_duplicates.';
@@ -222,6 +225,7 @@ BEGIN
   $branch$;
   v_definition:=pg_catalog.replace(v_definition,v_anchor,v_branch||v_anchor);
   EXECUTE v_definition;
+  END IF;
 END;
 $migration$;
 
@@ -272,6 +276,7 @@ DECLARE
   v_replacement text;
 BEGIN
   v_definition:=pg_catalog.pg_get_functiondef('private.nt_api_secdef_impl_18532()'::pg_catalog.regprocedure);
+  IF pg_catalog.strpos(v_definition,'v_cacca_effect_id')=0 THEN
 
   v_anchor:='  v_indegna_drawn boolean := false;';
   IF pg_catalog.strpos(v_definition,v_anchor)=0 THEN
@@ -301,6 +306,7 @@ BEGIN
   v_definition:=pg_catalog.replace(v_definition,v_anchor,v_replacement);
 
   EXECUTE v_definition;
+  END IF;
 END;
 $migration$;
 
