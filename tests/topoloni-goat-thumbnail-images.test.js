@@ -46,3 +46,11 @@ test("l'endpoint firma immagini compatte solo dopo aver verificato sessione e au
   assert.match(source, /collectible_asset_signed_url_cache/);
   assert.match(source, /SIGNED_URL_TTL_SECONDS = 6 \* 60 \* 60/);
 });
+
+test("CardThumbnail usa davvero il percorso originale quando richiesto", async () => {
+  const source = await readFile(
+    new URL("../src/TopoloniGoatMatchUI.jsx", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /const src = preferOriginal \? \(originalUrl \|\| thumbnailUrl\) : \(thumbnailUrl \|\| originalUrl\)/);
+});
