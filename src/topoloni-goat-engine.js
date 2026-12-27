@@ -1836,21 +1836,35 @@ registerSpellEffect("my_secret_part_2_recycle_cancel_attack_mill", ({ state, con
 });
 
 registerSpellEffect("ti_presto_5_euro_reveal_omega_and_extra_attack", ({ state, controllerId, card, battle, targets }) => {
-  if (!battle || battle.attackerId !== controllerId || battle.target?.type !== "troop") {
-    fail("TI_PRESTO_5_EURO_REQUIRES_OWN_ATTACK", "Ti presto 5 euro si attiva quando una tua Truppa attacca una Truppa avversaria.");
+  if (!battle || battle.target?.type !== "troop") {
+    fail("TI_PRESTO_5_EURO_REQUIRES_TROOP_COMBAT", "Ti presto 5 euro si attiva quando una tua Truppa combatte una Truppa avversaria.");
   }
   const player = getPlayer(state, controllerId);
+  const ownIsAttacker = battle.attackerId === controllerId;
+  const ownIsDefender = battle.target?.playerId === controllerId;
+  if (!ownIsAttacker && !ownIsDefender) {
+    fail("SPELL_WRONG_CONTROLLER", "Ti presto 5 euro può essere attivata soltanto quando una tua Truppa è coinvolta nel combattimento.");
+  }
   const revealed = player.hand.find(item => item.instanceId === String(targets?.revealCharacterInstanceId || "") && isCharacterCard(item));
   if (!revealed) fail("TI_PRESTO_5_EURO_REVEAL_REQUIRED", "Rivela una carta Personaggio dalla tua mano.");
-  const attacker = getFieldCharacterAtSlot(player, battle.attackerSlot);
-  const defender = getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex);
-  if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
+  const ownTroop = ownIsAttacker
+    ? getFieldCharacterAtSlot(player, battle.attackerSlot)
+    : getFieldCharacterAtSlot(player, battle.target.slotIndex);
+  const opponentTroop = ownIsAttacker
+    ? getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex)
+    : getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
+  if (!ownTroop || cardType(ownTroop) !== "troop" || !opponentTroop || cardType(opponentTroop) !== "troop") {
     fail("TI_PRESTO_5_EURO_REQUIRES_TROOP_COMBAT", "L'effetto richiede un combattimento tra due Truppe.");
   }
   const bonus = omegaValue(revealed);
-  addOmegaMutable(attacker, bonus);
-  battle.tiPresto5EuroExtraAttack = { playerId: controllerId, troopInstanceId: attacker.instanceId, sourceCard: { ...card } };
-  addLog(state, "Ti presto 5 euro rivela " + revealed.name + ": " + attacker.name + " guadagna +" + bonus + " Omega.", "card_revealed", {
+  addOmegaMutable(ownTroop, bonus);
+  battle.tiPresto5EuroExtraAttack = {
+    playerId: controllerId,
+    troopInstanceId: ownTroop.instanceId,
+    opposingTroopInstanceId: opponentTroop.instanceId,
+    sourceCard: { ...card }
+  };
+  addLog(state, "Ti presto 5 euro rivela " + revealed.name + ": " + ownTroop.name + " guadagna +" + bonus + " Omega.", "card_revealed", {
     phase: "effect", playerId: controllerId, card: revealed, sourceCard: card, cards: [revealed]
   });
 });
@@ -2692,8 +2706,12 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       }
       break;
     case "ti_presto_5_euro_reveal_omega_and_extra_attack": {
-      if (battle.attackerId !== playerId || battle.target?.type !== "troop" || !attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
-        fail("TI_PRESTO_5_EURO_REQUIRES_TROOP_ATTACK", "Questa Spell richiede che una tua Truppa attacchi una Truppa avversaria.");
+      const ownIsAttacker = battle.attackerId === playerId && Boolean(attacker);
+      const ownIsDefender = battle.target?.playerId === playerId && Boolean(defender);
+      if (battle.target?.type !== "troop" || (!ownIsAttacker && !ownIsDefender)
+        || cardType(ownIsAttacker ? attacker : defender) !== "troop"
+        || cardType(ownIsAttacker ? defender : attacker) !== "troop") {
+        fail("TI_PRESTO_5_EURO_REQUIRES_TROOP_COMBAT", "Questa Spell richiede che una tua Truppa combatta una Truppa avversaria.");
       }
       const revealed = player.hand.find(item => item.instanceId === String(targets?.revealCharacterInstanceId || "") && isCharacterCard(item));
       if (!revealed) fail("TI_PRESTO_5_EURO_REVEAL_REQUIRED", "Scegli una carta Personaggio dalla tua mano da rivelare.");
@@ -3754,7 +3772,8 @@ function resolveDeclaredAttackMutable(state, attack) {
     moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state, attackerSnapshot);
     addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega: il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [defenderSnapshot] });
     if (attack.tiPresto5EuroExtraAttack?.playerId === attack.attackerId
-      && attack.tiPresto5EuroExtraAttack?.troopInstanceId === attackingCard.instanceId) {
+      && attack.tiPresto5EuroExtraAttack?.troopInstanceId === attackingCard.instanceId
+      && attack.tiPresto5EuroExtraAttack?.opposingTroopInstanceId === defenderSnapshot.instanceId) {
       grantAdditionalAttackMutable(state, attack.attackerId, attackingCard.instanceId, 1);
       addLog(state, "Ti presto 5 euro: la Truppa che ha vinto il combattimento ottiene un secondo attacco.", "effect", {
         phase: "effect", playerId: attack.attackerId, card: attack.tiPresto5EuroExtraAttack.sourceCard || null, sourceCard: attackingCard
@@ -3780,6 +3799,14 @@ function resolveDeclaredAttackMutable(state, attack) {
   } else if (attackerOmega < defenderOmega) {
     moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state, defendingCard);
     addLog(state, `${defendingCard.name || "Il personaggio difensivo"} prevale in Omega: il personaggio attaccante viene distrutto.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot] });
+    if (attack.tiPresto5EuroExtraAttack?.playerId === defender.id
+      && attack.tiPresto5EuroExtraAttack?.troopInstanceId === defendingCard.instanceId
+      && attack.tiPresto5EuroExtraAttack?.opposingTroopInstanceId === attackerSnapshot.instanceId) {
+      grantAdditionalAttackMutable(state, defender.id, defendingCard.instanceId, 1);
+      addLog(state, "Ti presto 5 euro: la Truppa che ha vinto il combattimento da difensore ottiene un secondo attacco.", "effect", {
+        phase: "effect", playerId: defender.id, card: attack.tiPresto5EuroExtraAttack.sourceCard || null, sourceCard: defendingCard
+      });
+    }
     const commander = defender.commander;
     if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
       drawCardsMutable(state, defender.id, 1, commander.card);
