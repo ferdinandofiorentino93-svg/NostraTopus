@@ -1745,11 +1745,13 @@ registerSpellEffect("final_battle_coin_combat_buff_or_discard", ({ state, contro
   } else {
     addOmegaMutable(defender, -3);
     if (opponent.hand.length) {
-      const discardIndex = Math.floor(Math.random() * opponent.hand.length);
-      const [discarded] = opponent.hand.splice(discardIndex, 1);
-      opponent.graveyard.push(discarded);
-      addLog(state, "Final Battle: " + defender.name + " perde 3 Omega e " + opponent.name + " scarta " + discarded.name + ".", "effect", {
-        phase: "effect", playerId: controllerId, card: defender, sourceCard: card, cards: [discarded]
+      state.pendingRuleResolution = {
+        type: "final_battle_discard_choice",
+        playerId: opponent.id,
+        sourceCardInstanceId: card.instanceId
+      };
+      addLog(state, "Final Battle: " + defender.name + " perde 3 Omega. " + opponent.name + " deve scegliere una carta dalla propria mano da scartare.", "effect", {
+        phase: "effect", playerId: opponent.id, card: defender, sourceCard: card
       });
     } else {
       addLog(state, "Final Battle: " + defender.name + " perde 3 Omega; " + opponent.name + " non ha carte in mano da scartare.", "effect", {
@@ -3827,6 +3829,18 @@ export function expireTurn(state, playerId) {
         });
       }
     }
+  } else if (next.pendingRuleResolution?.type === "final_battle_discard_choice") {
+    const pending = next.pendingRuleResolution;
+    const responder = getPlayer(next, pending.playerId);
+    if (responder.hand.length) {
+      next = resolveFinalBattleDiscardChoice(next, responder.id, responder.hand[0].instanceId);
+      addLog(next, "Tempo scaduto: Final Battle viene risolta scartando la prima carta della mano del difensore.", "warning", {
+        phase: "effect", playerId: responder.id
+      });
+    } else {
+      next.pendingRuleResolution = null;
+      if (next.phase === "battle_response" && !next.battle) next.phase = "battle";
+    }
   } else if (next.pendingRuleResolution?.type === "bera_e_kuma_graveyard_choice") {
     const pending = next.pendingRuleResolution;
     const owner = getPlayer(next, pending.playerId);
@@ -3891,6 +3905,26 @@ export function expireTurn(state, playerId) {
     phase: "turn_end", playerId
   });
   return endTurn(next, playerId);
+}
+
+export function resolveFinalBattleDiscardChoice(state, playerId, instanceId) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (!pending || pending.type !== "final_battle_discard_choice" || pending.playerId !== playerId) {
+    fail("NO_FINAL_BATTLE_DISCARD_CHOICE", "Non c'è una scelta di scarto di Final Battle aperta per questo giocatore.");
+  }
+  const player = getPlayer(next, playerId);
+  const index = player.hand.findIndex(item => item.instanceId === String(instanceId || ""));
+  if (index < 0) fail("FINAL_BATTLE_DISCARD_REQUIRED", "Scegli una carta ancora presente nella tua mano.");
+  const [discarded] = player.hand.splice(index, 1);
+  player.graveyard.push(discarded);
+  next.pendingRuleResolution = null;
+  if (next.phase === "battle_response" && !next.battle) next.phase = "battle";
+  addLog(next, player.name + " sceglie di scartare " + discarded.name + " per Final Battle.", "effect", {
+    phase: "effect", playerId, card: discarded
+  });
+  finishWhenBothDecksEmptyMutable(next);
+  return next;
 }
 
 export function endTurn(state, playerId) {
