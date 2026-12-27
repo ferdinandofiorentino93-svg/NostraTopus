@@ -688,7 +688,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
             <p className="topoloni-goat-card-dialog-kicker">SCHEDA DELLA CARTA</p>
             <h2>{card.name || "Carta senza nome"}</h2>
             <div className="topoloni-goat-card-dialog-meta"><span>{cardTypeLabel(card)}</span><span>{cardNumber(card)}</span>{rarity ? <span>{rarity}</span> : null}{card.character_family ? <span>Famiglia: {card.character_family}</span> : null}</div>
-            {!readOnly && cardVariants.length > 1 ? <div className="topoloni-goat-card-variants"><small>ALTRE CARTE DELLA FAMIGLIA</small><div>{cardVariants.map(variant => {
+            {cardVariants.length > 1 && onSelectVariant ? <div className="topoloni-goat-card-variants"><small>ALTRE VERSIONI DEL PERSONAGGIO · SELEZIONA PER LEGGERE L'EFFETTO</small><div>{cardVariants.map(variant => {
               const variantSrc = getTopoloniGoatCardThumbnailUrl(variant, imageUrls);
               const active = variant.id === card.id;
               const variantLabel = String(variant.rarity_key || cardTypeLabel(variant)).replace(/-/g, " ");
