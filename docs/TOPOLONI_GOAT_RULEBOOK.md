@@ -59,9 +59,9 @@ Ogni carta giocabile avrà:
 
 Le 18 famiglie-personaggio riconosciute dal catalogo sono: **Josh, Iaio, Bisio, Furiosa, Mary, Ferdi, Bera, Kuma, Giorgia, Vullo, Criminal, Chef, Ste, Samu, Pit, Marchett, Enry e Ivan**. Ogni carta del ciclo principale ha il campo esplicito `character_family`; l'associazione non si basa su una ricerca approssimativa del testo del nome.
 
-- **Dignitosa:** per entrare in campo deve rivelare una carta della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero. La carta rivelata non viene consumata.
-- **CMP:** per entrare in campo deve rivelare una versione **Dignitosa** o **Non Dignitosa** della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero. La carta rivelata non viene consumata.
-- **Profetica:** per entrare in campo deve scegliere due carte della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero; entrambe vengono rimescolate nel proprio mazzo.
+- **Dignitosa:** per entrare in campo deve essere presente almeno una carta della stessa famiglia nella propria mano, sul proprio terreno o nel proprio cimitero. Il motore rivela automaticamente una carta valida, senza richiedere una scelta manuale; la carta rivelata non viene consumata.
+- **CMP:** per entrare in campo deve essere presente almeno una versione **Dignitosa** o **Non Dignitosa** della stessa famiglia nella propria mano, sul proprio terreno o nel proprio cimitero. Il motore la rivela automaticamente, senza richiedere una scelta manuale; la carta rivelata non viene consumata.
+- **Profetica:** per entrare in campo deve scegliere due carte della stessa famiglia dalla propria mano, dal proprio terreno o dal proprio cimitero; entrambe vengono rimescolate nel proprio mazzo. La scelta avviene nell'interfaccia dei dettagli tramite un elenco testuale con caselle di spunta, senza miniature delle carte.
 - La carta **Ivan e Giorgia Conti di giardini sul cielo (#36)** appartiene alla famiglia **Ivan**.
 - Le 18 carte Special sono esclusivamente collezionabili: `game_type = excluded`, non appartengono alle 18 famiglie, non hanno alcun ruolo nel gioco e non possono essere inserite nei mazzi. Le Profetiche Outnumbered sono classificate come Commander, non come Truppe. **Reiner che caga** è esclusa dal gioco.
 
