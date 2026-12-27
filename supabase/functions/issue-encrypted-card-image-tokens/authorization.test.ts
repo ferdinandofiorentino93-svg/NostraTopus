@@ -10,12 +10,12 @@ Deno.test("Storage RLS lookup batches paths by folder and matches exact file nam
   const calls: Array<{ bucket: string; folder: string; options: unknown }> = [];
   const entries: Record<string, Array<{ name: string }>> = {
     "game-q4/profetica": [
-      { name: "01-card.webp" },
-      { name: "01-card.webp.backup" }
+      { name: "01-card.webp", id: "file-1" },
+      { name: "01-card.webp.backup", id: "file-2" }
     ],
     "game-q4/omega": [
-      { name: "41-blade.webp" },
-      { name: "42-locked.webp" }
+      { name: "41-blade.webp", id: "file-3" },
+      { name: "42-locked.webp", id: null }
     ]
   };
   const storage = {
@@ -40,7 +40,7 @@ Deno.test("Storage RLS lookup batches paths by folder and matches exact file nam
     "game-q4/omega/41-blade.webp",
     "game-q4/omega/42-locked.webp",
     "game-q4/profetica/01-card.webp"
-  ], "Only exact names returned by Storage RLS should be authorized");
+  ], "Only exact file objects returned by Storage RLS should be authorized");
   assertEquals(calls.length, 2, "One Storage list request should be made per folder");
   assertEquals(calls.map((call) => call.folder).sort(), [
     "game-q4/omega",
