@@ -4023,3 +4023,25 @@ test("Mai fare arrabbiare la sposa viene risolta automaticamente quando scade il
   assert.ok(!playerOf(state, attackerId).troops[1], "alla scadenza viene distrutta la prima Truppa avversaria disponibile");
   assert.equal(state.activePlayerId, defenderId);
 });
+
+
+test("Vullo Trumpo può distruggere anche il Commander avversario sul campo", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const opponentId = state.players.find(player => player.id !== ownerId).id;
+  const owner = playerOf(state, ownerId);
+  const opponent = playerOf(state, opponentId);
+  owner.commander.card.commander_enter_effect_id = "vullo_trumpo_coin_discard_or_destroy";
+  opponent.commander.zone = "field";
+  opponent.commander.slotIndex = 2;
+  const targetCommander = opponent.commander.card;
+  const oldRandom = Math.random;
+  try { Math.random = () => 0; state = commanderEntersField(state, ownerId, {}); }
+  finally { Math.random = oldRandom; }
+
+  assert.equal(state.pendingRuleResolution?.type, "vullo_trumpo_choice");
+  state = resolveVulloTrumpoChoice(state, opponentId, { type: "destroy", instanceId: targetCommander.instanceId });
+  assert.equal(playerOf(state, opponentId).commander.zone, "graveyard");
+  assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === targetCommander.instanceId));
+  assert.equal(state.pendingRuleResolution, null);
+});
