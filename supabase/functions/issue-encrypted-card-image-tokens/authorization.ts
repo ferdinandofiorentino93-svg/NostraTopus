@@ -43,7 +43,8 @@ export async function getRlsAuthorizedQ4Paths(
 
       const authorized = new Set<string>();
       for (const item of data || []) {
-        if (typeof item?.id === "string" && item.id.length > 0 &&\n            typeof item.name === "string" && requestedNames.has(item.name)) {
+        if (typeof item?.id === "string" && item.id.length > 0 &&
+            typeof item.name === "string" && requestedNames.has(item.name)) {
           authorized.add(folder + "/" + item.name);
         }
       }
