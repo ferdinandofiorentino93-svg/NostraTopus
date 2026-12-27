@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createGameState, performMulligan, playTroop, playSpell, playBattleSpell, playEvent, activateEventTurnEffect, activateEventAbility, activateCommanderAbility, activateCommanderFieldAbility, activateTroopAbility, resolveScartaLaPrigioneChoice, resolveBeraKumaGraveyardChoice, resolveGiorgiaDarcoDrawChoice, resolveReStregoneDrawChoice, resolveVulloTrumpoChoice, resolveLadyFuriosaDiscardChoice, resolveFinalBattleDiscardChoice, resolveTroopDefenseAbility, commanderEntersField, beginBattlePhase, skipBattlePhase, finishBattlePhase, declareAttack, passBattlePriority, endTurn, expireTurn, surrenderGame } from "../_shared/topoloni-goat-engine.js";
+import { createGameState, performMulligan, playTroop, playSpell, playBattleSpell, playEvent, activateEventTurnEffect, activateEventAbility, activateCommanderAbility, activateCommanderFieldAbility, activateTroopAbility, resolveScartaLaPrigioneChoice, resolveBeraKumaGraveyardChoice, resolveGiorgiaDarcoDrawChoice, resolveReStregoneDrawChoice, resolveVulloTrumpoChoice, resolveMaiFareArrabbiareLaSposaChoice, resolveLadyFuriosaDiscardChoice, resolveFinalBattleDiscardChoice, resolveTroopDefenseAbility, commanderEntersField, beginBattlePhase, skipBattlePhase, finishBattlePhase, declareAttack, passBattlePriority, endTurn, expireTurn, surrenderGame } from "../_shared/topoloni-goat-engine.js";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-nostratopus-client", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
@@ -53,6 +53,7 @@ function dispatch(state: any, playerId: string, action: string, p: any) {
     case "resolve_giorgia_darco_draw": return resolveGiorgiaDarcoDrawChoice(state, playerId, p.instanceId);
     case "resolve_re_stregone_draw": return resolveReStregoneDrawChoice(state, playerId, p.instanceId);
     case "resolve_vullo_trumpo": return resolveVulloTrumpoChoice(state, playerId, p.choice || {});
+    case "resolve_mai_fare_arrabbiare_sposa": return resolveMaiFareArrabbiareLaSposaChoice(state, playerId, p.instanceId);
     case "resolve_lady_furiosa_choice": return resolveLadyFuriosaDiscardChoice(state, playerId, p.choice || {});
     case "resolve_final_battle_discard": return resolveFinalBattleDiscardChoice(state, playerId, p.instanceId);
     case "commander_enters_field": return commanderEntersField(state, playerId, p.options || {});
