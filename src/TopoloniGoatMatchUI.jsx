@@ -1214,6 +1214,10 @@ export default function TopoloniGoatMatchUI({
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
   const battleAttack = gameState?.battle?.attack;
+  const battleAttackingTroop = getFieldCharacterAtSlot(
+    gameState?.players?.find(owner => owner.id === battleAttack?.attackerId),
+    battleAttack?.attackerSlot
+  );
   const nonSiMollaOwnCombatant = battleAttack?.attackerId === playerId
     ? player?.troops?.[battleAttack.attackerSlot]
     : battleAttack?.target?.type === "troop" && battleAttack.target.playerId === playerId
@@ -1232,7 +1236,9 @@ export default function TopoloniGoatMatchUI({
     && (String(selectedCard.effect_id || "") !== "mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy"
       || (battleAttack?.attackerId !== playerId && battleAttack?.target?.type === "troop" && battleAttack?.target?.playerId === playerId && cardType(nonSiMollaOwnCombatant) === "troop"))
     && (String(selectedCard.effect_id || "") !== "my_secret_part_2_recycle_cancel_attack_mill"
-      || (battleAttack?.attackerId !== playerId && (player?.graveyard || []).length > 0))
+      || (battleAttack?.attackerId !== playerId && cardType(battleAttackingTroop) === "troop" && (player?.graveyard || []).length > 0))
+    && (String(selectedCard.effect_id || "") !== "my_secret_reveal_character_reduce_attacker_omega"
+      || (battleAttack?.attackerId !== playerId && cardType(battleAttackingTroop) === "troop"))
     && (String(selectedCard.effect_id || "") !== "ti_presto_5_euro_reveal_omega_and_extra_attack"
       || (battleAttack?.target?.type === "troop" && (battleAttack?.attackerId === playerId || battleAttack?.target?.playerId === playerId) && cardType(nonSiMollaOwnCombatant) === "troop"))
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
