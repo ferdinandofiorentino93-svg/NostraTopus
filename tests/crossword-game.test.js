@@ -35,3 +35,19 @@ test("ogni griglia ha dimensioni coerenti e parole incrociate valide", () => {
     }
   }
 });
+
+
+const crosswordQuotaMigration = await readFile(
+  new URL("../supabase/migrations/20261227183000_fix_crossword_daily_five_game_limit.sql", import.meta.url),
+  "utf8"
+);
+const crosswordPage = await readFile(new URL("../src/CrosswordPage.jsx", import.meta.url), "utf8");
+
+test("limite parole crociate: cinque nuove partite per ogni giorno italiano", () => {
+  assert.ok(crosswordQuotaMigration.includes("AT TIME ZONE 'Europe/Rome'"));
+  assert.ok(crosswordQuotaMigration.includes("g.started_at >= v_today_start"));
+  assert.ok(crosswordQuotaMigration.includes("g.started_at < v_tomorrow_start"));
+  assert.ok(crosswordQuotaMigration.includes("if v_used >= 5 then"));
+  assert.ok(crosswordPage.includes("PARTITE OGGI"));
+  assert.ok(crosswordPage.includes("limite si azzera a mezzanotte (ora italiana)"));
+});
