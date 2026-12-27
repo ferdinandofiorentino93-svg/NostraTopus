@@ -401,6 +401,10 @@ const SPELL_ACTIVATION_TIMING = new Map([
   ["guardare_ma_non_toccare_reveal_negate_attack", "battle_response"],
   ["who_is_she_shields_attack_omega", "battle_response"],
   ["my_secret_reveal_character_reduce_attacker_omega", "battle_response"],
+  ["mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy", "battle_response"],
+  ["my_secret_part_2_recycle_cancel_attack_mill", "battle_response"],
+  ["ti_presto_5_euro_reveal_omega_and_extra_attack", "battle_response"],
+  ["giavengers_own_family_plus_three_omega", "main"],
   ["i_am_the_blade_destroy_defender_draw", "battle_response"],
   ["l_ascensione_graveyard_shuffle_combat_omega", "battle_response"],
   ["mary_holmes_vs_swap_combat_omega", "battle_response"],
@@ -1792,6 +1796,77 @@ registerSpellEffect("who_is_she_shields_attack_omega", ({ state, controllerId, c
   if (attacker) addOmegaMutable(attacker, getPlayer(state, controllerId).shields, "turn");
 });
 
+registerSpellEffect("mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy", ({ state, controllerId, card, battle }) => {
+  if (!battle || battle.attackerId === controllerId || battle.target?.type !== "troop" || battle.target.playerId !== controllerId) {
+    fail("MAI_FARE_ARRABBIARE_REQUIRES_DEFENSE", "Attiva Mai fare arrabbiare la sposa quando una Truppa avversaria attacca una tua Truppa.");
+  }
+  const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
+  const defender = getFieldCharacterAtSlot(getPlayer(state, controllerId), battle.target.slotIndex);
+  if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
+    fail("MAI_FARE_ARRABBIARE_REQUIRES_TROOP_COMBAT", "L'effetto richiede un combattimento tra due Truppe.");
+  }
+  if (!Array.isArray(battle.maiFareArrabbiareLaSposaReactions)) battle.maiFareArrabbiareLaSposaReactions = [];
+  battle.maiFareArrabbiareLaSposaReactions.push({
+    controllerId,
+    opponentId: battle.attackerId,
+    defenderInstanceId: defender.instanceId,
+    sourceCard: { ...card }
+  });
+  addLog(state, "Mai fare arrabbiare la sposa prepara la sua reazione: se la Truppa avversaria distrugge la tua, pescherai e rivelerai una carta.", "effect", {
+    phase: "effect", playerId: controllerId, card
+  });
+});
+
+registerSpellEffect("my_secret_part_2_recycle_cancel_attack_mill", ({ state, controllerId, card, battle, targets }) => {
+  if (!battle || battle.attackerId === controllerId) {
+    fail("MY_SECRET_PART_2_REQUIRES_OPPONENT_ATTACK", "My Secret pt. 2 si attiva quando l'avversario dichiara un attacco.");
+  }
+  const player = getPlayer(state, controllerId);
+  const graveIndex = player.graveyard.findIndex(item => item.instanceId === String(targets?.graveyardInstanceId || ""));
+  if (graveIndex < 0) fail("MY_SECRET_PART_2_GRAVEYARD_CARD_REQUIRED", "Scegli una carta dal tuo cimitero da rimescolare in fondo al mazzo.");
+  const [recycled] = player.graveyard.splice(graveIndex, 1);
+  player.deck.push(recycled);
+  battle.cancelled = true;
+  const opponent = getPlayer(state, battle.attackerId);
+  const milled = opponent.deck.length ? opponent.deck.shift() : null;
+  if (milled) opponent.graveyard.push(milled);
+  addLog(state, "My Secret pt. 2 rimescola " + recycled.name + " in fondo al tuo mazzo, annulla l'attacco e manda " + (milled?.name || "nessuna carta: il mazzo avversario è vuoto") + " al cimitero avversario.", "effect", {
+    phase: "effect", playerId: controllerId, card, cards: [recycled, ...(milled ? [milled] : [])]
+  });
+});
+
+registerSpellEffect("ti_presto_5_euro_reveal_omega_and_extra_attack", ({ state, controllerId, card, battle, targets }) => {
+  if (!battle || battle.attackerId !== controllerId || battle.target?.type !== "troop") {
+    fail("TI_PRESTO_5_EURO_REQUIRES_OWN_ATTACK", "Ti presto 5 euro si attiva quando una tua Truppa attacca una Truppa avversaria.");
+  }
+  const player = getPlayer(state, controllerId);
+  const revealed = player.hand.find(item => item.instanceId === String(targets?.revealCharacterInstanceId || "") && isCharacterCard(item));
+  if (!revealed) fail("TI_PRESTO_5_EURO_REVEAL_REQUIRED", "Rivela una carta Personaggio dalla tua mano.");
+  const attacker = getFieldCharacterAtSlot(player, battle.attackerSlot);
+  const defender = getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex);
+  if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
+    fail("TI_PRESTO_5_EURO_REQUIRES_TROOP_COMBAT", "L'effetto richiede un combattimento tra due Truppe.");
+  }
+  const bonus = omegaValue(revealed);
+  addOmegaMutable(attacker, bonus);
+  battle.tiPresto5EuroExtraAttack = { playerId: controllerId, troopInstanceId: attacker.instanceId, sourceCard: { ...card } };
+  addLog(state, "Ti presto 5 euro rivela " + revealed.name + ": " + attacker.name + " guadagna +" + bonus + " Omega.", "card_revealed", {
+    phase: "effect", playerId: controllerId, card: revealed, sourceCard: card, cards: [revealed]
+  });
+});
+
+registerSpellEffect("giavengers_own_family_plus_three_omega", ({ state, controllerId, card }) => {
+  const player = getPlayer(state, controllerId);
+  const eligibleFamilies = new Set(["Ste", "Chef", "Mary"]);
+  const affected = (player.troops || []).filter(troop =>
+    troop && eligibleFamilies.has(String(troop.character_family ?? troop.characterFamily ?? "").trim())
+  );
+  affected.forEach(troop => addOmegaMutable(troop, 3, "turn"));
+  addLog(state, "GiAvengers assegna +3 Omega fino alla fine del turno alle tue Truppe delle famiglie Ste, Chef e Mary.", "effect", {
+    phase: "effect", playerId: controllerId, card, cards: affected
+  });
+});
+
 registerSpellEffect("my_secret_reveal_character_reduce_attacker_omega", ({ state, controllerId, card, battle, targets }) => {
   if (!battle) fail("SPELL_REQUIRES_ATTACK", "My Secret si gioca quando l'avversario dichiara un attacco.");
   const player = getPlayer(state, controllerId);
@@ -2603,6 +2678,27 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       if (!revealed) fail("MY_SECRET_REVEAL_REQUIRED", "Scegli una carta personaggio dalla tua mano da rivelare.");
       break;
     }
+    case "mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy":
+      if (battle.attackerId === playerId || battle.target?.type !== "troop" || battle.target.playerId !== playerId
+        || !attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
+        fail("MAI_FARE_ARRABBIARE_REQUIRES_TROOP_DEFENSE", "Questa Spell richiede che una Truppa avversaria attacchi una tua Truppa.");
+      }
+      break;
+    case "my_secret_part_2_recycle_cancel_attack_mill":
+      if (battle.attackerId === playerId) fail("SPELL_WRONG_CONTROLLER", "My Secret pt. 2 si attiva soltanto contro un attacco avversario.");
+      if (!attacker) fail("SPELL_ATTACKER_MISSING", "La Truppa attaccante non è più sul campo.");
+      if (!player.graveyard.some(item => item.instanceId === String(targets?.graveyardInstanceId || ""))) {
+        fail("MY_SECRET_PART_2_GRAVEYARD_CARD_REQUIRED", "Scegli una carta dal tuo cimitero da rimescolare in fondo al mazzo.");
+      }
+      break;
+    case "ti_presto_5_euro_reveal_omega_and_extra_attack": {
+      if (battle.attackerId !== playerId || battle.target?.type !== "troop" || !attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
+        fail("TI_PRESTO_5_EURO_REQUIRES_TROOP_ATTACK", "Questa Spell richiede che una tua Truppa attacchi una Truppa avversaria.");
+      }
+      const revealed = player.hand.find(item => item.instanceId === String(targets?.revealCharacterInstanceId || "") && isCharacterCard(item));
+      if (!revealed) fail("TI_PRESTO_5_EURO_REVEAL_REQUIRED", "Scegli una carta Personaggio dalla tua mano da rivelare.");
+      break;
+    }
     case "final_battle_coin_combat_buff_or_discard":
       if (battle.attackerId !== playerId || !defender) fail("FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT", "Final Battle si attiva soltanto dal lato dell'attaccante durante un combattimento tra Truppe.");
       break;
@@ -3248,6 +3344,25 @@ export function resolveBeraKumaGraveyardChoice(state, playerId, instanceId) {
   return next;
 }
 
+export function resolveMaiFareArrabbiareLaSposaChoice(state, playerId, troopInstanceId) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (!pending || pending.type !== "mai_fare_arrabbiare_la_sposa_destroy_choice" || pending.playerId !== playerId) {
+    fail("NO_MAI_FARE_ARRABBIARE_CHOICE", "Non c'è una scelta di Mai fare arrabbiare la sposa aperta per questo giocatore.");
+  }
+  const opponent = getPlayer(next, pending.opponentId);
+  const target = getTroopByInstance(opponent, troopInstanceId);
+  if (!target) fail("MAI_FARE_ARRABBIARE_TARGET_REQUIRED", "Scegli una Truppa avversaria ancora sul campo.");
+  destroyTroopByInstance(next, opponent.id, target.card.instanceId, pending.sourceCard || null);
+  next.pendingRuleResolution = null;
+  if (next.phase === "battle_response" && !next.battle) next.phase = "battle";
+  addLog(next, "Mai fare arrabbiare la sposa distrugge " + target.card.name + " sul terreno avversario.", "effect", {
+    phase: "effect", playerId, card: target.card, sourceCard: pending.sourceCard || null, destroyed: true
+  });
+  finishWhenBothDecksEmptyMutable(next);
+  return next;
+}
+
 export function resolveVulloTrumpoChoice(state, playerId, choice = {}) {
   const next = cloneState(state);
   const pending = next.pendingRuleResolution;
@@ -3561,6 +3676,50 @@ function resolveNonSiMollaReactionsMutable(state, attack, destroyedOwnTroopInsta
   });
 }
 
+function resolveMaiFareArrabbiareLaSposaReactionsMutable(state, attack, destroyedDefenderInstanceId) {
+  const reactions = Array.isArray(attack.maiFareArrabbiareLaSposaReactions)
+    ? attack.maiFareArrabbiareLaSposaReactions
+    : [];
+  reactions.forEach(reaction => {
+    if (reaction.defenderInstanceId !== destroyedDefenderInstanceId) return;
+    const owner = getPlayer(state, reaction.controllerId);
+    const drawn = drawCardsMutable(state, reaction.controllerId, 1, reaction.sourceCard, "effect");
+    if (!drawn.length) {
+      addLog(state, "Mai fare arrabbiare la sposa non può pescare: il tuo mazzo è vuoto.", "warning", {
+        phase: "effect", playerId: reaction.controllerId, card: reaction.sourceCard
+      });
+      return;
+    }
+    const revealed = drawn[0];
+    addLog(state, owner.name + " rivela la carta pescata con Mai fare arrabbiare la sposa: " + (revealed.name || "carta senza nome") + ".", "card_revealed", {
+      phase: "effect", playerId: reaction.controllerId, card: revealed, sourceCard: reaction.sourceCard, cards: [revealed]
+    });
+    if (!isCharacterCard(revealed)) {
+      addLog(state, "La carta rivelata non è un Personaggio: nessuna Truppa viene distrutta.", "effect", {
+        phase: "effect", playerId: reaction.controllerId, card: revealed, sourceCard: reaction.sourceCard
+      });
+      return;
+    }
+    const opponent = getPlayer(state, reaction.opponentId);
+    if (!(opponent.troops || []).some(Boolean)) {
+      addLog(state, "La carta rivelata è un Personaggio, ma l'avversario non controlla Truppe da distruggere.", "effect", {
+        phase: "effect", playerId: reaction.controllerId, card: revealed, sourceCard: reaction.sourceCard
+      });
+      return;
+    }
+    state.pendingRuleResolution = {
+      type: "mai_fare_arrabbiare_la_sposa_destroy_choice",
+      playerId: reaction.controllerId,
+      opponentId: reaction.opponentId,
+      revealedInstanceId: revealed.instanceId,
+      sourceCard: reaction.sourceCard
+    };
+    addLog(state, "La carta rivelata è un Personaggio: scegli una Truppa avversaria da distruggere con Mai fare arrabbiare la sposa.", "effect", {
+      phase: "effect", playerId: reaction.controllerId, card: revealed, sourceCard: reaction.sourceCard
+    });
+  });
+}
+
 function resolveDeclaredAttackMutable(state, attack) {
   const attacker = getPlayer(state, attack.attackerId);
   const attackingCard = getFieldCharacterAtSlot(attacker, attack.attackerSlot);
@@ -3593,6 +3752,14 @@ function resolveDeclaredAttackMutable(state, attack) {
   if (attackerOmega > defenderOmega) {
     moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state, attackerSnapshot);
     addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega: il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [defenderSnapshot] });
+    if (attack.tiPresto5EuroExtraAttack?.playerId === attack.attackerId
+      && attack.tiPresto5EuroExtraAttack?.troopInstanceId === attackingCard.instanceId) {
+      grantAdditionalAttackMutable(state, attack.attackerId, attackingCard.instanceId, 1);
+      addLog(state, "Ti presto 5 euro: la Truppa che ha vinto il combattimento ottiene un secondo attacco.", "effect", {
+        phase: "effect", playerId: attack.attackerId, card: attack.tiPresto5EuroExtraAttack.sourceCard || null, sourceCard: attackingCard
+      });
+    }
+    resolveMaiFareArrabbiareLaSposaReactionsMutable(state, attack, defenderSnapshot.instanceId);
     const commander = attacker.commander;
     if (commander?.zone === "field" && commander.card.commander_passive_effect_id === "criminal_dux_winning_combat_draw") {
       drawCardsMutable(state, attacker.id, 1, commander.card);
