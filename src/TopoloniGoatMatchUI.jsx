@@ -519,7 +519,6 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
 }
 
 function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayTroop, onPlayTroop, canPlayEvent, onPlayEvent, canPlaySpell, canPlayBattleSpell, onPlaySpell, readOnly = false, cardVariants = [], onSelectVariant, canMulligan = false, isMulliganSelected = false, onToggleMulligan }) {
-  const [revealInstanceId, setRevealInstanceId] = useState("");
   const [returnInstanceIds, setReturnInstanceIds] = useState([]);
   const [graveyardSpellInstanceId, setGraveyardSpellInstanceId] = useState("");
   const [graveyardEventInstanceId, setGraveyardEventInstanceId] = useState("");
@@ -535,7 +534,6 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
 
   useEffect(() => {
     setActionError("");
-    setRevealInstanceId("");
     setReturnInstanceIds([]);
     setGraveyardSpellInstanceId("");
     setGraveyardEventInstanceId("");
@@ -660,7 +658,7 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
   const keywordRequirementReady = !requirement
     ? true
     : requirement.mode === "reveal"
-      ? candidates.some(({ card: candidate }) => candidate.instanceId === revealInstanceId)
+      ? candidates.length > 0
       : returnInstanceIds.filter(Boolean).length === 2 && selectedReturnCandidates.length === 2;
   const graveyardSpellReady = !hasFutureBeraEffect
     || graveyardSpellCandidates.length === 0
@@ -821,30 +819,29 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
               <h3>Condizione di evocazione · {requirement.title}</h3>
               <p>{requirement.description}</p>
               {requirement.mode === "reveal" ? (
-                candidates.length ? <label className="topoloni-goat-entry-field">
-                  <span>Carta della famiglia {card.character_family} da rivelare</span>
-                  <select value={revealInstanceId} onChange={event => setRevealInstanceId(event.target.value)}>
-                    <option value="">Scegli una carta…</option>
-                    {candidates.map(({ card: candidate, zone }) => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {zone} · {candidate.rarity_key}</option>)}
-                  </select>
-                </label> : <small>Non hai in mano, sul terreno o nel cimitero una versione valida di {card.character_family}.</small>
+                candidates.length
+                  ? <small>Condizione soddisfatta: il gioco rivelerà automaticamente una carta valida della famiglia {card.character_family}. La carta non verrà consumata.</small>
+                  : <small>Non hai in mano, sul terreno o nel cimitero una versione valida di {card.character_family}.</small>
               ) : (
                 candidates.length >= 2 ? <div className="topoloni-goat-entry-select-stack">
                   <p>Seleziona due carte della famiglia {card.character_family} da rimescolare · {returnInstanceIds.filter(Boolean).length}/2</p>
-                  <label className="topoloni-goat-entry-field">
-                    <span>Prima carta</span>
-                    <select value={returnInstanceIds[0] || ""} onChange={event => setReturnInstanceIds(old => { const next = [old[0] || "", old[1] || ""]; next[0] = event.target.value; if (next[0] && next[0] === next[1]) next[1] = ""; return next; })}>
-                      <option value="">Scegli la prima carta…</option>
-                      {candidates.map(({ card: candidate, zone }) => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {zone} · {candidate.rarity_key}</option>)}
-                    </select>
-                  </label>
-                  <label className="topoloni-goat-entry-field">
-                    <span>Seconda carta</span>
-                    <select value={returnInstanceIds[1] || ""} onChange={event => setReturnInstanceIds(old => { const next = [old[0] || "", old[1] || ""]; next[1] = event.target.value; if (next[0] && next[0] === next[1]) next[1] = ""; return next; })}>
-                      <option value="">Scegli la seconda carta…</option>
-                      {candidates.filter(({card:candidate}) => candidate.instanceId !== returnInstanceIds[0]).map(({ card: candidate, zone }) => <option key={candidate.instanceId} value={candidate.instanceId}>{candidate.name} · {zone} · {candidate.rarity_key}</option>)}
-                    </select>
-                  </label>
+                  <div className="topoloni-goat-entry-recycle-list">
+                    {candidates.map(({ card: candidate }) => {
+                      const checked = returnInstanceIds.includes(candidate.instanceId);
+                      const disabled = !checked && returnInstanceIds.length >= 2;
+                      return <label className="topoloni-goat-entry-recycle-choice" key={candidate.instanceId}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={disabled}
+                          onChange={() => setReturnInstanceIds(old => checked
+                            ? old.filter(id => id !== candidate.instanceId)
+                            : old.length < 2 ? [...old, candidate.instanceId] : old)}
+                        />
+                        <span>{candidate.name || "Carta senza nome"}</span>
+                      </label>;
+                    })}
+                  </div>
                 </div> : <small>Servono due carte della famiglia {card.character_family} tra mano, terreno e cimitero. Al momento ne sono disponibili {candidates.length}.</small>
               )}
               {requirement.mode === "recycle" && !hasFreeSlot && !returnsFieldCard ? <small>Per evocare questa carta devi anche liberare uno slot Truppa: seleziona almeno una carta attualmente sul terreno.</small> : null}
@@ -853,7 +850,6 @@ function CardDetailDialog({ card, player, opponent, imageUrls, onClose, canPlayT
             {!readOnly && troop && onPlayTroop ? <div className="topoloni-goat-card-action">
               <button type="button" disabled={!canCompleteEvocation} onClick={() => {
                 const payment = {
-                  ...(requirement?.mode === "reveal" ? { revealInstanceId } : {}),
                   ...(requirement?.mode === "recycle" ? { returnInstanceIds: returnInstanceIds.filter(Boolean) } : {}),
                   ...(hasFutureBeraEffect && graveyardSpellCandidates.length
                     ? { graveyardSpellInstanceId }
