@@ -120,7 +120,8 @@ Deno.serve(async (req: Request) => {
     const state = match.game_state;
     if (action === "expire_turn") {
       const elapsed = match.turn_started_at ? Date.now() - new Date(match.turn_started_at).getTime() : 0;
-      if (state.phase === "mulligan" || state.phase === "battle_response" || elapsed < 220000) return reply({ error: "Il timer del turno non è ancora scaduto secondo l’orologio del server." }, 409);
+      const finalBattleDiscardPending = state.pendingRuleResolution?.type === "final_battle_discard_choice" && !state.battle;
+      if (state.phase === "mulligan" || (state.phase === "battle_response" && !finalBattleDiscardPending) || elapsed < 220000) return reply({ error: "Il timer del turno non è ancora scaduto secondo l’orologio del server." }, 409);
     }
     const playerId = action === "surrender" ? viewerId : action === "expire_turn" ? state.activePlayerId : actorFor(state);
     if (action !== "surrender" && playerId !== viewerId) return reply({ error: "Non è il tuo turno o non hai la priorità." }, 403);
