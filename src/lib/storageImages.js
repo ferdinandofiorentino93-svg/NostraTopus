@@ -262,7 +262,7 @@ export async function getSharedImageUrls(paths, options = {}) {
   const uniquePaths = [...new Set(paths.filter((path) => typeof path === "string" && path.trim()))];
   if (!uniquePaths.length) return {};
 
-  const accessScope = options?.accessScope === "market" ? "market" : "private";
+  const accessScope = ["private", "market", "beauty"].includes(options?.accessScope) ? options.accessScope : "private";
   const q4Paths = uniquePaths.filter((path) => path.startsWith("game-q4/"));
   const otherPaths = uniquePaths.filter((path) => !path.startsWith("game-q4/"));
   const result = q4Paths.length
