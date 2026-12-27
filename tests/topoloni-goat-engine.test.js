@@ -1827,7 +1827,11 @@ test("Final Battle con testa raddoppia Omega, porta a 3 attacchi totali e distru
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const id = state.activePlayerId;
   const opponentId = state.players.find(player => player.id !== id).id;
-  const attacker = makeTroop("final-battle-heads-attacker", { omega: 3 });
+  const attacker = makeTroop("final-battle-heads-attacker", {
+    omega: 3,
+    attacksThisTurn: 1,
+    additionalAttacksThisTurn: 1
+  });
   const defender = makeTroop("final-battle-heads-defender", { omega: 5 });
   playerOf(state, id).troops[0] = attacker;
   playerOf(state, opponentId).troops[0] = defender;
