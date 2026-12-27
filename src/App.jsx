@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getSignedImageUrl, getGameImagePath } from "./lib/storageImages";
+import "./card-beauty-tournament.css";
 import { BottomNavigation, NavigationPageHeader, MoreHub, PlayHub, CardsHub, SpecialFindHub } from "./MainNavigation.jsx";
 const GeneralTeaser = lazy(() => import("./GeneralTeaser.jsx"));
 
