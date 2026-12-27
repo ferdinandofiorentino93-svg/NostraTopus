@@ -1234,7 +1234,7 @@ export default function TopoloniGoatMatchUI({
     && (String(selectedCard.effect_id || "") !== "my_secret_part_2_recycle_cancel_attack_mill"
       || (battleAttack?.attackerId !== playerId && (player?.graveyard || []).length > 0))
     && (String(selectedCard.effect_id || "") !== "ti_presto_5_euro_reveal_omega_and_extra_attack"
-      || (battleAttack?.attackerId === playerId && battleAttack?.target?.type === "troop" && cardType(nonSiMollaOwnCombatant) === "troop"))
+      || (battleAttack?.target?.type === "troop" && (battleAttack?.attackerId === playerId || battleAttack?.target?.playerId === playerId) && cardType(nonSiMollaOwnCombatant) === "troop"))
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );
