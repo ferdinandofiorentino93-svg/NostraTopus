@@ -12,7 +12,7 @@ The enemy bots operate as separate virtual profiles, never as Auth users or ordi
 - **Sabotage:** at most one action per bot every 24 hours, with a shared 48-hour successful-hit cooldown per player across the two bots. Existing shields and Non è dignitoso are respected.
 - **Tools:** the bot inventory and automatic strategy support Macumba, Stalking, Smarmellata, Sbugbata Finale, Sbugbata Tecnofolle, Trollata, Cacca ad orologeria and Scaccolata. Sbu selects eligible tools unpredictably; Gba prioritizes tactical effects.
 - **Trollata reward:** for each 3 Aura lost or spent from the victim's wallet during the 24-hour effect, the bot earns 1 Aura point. Fractions accumulate across wallet debits.
-- **Cacca reward:** the first pack opened within the one-hour effect gets a 70% Indegna roll on each card draw. The bot earns 10 Aura points for every Indegna card actually drawn; multiple Indegne in one pack are counted individually.
+- **Cacca activation and notification:** the 60-minute timer starts at the exact successful activation timestamp, for both player and bot activations. The victim is notified only after the active effect is recorded; blocked attempts do not send a Cacca activation notification. The first pack opened within that window gets a 70% Indegna roll on each card draw. The bot earns 10 Aura points for every Indegna card actually drawn; multiple Indegne in one pack are counted individually.
 - **Scaccolata:** for 24 hours the victim can burn only Dignitosa and Non Dignitosa cards.
 - **Shields:** each successful use of Trollata, Cacca ad orologeria or Scaccolata gives the victim a 72-hour shield against the same tool. Pioggia di tunori can invalidate these shields, as it does the other Strumentopoli shields.
 - **Inventory:** each active bot has at least one copy of every one of the eight supported tools, including the three Strumentopoli. Successful activations consume one item; weekly refill adds one item of each supported type up to a cap of three.
@@ -37,5 +37,5 @@ The enemy bots operate as separate virtual profiles, never as Auth users or ordi
 
 - Production migrations for bot inventory support and the Strumentopoli rewards were applied.
 - Verified that both active bot profiles have all eight supported inventory rows; the new tools start with one copy each.
-- Transactional rollback tests verified the bot Trollata +1/3 Aura calculation, +10 Aura for each Cacca Indegna, and bot Scaccolata activation. The rollback tests leave live wallets, collections, bot scores and action history unchanged.
+- Transactional rollback tests verified the bot Trollata +1/3 Aura calculation, +10 Aura for each Cacca Indegna, and bot Scaccolata activation. Separate bot and player rollback tests confirm that Cacca sends no activation notification when blocked, sends exactly one after successful activation, and expires exactly 60 minutes from that activation. The rollback tests leave live wallets, collections, bot scores and action history unchanged.
 - Verified that the sabotage cycle, its three new tool dispatches, and the weekly inventory refill contain the new codes.
