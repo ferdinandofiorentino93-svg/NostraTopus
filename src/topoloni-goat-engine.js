@@ -3353,9 +3353,9 @@ export function resolveMaiFareArrabbiareLaSposaChoice(state, playerId, troopInst
   const opponent = getPlayer(next, pending.opponentId);
   const target = getTroopByInstance(opponent, troopInstanceId);
   if (!target) fail("MAI_FARE_ARRABBIARE_TARGET_REQUIRED", "Scegli una Truppa avversaria ancora sul campo.");
-  destroyTroopByInstance(next, opponent.id, target.card.instanceId, pending.sourceCard || null);
   next.pendingRuleResolution = null;
   if (next.phase === "battle_response" && !next.battle) next.phase = "battle";
+  destroyTroopByInstance(next, opponent.id, target.card.instanceId, pending.sourceCard || null);
   addLog(next, "Mai fare arrabbiare la sposa distrugge " + target.card.name + " sul terreno avversario.", "effect", {
     phase: "effect", playerId, card: target.card, sourceCard: pending.sourceCard || null, destroyed: true
   });
