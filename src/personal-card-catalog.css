@@ -521,3 +521,9 @@
 .personal-catalog-missing-numbers{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;margin-top:12px;padding:10px 12px;border:1px solid rgba(188,163,231,.28);border-radius:8px;background:rgba(24,18,42,.35)}
 .personal-catalog-missing-numbers strong{color:#d8c6f4;font-size:.62rem;letter-spacing:.07em;text-transform:uppercase}
 .personal-catalog-missing-numbers span{color:#f0d7a1;font-size:.72rem;font-weight:850;font-variant-numeric:tabular-nums;line-height:1.55;overflow-wrap:anywhere}
+
+/* Special cards: explicit, always reachable front/back switch. */
+.personal-catalog-special-art .personal-catalog-flip-trigger{position:absolute;top:7px;left:7px;z-index:5;min-height:28px;padding:4px 10px;border:1px solid rgba(152,210,247,.72);border-radius:999px;background:rgba(9,24,43,.9);color:#eaf7ff;font-size:.61rem;font-weight:950;letter-spacing:.06em;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.personal-catalog-special-art .personal-catalog-flip-trigger:disabled{opacity:.55}
+.personal-catalog-special-art .personal-catalog-view-trigger{z-index:2}
+.personal-card-viewer-hint .nt-special-card-flip-button{margin-bottom:7px}
