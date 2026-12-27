@@ -226,7 +226,9 @@ function familyZoneCandidates(player, card, requirement) {
 }
 
 function CardThumbnail({ card, imageUrls = {}, className = "", preferOriginal = false }) {
-  const src = getTopoloniGoatCardThumbnailUrl(card, imageUrls);
+  const thumbnailUrl = getTopoloniGoatCardThumbnailUrl(card, imageUrls);
+  const originalUrl = getTopoloniGoatCardOriginalUrl(card, imageUrls);
+  const src = preferOriginal ? (originalUrl || thumbnailUrl) : (thumbnailUrl || originalUrl);
   return (
     <span className={"topoloni-goat-card-thumbnail " + className}>
       {src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span aria-hidden="true">🃏</span>}
@@ -2209,13 +2211,14 @@ export default function TopoloniGoatMatchUI({
                   <div className="topoloni-goat-live-commander-zone">
                 <div className={"topoloni-goat-live-commander" + (isPresentationCard(fieldPlayer.commander?.card) ? " is-resolving" : "")}>
                   <span>COMMANDER</span>
-                  {fieldPlayer.commander?.zone === "field"
-                    ? <small>Schierato · slot {Number.isInteger(fieldPlayer.commander.slotIndex) ? fieldPlayer.commander.slotIndex + 1 : getFirstFreeTroopSlot(fieldPlayer) + 1}</small>
-                    : fieldPlayer.commander?.card
-                      ? <button type="button" className="topoloni-goat-live-commander-card" onClick={() => openCard(fieldPlayer.commander.card)} aria-label={"Apri dettagli Commander " + fieldPlayer.commander.card.name}>
-                          <CardThumbnail card={fieldPlayer.commander.card} imageUrls={imageUrls} preferOriginal />
-                        </button>
-                      : <small>Nessun Commander</small>}
+                  {fieldPlayer.commander?.card ? <>
+                    <button type="button" className="topoloni-goat-live-commander-card" onClick={() => openCard(fieldPlayer.commander.card)} aria-label={"Apri dettagli Commander " + fieldPlayer.commander.card.name}>
+                      <CardThumbnail card={fieldPlayer.commander.card} imageUrls={imageUrls} preferOriginal />
+                    </button>
+                    {fieldPlayer.commander.zone === "field"
+                      ? <small>Schierato · slot {Number.isInteger(fieldPlayer.commander.slotIndex) ? fieldPlayer.commander.slotIndex + 1 : getFirstFreeTroopSlot(fieldPlayer) + 1}</small>
+                      : <small>Disponibile</small>}
+                  </> : <small>Nessun Commander</small>}
                 </div>
                   </div>
                 <div className="topoloni-goat-live-troops">
@@ -2228,8 +2231,20 @@ export default function TopoloniGoatMatchUI({
                     const troop = fieldPlayer.troops?.[index] || (isDeployedCommander ? fieldPlayer.commander?.card : null);
                     return (
                     <div className={"topoloni-goat-live-troop " + (troop ? "occupied" : "empty") + (isPresentationCard(troop) ? " is-resolving" : "")} key={index}>
-                      {troop ? <><button type="button" className="topoloni-goat-live-troop-card" onClick={() => openCard(troop)} aria-label={"Apri dettagli " + troop.name}><CardThumbnail card={troop} imageUrls={imageUrls} /><span>{troop.name}</span><small>Ω {getEffectiveOmegaValue(gameState, fieldPlayer.id, troop)} · {isDeployedCommander ? "COMMANDER · " : ""}{(Number(troop.attacksThisTurn)||0) + "/" + getTroopAttackAllowance(gameState, fieldPlayer.id, troop) + " ATT."}</small></button>
-                        {isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 ? <button type="button" className="topoloni-goat-select-attacker" disabled={!canTroopAttack(gameState, playerId, troop)} onClick={() => setSelectedAttackerSlot(index)}>{!canTroopAttack(gameState, playerId, troop) ? "Attacco esaurito" : selectedAttackerSlot === index ? "Attaccante scelto" : isDeployedCommander ? "Scegli il Commander" : "Scegli attaccante"}</button> : null}
+                      {troop ? <><button type="button" className={"topoloni-goat-live-troop-card" + (isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 && canTroopAttack(gameState, playerId, troop) ? " is-attack-selectable" : "") + (isViewer && selectedAttackerSlot === index ? " is-selected-attacker" : "") + (canChooseTargets ? " is-attack-target" : "")} onClick={() => {
+                          if (isViewer && isActivePlayer && isBattlePhase && Number(gameState.turnNumber) > 1 && canTroopAttack(gameState, playerId, troop)) {
+                            setSelectedAttackerSlot(index);
+                            return;
+                          }
+                          if (canChooseTargets) {
+                            onAttack?.(selectedAttackerSlot, { type: "troop", playerId: fieldPlayer.id, slotIndex: index }, attackPayment);
+                            setSelectedAttackerSlot(null);
+                            return;
+                          }
+                          openCard(troop);
+                        }} aria-label={canChooseTargets ? "Attacca " + troop.name : "Seleziona o apri " + troop.name} aria-pressed={isViewer && selectedAttackerSlot === index}>
+                          <CardThumbnail card={troop} imageUrls={imageUrls} preferOriginal={isDeployedCommander} /><span>{troop.name}</span><small>Ω {getEffectiveOmegaValue(gameState, fieldPlayer.id, troop)} · {isDeployedCommander ? "COMMANDER · " : ""}{(Number(troop.attacksThisTurn)||0) + "/" + getTroopAttackAllowance(gameState, fieldPlayer.id, troop) + " ATT."}</small>
+                        </button>
                         {isViewer && gameState.phase === "battle_response" && gameState.battle?.attack?.target?.type === "troop" && gameState.battle.attack.target.playerId === fieldPlayer.id && troop.instanceId === getFieldCharacterAtSlot(fieldPlayer, gameState.battle.attack.target.slotIndex)?.instanceId && troop.effect_id === "giorgia_gothic_doll_discard_negate_attack" && gameState.battle.priorityPlayerId === playerId ? <div className="topoloni-goat-event-turn-action">
                           <p>Giorgia Gothic Doll può scartare una carta per negare questo attacco. Il personaggio attaccante perde anche 1 Omega.</p>
                           {(gameState.battle?.stack || []).length > 0 ? <small>Completa prima la catena di Spell: l'abilità sarà disponibile quando non ci saranno più Spell in risoluzione.</small> : null}
@@ -2272,7 +2287,7 @@ export default function TopoloniGoatMatchUI({
                 {canChooseTargets ? <div className="topoloni-goat-target-actions">
                   {fieldCharacterSlots.some(Boolean)
                     ? <>
-                        {fieldCharacterSlots.map((targetCharacter, targetIndex) => targetCharacter ? <button type="button" key={targetIndex} onClick={() => { onAttack?.(selectedAttackerSlot, { type: "troop", playerId: fieldPlayer.id, slotIndex: targetIndex }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca {targetCharacter.name || "Personaggio"} · slot {targetIndex + 1}</button> : null)}
+                        <p>Tocca direttamente una carta avversaria sul campo per attaccarla.</p>
                         {canAttackShieldsThroughTroops ? <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca direttamente gli scudi</button> : null}
                       </>
                     : <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca gli scudi</button>}
