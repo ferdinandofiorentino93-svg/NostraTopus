@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { getSignedImageUrl, getSignedImageUrls, getGameImagePath } from "./lib/storageImages";
+import SpecialCardImage from "./SpecialCardImage";
 import { loadEncryptedPackImages, clearEncryptedCardImageUrl, getCachedEncryptedCardImageUrls } from "./lib/encryptedCardPack";
 import {
   PACK_ART_HEIGHT,
@@ -30,7 +31,7 @@ import { RARITIES, RARITY_REVEAL_LABELS, buildPackCards } from "./lib/collectibl
 import "./collectibles.css";
 
 const BUCKET = "collectible-cards";
-const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path";
+const PUBLIC_CARD_FIELDS = "id,name,public_number,rarity_key,storage_path,storage_back_path";
 const COLLECTIBLE_METADATA_CACHE_TTL_MS = 60 * 1000;
 
 const sharedCollectibleCatalogCache = new Map();
@@ -295,6 +296,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const [openingStage, setOpeningStage] = useState("sealed");
   const [showCardFullscreen, setShowCardFullscreen] = useState(false);
   const [fullCardImageUrls, setFullCardImageUrls] = useState({});
+  const [flippedSpecialCardId, setFlippedSpecialCardId] = useState(null);
   const [packCollectionUnlocked, setPackCollectionUnlocked] = useState(false);
   const [packStatus, setPackStatus] = useState(null);
   const [packReceipt, setPackReceipt] = useState(null);
@@ -507,6 +509,22 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     }
   }
 
+  async function loadSpecialCardBackImages(cards) {
+    const backCards = cards.filter(card =>
+      card?.rarity_key === "special" && card?.storage_back_path
+    );
+    const paths = [...new Set(backCards.map(card => card.storage_back_path))];
+    if (!paths.length) return {};
+    const urls = await getSignedImageUrls(paths, { accessScope: "private" });
+    setPackCards(current => current.map(card => {
+      const backImageUrl = urls?.[card.storage_back_path];
+      return card.rarity_key === "special" && backImageUrl
+        ? { ...card, backImageUrl, backImageLoading: false }
+        : card;
+    }));
+    return urls;
+  }
+
   async function loadPackCardImages(cards, packOpenId, options = {}) {
     if (!packOpenId) throw new Error("La ricevuta server dello sbusto non è disponibile.");
 
@@ -518,6 +536,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (!preserveExisting) releasePackImageUrls();
 
     const q4Paths = cards.map((card) => getGameImagePath(card.storage_path, "q4"));
+    // Special backs are separate Storage objects, not Q4 encrypted card fronts.
+    // Fetch their signed URLs with the user's own Special-card RLS permission.
+    void loadSpecialCardBackImages(cards).catch(error =>
+      console.warn("Caricamento retro delle carte Special non riuscito:", error?.message || error)
+    );
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
     const imageCacheUserId = String(sessionData?.session?.user?.id || "");
@@ -1590,6 +1613,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   }
 
   function advanceCard() {
+    setFlippedSpecialCardId(null);
     setShowCardFullscreen(false);
     if (revealed >= 4) {
       setOpeningStage("complete");
@@ -1600,6 +1624,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
 
   function restartOpening() {
     // Replay the same pack: reopening the reveal must not grant a second set of cards.
+    setFlippedSpecialCardId(null);
     setShowCardFullscreen(false);
     setRevealed(0);
     resetPackTearGesture();
@@ -1611,6 +1636,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     if (packBusyRef.current) return;
     resetPackTearGesture();
     releasePackImageUrls();
+    setFlippedSpecialCardId(null);
     setShowCardFullscreen(false);
     setShowOpening(false);
     setAdminMaryIntroPreview(false);
@@ -1625,6 +1651,36 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const currentCard = packCards[revealed];
   const newPackCards = packCards.filter((card) => card.isNew);
   const newPackCardsCount = newPackCards.length;
+
+  async function toggleCurrentSpecialFace() {
+    if (currentCard?.rarity?.id !== "special" || !currentCard.storage_back_path) return;
+    if (flippedSpecialCardId === currentCard.id) {
+      setFlippedSpecialCardId(null);
+      return;
+    }
+
+    let backImageUrl = currentCard.backImageUrl || "";
+    if (!backImageUrl) {
+      setPackCards(current => current.map(card =>
+        card.id === currentCard.id ? { ...card, backImageLoading: true } : card
+      ));
+      try {
+        backImageUrl = await getSignedImageUrl(currentCard.storage_back_path, { accessScope: "private" });
+        if (backImageUrl) {
+          setPackCards(current => current.map(card =>
+            card.id === currentCard.id ? { ...card, backImageUrl, backImageLoading: false } : card
+          ));
+        }
+      } catch (error) {
+        console.warn("Retro Special non disponibile:", error?.message || error);
+      } finally {
+        setPackCards(current => current.map(card =>
+          card.id === currentCard.id ? { ...card, backImageLoading: false } : card
+        ));
+      }
+    }
+    if (backImageUrl) setFlippedSpecialCardId(currentCard.id);
+  }
 
   useEffect(() => {
     if (openingStage !== "card" || !currentCard || !soundEnabled) return;
@@ -2161,23 +2217,30 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <div className="collectible-card-emergence">
                     <article key={currentCard.id + "-" + revealed} className={"collectible-single-card has-art rarity-" + currentCard.rarity.id}>
                     {currentCard.imageUrl ? (
-                      <img
-                        className="collectible-single-card-image"
-                        src={currentCard.imageUrl}
-                        decoding="async"
-                        fetchPriority={revealed === 0 ? "high" : "auto"}
-                        alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
-                        onError={(event) => {
-                          if (event.currentTarget.dataset.ntRetry === "1") return;
-                          event.currentTarget.dataset.ntRetry = "1";
-                          setPackCards((current) => current.map((card) =>
-                            String(card.id) === String(currentCard.id)
-                              ? { ...card, imageUrl: "", imageLoading: true, imageError: false }
-                              : card
-                          ));
-                          void refreshPackCardImage(currentCard);
-                        }}
-                      />
+                      currentCard.rarity.id === "special" && currentCard.storage_back_path
+                        ? <SpecialCardImage
+                            frontUrl={currentCard.imageUrl}
+                            backUrl={currentCard.backImageUrl}
+                            flipped={flippedSpecialCardId === currentCard.id}
+                            alt={currentCard.name}
+                          />
+                        : <img
+                            className="collectible-single-card-image"
+                            src={currentCard.imageUrl}
+                            decoding="async"
+                            fetchPriority={revealed === 0 ? "high" : "auto"}
+                            alt={currentCard.name + " · " + currentCard.rarity.name + (currentCard.isAdminRarityPlaceholder ? " · anteprima animazione" : " · " + cardEditionLabel(currentCard))}
+                            onError={(event) => {
+                              if (event.currentTarget.dataset.ntRetry === "1") return;
+                              event.currentTarget.dataset.ntRetry = "1";
+                              setPackCards((current) => current.map((card) =>
+                                String(card.id) === String(currentCard.id)
+                                  ? { ...card, imageUrl: "", imageLoading: true, imageError: false }
+                                  : card
+                              ));
+                              void refreshPackCardImage(currentCard);
+                            }}
+                          />
                     ) : currentCard.imageLoading ? (
                       <div className="collectible-card-art-loading" role="status" aria-live="polite">
                         <span className="collectible-card-art-spinner" aria-hidden="true" />
@@ -2206,6 +2269,16 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                   <button type="button" className="collectible-card-view-button" onClick={openCurrentCardFullscreen}>
                     <span aria-hidden="true">⛶</span> Visualizza a schermo intero
                   </button>
+                  {currentCard.rarity.id === "special" && currentCard.storage_back_path && (
+                    <button
+                      type="button"
+                      className="nt-special-card-flip-button"
+                      onClick={() => void toggleCurrentSpecialFace()}
+                      disabled={Boolean(currentCard.backImageLoading)}
+                    >
+                      {currentCard.backImageLoading ? "Carico retro…" : flippedSpecialCardId === currentCard.id ? "Mostra fronte" : "Mostra retro"}
+                    </button>
+                  )}
                   <button type="button" className="collectible-card-next-button" onClick={advanceCard}>
                     {revealed === 4 ? "Concludi lo sbusto" : "Prossima carta"} <span aria-hidden="true">➜</span>
                   </button>
@@ -2232,16 +2305,23 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                 </div>
                 <article className={"collectible-single-card collectible-single-card-expanded has-art rarity-" + currentCard.rarity.id} style={{ "--rarity-color": currentCard.rarity.color }}>
                   {(fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl) ? (
-                    <img
-                      className="collectible-single-card-image"
-                      src={fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl}
-                      alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
-                      onError={(event) => {
-                        if (event.currentTarget.dataset.ntRetry === "1") return;
-                        event.currentTarget.dataset.ntRetry = "1";
-                        void refreshPackCardImage(currentCard);
-                      }}
-                    />
+                    currentCard.rarity.id === "special" && currentCard.storage_back_path
+                      ? <SpecialCardImage
+                          frontUrl={fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl}
+                          backUrl={currentCard.backImageUrl}
+                          flipped={flippedSpecialCardId === currentCard.id}
+                          alt={currentCard.name}
+                        />
+                      : <img
+                          className="collectible-single-card-image"
+                          src={fullCardImageUrls[currentCard.storage_path] || currentCard.imageUrl}
+                          alt={currentCard.name + " · " + currentCard.rarity.name + " · " + cardEditionLabel(currentCard)}
+                          onError={(event) => {
+                            if (event.currentTarget.dataset.ntRetry === "1") return;
+                            event.currentTarget.dataset.ntRetry = "1";
+                            void refreshPackCardImage(currentCard);
+                          }}
+                        />
                   ) : currentCard.imageLoading ? (
                     <div className="collectible-card-art-loading" role="status" aria-live="polite">
                       <span className="collectible-card-art-spinner" aria-hidden="true" />
@@ -2263,6 +2343,11 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                     </div>
                   )}
                 </article>
+                {currentCard.rarity.id === "special" && currentCard.storage_back_path && (
+                  <button type="button" className="nt-special-card-flip-button" onClick={() => void toggleCurrentSpecialFace()} disabled={Boolean(currentCard.backImageLoading)}>
+                    {currentCard.backImageLoading ? "Carico retro…" : flippedSpecialCardId === currentCard.id ? "Mostra fronte" : "Mostra retro"}
+                  </button>
+                )}
                 <button type="button" className="collectible-card-detail-return" onClick={() => setShowCardFullscreen(false)}>
                   Torna allo sbusto
                 </button>
