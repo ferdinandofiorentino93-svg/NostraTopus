@@ -128,14 +128,9 @@ Deno.serve(async (request: Request) => {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     });
-    // The gateway already requires a valid JWT (verify_jwt=true). Verify the
-    // same access token locally against the project's cached JWKS instead of
-    // making an additional Auth /user network request for every image batch.
-    const bearerMatch = /^Bearer\s+(.+)$/i.exec(authorization.trim());
-    if (!bearerMatch) return json({ ok: false, error: "Sessione non valida." }, 401);
-    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(bearerMatch[1]);
-    const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : "";
-    if (claimsError || !userId) return json({ ok: false, error: "Sessione non valida." }, 401);
+    const { data: userData, error: userError } = await userClient.auth.getUser();
+    const userId = userData?.user?.id;
+    if (userError || !userId) return json({ ok: false, error: "Sessione non valida." }, 401);
 
     const body = await request.json().catch(() => null);
     if (!Array.isArray(body?.paths) || body.paths.length === 0 || body.paths.length > MAX_PATHS) {
