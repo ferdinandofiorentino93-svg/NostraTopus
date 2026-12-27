@@ -3658,6 +3658,17 @@ function resolveBattleMutable(state) {
     }
   });
 
+  if (state.pendingRuleResolution?.type === "final_battle_discard_choice") {
+    const responder = getPlayer(state, state.pendingRuleResolution.playerId);
+    if (!responder.hand.length) {
+      const playerId = responder.id;
+      state.pendingRuleResolution = null;
+      addLog(state, "Final Battle non richiede più uno scarto: " + responder.name + " non ha carte in mano.", "effect", {
+        phase: "effect", playerId
+      });
+    }
+  }
+
   battle = state.battle || battle;
   if (state.status === "active" && !battle?.attack?.cancelled) resolveDeclaredAttackMutable(state, battle.attack);
   cleanupTemporaryOmega(state, "battle");
