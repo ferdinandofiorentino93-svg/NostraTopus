@@ -1818,8 +1818,9 @@ registerSpellEffect("mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy", 
 });
 
 registerSpellEffect("my_secret_part_2_recycle_cancel_attack_mill", ({ state, controllerId, card, battle, targets }) => {
-  if (!battle || battle.attackerId === controllerId) {
-    fail("MY_SECRET_PART_2_REQUIRES_OPPONENT_ATTACK", "My Secret pt. 2 si attiva quando l'avversario dichiara un attacco.");
+  const attacker = battle ? getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot) : null;
+  if (!battle || battle.attackerId === controllerId || !attacker || cardType(attacker) !== "troop") {
+    fail("MY_SECRET_PART_2_REQUIRES_OPPONENT_ATTACK", "My Secret pt. 2 si attiva quando una Truppa avversaria dichiara un attacco.");
   }
   const player = getPlayer(state, controllerId);
   const graveIndex = player.graveyard.findIndex(item => item.instanceId === String(targets?.graveyardInstanceId || ""));
@@ -2700,7 +2701,7 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       break;
     case "my_secret_part_2_recycle_cancel_attack_mill":
       if (battle.attackerId === playerId) fail("SPELL_WRONG_CONTROLLER", "My Secret pt. 2 si attiva soltanto contro un attacco avversario.");
-      if (!attacker) fail("SPELL_ATTACKER_MISSING", "La Truppa attaccante non è più sul campo.");
+      if (!attacker || cardType(attacker) !== "troop") fail("MY_SECRET_PART_2_REQUIRES_OPPONENT_TROOP", "My Secret pt. 2 si attiva soltanto quando una Truppa avversaria dichiara un attacco.");
       if (!player.graveyard.some(item => item.instanceId === String(targets?.graveyardInstanceId || ""))) {
         fail("MY_SECRET_PART_2_GRAVEYARD_CARD_REQUIRED", "Scegli una carta dal tuo cimitero da rimescolare in fondo al mazzo.");
       }
@@ -4060,6 +4061,12 @@ export function expireTurn(state, playerId) {
       if (firstTroop) next = resolveVulloTrumpoChoice(next, pending.playerId, { type: "destroy", instanceId: firstTroop.instanceId });
       else next.pendingRuleResolution = null;
     }
+  } else if (next.pendingRuleResolution?.type === "mai_fare_arrabbiare_la_sposa_destroy_choice") {
+    const pending = next.pendingRuleResolution;
+    const opponent = getPlayer(next, pending.opponentId);
+    const firstTroop = (opponent.troops || []).find(Boolean);
+    if (firstTroop) next = resolveMaiFareArrabbiareLaSposaChoice(next, pending.playerId, firstTroop.instanceId);
+    else next.pendingRuleResolution = null;
   } else if (next.pendingRuleResolution?.type === "lady_furiosa_discard_choice") {
     const pending = next.pendingRuleResolution;
     const owner = getPlayer(next, pending.playerId);
