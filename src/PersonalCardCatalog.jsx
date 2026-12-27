@@ -162,7 +162,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
   const requestPaths=[...pathMap.keys()];
   if(!requestPaths.length)return undefined;
   let active=true;
-  getSignedImageUrls(requestPaths,{accessScope:"private"}).then(urls=>{
+  getSignedImageUrls(requestPaths).then(urls=>{
    if(!active)return;
    const catalogUrls={};
    pathMap.forEach((storagePath,requestPath)=>{
@@ -185,7 +185,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
   const loadActiveImage=async()=>{
    try{
     const requestPath=showingBack?imagePath:getGameImagePath(imagePath,"q4");
-    const signedUrl=await getSignedImageUrl(requestPath,{accessScope:"private"});
+    const signedUrl=await getSignedImageUrl(requestPath);
     if(active&&signedUrl)setImageUrls(current=>({...current,[imagePath]:signedUrl}));
    }catch(error){
     console.warn(showingBack?"Caricamento retro Special non riuscito:":"Caricamento immagine Q4 della carta non riuscito:",error?.message||error);
@@ -226,7 +226,7 @@ export default function PersonalCardCatalog({onWalletUpdate}){
   if(isFlipped){setFlippedSpecialCards(current=>({...current,[card.id]:false}));return;}
   let backUrl=img(card.storage_back_path,imageUrls);
   if(!backUrl&&card.storage_back_path){
-   try{backUrl=await getSignedImageUrl(card.storage_back_path,{accessScope:"private"});if(backUrl)setImageUrls(current=>({...current,[card.storage_back_path]:backUrl}));}
+   try{backUrl=await getSignedImageUrl(card.storage_back_path);if(backUrl)setImageUrls(current=>({...current,[card.storage_back_path]:backUrl}));}
    catch(error){console.warn("Caricamento retro Special non riuscito:",error?.message||error);}
   }
   if(backUrl)setFlippedSpecialCards(current=>({...current,[card.id]:true}));
