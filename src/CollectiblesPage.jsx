@@ -342,6 +342,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
   const packStatusLastResultRef = useRef(null);
   const packImageObjectUrlsRef = useRef(new Set());
   const packImageRequestIdRef = useRef(0);
+  const packBackRetryPathsRef = useRef(new Set());
 
   function releasePackImageUrls() {
     packImageObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
@@ -515,6 +516,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
     );
     const paths = [...new Set(backCards.map(card => card.storage_back_path))];
     if (!paths.length) return {};
+    packBackRetryPathsRef.current.clear();
     const urls = await getSignedImageUrls(paths);
     setPackCards(current => current.map(card => {
       const backImageUrl = urls?.[card.storage_back_path];
@@ -1665,7 +1667,7 @@ export default function CollectiblesPage({ onWalletUpdate }) {
         card.id === currentCard.id ? { ...card, backImageLoading: true } : card
       ));
       try {
-        backImageUrl = await getSignedImageUrl(currentCard.storage_back_path, { accessScope: "private" });
+        backImageUrl = await getSignedImageUrl(currentCard.storage_back_path);
         if (backImageUrl) {
           setPackCards(current => current.map(card =>
             card.id === currentCard.id ? { ...card, backImageUrl, backImageLoading: false } : card
@@ -1680,6 +1682,31 @@ export default function CollectiblesPage({ onWalletUpdate }) {
       }
     }
     if (backImageUrl) setFlippedSpecialCardId(currentCard.id);
+  }
+
+  async function retryPackSpecialBackImage(card) {
+    const path = card?.storage_back_path;
+    if (!path || packBackRetryPathsRef.current.has(path)) return;
+    packBackRetryPathsRef.current.add(path);
+    try {
+      const urls = await getSignedImageUrls([path], { forceRefreshPaths: [path] });
+      const backImageUrl = urls?.[path] || "";
+      if (!backImageUrl) throw new Error("URL condiviso del retro non restituito.");
+      setPackCards(current => current.map(item =>
+        item.id === card.id ? { ...item, backImageUrl, backImageLoading: false } : item
+      ));
+    } catch (error) {
+      console.warn("Rinnovo URL retro Special non riuscito:", error?.message || error);
+    }
+  }
+
+  function retryPackSpecialFrontImage(event, card) {
+    if (event.currentTarget.dataset.ntRetry === "1") return;
+    event.currentTarget.dataset.ntRetry = "1";
+    setPackCards(current => current.map(item =>
+      item.id === card.id ? { ...item, imageUrl: "", imageLoading: true, imageError: false } : item
+    ));
+    void refreshPackCardImage(card);
   }
 
   useEffect(() => {
@@ -2223,6 +2250,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                             backUrl={currentCard.backImageUrl}
                             flipped={flippedSpecialCardId === currentCard.id}
                             alt={currentCard.name}
+                            onFrontError={(event) => retryPackSpecialFrontImage(event, currentCard)}
+                            onBackError={() => void retryPackSpecialBackImage(currentCard)}
                           />
                         : <img
                             className="collectible-single-card-image"
@@ -2311,6 +2340,8 @@ export default function CollectiblesPage({ onWalletUpdate }) {
                           backUrl={currentCard.backImageUrl}
                           flipped={flippedSpecialCardId === currentCard.id}
                           alt={currentCard.name}
+                          onFrontError={(event) => retryPackSpecialFrontImage(event, currentCard)}
+                          onBackError={() => void retryPackSpecialBackImage(currentCard)}
                         />
                       : <img
                           className="collectible-single-card-image"
