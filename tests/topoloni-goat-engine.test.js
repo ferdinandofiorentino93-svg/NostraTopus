@@ -33,6 +33,7 @@ import {
   resolveScartaLaPrigioneChoice,
   resolveTroopDefenseAbility,
   resolveVulloTrumpoChoice,
+  resolveMaiFareArrabbiareLaSposaChoice,
   skipBattlePhase
 } from "../src/topoloni-goat-engine.js";
 
@@ -3835,4 +3836,128 @@ test("Kuma Teddy Bear evoca dal cimitero nello slot libero e paga l'Aura aggiunt
   assert.equal(playerOf(state, id).troops[1].instanceId, troop.instanceId);
   assert.equal(playerOf(state, id).troops[2].instanceId, target.instanceId);
   assert.equal(playerOf(state, id).aura, 8);
+});
+
+
+test("My Secret pt. 2 ricicla una carta, annulla l'attacco e manda al cimitero la cima del mazzo avversario", () => {
+  let state = keepAllMulligans(createFixture());
+  state = startSecondTurn(state);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("my-secret-pt2-attacker", { omega: 2 });
+  defender.aura = 3;
+  const recycled = addCard(defender, "graveyard", { id: "my-secret-pt2-recycled", name: "Carta da riciclare", game_type: "spell" });
+  const spell = addCard(defender, "hand", {
+    id: "my-secret-pt2-spell", name: "My Secret pt. 2", game_type: "spell",
+    aura_cost: 3, effect_id: "my_secret_part_2_recycle_cancel_attack_mill"
+  });
+  const opponentTop = attacker.deck[0];
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  state = playBattleSpell(state, defenderId, spell.instanceId, { graveyardInstanceId: recycled.instanceId });
+  state = passBattlePriority(state, attackerId);
+
+  assert.equal(state.phase, "battle");
+  assert.equal(state.battle, null);
+  assert.equal(defender.deck.at(-1).instanceId, recycled.instanceId);
+  assert.ok(!defender.graveyard.some(card => card.instanceId === recycled.instanceId));
+  assert.ok(attacker.graveyard.some(card => card.instanceId === opponentTop.instanceId));
+  assert.equal(defender.shields, 3, "l'attacco diretto annullato non danneggia gli scudi");
+  assert.ok(defender.graveyard.some(card => card.instanceId === spell.instanceId));
+});
+
+test("Mai fare arrabbiare la sposa pesca e rivela un Personaggio dopo che una Truppa avversaria distrugge la propria", () => {
+  let state = keepAllMulligans(createFixture());
+  state = startSecondTurn(state);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("mai-sposa-attacker", { omega: 5 });
+  attacker.troops[1] = makeTroop("mai-sposa-extra-target", { omega: 1 });
+  defender.troops[0] = makeTroop("mai-sposa-defender", { omega: 2 });
+  const revealed = makeTroop("mai-sposa-revealed-character", { omega: 3 });
+  defender.deck.unshift(revealed);
+  defender.aura = 3;
+  const spell = addCard(defender, "hand", {
+    id: "mai-sposa-spell", name: "Mai fare arrabbiare la sposa", game_type: "spell",
+    aura_cost: 3, effect_id: "mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy"
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = playBattleSpell(state, defenderId, spell.instanceId, {});
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+
+  assert.equal(state.pendingRuleResolution?.type, "mai_fare_arrabbiare_la_sposa_destroy_choice");
+  assert.equal(state.pendingRuleResolution?.playerId, defenderId);
+  assert.ok(defender.hand.some(card => card.instanceId === revealed.instanceId));
+  assert.ok(defender.graveyard.some(card => card.instanceId === spell.instanceId));
+  assert.ok(!defender.troops[0], "la Truppa difensiva viene distrutta dal combattimento");
+
+  state = resolveMaiFareArrabbiareLaSposaChoice(state, defenderId, attacker.troops[1].instanceId);
+  assert.equal(state.pendingRuleResolution, null);
+  assert.equal(state.phase, "battle");
+  assert.ok(!attacker.troops[1], "la Truppa avversaria selezionata viene distrutta");
+});
+
+test("Ti presto 5 euro assegna Omega pari al Personaggio rivelato e un secondo attacco solo dopo la vittoria", () => {
+  let state = keepAllMulligans(createFixture());
+  state = startSecondTurn(state);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("ti-presto-attacker", { omega: 2 });
+  defender.troops[0] = makeTroop("ti-presto-defender", { omega: 4 });
+  attacker.aura = 5;
+  const revealed = addCard(attacker, "hand", makeTroop("ti-presto-revealed", { omega: 3 }));
+  const spell = addCard(attacker, "hand", {
+    id: "ti-presto-spell", name: "Ti presto 5 euro", game_type: "spell",
+    aura_cost: 5, effect_id: "ti_presto_5_euro_reveal_omega_and_extra_attack"
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = playBattleSpell(state, attackerId, spell.instanceId, { revealCharacterInstanceId: revealed.instanceId });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  const survivingTroop = playerOf(state, attackerId).troops[0];
+  assert.equal(survivingTroop.omega, 5);
+  assert.equal(survivingTroop.attacksThisTurn, 1);
+  assert.equal(getTroopAttackAllowance(state, attackerId, survivingTroop), 2);
+  assert.ok(playerOf(state, attackerId).hand.some(card => card.instanceId === revealed.instanceId), "il Personaggio viene rivelato, non scartato");
+});
+
+test("GiAvengers dà +3 Omega soltanto alle Truppe proprie delle famiglie Ste, Chef e Mary fino a fine turno", () => {
+  let state = keepAllMulligans(createFixture());
+  const id = state.activePlayerId;
+  const player = playerOf(state, id);
+  const opponent = playerOf(state, state.players.find(item => item.id !== id).id);
+  player.aura = 4;
+  player.troops[0] = makeTroop("giavengers-ste", { omega: 2, character_family: "Ste" });
+  player.troops[1] = makeTroop("giavengers-chef", { omega: 3, character_family: "Chef" });
+  player.troops[2] = makeTroop("giavengers-other", { omega: 1, character_family: "Furiosa" });
+  opponent.troops[0] = makeTroop("giavengers-opponent-ste", { omega: 2, character_family: "Ste" });
+  const spell = addCard(player, "hand", {
+    id: "giavengers-spell", name: "GiAvengers", game_type: "spell",
+    aura_cost: 4, effect_id: "giavengers_own_family_plus_three_omega"
+  });
+
+  state = playSpell(state, id, spell.instanceId);
+  assert.equal(playerOf(state, id).troops[0].omega, 5);
+  assert.equal(playerOf(state, id).troops[1].omega, 6);
+  assert.equal(playerOf(state, id).troops[2].omega, 1);
+  assert.equal(playerOf(state, opponent.id).troops[0].omega, 2);
+
+  state = skipBattlePhase(state, id);
+  state = endTurn(state, id);
+  assert.equal(playerOf(state, id).troops[0].omega, 2, "il bonus temporaneo viene rimosso alla fine del turno");
+  assert.equal(playerOf(state, id).troops[1].omega, 3);
 });
