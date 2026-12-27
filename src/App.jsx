@@ -68,6 +68,14 @@ const SupabaseUsageMonitor = lazy(() => import("./SupabaseUsageMonitor.jsx"));
 
 const GENERAL_IS_COMING_AT = new Date("2027-01-06T00:00:00+01:00").getTime();
 
+const canAccessTopoloniGoat = profile => Boolean(
+  profile && (
+    profile.role === "admin"
+    || profile.username?.trim().toLowerCase() === "vullex"
+    || profile.id === "364ae128-f579-4f35-a247-8f41942b54db"
+  )
+);
+
 function GeneralsComingPage() {
   const [remainingMs, setRemainingMs] = useState(() => Math.max(0, GENERAL_IS_COMING_AT - Date.now()));
 
@@ -559,7 +567,7 @@ function App() {
   }, [tab, profile?.role]);
 
   useEffect(() => {
-    if (!loading && tab === "topoloni-goat" && profile?.role !== "admin" && profile?.username?.trim().toLowerCase() !== "vullex") {
+    if (!loading && tab === "topoloni-goat" && !canAccessTopoloniGoat(profile)) {
       setTab("home");
     }
   }, [loading, profile?.role, tab]);
@@ -2467,7 +2475,7 @@ function App() {
             <CrosswordPage session={session} onWalletUpdate={refreshDashboardData} />
           </Suspense>
         )}
-        {!loading && tab === "topoloni-goat" && (profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex") && (
+        {!loading && tab === "topoloni-goat" && canAccessTopoloniGoat(profile) && (
           <Suspense fallback={<PageLoadingFallback />}>
             <TopoloniGoatPage />
           </Suspense>
@@ -2541,7 +2549,7 @@ function App() {
           isAdmin={profile?.role === "admin"}
           canAccessBets={Number(pendingActivities.pending_bets_count || 0) > 0}
         />}
-        {!loading && tab === "card-hub" && <CardsHub onNavigate={setTab} isAdmin={profile?.username?.trim().toLowerCase() === "vullex"} canUseGoat={profile?.role === "admin" || profile?.username?.trim().toLowerCase() === "vullex"} />}
+        {!loading && tab === "card-hub" && <CardsHub onNavigate={setTab} isAdmin={profile?.username?.trim().toLowerCase() === "vullex"} canUseGoat={canAccessTopoloniGoat(profile)} />}
         {!loading && tab === "circolo" && (
           <Suspense fallback={<PageLoadingFallback />}>
             <LoungeChat session={session} profile={profile} />
