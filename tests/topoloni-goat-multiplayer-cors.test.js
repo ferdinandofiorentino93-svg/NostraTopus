@@ -51,6 +51,7 @@ test("attaccante e bersaglio si scelgono toccando le carte sul campo", () => {
   assert.match(matchUiSource, /if\s*\(canChooseTargets\)\s*\{/);
   assert.match(matchUiSource, /onAttack\?\.\(selectedAttackerSlot,\s*\{\s*type:\s*["']troop["']/);
   assert.match(matchUiSource, /is-attack-target/);
+  assert.match(matchUiSource, /setSelectedAttackerSlot\(null\);\s*\},\s*\[gameState\?\.activePlayerId,\s*gameState\?\.turnNumber,\s*gameState\?\.phase\]/);
   assert.doesNotMatch(matchUiSource, /className=["']topoloni-goat-select-attacker["']/);
 });
 
