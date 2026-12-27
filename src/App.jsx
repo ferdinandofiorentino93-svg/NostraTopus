@@ -24,6 +24,7 @@ const CardCatalogAdmin = lazy(() => import("./CardCatalogAdmin.jsx"));
 const PersonalCardCatalog = lazy(() => import("./PersonalCardCatalog.jsx"));
 const CardPreviewCatalog = lazy(() => import("./CardPreviewCatalog.jsx"));
 const CardBeautyTournament = lazy(() => import("./CardBeautyTournament.jsx"));
+const CardBeautyMultiplayer = lazy(() => import("./CardBeautyMultiplayer.jsx"));
 const Bacheca = lazy(() => import("./Bacheca.jsx"));
 const ChallengePage = lazy(() => import("./ChallengePage.jsx"));
 const BingoPage = lazy(() => import("./BingoPage.jsx"));
@@ -349,7 +350,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "beauty-tournament", "bacheca", "watch", "topoloni", "jumanji", "crosswords", "topoloni-goat", "admin", "preview", "play", "card-hub", "more", "circolo", "special"].includes(requestedTab)) {
+    if (["home", "predictions", "bets", "challenges", "store", "lab", "ranking", "archive", "wheel", "bingo", "cards", "collection", "beauty-tournament", "beauty-multiplayer", "bacheca", "watch", "topoloni", "jumanji", "crosswords", "topoloni-goat", "admin", "preview", "play", "card-hub", "more", "circolo", "special"].includes(requestedTab)) {
       setTab(requestedTab);
     }
 
@@ -2520,6 +2521,11 @@ function App() {
             <CardBeautyTournament profile={profile} />
           </Suspense>
         )}
+        {!loading && tab === "beauty-multiplayer" && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            <CardBeautyMultiplayer />
+          </Suspense>
+        )}
         {!loading && tab === "cards" && (
           <Suspense fallback={<PageLoadingFallback />}>
             <CollectiblesPage onWalletUpdate={handleCollectiblesWalletUpdate} />
@@ -2556,6 +2562,9 @@ function App() {
               <div className="nt-home-stat aura"><small>Aura disponibile</small><strong>{auraBalance}</strong></div>
               <div className="nt-home-stat"><small>Da pronosticare</small><strong>{pendingActivitiesLoaded ? pendingActivities.pending_predictions_count : "—"}</strong></div>
             </section>
+            <Suspense fallback={<PageLoadingFallback />}>
+              <CardBeautyMultiplayer compact onOpen={() => setTab("beauty-multiplayer")} />
+            </Suspense>
             <section>
               <h2 className="nt-home-section-title">ACCESSO RAPIDO <span>✦</span></h2>
               <div className="nt-home-shortcuts">

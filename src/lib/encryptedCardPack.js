@@ -651,7 +651,7 @@ export async function getEncryptedCardImageUrls(supabase, paths, options = {}) {
   }
   if (!userId) return {};
 
-  const accessScope = ["private", "market"].includes(options?.accessScope)
+  const accessScope = ["private", "market", "beauty"].includes(options?.accessScope)
     ? options.accessScope
     : "auto";
   const forceRefreshPaths = new Set(
