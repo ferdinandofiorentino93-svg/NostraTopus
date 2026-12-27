@@ -201,8 +201,8 @@ function getArcadePresentation(entry, gameState, playerId) {
 function entryRequirement(card) {
   const rarity = String(card?.rarity_key ?? "").trim().toLowerCase();
   const family = String(card?.character_family ?? card?.characterFamily ?? "").trim();
-  if (rarity === "dignitosa") return { mode: "reveal", title: "Dignitosa", description: "Rivela una carta della stessa famiglia-personaggio da mano, terreno o cimitero.", allowedRarities: null };
-  if (rarity === "cmp") return { mode: "reveal", title: "CMP", description: "Rivela una versione Dignitosa o Non Dignitosa della stessa famiglia da mano, terreno o cimitero.", allowedRarities: ["dignitosa", "non-dignitosa"] };
+  if (rarity === "dignitosa") return { mode: "reveal", title: "Dignitosa", description: "Il gioco rivela automaticamente una carta della stessa famiglia-personaggio dalla mano, dal terreno o dal cimitero. La carta resta nella sua zona.", allowedRarities: null };
+  if (rarity === "cmp") return { mode: "reveal", title: "CMP", description: "Il gioco rivela automaticamente una versione Dignitosa o Non Dignitosa della stessa famiglia dalla mano, dal terreno o dal cimitero. La carta resta nella sua zona.", allowedRarities: ["dignitosa", "non-dignitosa"] };
   if (rarity === "profetica") return { mode: "recycle", title: "Profetica", description: "Scegli due carte della stessa famiglia da mano, terreno o cimitero: verranno rimescolate nel tuo mazzo.", allowedRarities: null };
   return null;
 }
