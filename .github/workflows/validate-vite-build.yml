@@ -73,4 +73,4 @@ jobs:
       - name: Test Android Release signing configuration
         run: node scripts/test-android-release-signing.mjs
       - name: Test Topoloni Goat game engine
-        run: npm run test:goat
+        run: timeout --signal=TERM --kill-after=30s 600s npm run test:goat
