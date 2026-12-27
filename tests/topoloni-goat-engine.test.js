@@ -3992,3 +3992,34 @@ test("Ti presto 5 euro funziona anche quando la propria Truppa difende e ottiene
   assert.ok(!playerOf(state, attackerId).troops[0], "la Truppa attaccante viene distrutta dal difensore potenziato");
   assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === revealed.instanceId));
 });
+
+
+test("Mai fare arrabbiare la sposa viene risolta automaticamente quando scade il timer", () => {
+  let state = keepAllMulligans(createFixture());
+  state = startSecondTurn(state);
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("mai-sposa-timeout-attacker", { omega: 5 });
+  attacker.troops[1] = makeTroop("mai-sposa-timeout-target", { omega: 1 });
+  defender.troops[0] = makeTroop("mai-sposa-timeout-defender", { omega: 2 });
+  defender.deck.unshift(makeTroop("mai-sposa-timeout-revealed"));
+  defender.aura = 3;
+  const spell = addCard(defender, "hand", {
+    id: "mai-sposa-timeout-spell", name: "Mai fare arrabbiare la sposa", game_type: "spell",
+    aura_cost: 3, effect_id: "mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy"
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = playBattleSpell(state, defenderId, spell.instanceId, {});
+  state = passBattlePriority(state, attackerId);
+  state = passBattlePriority(state, defenderId);
+  assert.equal(state.pendingRuleResolution?.type, "mai_fare_arrabbiare_la_sposa_destroy_choice");
+
+  state = expireTurn(state, attackerId);
+  assert.equal(state.pendingRuleResolution, null);
+  assert.ok(!playerOf(state, attackerId).troops[1], "alla scadenza viene distrutta la prima Truppa avversaria disponibile");
+  assert.equal(state.activePlayerId, defenderId);
+});
