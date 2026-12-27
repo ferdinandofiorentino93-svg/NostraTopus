@@ -43,8 +43,14 @@ export async function getRlsAuthorizedQ4Paths(
 
       const authorized = new Set<string>();
       for (const item of data || []) {
-        if (typeof item?.id === "string" && item.id.length > 0 &&
-            typeof item.name === "string" && requestedNames.has(item.name)) {
+        // Storage list results include both files and virtual folder entries.
+        // A non-null file ID distinguishes a real object from a folder.
+        if (
+          typeof item?.id === "string" &&
+          item.id.length > 0 &&
+          typeof item.name === "string" &&
+          requestedNames.has(item.name)
+        ) {
           authorized.add(folder + "/" + item.name);
         }
       }

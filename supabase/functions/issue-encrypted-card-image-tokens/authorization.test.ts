@@ -2,11 +2,11 @@ import { getRlsAuthorizedQ4Paths } from "./authorization.ts";
 
 function assertEquals<T>(actual: T, expected: T, message: string): void {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    throw new Error(message + "\nActual: " + JSON.stringify(actual) + "\nExpected: " + JSON.stringify(expected));
+    throw new Error(message + "\\nActual: " + JSON.stringify(actual) + "\\nExpected: " + JSON.stringify(expected));
   }
 }
 
-Deno.test("Storage RLS lookup batches paths by folder and matches exact file names", async () => {
+Deno.test("Storage RLS lookup batches paths by folder and matches exact file objects", async () => {
   const calls: Array<{ bucket: string; folder: string; options: unknown }> = [];
   const entries: Record<string, Array<{ name: string; id: string | null }>> = {
     "game-q4/profetica": [
