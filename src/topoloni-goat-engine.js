@@ -552,6 +552,9 @@ function addLog(state, message, type = "info", metadata = {}) {
   if (metadata.target) entry.target = metadata.target;
   if (metadata.destroyed === true) entry.destroyed = true;
   if (Array.isArray(metadata.destroyedCards)) entry.destroyedCards = metadata.destroyedCards.map(cardLogSnapshot);
+  if (metadata.omegaComparison && typeof metadata.omegaComparison === "object") {
+    entry.omegaComparison = { ...metadata.omegaComparison };
+  }
   state.log.push(entry);
 }
 
@@ -1627,7 +1630,17 @@ registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ sta
   const opponent = getPlayer(state, target.playerId);
   const destroyed = moveTroopToGraveyard(opponent, target.slotIndex, state, card);
   if (destroyed) {
-    addLog(state, destroyed.name + " viene distrutto da Criminal Bombshell.", "effect", { phase: "effect", playerId, card: destroyed, sourceCard: card });
+    attackContext.targetDestroyedByAbility = {
+      sourceCard: card,
+      destroyedCard: destroyed,
+      abilityId: "criminal_bombshell_coin_destroy_attack_extra"
+    };
+    addLog(state,
+      "Criminal Bombshell: testa. " + (destroyed.name || "Il personaggio bersaglio")
+        + " viene distrutto direttamente dall'abilità, senza confronto Omega; Criminal Bombshell ottiene un attacco aggiuntivo.",
+      "effect",
+      { phase: "effect", playerId, card: destroyed, sourceCard: card, target }
+    );
     helpers.grantAdditionalAttack(playerId, card.instanceId, 1);
   }
 });
@@ -3660,7 +3673,8 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
       attackerId,
       attackerSlot: troopSlotIndex,
       target: { ...target },
-      cancelled: false
+      cancelled: false,
+      targetDestroyedByAbility: attackContext.targetDestroyedByAbility || null
     },
     stack: [],
     priorityPlayerId: defenderId,
@@ -3870,15 +3884,38 @@ function resolveDeclaredAttackMutable(state, attack) {
   const defendingCard = getFieldCharacterAtSlot(defender, attack.target.slotIndex);
   const defenderSnapshot = defendingCard ? { ...defendingCard } : null;
   if (!defendingCard) {
-    addLog(state, "Il bersaglio non è più nello slot indicato: l'attacco non produce danno diretto.", "warning");
+    const directAbility = attack.targetDestroyedByAbility;
+    if (directAbility?.destroyedCard) {
+      addLog(state,
+        (directAbility.sourceCard?.name || "L'abilità della Truppa attaccante")
+          + " aveva già distrutto " + (directAbility.destroyedCard.name || "il bersaglio")
+          + " direttamente: il confronto Omega non viene eseguito.",
+        "combat",
+        {
+          phase: "combat",
+          playerId: attack.attackerId,
+          card: attackerSnapshot,
+          sourceCard: directAbility.sourceCard || null,
+          cards: [attackerSnapshot, directAbility.destroyedCard].filter(Boolean),
+          target: attack.target
+        }
+      );
+    } else {
+      addLog(state, "Il bersaglio non è più nello slot indicato: il confronto Omega non viene eseguito.", "warning");
+    }
     return;
   }
 
   const attackerOmega = effectiveOmegaValue(state, attack.attackerId, attackingCard);
   const defenderOmega = effectiveOmegaValue(state, attack.target.playerId, defendingCard);
+  const omegaComparison = {
+    attackerOmega,
+    defenderOmega,
+    result: attackerOmega > defenderOmega ? "attacker_wins" : attackerOmega < defenderOmega ? "defender_wins" : "tie"
+  };
   if (attackerOmega > defenderOmega) {
     moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state, attackerSnapshot);
-    addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega: il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [defenderSnapshot] });
+    addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega (${attackerOmega} contro ${defenderOmega}): il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [defenderSnapshot], omegaComparison });
     if (attack.tiPresto5EuroExtraAttack?.playerId === attack.attackerId
       && attack.tiPresto5EuroExtraAttack?.troopInstanceId === attackingCard.instanceId
       && attack.tiPresto5EuroExtraAttack?.opposingTroopInstanceId === defenderSnapshot.instanceId) {
@@ -3906,7 +3943,7 @@ function resolveDeclaredAttackMutable(state, attack) {
     resolveNonSiMollaReactionsMutable(state, attack, defenderSnapshot.instanceId, attackerSnapshot.instanceId);
   } else if (attackerOmega < defenderOmega) {
     moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state, defendingCard);
-    addLog(state, `${defendingCard.name || "Il personaggio difensivo"} prevale in Omega: il personaggio attaccante viene distrutto.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot] });
+    addLog(state, `${defendingCard.name || "Il personaggio difensivo"} prevale in Omega (${defenderOmega} contro ${attackerOmega}): il personaggio attaccante viene distrutto.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot], omegaComparison });
     if (attack.tiPresto5EuroExtraAttack?.playerId === defender.id
       && attack.tiPresto5EuroExtraAttack?.troopInstanceId === defendingCard.instanceId
       && attack.tiPresto5EuroExtraAttack?.opposingTroopInstanceId === attackerSnapshot.instanceId) {
@@ -3924,7 +3961,7 @@ function resolveDeclaredAttackMutable(state, attack) {
   } else {
     moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state, defenderSnapshot);
     moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state, attackerSnapshot);
-    addLog(state, `Omega pari a ${attackerOmega}: entrambi i personaggi vengono distrutti.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
+    addLog(state, `Omega pari (${attackerOmega} a ${defenderOmega}): entrambi i personaggi vengono distrutti.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot, defenderSnapshot].filter(Boolean), omegaComparison });
   }
 }
 
