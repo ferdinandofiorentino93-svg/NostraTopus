@@ -3993,6 +3993,16 @@ test("Ti presto 5 euro funziona anche quando la propria Truppa difende e ottiene
   assert.equal(getTroopAttackAllowance(state, defenderId, survivingTroop), 2);
   assert.ok(!playerOf(state, attackerId).troops[0], "la Truppa attaccante viene distrutta dal difensore potenziato");
   assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === revealed.instanceId));
+
+  state = finishBattlePhase(state, attackerId);
+  state = endTurn(state, attackerId);
+  assert.equal(state.activePlayerId, defenderId);
+  const troopForNextTurn = playerOf(state, defenderId).troops[0];
+  assert.equal(troopForNextTurn.attacksThisTurn, 0);
+  assert.equal(getTroopAttackAllowance(state, defenderId, troopForNextTurn), 2,
+    "l'attacco aggiuntivo ottenuto in difesa deve restare disponibile nel prossimo turno del suo controllore");
+  assert.equal(state.pendingAdditionalAttackGrants.length, 0,
+    "il bonus differito viene consumato all'inizio del turno");
 });
 
 

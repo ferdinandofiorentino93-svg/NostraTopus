@@ -720,6 +720,25 @@ function grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, am
   const troop = (player.troops || []).find((card) => card?.instanceId === String(troopInstanceId))
     || (player.commander?.zone === "field" && player.commander.card?.instanceId === String(troopInstanceId) ? player.commander.card : null);
   if (!troop) fail("EXTRA_ATTACK_TROOP_NOT_FOUND", "Il personaggio scelto per ricevere un attacco aggiuntivo non è sul campo.");
+  if (String(targetPlayerId) !== String(state.activePlayerId)) {
+    if (!Array.isArray(state.pendingAdditionalAttackGrants)) state.pendingAdditionalAttackGrants = [];
+    const pending = state.pendingAdditionalAttackGrants.find(entry =>
+      String(entry.playerId) === String(targetPlayerId)
+      && String(entry.troopInstanceId) === String(troop.instanceId)
+    );
+    if (pending) pending.amount = (Number(pending.amount) || 0) + value;
+    else state.pendingAdditionalAttackGrants.push({
+      playerId: targetPlayerId,
+      troopInstanceId: troop.instanceId,
+      amount: value
+    });
+    const scheduled = Number(pending?.amount) || value;
+    addLog(state, `${troop.name || "Il personaggio"} ottiene ${value} attacco/i aggiuntivo/i per il suo prossimo turno.`, "effect", {
+      phase: "effect", playerId: targetPlayerId, card: troop
+    });
+    return scheduled;
+  }
+
   troop.additionalAttacksThisTurn = (Number(troop.additionalAttacksThisTurn) || 0) + value;
   addLog(state, `${troop.name || "Il personaggio"} ottiene ${value} attacco/i aggiuntivo/i per questo turno.`, "effect", {
     phase: "effect", playerId: targetPlayerId, card: troop
@@ -878,6 +897,36 @@ function beginTurnMutable(state, playerId) {
     player.commander.card.attacksThisTurn = 0;
     player.commander.card.additionalAttacksThisTurn = 0;
   }
+
+  // Battle effects can grant an extra attack to the defending player. Carry
+  // that bonus into their next turn, but only if the same character is still
+  // on the field when the turn begins.
+  const pendingAttackGrants = Array.isArray(state.pendingAdditionalAttackGrants)
+    ? state.pendingAdditionalAttackGrants
+    : [];
+  const dueAttackGrants = pendingAttackGrants.filter(entry =>
+    String(entry.playerId) === String(playerId)
+  );
+  state.pendingAdditionalAttackGrants = pendingAttackGrants.filter(entry =>
+    String(entry.playerId) !== String(playerId)
+  );
+  dueAttackGrants.forEach(entry => {
+    const troop = (player.troops || []).find(card =>
+      card && String(card.instanceId) === String(entry.troopInstanceId)
+    ) || (
+      player.commander?.zone === "field"
+      && String(player.commander.card?.instanceId) === String(entry.troopInstanceId)
+        ? player.commander.card
+        : null
+    );
+    const amount = Math.max(0, Math.floor(Number(entry.amount) || 0));
+    if (!troop || !amount) return;
+    troop.additionalAttacksThisTurn = (Number(troop.additionalAttacksThisTurn) || 0) + amount;
+    addLog(state, (troop.name || "Il personaggio") + " riceve " + amount
+      + " attacco/i aggiuntivo/i all'inizio del proprio turno.", "effect", {
+        phase: "effect", playerId, card: troop
+      });
+  });
 
   const owner = getPlayer(state, playerId);
   const vulloRe = (owner.troops || []).find(unit => unit && effectId(unit) === "vullo_re_dei_giochi_summon_vullo_blatta");
@@ -3045,6 +3094,7 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     battle: null,
     pendingRuleResolution: null,
     pendingTroopDestroyedSpellEffects: [],
+    pendingAdditionalAttackGrants: [],
     winnerId: null,
     finishReason: null,
     log: []
