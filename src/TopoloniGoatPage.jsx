@@ -173,6 +173,9 @@ export default function TopoloniGoatPage(){
  const [matchSessionId,setMatchSessionId]=useState(0);
  const [multiplayerMatch,setMultiplayerMatch]=useState(null);
  const [multiplayerStarting,setMultiplayerStarting]=useState(false);
+ const [rankedRows,setRankedRows]=useState([]);
+ const [rankedLoading,setRankedLoading]=useState(false);
+ const [rankedError,setRankedError]=useState("");
  const remoteVersionRef=useRef(0);
  const remoteWritePendingRef=useRef(false);
  const remoteSyncInFlightRef=useRef(false);
@@ -261,6 +264,18 @@ export default function TopoloniGoatPage(){
    if(generation===loadGeneration.current)setLoading(false);
   }
  },[testingMode]);
+ const loadRankedLeaderboard=useCallback(async()=>{
+  setRankedLoading(true);setRankedError("");
+  try{
+   const{data,error}=await supabase.rpc("get_topoloni_goat_ranked_leaderboard");
+   if(error)throw error;
+   setRankedRows(Array.isArray(data)?data:[]);
+  }catch(error){setRankedError(error?.message||"Classifica ranked momentaneamente non disponibile.");}
+  finally{setRankedLoading(false);}
+ },[]);
+ useEffect(()=>{
+  if(view==="ranked")void loadRankedLeaderboard();
+ },[view,loadRankedLeaderboard]);
  const handleMultiplayerMatchChange=useCallback(nextMatch=>{
   if(!nextMatch){
    remoteVersionRef.current=0;
@@ -338,15 +353,14 @@ export default function TopoloniGoatPage(){
   return ()=>{loadGeneration.current+=1;};
  },[load]);
  useEffect(()=>{
-  if(!testingAllowed)return undefined;
   let active=true;
   supabase.rpc("get_my_topoloni_goat_multiplayer_match").then(({data,error})=>{
    if(!active)return;
-   if(error){console.warn("Ripristino stanza multiplayer non riuscito:",error.message||error);return;}
+   if(error){console.warn("Ripristino partita multiplayer non riuscito:",error.message||error);return;}
    if(data)handleMultiplayerMatchChange(data);
-  }).catch(error=>console.warn("Ripristino stanza multiplayer non riuscito:",error?.message||error));
+  }).catch(error=>console.warn("Ripristino partita multiplayer non riuscito:",error?.message||error));
   return ()=>{active=false;};
- },[testingAllowed,handleMultiplayerMatchChange]);
+ },[handleMultiplayerMatchChange]);
  function resolveDetailCard(card){
   if(!card)return null;
   const full=cards.find(item=>item.id===card.id)||commanderGallery.find(item=>item.id===card.id)||characterGallery.find(item=>item.id===card.id);
@@ -602,74 +616,33 @@ export default function TopoloniGoatPage(){
     : "Sessione locale avviata: la mano e la cronaca sono ora collegate al motore Topoloni Goat.");
   }catch(e){setError(e.message||"Impossibile avviare la partita.");}
  }
- async function startMultiplayerMatch(){
-  const room=multiplayerMatch;
-  if(!room?.id||room.viewer_role!=="host"||!room.guest_user_id){setError("La stanza non è ancora pronta per iniziare.");return;}
-  setMultiplayerStarting(true);setError("");setNotice("");
-  try{
-   const[setupResponse,catalogResponse]=await Promise.all([
-    supabase.rpc("get_topoloni_goat_multiplayer_setup",{p_match_id:room.id}),
-    supabase.rpc("get_topoloni_goat_available_cards")
-   ]);
-   if(setupResponse.error)throw setupResponse.error;
-   if(catalogResponse.error)throw catalogResponse.error;
-   const setup=setupResponse.data;
-   const matchCatalog=catalogResponse.data||cards;
-   const firstDeck=setup?.host_deck,secondDeck=setup?.guest_deck;
-   if(!firstDeck||!secondDeck||!Array.isArray(firstDeck.cards)||!Array.isArray(secondDeck.cards))throw new Error("Non riesco a recuperare entrambi i mazzi della stanza.");
-   const requiredCardIds=[...new Set([firstDeck,secondDeck].flatMap(deck=>[
-    ...(deck.cards||[]).map(entry=>String(entry.card_id??entry.cardId??entry.id??"")),
-    String(deck.commander_card_id||"")
-   ]).filter(Boolean))];
-   const catalogById=new Map(matchCatalog.map(card=>[String(card.id),card]));
-   const missingIds=requiredCardIds.filter(id=>!catalogById.has(id));
-   if(missingIds.length)throw new Error("Uno dei mazzi contiene carte non presenti nel catalogo Testing: "+missingIds.length+" carta/e.");
-   const cardsById=Object.fromEntries(matchCatalog.map(card=>[card.id,{
-    ...card,game_type:cardType(card),public_number:card.public_number,rarity_key:card.rarity_key,
-    aura_cost:card.aura_cost,omega:card.omega,effect_id:card.effect_id,
-    goat_effect_description:card.goat_effect_description,character_family:card.character_family,
-    commander_passive_effect_id:card.commander_passive_effect_id,
-    commander_enter_effect_id:card.commander_enter_effect_id,
-    commander_activated_effect_id:card.commander_activated_effect_id,
-    commander_field_activated_effect_id:card.commander_field_activated_effect_id,
-    constitution:card.constitution,omega_variable:card.omega_variable
-   }]));
-   const makeRemotePlayer=(deck,id,username)=>{
-    const counts=new Map(matchCatalog.map(card=>[String(card.id),Math.max(0,Number(card.quantity)||4)]));
-    (deck.cards||[]).forEach(entry=>{
-     const cardId=String(entry.card_id??entry.cardId??entry.id??"");
-     const quantity=Math.max(1,Number(entry.quantity)||1);
-     counts.set(cardId,Math.max(quantity,Number(counts.get(cardId))||0));
+ async function startMultiplayerMatch(coinChoice){
+   const room=multiplayerMatch;
+   if(!room?.id||room.viewer_role!=="host"||!room.guest_user_id){setError("La stanza non è ancora pronta per iniziare.");return;}
+   if(!["heads","tails"].includes(coinChoice)){setError("Scegli testa o croce prima di avviare la partita.");return;}
+   setMultiplayerStarting(true);setError("");setNotice("");
+   try{
+    const{data:startResult,error:startError}=await supabase.functions.invoke("topoloni-goat-multiplayer-action",{
+     body:{action:"start",matchId:room.id,coinChoice}
     });
-    if(deck.commander_card_id)counts.set(String(deck.commander_card_id),Math.max(1,Number(counts.get(String(deck.commander_card_id)))||0));
-    return {
-     id,name:String(username||"Sviluppatore")+" · "+String(deck.name||"Mazzo"),
-     ownedCards:[...counts].filter(([,quantity])=>quantity>0).map(([card_id,quantity])=>({card_id,quantity})),
-     deck:deck.cards.map(entry=>({card_id:entry.card_id??entry.cardId??entry.id,quantity:Number(entry.quantity)})),
-     commander:deck.commander_card_id
-    };
-   };
-   const next=createGameState({
-    players:[
-     makeRemotePlayer(firstDeck,"mp-host",setup.host_username),
-     makeRemotePlayer(secondDeck,"mp-guest",setup.guest_username)
-    ],
-    cardsById
-   });
-   const{data:startResult,error:startError}=await supabase.functions.invoke("topoloni-goat-multiplayer-action",{
-    body:{action:"start",matchId:room.id}
-   });
-   if(startError)throw startError;
-   if(!startResult?.game_state||!startResult?.version)throw new Error("Il server non ha restituito la plancia privata iniziale.");
-   remoteVersionRef.current=Number(startResult.version)||1;
-   setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:startResult.game_state,version:Number(startResult.version)||1}:previous);
-   setNotice("Partita multiplayer avviata. Il lancio della moneta ha assegnato il primo turno.");
-   const cardsForImages=requiredCardIds.map(id=>catalogById.get(id)).filter(Boolean);
-   if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current);
-  }catch(error){setError(error?.message||"Impossibile avviare la partita multiplayer.");}
-  finally{setMultiplayerStarting(false);}
- }
- function openMultiplayerBoard(){
+    if(startError)throw startError;
+    if(!startResult?.game_state||!startResult?.version)throw new Error("Il server non ha restituito la plancia privata iniziale.");
+    remoteVersionRef.current=Number(startResult.version)||1;
+    setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:startResult.game_state,version:Number(startResult.version)||1}:previous);
+    const toss=startResult.coin_toss;
+    const resultLabel=toss?.result==="heads"?"testa":"croce";
+    const firstName=toss?.firstPlayerId==="mp-host"?(room.host_username||"Host"):(room.guest_username||"Ospite");
+    setNotice("Lancio completato: è uscito "+resultLabel+". Inizia "+firstName+".");
+    const cardsForImages=(startResult.game_state?.players||[]).flatMap(player=>[
+     ...(player.hand||[]),...(player.deck||[]),...(player.graveyard||[]),
+     ...(player.troops||[]).filter(Boolean),
+     ...(player.commander?.card?[player.commander.card]:[])
+    ]).filter(card=>card&&(card.id||card.storage_path||card.storagePath));
+    if(cardsForImages.length)void preloadGoatImages(cardsForImages,loadGeneration.current);
+   }catch(error){setError(error?.message||"Impossibile avviare la partita.");}
+   finally{setMultiplayerStarting(false);}
+  }
+  function openMultiplayerBoard(){
   if(!multiplayerMatch?.game_state){setError("La partita online non è ancora disponibile.");return;}
   setMatchState(multiplayerMatch.game_state);
   setViewerPlayerId(multiplayerMatch.viewer_role==="host"?"mp-host":"mp-guest");
@@ -885,7 +858,7 @@ export default function TopoloniGoatPage(){
  }
  return <section className={"topoloni-goat-page" + (view === "board" ? " is-board-view" : "") + (view === "board" && matchState?.status === "active" ? " is-match-immersive" : "")}>
   <header className="topoloni-goat-hero"><div className="topoloni-goat-emblem"><span>♛</span><small>TCG</small></div><div className="topoloni-goat-hero-copy"><p className="section-kicker">NOSTRATOPUS · AREA RISERVATA</p><h1>Topoloni <span>Goat</span></h1><p>Il TCG dei Topoloni. Costruiamo il gioco un tassello alla volta.</p><div className="topoloni-goat-status"><span/> IN SVILUPPO · SOLO AMMINISTRATORE E VULEX</div></div></header>
-  <nav className="topoloni-goat-tabs"><button className={view==="decks"?"active":""} onClick={()=>setView("decks")}>I miei mazzi</button><button className={view==="board"?"active":""} onClick={()=>setView("board")}>Plancia di gioco</button>{testingAllowed&&<button className={view==="multiplayer"?"active":""} onClick={()=>setView("multiplayer")}>Multiplayer</button>}<button className={view==="rules"?"active":""} onClick={()=>setView("rules")}>Regolamento</button></nav>
+  <nav className="topoloni-goat-tabs"><button className={view==="decks"?"active":""} onClick={()=>setView("decks")}>I miei mazzi</button><button className={view==="board"?"active":""} onClick={()=>setView("board")}>Plancia di gioco</button><button className={view==="multiplayer"?"active":""} onClick={()=>setView("multiplayer")}>Multiplayer</button><button className={view==="ranked"?"active":""} onClick={()=>setView("ranked")}>Classifica Ranked</button><button className={view==="rules"?"active":""} onClick={()=>setView("rules")}>Regolamento</button></nav>
   {testingAllowed&&<div className="topoloni-goat-testing-control"><div><strong>Modalità Testing</strong><small>Accesso temporaneo a tutte le carte giocabili, senza modificare la collezione reale.</small></div><button type="button" className={testingMode?"topoloni-goat-primary":"topoloni-goat-secondary"} aria-pressed={testingMode} onClick={()=>{setTestingMode(value=>!value);setDraft({});setCommanderId("");setEditId(null);setNotice(testingMode?"Modalità Testing disattivata: torni alle copie realmente possedute.":"Modalità Testing attivata: carte disponibili in quantità virtuale per i test.");}}>{testingMode?"TESTING ON · Disattiva":"Attiva Testing"}</button></div>}
   {notice&&<div className="topoloni-goat-notice">{notice}</div>}{error&&<div className="topoloni-goat-error">{error}</div>}
   {loading?<div className="topoloni-goat-loading">Caricamento carte e mazzi…</div>:view==="decks"?<div className="topoloni-goat-builder-layout">
@@ -962,7 +935,15 @@ export default function TopoloniGoatPage(){
    <aside className="topoloni-goat-panel topoloni-goat-saved-panel"><div className="topoloni-goat-panel-heading"><div><p className="topoloni-goat-eyebrow">COLLEZIONE PERSONALE</p><h2>Mazzi salvati</h2></div><span className="topoloni-goat-counter">{decks.length}</span></div>
     {decks.map(d=><article className="topoloni-goat-saved-deck" key={d.id}><div><strong>{d.name}</strong><small>{d.card_count} carte · Commander: {cards.find(c=>c.id===d.commander_card_id)?.name || (d.commander_card_id?"Profetica Outnumbered":"da scegliere")}</small></div><div className="topoloni-goat-saved-actions"><button type="button" onClick={()=>openBoard(d)}>Apri</button><button type="button" aria-label={"Modifica il mazzo "+d.name} onClick={()=>void edit(d)}>Modifica</button><button type="button" onClick={()=>void remove(d.id)}>Elimina</button></div></article>)}{!decks.length&&<p className="topoloni-goat-empty">Nessun mazzo salvato.</p>}
    </aside>
-  </div>:view==="multiplayer"?<TopoloniGoatMultiplayerLobby decks={decks} match={multiplayerMatch} onMatchChange={handleMultiplayerMatchChange} onStartMatch={startMultiplayerMatch} onOpenBoard={openMultiplayerBoard} onLeaveMatch={leaveMultiplayerRoom} starting={multiplayerStarting}/>:view==="board"?<section className={"topoloni-goat-board-wrap" + (matchState ? " has-active-match" : "")}><div className="topoloni-goat-board-heading"><div><p className="topoloni-goat-eyebrow">TAVOLO DI GIOCO</p><h2>Plancia Topoloni Goat</h2></div><span>{matchState?"PARTITA ATTIVA":"ANTEPRIMA STRUTTURALE"}</span></div>
+  </div>:view==="ranked"?<section className="topoloni-goat-ranked-wrap">
+    <div className="topoloni-goat-ranked-heading">
+     <div><p className="topoloni-goat-eyebrow">TOPOLONI GOAT · COMPETITIVA</p><h2>Classifica Ranked</h2><p>La posizione si basa sui punti Goat. In caso di parità, prevale il punteggio globale NostraTopus.</p></div>
+     <button type="button" className="topoloni-goat-secondary" disabled={rankedLoading} onClick={()=>void loadRankedLeaderboard()}>{rankedLoading?"Aggiornamento…":"Aggiorna"}</button>
+    </div>
+    {rankedError?<div className="topoloni-goat-error" role="alert">{rankedError}</div>:null}
+    {rankedLoading&&!rankedRows.length?<p className="topoloni-goat-help">Caricamento classifica…</p>:rankedRows.length?<div className="topoloni-goat-ranked-table-wrap"><table className="topoloni-goat-ranked-table"><thead><tr><th>Pos.</th><th>Giocatore</th><th>Punti Goat</th><th>V</th><th>S</th><th>P</th><th>Punti globali</th></tr></thead><tbody>{rankedRows.map(row=><tr key={row.user_id} className={row.is_current_user?"is-current-user":""}><td>#{row.place}</td><td>{row.username}{row.is_current_user?<span className="topoloni-goat-ranked-you">TU</span>:null}</td><td><strong>{row.ranked_points}</strong></td><td>{row.wins}</td><td>{row.losses}</td><td>{row.draws}</td><td>{row.global_points}</td></tr>)}</tbody></table></div>:<p className="topoloni-goat-empty">La classifica si popolerà con le prime partite ranked concluse.</p>}
+   </section>:view==="multiplayer"?<TopoloniGoatMultiplayerLobby decks={decks} match={multiplayerMatch} onMatchChange={handleMultiplayerMatchChange} onStartMatch={startMultiplayerMatch} onOpenBoard={openMultiplayerBoard} onLeaveMatch={leaveMultiplayerRoom} starting={multiplayerStarting}/>:view==="board"?<section className={"topoloni-goat-board-wrap" + (matchState ? " has-active-match" : "")}><div className="topoloni-goat-board-heading"><div><p className="topoloni-goat-eyebrow">TAVOLO DI GIOCO</p><h2>Plancia Topoloni Goat</h2></div><span>{matchState?"PARTITA ATTIVA":"ANTEPRIMA STRUTTURALE"}</span></div>
+   {multiplayerMatch?.game_state?.coinToss?<div className="topoloni-goat-coin-result"><span>LANCIO TESTA O CROCE</span><strong>{multiplayerMatch.game_state.coinToss.result==="heads"?"TESTA":"CROCE"}</strong><p>{multiplayerMatch.host_username||"Host"} ha scelto {multiplayerMatch.game_state.coinToss.choice==="heads"?"TESTA":"CROCE"}. Inizia {multiplayerMatch.game_state.coinToss.firstPlayerId==="mp-host"?(multiplayerMatch.host_username||"Host"):(multiplayerMatch.guest_username||"Ospite")}.</p></div>:null}
   {multiplayerMatch&&["active","finished"].includes(multiplayerMatch.status)?<div className="topoloni-goat-match-start is-online-match">
    <div><strong>PARTITA ONLINE · {multiplayerMatch.invite_code}</strong><p>Sincronizzazione attiva tra {multiplayerMatch.host_username||"Host"} e {multiplayerMatch.guest_username||"Ospite"}.</p></div>
    <button type="button" className="topoloni-goat-secondary" onClick={exitMultiplayerBoard}>Torna alla stanza</button>
