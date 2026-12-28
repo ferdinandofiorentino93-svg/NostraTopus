@@ -18,6 +18,7 @@ import {
   expireTurn,
   getEffectiveOmegaValue,
   getTroopAttackAllowance,
+  hasPlayableBattleSpell,
   isWomanTroop,
   passBattlePriority,
   performMulligan,
