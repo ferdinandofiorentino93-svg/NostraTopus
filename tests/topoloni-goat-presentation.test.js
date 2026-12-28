@@ -73,6 +73,9 @@ test("Lady Furiosa mostra una scelta compatta e permette di toccare direttamente
   assert.match(goatMatchUiSource, /type: ladyFuriosaChoiceType/);
   assert.match(goatStyleSource, /\.topoloni-goat-lady-furiosa-dialog/);
   assert.match(goatStyleSource, /\.topoloni-goat-lady-furiosa-cards/);
+  assert.match(goatStyleSource, /overflow-x:auto;overflow-y:hidden/);
+  assert.match(goatStyleSource, /flex:0 0 76px/);
+  assert.doesNotMatch(goatStyleSource, /\.topoloni-goat-lady-furiosa-cards\{grid-template-columns/);
 });
 
 test("l'Omega delle Truppe è mostrato in un indicatore leggibile e contro-ruotato sul campo avversario", () => {
@@ -80,5 +83,6 @@ test("l'Omega delle Truppe è mostrato in un indicatore leggibile e contro-ruota
   assert.match(goatMatchUiSource, /Omega " \+ getEffectiveOmegaValue/);
   assert.match(goatStyleSource, /\.topoloni-goat-live-field\.is-opponent .*\.topoloni-goat-omega-badge/);
   assert.match(goatStyleSource, /transform:rotate\(180deg\)/);
-  assert.match(goatStyleSource, /min-width:35px;height:24px/);
+  assert.match(goatStyleSource, /min-width:44px;height:30px/);
+  assert.match(goatStyleSource, /font-size:clamp\(\.82rem,1\.35vw,1\.04rem\)/);
 });
