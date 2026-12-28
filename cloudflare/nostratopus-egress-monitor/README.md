@@ -66,8 +66,11 @@ SQLite-backed Durable Object used for egress measurements. The governor:
   Cloudflare and do not consume an origin request slot.
 
 This is an admission-control queue, not a durable job queue: an HTTP action is
-still completed synchronously. When the governor itself is unavailable the
-gateway fails open; when the gateway network is unavailable, the client can
+still completed synchronously. The browser also coalesces identical in-flight
+PostgREST `GET`/`HEAD` reads within one page session, keyed by the full URL and
+request headers (including Authorization); it does not cache completed
+responses and never coalesces writes. When the governor itself is unavailable
+the gateway fails open; when the gateway network is unavailable, the client can
 fall back to the canonical Supabase origin. A deliberate queue-busy response
 is never bypassed.
 
