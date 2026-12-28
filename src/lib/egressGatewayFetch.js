@@ -78,7 +78,19 @@ export function createEgressGatewayFetch(
     // Keep an untouched request template so a queue-only 503 can be retried
     // safely. The gateway rejects a queued request before forwarding it to
     // Supabase, so retrying this specific response cannot repeat a mutation.
-    const send = () => nativeFetch(new Request(targetUrl.href, sourceRequest.clone()));
+    // If the gateway itself cannot be reached, fail open to the canonical
+    // Supabase origin so the proxy never becomes a single point of failure.
+    const send = async () => {
+      try {
+        return await nativeFetch(new Request(targetUrl.href, sourceRequest.clone()));
+      } catch (gatewayError) {
+        try {
+          return await nativeFetch(sourceRequest.clone());
+        } catch {
+          throw gatewayError;
+        }
+      }
+    };
     let response = await send();
 
     for (let attempt = 0; attempt < maxQueueRetries; attempt += 1) {
