@@ -67,6 +67,7 @@ test("Lady Furiosa mostra una scelta compatta e permette di toccare direttamente
   assert.match(goatMatchUiSource, /role="dialog" aria-modal="true"/);
   assert.match(goatMatchUiSource, /pendingRuleResolution\.playerId === playerId && fieldPlayer\.id === playerId/);
   assert.match(goatMatchUiSource, /Scegli la carta da scartare/);
+  assert.match(goatMatchUiSource, /setLadyFuriosaChoiceType\(handCount \? "discard" : deckCount \? "mill" : ""\)/);
   assert.match(goatMatchUiSource, /getTopoloniGoatCardThumbnailUrl\(card, imageUrls\)/);
   assert.match(goatMatchUiSource, /setLadyFuriosaDiscardChoiceId\(card\.instanceId\)/);
   assert.match(goatMatchUiSource, /type: ladyFuriosaChoiceType/);

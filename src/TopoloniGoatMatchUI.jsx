@@ -1817,7 +1817,7 @@ export default function TopoloniGoatMatchUI({
     const responder = gameState?.players?.find(item => item.id === pending.playerId);
     const handCount = responder?.hand?.length || 0;
     const deckCount = responder?.deck?.length || 0;
-    setLadyFuriosaChoiceType(!handCount ? "mill" : !deckCount ? "discard" : "");
+    setLadyFuriosaChoiceType(handCount ? "discard" : deckCount ? "mill" : "");
     setLadyFuriosaDiscardChoiceId("");
   }, [gameState?.pendingRuleResolution?.type, gameState?.pendingRuleResolution?.playerId]);
 
@@ -2182,7 +2182,7 @@ export default function TopoloniGoatMatchUI({
               </div>
               <span>DECIDI TU</span>
             </header>
-            <p>Il Commander avversario ha attivato la sua abilità. Scegli una carta dalla tua mano da scartare oppure manda al cimitero le prime {Math.min(2, player?.deck?.length || 0)} carte del tuo mazzo.</p>
+            <p>Il Commander avversario ha attivato la sua abilità. Tocca una carta dalla tua mano per scartarla.{player?.deck?.length ? " In alternativa, manda al cimitero le prime " + Math.min(2, player.deck.length) + " carte del tuo mazzo." : " Il tuo mazzo è vuoto: puoi soltanto scartare."}</p>
             <div className="topoloni-goat-lady-furiosa-modes" role="group" aria-label="Scegli la penalità">
               {player?.hand?.length ? <button type="button" className={ladyFuriosaChoiceType === "discard" ? "is-selected" : ""} aria-pressed={ladyFuriosaChoiceType === "discard"} onClick={() => { setLadyFuriosaChoiceType("discard"); setLadyFuriosaDiscardChoiceId(""); }}>
                 <strong>SCARTA UNA CARTA</strong><small>Scegli quale dalla tua mano</small>
