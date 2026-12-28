@@ -548,7 +548,11 @@ export default {
       }
     }
 
-    const admission = await acquireRequestSlot(request, service, url.pathname, env);
+    // Realtime WebSockets and its HTTP companion endpoints remain outside
+    // the HTTP concurrency pool; long-lived connections must not hold leases.
+    const admission = service === "realtime"
+      ? { ok: true, leaseId: null }
+      : await acquireRequestSlot(request, service, url.pathname, env);
     if (!admission.ok) {
       return queueBusyResponse(request, admission.code, admission.retryAfterSeconds);
     }
