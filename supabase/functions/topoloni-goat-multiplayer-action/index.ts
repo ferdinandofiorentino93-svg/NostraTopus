@@ -81,6 +81,8 @@ Deno.serve(async (req: Request) => {
     const userClient = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false } });
     const { data: authData, error: authError } = await userClient.auth.getUser(token);
     if (authError || !authData.user) return reply({ error: "Sessione non valida." }, 401);
+    const { data: allowed, error: allowError } = await userClient.rpc("can_use_topoloni_goat_testing");
+    if (allowError || !allowed) return reply({ error: "Accesso riservato agli sviluppatori autorizzati." }, 403);
     const admin = createClient(url, service, { auth: { persistSession: false } });
     const body = await req.json();
     const matchId = String(body.matchId || "");
