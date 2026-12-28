@@ -197,3 +197,39 @@ test("uses the gateway only when health confirms the governor is active", async 
     GATEWAY_ORIGIN + "/rest/v1/profiles"
   ]);
 });
+
+
+test("does not bypass a prior queue-busy response if the one retry loses gateway connectivity", async () => {
+  const calls = [];
+  const nativeFetch = async (request) => {
+    const url = new URL(request.url);
+    if (url.pathname === "/healthz") {
+      return Response.json({ ok: true, requestGovernor: true });
+    }
+    calls.push(url.origin);
+    if (calls.length === 1) {
+      return new Response(JSON.stringify({ ok: false, code: "NT_QUEUE_TIMEOUT" }), {
+        status: 503,
+        headers: {
+          "Content-Type": "application/json",
+          "X-NostraTopus-Queue": "busy",
+          "Retry-After": "1"
+        }
+      });
+    }
+    throw new TypeError("Gateway failed during queue retry");
+  };
+  const fetchWithGateway = createEgressGatewayFetch(nativeFetch, SUPABASE_ORIGIN, GATEWAY_ORIGIN, {
+    retryDelay: async () => undefined
+  });
+
+  await assert.rejects(
+    () => fetchWithGateway(SUPABASE_ORIGIN + "/rest/v1/rpc/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "play" })
+    }),
+    /Gateway failed during queue retry/
+  );
+  assert.deepEqual(calls, [GATEWAY_ORIGIN, GATEWAY_ORIGIN]);
+});
