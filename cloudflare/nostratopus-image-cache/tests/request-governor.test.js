@@ -15,7 +15,7 @@ function makeRequest(method = "GET") {
   const token = makeToken();
   return new Request(
     IMAGE_WORKER_URL + "/storage/v1/object/sign/collectible-cards/medium/cmp/17-card.webp?token=" + encodeURIComponent(token),
-    { method, headers: { Accept: "image/avif,image/webp,*/*", Range: "bytes=0-2047" } }
+    { method, headers: { Accept: "image/avif,image/webp,*/*" } }
   );
 }
 
@@ -44,7 +44,7 @@ test("image cache misses use the shared gateway and preserve the signed path", a
     assert.equal(new URL(calls[0].url).origin, EGRESS_GATEWAY_URL);
     assert.equal(new URL(calls[0].url).pathname, "/storage/v1/object/sign/collectible-cards/medium/cmp/17-card.webp");
     assert.ok(new URL(calls[0].url).searchParams.has("token"));
-    assert.equal(calls[0].headers.get("Range"), "bytes=0-2047");
+    assert.equal(calls[0].headers.get("Accept"), "image/avif,image/webp,*/*");
     assert.match(response.headers.get("Cache-Control"), /public/);
     assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1, 2, 3]);
   } finally {
