@@ -15,8 +15,11 @@ function makeContext() {
   };
 }
 
-function makeStore(records = [], queryResult = null) {
+function makeStore(records = [], queryResult = null, options = {}) {
+  const leases = new Map();
+  let nextLease = 0;
   return {
+    leases,
     idFromName(name) {
       assert.equal(name, "nostratopus-production");
       return name;
@@ -28,6 +31,35 @@ function makeStore(records = [], queryResult = null) {
           if (parsed.pathname === "/record") {
             records.push(JSON.parse(init.body));
             return Response.json({ ok: true });
+          }
+          if (parsed.pathname === "/acquire") {
+            if (options.queueBusy) {
+              return Response.json({
+                ok: false,
+                code: "NT_QUEUE_TIMEOUT",
+                retryAfterSeconds: 1
+              }, { status: 503 });
+            }
+            const body = JSON.parse(init.body);
+            const leaseId = "lease-" + (++nextLease);
+            leases.set(leaseId, body);
+            return Response.json({ ok: true, leaseId, priority: body.priority });
+          }
+          if (parsed.pathname === "/release") {
+            leases.delete(JSON.parse(init.body).leaseId);
+            return Response.json({ ok: true });
+          }
+          if (parsed.pathname === "/renew") {
+            return Response.json({ ok: true });
+          }
+          if (parsed.pathname === "/status") {
+            return Response.json({
+              ok: true,
+              active: leases.size,
+              activeBulk: [...leases.values()].filter((lease) => lease.priority >= 2).length,
+              waiting: 0,
+              limits: { active: 24, activeBulk: 8, waiting: 120 }
+            });
           }
           if (parsed.pathname === "/query") {
             return Response.json(queryResult || {
@@ -133,6 +165,73 @@ test("gateway refuses unknown paths without contacting Supabase", async () => {
   try {
     const response = await worker.fetch(new Request("https://gateway.example/private-path"), {}, makeContext());
     assert.equal(response.status, 404);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("gateway acquires and releases a shared request slot around a streamed response", async () => {
+  const originalFetch = globalThis.fetch;
+  const store = makeStore([]);
+  globalThis.fetch = async () => new Response(new Uint8Array([9, 8, 7]), { status: 200 });
+
+  try {
+    const response = await worker.fetch(new Request("https://gateway.example/rest/v1/profiles", {
+      headers: { apikey: "test-public-key", Authorization: "Bearer test-user-token" }
+    }), { EGRESS_STORE: store }, makeContext());
+
+    assert.equal(response.status, 200);
+    assert.equal(store.leases.size, 1);
+    assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [9, 8, 7]);
+    assert.equal(store.leases.size, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("gateway returns a retryable busy response without contacting Supabase", async () => {
+  const originalFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  const store = makeStore([], null, { queueBusy: true });
+  globalThis.fetch = async () => {
+    upstreamCalls += 1;
+    throw new Error("The upstream must not be called while admission is denied");
+  };
+
+  try {
+    const response = await worker.fetch(new Request("https://gateway.example/rest/v1/rpc/action", {
+      method: "POST",
+      headers: {
+        apikey: "test-public-key",
+        Authorization: "Bearer test-user-token",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ action: "play" })
+    }), { EGRESS_STORE: store }, makeContext());
+
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("X-NostraTopus-Queue"), "busy");
+    assert.equal(response.headers.get("Retry-After"), "1");
+    assert.equal(upstreamCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("gateway releases its slot when the Supabase upstream fails", async () => {
+  const originalFetch = globalThis.fetch;
+  const store = makeStore([]);
+  globalThis.fetch = async () => {
+    throw new Error("upstream failure");
+  };
+
+  try {
+    const response = await worker.fetch(new Request("https://gateway.example/rest/v1/profiles"), {
+      EGRESS_STORE: store
+    }, makeContext());
+
+    assert.equal(response.status, 502);
+    assert.equal(store.leases.size, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
