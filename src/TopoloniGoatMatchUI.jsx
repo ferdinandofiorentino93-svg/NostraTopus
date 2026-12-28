@@ -244,6 +244,27 @@ function CardBack({ className = "" }) {
   );
 }
 
+function AuraCounter({ player, side }) {
+  const available = Math.max(0, Number(player?.aura ?? 0) || 0);
+  const tapped = Math.max(0, Number(player?.auraTapped ?? 0) || 0);
+  return (
+    <div
+      className={"topoloni-goat-live-aura-pocket " + (side === "opponent" ? "is-opponent" : "is-player")}
+      role="group"
+      aria-label={"Aura di " + (player?.name || "giocatore") + ": " + available + " disponibili, " + tapped + " tappate"}
+    >
+      <div className="topoloni-goat-aura-pocket-row is-available">
+        <span>AURA DISP.</span>
+        <strong>{available}</strong>
+      </div>
+      <div className="topoloni-goat-aura-pocket-row is-tapped">
+        <span>AURA TAPP.</span>
+        <strong>{tapped}</strong>
+      </div>
+    </div>
+  );
+}
+
 const AUTOMATIC_DRAW_COMMANDER_EFFECTS = new Set([
   "giorgia_darco_replace_draw_two",
   "re_stregone_reveal_event_extra_draw"
@@ -1997,6 +2018,8 @@ export default function TopoloniGoatMatchUI({
             return (
               <Fragment key={fieldPlayer.id}>
                 {fieldIndex === 1 ? <>
+        <div className="topoloni-goat-live-aura-row">
+          <AuraCounter player={opponent} side="opponent" />
         <section className={"topoloni-goat-live-event-zone " + (gameState.eventZone?.card ? "has-event" : "is-empty") + (isPresentationCard(gameState.eventZone?.card) ? " is-resolving" : "")}>
           <span>ZONA EVENTO</span>
           {gameState.eventZone?.card
@@ -2092,6 +2115,8 @@ export default function TopoloniGoatMatchUI({
             <small>{advanceHint}</small>
           </button> : null}
         </section>
+          <AuraCounter player={player} side="player" />
+        </div>
 {gameState.pendingRuleResolution?.type === "final_battle_discard_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule topoloni-goat-final-battle-pending">
           <strong>Final Battle · scegli una carta da scartare</strong>
           <p>Con Croce, Final Battle ha ridotto di 3 Omega la Truppa avversaria. Ora scegli una carta dalla tua mano da mandare al cimitero.</p>
@@ -2193,7 +2218,6 @@ export default function TopoloniGoatMatchUI({
               <article className={"topoloni-goat-live-field " + (isViewer ? "is-player " : "is-opponent ") + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")}>
                 <header>
                   <div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "Il tuo campo" : "Campo avversario"}</small></div>
-                  <div className="topoloni-goat-live-metrics" aria-label={"Aura disponibile: " + (fieldPlayer.aura ?? 0) + ", Aura tappata: " + (fieldPlayer.auraTapped ?? 0)}><span className="topoloni-goat-aura-available"><small>AURA DISP.</small><b>{fieldPlayer.aura ?? 0}</b></span><span className="topoloni-goat-aura-tapped"><small>AURA TAPP.</small><b>{fieldPlayer.auraTapped ?? 0}</b></span></div>
                 </header>
                 <div className={"topoloni-goat-live-outer-zones " + (isViewer ? "is-player" : "is-opponent")}>
                   <div className="topoloni-goat-live-pile deck">
