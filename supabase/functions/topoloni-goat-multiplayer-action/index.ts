@@ -110,10 +110,16 @@ Deno.serve(async (req: Request) => {
       if (ids.some(id => !catalogMap.has(id))) return reply({ error: "Un mazzo contiene carte non presenti nel catalogo testing." }, 422);
       const cardsById = Object.fromEntries(catalog.map((c: any) => [String(c.id), { ...c, game_type: c.game_type || c.topoloni_goat_type, public_number: c.public_number, rarity_key: c.rarity_key, aura_cost: c.aura_cost, omega: c.omega, effect_id: c.effect_id, goat_effect_description: c.goat_effect_description, character_family: c.character_family, commander_passive_effect_id: c.commander_passive_effect_id, commander_enter_effect_id: c.commander_enter_effect_id, commander_activated_effect_id: c.commander_activated_effect_id, commander_field_activated_effect_id: c.commander_field_activated_effect_id, constitution: c.constitution, omega_variable: c.omega_variable }]));
       const username = (id: string) => profiles?.find((p: any) => p.id === id)?.username || "Sviluppatore";
+      // Server-side fair coin toss. The outcome is persisted before either client receives the board.
+      const coinResult = crypto.getRandomValues(new Uint8Array(1))[0] < 128 ? "heads" : "tails";
+      const firstPlayerId = coinResult === "heads" ? "mp-host" : "mp-guest";
       const initial = createGameState({ players: [makePlayer(hostDeck, "mp-host", username(match.host_user_id), catalog), makePlayer(guestDeck, "mp-guest", username(match.guest_user_id), catalog)], cardsById });
-      const { data: updated, error: updateError } = await admin.from("topoloni_goat_multiplayer_matches").update({ status: "active", game_state: initial, version: Number(match.version) + 1, started_at: new Date().toISOString(), turn_started_at: null, updated_at: new Date().toISOString() }).eq("id", matchId).eq("version", match.version).eq("status", "lobby").select("version").maybeSingle();
+      initial.activePlayerId = firstPlayerId;
+      if (initial.mulligan) initial.mulligan.playerId = firstPlayerId;
+      initial.coinToss = { result: coinResult, firstPlayerId, completedAt: new Date().toISOString() };
+      const { data: updated, error: updateError } = await admin.from("topoloni_goat_multiplayer_matches").update({ status: "active", game_state: initial, coin_toss_result: coinResult, first_player_user_id: firstPlayerId === "mp-host" ? match.host_user_id : match.guest_user_id, version: Number(match.version) + 1, started_at: new Date().toISOString(), turn_started_at: null, updated_at: new Date().toISOString() }).eq("id", matchId).eq("version", match.version).eq("status", "lobby").select("version").maybeSingle();
       if (updateError || !updated) return reply({ error: "La stanza è cambiata durante l'avvio. Aggiorna e riprova." }, 409);
-      return reply({ version: updated.version, game_state: privateView(initial, viewerId) });
+      return reply({ version: updated.version, coin_toss: initial.coinToss, game_state: privateView(initial, viewerId) });
     }
 
     if (match.status !== "active" || !match.game_state) return reply({ error: "La partita non è attiva." }, 409);
@@ -132,8 +138,15 @@ Deno.serve(async (req: Request) => {
     const startsNewClock = (state.phase === "mulligan" && next.phase !== "mulligan")
       || Number(next.turnNumber) > Number(state.turnNumber)
       || next.activePlayerId !== state.activePlayerId;
-    const { data: updated, error: updateError } = await admin.from("topoloni_goat_multiplayer_matches").update({ game_state: next, status: nextStatus, version: Number(match.version) + 1, updated_at: now, turn_started_at: startsNewClock ? now : match.turn_started_at, completed_at: nextStatus === "finished" ? now : null }).eq("id", matchId).eq("version", match.version).eq("status", "active").select("version").maybeSingle();
+    const resultPatch = nextStatus === "finished" && next.winnerId
+      ? { winner_user_id: next.winnerId === "mp-host" ? match.host_user_id : next.winnerId === "mp-guest" ? match.guest_user_id : null }
+      : {};
+    const { data: updated, error: updateError } = await admin.from("topoloni_goat_multiplayer_matches").update({ game_state: next, status: nextStatus, version: Number(match.version) + 1, updated_at: now, turn_started_at: startsNewClock ? now : match.turn_started_at, completed_at: nextStatus === "finished" ? now : null, ...resultPatch }).eq("id", matchId).eq("version", match.version).eq("status", "active").select("version").maybeSingle();
     if (updateError || !updated) return reply({ error: "Conflitto di sincronizzazione: l'altra sessione ha già aggiornato la partita." }, 409);
+    if (nextStatus === "finished" && resultPatch.winner_user_id) {
+      const { error: rankedError } = await admin.rpc("record_topoloni_goat_ranked_result", { p_match_id: matchId });
+      if (rankedError) console.error("Ranked result will need reconciliation:", rankedError.message || rankedError);
+    }
     return reply({ version: updated.version, game_state: privateView(next, viewerId), status: nextStatus });
   } catch (error) {
     return reply({ error: String((error as any)?.message || error || "Errore del motore server.") }, 400);
