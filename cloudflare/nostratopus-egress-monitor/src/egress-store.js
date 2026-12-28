@@ -255,11 +255,13 @@ export class EgressStore {
       now + REQUEST_LEASE_TTL_MS,
       leaseId
     );
+    this.pumpWaiters();
     return json({ ok: true, expiresAt: now + REQUEST_LEASE_TTL_MS });
   }
 
   async status() {
     this.pruneExpiredLeases();
+    this.pumpWaiters();
     const active = this.activeCounts();
     return json({
       ok: true,
