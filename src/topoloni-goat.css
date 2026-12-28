@@ -6850,6 +6850,14 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
 }
 .topoloni-goat-live-aura-row > .topoloni-goat-live-event-zone {
   grid-area: auto !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(211, 181, 119, .82) !important;
+  border-radius: 8px !important;
+  background: linear-gradient(90deg, rgba(55,40,31,.96), rgba(83,56,35,.96), rgba(55,40,31,.96)) !important;
   justify-self: stretch !important;
   align-self: stretch !important;
   width: 100% !important;
