@@ -2781,8 +2781,24 @@ export function hasPlayableBattleSpell(state, playerId) {
     if (!key || !SPELL_EFFECTS.has(key) || !Number.isFinite(Number(card.aura_cost ?? card.auraCost))) return false;
     const cost = Number(card.aura_cost ?? card.auraCost);
     if (cost < 0 || cost > Number(player.aura || 0)) return false;
+
+    // Some legal battle Spells require the player to choose a card from hand
+    // or graveyard. Auto-pass must test whether a valid choice exists, not
+    // demand that the player has already selected it in the UI.
+    const targets = {};
+    if (key === "my_secret_reveal_character_reduce_attacker_omega"
+      || key === "ti_presto_5_euro_reveal_omega_and_extra_attack") {
+      const revealCandidate = (player.hand || []).find(item => isCharacterCard(item));
+      if (!revealCandidate) return false;
+      targets.revealCharacterInstanceId = revealCandidate.instanceId;
+    } else if (key === "my_secret_part_2_recycle_cancel_attack_mill") {
+      const recycleCandidate = (player.graveyard || [])[0];
+      if (!recycleCandidate) return false;
+      targets.graveyardInstanceId = recycleCandidate.instanceId;
+    }
+
     try {
-      validateBattleSpellActivation(state, playerId, card, {});
+      validateBattleSpellActivation(state, playerId, card, targets);
       return true;
     } catch {
       return false;
