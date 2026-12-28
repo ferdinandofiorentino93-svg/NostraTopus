@@ -3,6 +3,7 @@ import { supabase } from "./lib/supabase";
 import { getGameImagePath, getSharedImageUrls, getSignedImageUrls, getGoatThumbnailUrls } from "./lib/storageImages";
 import { getTopoloniGoatCardStoragePath, getTopoloniGoatCardThumbnailUrl } from "./lib/topoloniGoatImages";
 import "./topoloni-goat.css";
+import "./topoloni-goat-responsive.css";
 import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI, { TopoloniGoatCardDetailDialog } from "./TopoloniGoatMatchUI.jsx";
 import TopoloniGoatMultiplayerLobby from "./TopoloniGoatMultiplayerLobby.jsx";
