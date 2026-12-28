@@ -9,4 +9,5 @@ enabled = true
 
 [vars]
 SUPABASE_URL = "https://fwnayovvcdqrxtlkpevf.supabase.co"
+EGRESS_GATEWAY_URL = "https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev"
 

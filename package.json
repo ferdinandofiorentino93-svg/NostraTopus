@@ -12,7 +12,8 @@
     "android:init": "npm run build:android && cap add android",
     "android:sync": "npm run build:android && cap sync android",
     "android:open": "cap open android",
-    "test:pack": "node --test tests/pack-tear-geometry.test.js tests/pack-energy-trail.test.js tests/pack-opening-mode.test.js tests/collectible-rarities.test.js"
+    "test:pack": "node --test tests/pack-tear-geometry.test.js tests/pack-energy-trail.test.js tests/pack-opening-mode.test.js tests/collectible-rarities.test.js",
+    "test:egress-client": "node --test tests/egress-gateway-fetch.test.js tests/request-coalescer.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

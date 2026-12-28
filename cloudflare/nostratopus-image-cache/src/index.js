@@ -20,6 +20,17 @@ function getSupabaseOrigin(env) {
     return configured.origin === EXPECTED_SUPABASE_ORIGIN && configured.pathname === "/" ? configured.origin : "";
   } catch { return ""; }
 }
+
+function getEgressGatewayOrigin(env) {
+  try {
+    const configured = new URL(env.EGRESS_GATEWAY_URL || "");
+    if (!["http:", "https:"].includes(configured.protocol) ||
+        configured.pathname !== "/" || configured.search || configured.hash) return "";
+    return configured.origin;
+  } catch {
+    return "";
+  }
+}
 function wrapOrigin(response, ttl, headOnly) {
   const headers = new Headers(response.headers);
   headers.delete("Set-Cookie");
@@ -65,17 +76,54 @@ export default {
     const origin = getSupabaseOrigin(env);
     if (!origin) return noStore("Image origin is not configured", 500);
 
-    const upstreamUrl = new URL(url.pathname + url.search, origin);
+    const gatewayOrigin = getEgressGatewayOrigin(env);
+    const upstreamOrigin = gatewayOrigin || origin;
+    const upstreamUrl = new URL(url.pathname + url.search, upstreamOrigin);
     const headers = new Headers();
     for (const name of ["Accept", "Range", "If-None-Match"]) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
     }
+    const makeUpstreamRequest = (target) => new Request(target, {
+      method: request.method,
+      headers,
+      redirect: "follow"
+    });
+
     let upstream;
+    let queueWasBusy = false;
     try {
-      upstream = await fetch(new Request(upstreamUrl, { method: request.method, headers, redirect: "follow" }));
+      upstream = await fetch(makeUpstreamRequest(upstreamUrl));
+
+      // A queue response means this image miss was not sent to Supabase.
+      // Retry once after a short pause; never cache the busy response.
+      if (
+        upstream.status === 503 &&
+        upstream.headers.get("X-NostraTopus-Queue") === "busy"
+      ) {
+        queueWasBusy = true;
+        const retryAfter = Number(upstream.headers.get("Retry-After")) || 1;
+        try { await upstream.body?.cancel(); } catch { /* response may be drained */ }
+        await new Promise((resolve) => setTimeout(resolve, Math.max(250, Math.min(1500, retryAfter * 1000))));
+        upstream = await fetch(makeUpstreamRequest(upstreamUrl));
+      }
     } catch {
-      return noStore("Image origin temporarily unavailable", 502);
+      // If the gateway itself is unreachable, keep images available by falling
+      // back to the canonical origin. A previously observed queue rejection is
+      // never bypassed, even if its one retry loses network connectivity.
+      if (queueWasBusy) {
+        return noStore("Image service is busy. Please retry shortly.", 503, {
+          "Retry-After": "1",
+          "X-NostraTopus-Queue": "busy"
+        });
+      }
+      if (!gatewayOrigin) return noStore("Image origin temporarily unavailable", 502);
+      try {
+        const directUrl = new URL(url.pathname + url.search, origin);
+        upstream = await fetch(makeUpstreamRequest(directUrl));
+      } catch {
+        return noStore("Image origin temporarily unavailable", 502);
+      }
     }
     const isFullImage = upstream.status === 200 &&
       (upstream.headers.get("Content-Type") || "").toLowerCase().startsWith("image/");
