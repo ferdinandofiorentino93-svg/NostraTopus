@@ -50,16 +50,18 @@ test("un evento non legato alla battaglia mantiene il normale riepilogo", () => 
   }), false);
 });
 
-test("il regolamento riflette le classificazioni correnti di Spell ed Eventi", () => {
-  assert.match(goatRulebookSource, /Le 12 carte Evento sono:/);
-  assert.match(goatRulebookSource, /Le 12 Spell sono:/);
-  assert.match(goatRulebookSource, /My Secret \(#42\)/);
-  assert.match(goatRulebookSource, /Final Battle \(#54\)/);
-  assert.match(goatRulebookSource, /Lesbian Love \(#56\)/);
-  assert.match(goatRulebookSource, /Ti presto 5 euro \(#79\)/);
-  assert.match(goatRulebookSource, /Giavengers \(#80\)/);
-  assert.doesNotMatch(goatRulebookSource, /Le 10 carte Evento|Le 14 Spell/);
-  assert.doesNotMatch(goatRulebookSource, /Becoming Holmes costa 2 Aura e prepara un effetto una tantum/);
+test("il regolamento è una guida rapida e riflette le regole attuali", () => {
+  assert.match(goatRulebookSource, /12 Truppe/);
+  assert.match(goatRulebookSource, /5 Spell/);
+  assert.match(goatRulebookSource, /3 Eventi/);
+  assert.match(goatRulebookSource, /ogni Spell e ogni Evento può comparire una sola volta/i);
+  assert.match(goatRulebookSource, /Dignitosa/);
+  assert.match(goatRulebookSource, /CMP/);
+  assert.match(goatRulebookSource, /Profetica/);
+  assert.match(goatRulebookSource, /Omega effettiva/);
+  assert.match(goatRulebookSource, /Single Player/);
+  assert.match(goatRulebookSource, /parte da 0 punti/);
+  assert.doesNotMatch(goatRulebookSource, /Le 12 carte Evento sono:|Le 12 Spell sono:|Regole ancora aperte/);
 });
 
 test("Lady Furiosa mostra una scelta compatta e permette di toccare direttamente la carta da scartare", () => {
