@@ -3990,7 +3990,10 @@ test("Ti presto 5 euro funziona anche quando la propria Truppa difende e ottiene
   const survivingTroop = playerOf(state, defenderId).troops[0];
   assert.equal(survivingTroop.omega, 6);
   assert.equal(Number(survivingTroop.attacksThisTurn) || 0, 0);
-  assert.equal(getTroopAttackAllowance(state, defenderId, survivingTroop), 2);
+  assert.equal(getTroopAttackAllowance(state, defenderId, survivingTroop), 1,
+    "prima del proprio turno, l'attacco aggiuntivo differito non è ancora utilizzabile");
+  assert.equal(state.pendingAdditionalAttackGrants.length, 1,
+    "la vittoria in difesa accoda l'attacco aggiuntivo per il prossimo turno");
   assert.ok(!playerOf(state, attackerId).troops[0], "la Truppa attaccante viene distrutta dal difensore potenziato");
   assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === revealed.instanceId));
 
@@ -4065,35 +4068,35 @@ test("priorità di battaglia: l'auto-pass considera solo Spell legali, supportat
   const attackerId = state.activePlayerId;
   const defenderId = state.players.find(player => player.id !== attackerId).id;
   const attacker = playerOf(state, attackerId);
-  const defender = playerOf(state, defenderId);
   attacker.troops[0] = makeTroop("auto-priority-attacker", { omega: 4 });
   state = beginBattlePhase(state, attackerId);
   state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  const defenderAfterAttack = playerOf(state, defenderId);
 
   assert.equal(hasPlayableBattleSpell(state, defenderId), false,
     "nessuna Spell in mano significa nessuna risposta legale");
 
-  const tooExpensive = addCard(defender, "hand", {
+  const tooExpensive = addCard(defenderAfterAttack, "hand", {
     id: "auto-priority-expensive", game_type: "spell", aura_cost: 3,
     effect_id: "furiosa_e_nei_guai_negate_attack_reduce_omega"
   });
   assert.equal(hasPlayableBattleSpell(state, defenderId), false,
     "una Spell con costo superiore all'Aura disponibile non deve bloccare il passaggio");
 
-  defender.aura = 3;
+  defenderAfterAttack.aura = 3;
   assert.equal(hasPlayableBattleSpell(state, defenderId), true,
     "una Spell di risposta con contesto valido e Aura sufficiente mantiene la priorità");
 
-  defender.hand = defender.hand.filter(card => card.instanceId !== tooExpensive.instanceId);
-  const mainOnly = addCard(defender, "hand", {
+  defenderAfterAttack.hand = defenderAfterAttack.hand.filter(card => card.instanceId !== tooExpensive.instanceId);
+  const mainOnly = addCard(defenderAfterAttack, "hand", {
     id: "auto-priority-main-only", game_type: "spell", aura_cost: 0,
     effect_id: "salva_anche_me_chef_recover_character"
   });
   assert.equal(hasPlayableBattleSpell(state, defenderId), false,
     "una Spell riservata alla fase principale non costituisce una risposta");
 
-  defender.hand = defender.hand.filter(card => card.instanceId !== mainOnly.instanceId);
-  const wrongContext = addCard(defender, "hand", {
+  defenderAfterAttack.hand = defenderAfterAttack.hand.filter(card => card.instanceId !== mainOnly.instanceId);
+  const wrongContext = addCard(defenderAfterAttack, "hand", {
     id: "auto-priority-wrong-context", game_type: "spell", aura_cost: 0,
     effect_id: "you_are_next_goat_roll_extra_attack"
   });
@@ -4144,7 +4147,9 @@ test("priorità di battaglia: My Secret resta disponibile se c'è un Personaggio
   state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
   assert.equal(hasPlayableBattleSpell(state, defenderId), true);
   const defenderAfterAttack = playerOf(state, defenderId);
-  defenderAfterAttack.hand = defenderAfterAttack.hand.filter(card => card.instanceId !== "auto-priority-my-secret-reveal");
+  defenderAfterAttack.hand = defenderAfterAttack.hand.filter(card =>
+    !["troop", "commander"].includes(card.game_type)
+  );
   assert.equal(hasPlayableBattleSpell(state, defenderId), false,
     "My Secret non è attivabile se manca un Personaggio da rivelare");
 });
@@ -4191,7 +4196,9 @@ test("priorità di battaglia: Ti presto 5 euro resta disponibile con un Personag
   state = beginBattlePhase(state, attackerId);
   state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
   assert.equal(hasPlayableBattleSpell(state, defenderId), true);
-  playerOf(state, defenderId).hand = playerOf(state, defenderId).hand.filter(card => card.instanceId !== "auto-priority-ti-presto-reveal");
+  playerOf(state, defenderId).hand = playerOf(state, defenderId).hand.filter(card =>
+    !["troop", "commander"].includes(card.game_type)
+  );
   assert.equal(hasPlayableBattleSpell(state, defenderId), false,
     "Ti presto 5 euro non è attivabile se manca un Personaggio da rivelare");
 });
