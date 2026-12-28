@@ -508,7 +508,13 @@ export default {
         ok: true,
         service: "nostratopus-egress-monitor",
         mode: "supabase-egress-proxy",
-        metricsStore: Boolean(env.EGRESS_STORE)
+        metricsStore: Boolean(env.EGRESS_STORE),
+        requestGovernor: true,
+        requestLimits: {
+          maxActive: 24,
+          maxBulkActive: 8,
+          maxWaiting: 120
+        }
       }, 200, request);
     }
 
