@@ -340,9 +340,7 @@ function simulateMatch(seed) {
             target = { type: "troop", playerId: opponentId, slotIndex: commanderSlot };
           } else {
             const eventId = state.eventZone?.card?.effect_id;
-            const shieldLocked = eventId === "pit_niente_criminal_cup_no_shield_attacks"
-              || (eventId === "lesbian_love_lock_shield_attacks_three_turns" && Number(state.eventZone.turnsRemaining) > 0);
-            if (shieldLocked) break;
+            if (eventId === "pit_niente_criminal_cup_no_shield_attacks") break;
             target = { type: "player", playerId: opponentId };
           }
           const payment = {};
