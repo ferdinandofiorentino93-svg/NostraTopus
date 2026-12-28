@@ -61,7 +61,7 @@ const sections = [
     body: [
       "Vinci quando gli scudi avversari arrivano a zero. Un attacco diretto toglie 1 scudo.",
       "Se entrambi i mazzi finiscono, vince chi ha più scudi; se sono pari, la partita termina in pareggio.",
-      "In Single Player scegli il tuo mazzo: il computer prepara un mazzo avversario cercando sinergie tra carte e Commander."
+      "In Single Player scegli il tuo mazzo: il computer prepara un avversario cercando sinergie tra carte e Commander. La Ranked, quando attiva, parte da 0 punti; a parità di punti Goat decide la classifica generale NostraTopus."
     ]
   }
 ];
