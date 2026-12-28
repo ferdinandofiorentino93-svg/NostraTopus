@@ -7,6 +7,11 @@ import {
   shouldSuppressBattlePopup
 } from "../src/topoloni-goat-presentation.js";
 
+const goatRulebookSource = readFileSync(
+  new URL("../src/TopoloniGoatRulebook.jsx", import.meta.url),
+  "utf8"
+);
+
 test("la battaglia e la finestra di risposta non mostrano pop-up", () => {
   for (const phase of ["battle_phase", "battle", "battle_response", "combat"]) {
     assert.equal(isBattlePopupPhase(phase), true, phase);
