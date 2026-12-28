@@ -55,6 +55,43 @@ export function createEgressGatewayFetch(
         const boundedSeconds = Math.max(0.25, Math.min(1.5, retryAfterSeconds));
         await wait(Math.round(boundedSeconds * 1000));
       };
+  const readinessTtlMs = Number.isFinite(options.readinessTtlMs)
+    ? Math.max(1000, Math.min(60_000, options.readinessTtlMs))
+    : 30_000;
+  let readiness = { checkedAt: 0, ready: false, pending: null };
+
+  async function isGatewayReady() {
+    if (Date.now() - readiness.checkedAt < readinessTtlMs) return readiness.ready;
+    if (readiness.pending) return readiness.pending;
+
+    readiness.pending = (async () => {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timeout = controller ? setTimeout(() => controller.abort(), 1500) : null;
+      try {
+        const healthUrl = new URL("/healthz", gatewayBase.origin);
+        const healthResponse = await nativeFetch(new Request(healthUrl, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          ...(controller ? { signal: controller.signal } : {})
+        }));
+        if (!healthResponse.ok) return false;
+        const health = await healthResponse.json();
+        return health?.ok === true && health?.requestGovernor === true;
+      } catch {
+        return false;
+      } finally {
+        if (timeout !== null) clearTimeout(timeout);
+      }
+    })();
+
+    try {
+      readiness.ready = await readiness.pending;
+      readiness.checkedAt = Date.now();
+      return readiness.ready;
+    } finally {
+      readiness.pending = null;
+    }
+  }
 
   return async function egressGatewayFetch(input, init) {
     let sourceRequest;
@@ -68,6 +105,10 @@ export function createEgressGatewayFetch(
     if (sourceUrl.origin !== supabaseBase.origin || !isSupabaseApiPath(sourceUrl.pathname)) {
       return nativeFetch(sourceRequest);
     }
+
+    // Do not add a proxy hop until the Worker confirms the shared governor is
+    // deployed. A stale/older Worker therefore leaves current traffic direct.
+    if (!(await isGatewayReady())) return nativeFetch(sourceRequest);
 
     const targetUrl = new URL(sourceUrl.href);
     targetUrl.protocol = gatewayBase.protocol;
