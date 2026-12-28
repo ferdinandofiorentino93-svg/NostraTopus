@@ -7008,8 +7008,10 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
 }
 
 /* Readable Omega chip: counter-rotate only the chip on the opponent's field. */
-.topoloni-goat-live-field .topoloni-goat-live-troop-card{position:relative}
-.topoloni-goat-live-field .topoloni-goat-live-troop-card>.topoloni-goat-omega-badge{
+.topoloni-goat-live-field .topoloni-goat-live-troop-card,
+.topoloni-goat-live-field .topoloni-goat-live-commander-card{position:relative}
+.topoloni-goat-live-field .topoloni-goat-live-troop-card>.topoloni-goat-omega-badge,
+.topoloni-goat-live-field .topoloni-goat-live-commander-card>.topoloni-goat-omega-badge{
   position:absolute;z-index:6;top:4px;left:4px;display:grid;place-items:center;
   min-width:44px;height:30px;padding:0 9px;border:1.5px solid rgba(255,244,198,.98);
   border-radius:999px;color:#fff5d5;background:linear-gradient(145deg,#98702f,#33283e);
@@ -7017,6 +7019,7 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   font-size:clamp(.82rem,1.35vw,1.04rem);font-weight:1000;line-height:1;letter-spacing:.015em;
   white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.58)
 }
-.topoloni-goat-live-field.is-opponent .topoloni-goat-live-troop-card>.topoloni-goat-omega-badge{
+.topoloni-goat-live-field.is-opponent .topoloni-goat-live-troop-card>.topoloni-goat-omega-badge,
+.topoloni-goat-live-field.is-opponent .topoloni-goat-live-commander-card>.topoloni-goat-omega-badge{
   top:auto;left:auto;right:4px;bottom:4px;transform:rotate(180deg);transform-origin:center
 }

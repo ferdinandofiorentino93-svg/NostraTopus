@@ -80,8 +80,10 @@ test("Lady Furiosa mostra una scelta compatta e permette di toccare direttamente
 
 test("l'Omega delle Truppe è mostrato in un indicatore leggibile e contro-ruotato sul campo avversario", () => {
   assert.match(goatMatchUiSource, /className="topoloni-goat-omega-badge"/);
+  assert.match(goatMatchUiSource, /fieldPlayer\.commander\.zone !== "field"/);
   assert.match(goatMatchUiSource, /Omega " \+ getEffectiveOmegaValue/);
   assert.match(goatStyleSource, /\.topoloni-goat-live-field\.is-opponent .*\.topoloni-goat-omega-badge/);
+  assert.match(goatStyleSource, /\.topoloni-goat-live-commander-card>\.topoloni-goat-omega-badge/);
   assert.match(goatStyleSource, /transform:rotate\(180deg\)/);
   assert.match(goatStyleSource, /min-width:44px;height:30px/);
   assert.match(goatStyleSource, /font-size:clamp\(\.82rem,1\.35vw,1\.04rem\)/);

@@ -2287,8 +2287,9 @@ export default function TopoloniGoatMatchUI({
                 <div className={"topoloni-goat-live-commander" + (isPresentationCard(fieldPlayer.commander?.card) ? " is-resolving" : "")}>
                   <span>COMMANDER</span>
                   {fieldPlayer.commander?.card ? <>
-                    <button type="button" className="topoloni-goat-live-commander-card" onClick={() => openCard(fieldPlayer.commander.card)} aria-label={"Apri dettagli Commander " + fieldPlayer.commander.card.name}>
+                    <button type="button" className="topoloni-goat-live-commander-card" onClick={() => openCard(fieldPlayer.commander.card)} aria-label={"Apri dettagli Commander " + fieldPlayer.commander.card.name + " · Omega " + getEffectiveOmegaValue(gameState, fieldPlayer.id, fieldPlayer.commander.card)}>
                       <CardThumbnail card={fieldPlayer.commander.card} imageUrls={imageUrls} preferOriginal />
+                      {fieldPlayer.commander.zone !== "field" ? <span className="topoloni-goat-omega-badge" aria-hidden="true">Ω {getEffectiveOmegaValue(gameState, fieldPlayer.id, fieldPlayer.commander.card)}</span> : null}
                     </button>
                     {fieldPlayer.commander.zone === "field"
                       ? <small>Schierato · slot {Number.isInteger(fieldPlayer.commander.slotIndex) ? fieldPlayer.commander.slotIndex + 1 : getFirstFreeTroopSlot(fieldPlayer) + 1}</small>
