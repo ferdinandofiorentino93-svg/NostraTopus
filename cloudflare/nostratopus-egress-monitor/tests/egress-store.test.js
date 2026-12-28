@@ -156,6 +156,8 @@ test("higher-priority interactive requests jump ahead of queued image work", asy
     body: JSON.stringify({ service: "database", priority: 0, waitMs: 500 })
   })).then(async (response) => ({ response, data: await response.json() }));
 
+  // Ensure both waiters are registered before freeing the occupied slot.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   const release = await store.fetch(new Request("https://store/release", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -212,9 +214,17 @@ test("the governor rejects invalid service names and bounds queue length", async
     pending.push(store.fetch(new Request("https://store/acquire", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ service: "database", priority: 1, waitMs: 0 })
-    })));
+      body: JSON.stringify({ service: "database", priority: 1, waitMs: 200 })
+    })).then(async (response) => ({ response, data: await response.json() })));
   }
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const full = await acquire(store, { service: "database", priority: 1, waitMs: 200 });
+  assert.equal(full.response.status, 503);
+  assert.equal(full.data.code, "NT_QUEUE_FULL");
+
   const results = await Promise.all(pending);
-  assert.ok(results.every((response) => response.status === 503));
+  assert.ok(results.every((item) =>
+    item.response.status === 503 && item.data.code === "NT_QUEUE_TIMEOUT"
+  ));
 });
