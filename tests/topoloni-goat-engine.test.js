@@ -4113,3 +4113,75 @@ test("priorità di battaglia: una Spell di difesa contro una Truppa resta attiva
   state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
   assert.equal(hasPlayableBattleSpell(state, defenderId), true);
 });
+
+
+
+test("priorità di battaglia: My Secret resta disponibile se c'è un Personaggio da rivelare", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("auto-priority-my-secret-attacker");
+  defender.aura = 3;
+  addCard(defender, "hand", {
+    id: "auto-priority-my-secret", game_type: "spell", aura_cost: 3,
+    effect_id: "my_secret_reveal_character_reduce_attacker_omega"
+  });
+  addCard(defender, "hand", makeTroop("auto-priority-my-secret-reveal"));
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  assert.equal(hasPlayableBattleSpell(state, defenderId), true);
+  const defenderAfterAttack = playerOf(state, defenderId);
+  defenderAfterAttack.hand = defenderAfterAttack.hand.filter(card => card.instanceId !== "auto-priority-my-secret-reveal");
+  assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+    "My Secret non è attivabile se manca un Personaggio da rivelare");
+});
+
+test("priorità di battaglia: My Secret pt. 2 resta disponibile se c'è una carta nel cimitero", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("auto-priority-my-secret-two-attacker");
+  defender.aura = 3;
+  addCard(defender, "hand", {
+    id: "auto-priority-my-secret-two", game_type: "spell", aura_cost: 3,
+    effect_id: "my_secret_part_2_recycle_cancel_attack_mill"
+  });
+  addCard(defender, "graveyard", {
+    id: "auto-priority-my-secret-two-recycle", game_type: "spell", aura_cost: 1
+  });
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+  assert.equal(hasPlayableBattleSpell(state, defenderId), true);
+  playerOf(state, defenderId).graveyard = [];
+  assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+    "My Secret pt. 2 non è attivabile se il cimitero è vuoto");
+});
+
+test("priorità di battaglia: Ti presto 5 euro resta disponibile con un Personaggio da rivelare", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("auto-priority-ti-presto-attacker");
+  defender.troops[0] = makeTroop("auto-priority-ti-presto-defender");
+  defender.aura = 3;
+  addCard(defender, "hand", {
+    id: "auto-priority-ti-presto", game_type: "spell", aura_cost: 3,
+    effect_id: "ti_presto_5_euro_reveal_omega_and_extra_attack"
+  });
+  addCard(defender, "hand", makeTroop("auto-priority-ti-presto-reveal"));
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  assert.equal(hasPlayableBattleSpell(state, defenderId), true);
+  playerOf(state, defenderId).hand = playerOf(state, defenderId).hand.filter(card => card.instanceId !== "auto-priority-ti-presto-reveal");
+  assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+    "Ti presto 5 euro non è attivabile se manca un Personaggio da rivelare");
+});
