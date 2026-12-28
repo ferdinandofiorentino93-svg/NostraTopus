@@ -527,6 +527,64 @@ test("Non si molla non si attiva in caso di parità Omega", () => {
     "la reazione non si attiva quando le due Truppe vengono distrutte simultaneamente");
 });
 
+test("una parità Omega senza abilità distrugge entrambe le Truppe e registra il confronto", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = makeTroop("plain-equal-attacker", { omega: 4 });
+  const defender = makeTroop("plain-equal-defender", { omega: 4 });
+  playerOf(state, attackerId).troops[0] = attacker;
+  playerOf(state, defenderId).troops[0] = defender;
+
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+
+  assert.ok(playerOf(state, attackerId).graveyard.some(card => card.instanceId === attacker.instanceId));
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
+  const result = state.log.find(entry => entry.type === "combat" && entry.omegaComparison?.result === "tie");
+  assert.deepEqual(result?.omegaComparison, {
+    attackerOmega: 4,
+    defenderOmega: 4,
+    result: "tie"
+  });
+  assert.match(result.message, /Omega pari/);
+});
+
+test("Criminal Bombshell può distruggere direttamente il bersaglio con testa, senza confronto Omega", () => {
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const bombshell = makeTroop("criminal-bombshell", {
+    name: "Criminal Bombshell",
+    omega: 4,
+    effect_id: "criminal_bombshell_coin_destroy_attack_extra"
+  });
+  const defender = makeTroop("equal-omega-defender", { omega: 4 });
+  playerOf(state, attackerId).troops[0] = bombshell;
+  playerOf(state, defenderId).troops[0] = defender;
+
+  state = beginBattlePhase(state, attackerId);
+  state = withRandom(0, () => declareAttack(
+    state,
+    attackerId,
+    0,
+    { type: "troop", playerId: defenderId, slotIndex: 0 }
+  ));
+
+  assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
+  assert.equal(playerOf(state, attackerId).troops[0].instanceId, bombshell.instanceId);
+  assert.equal(state.battle.attack.targetDestroyedByAbility.abilityId, "criminal_bombshell_coin_destroy_attack_extra");
+  assert.ok(state.log.some(entry => /Criminal Bombshell: testa/.test(entry.message) && /senza confronto Omega/.test(entry.message)));
+
+  state = passBattlePriority(state, defenderId);
+  state = passBattlePriority(state, attackerId);
+  assert.ok(state.log.some(entry => /il confronto Omega non viene eseguito/.test(entry.message)));
+  assert.equal(playerOf(state, attackerId).troops[0].instanceId, bombshell.instanceId);
+  assert.ok(!state.log.some(entry => entry.omegaComparison?.result === "tie"));
+});
+
 test("Non si molla non lancia la moneta quando la propria Truppa attaccante vince", () => {
   const fight = prepareNonSiMollaCombat(5, 2, "attacker");
   let state = passBattlePriority(fight.state, fight.defenderId);
