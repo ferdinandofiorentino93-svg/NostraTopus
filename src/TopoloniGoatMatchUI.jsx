@@ -1,4 +1,4 @@
-import { canTroopAttack, getTroopAttackAllowance, getSpellActivationTiming, getEffectiveOmegaValue, isWomanTroop } from "./topoloni-goat-engine.js";
+import { canTroopAttack, getTroopAttackAllowance, getSpellActivationTiming, getEffectiveOmegaValue, isWomanTroop, hasPlayableBattleSpell } from "./topoloni-goat-engine.js";
 import { isBattlePopupPhase, shouldSuppressBattlePopup } from "./topoloni-goat-presentation.js";
 import { getTopoloniGoatCardThumbnailUrl, getTopoloniGoatCardOriginalUrl } from "./lib/topoloniGoatImages.js";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -1353,6 +1353,28 @@ export default function TopoloniGoatMatchUI({
     else if (canEndTurn) onEndTurn?.();
   }
   useEffect(() => {
+    if (!canPassPriority || !gameState?.battle || gameState.pendingRuleResolution) return;
+    if (hasPlayableBattleSpell(gameState, playerId)) return;
+    // Nessuna Spell nella mano può essere giocata legalmente in questa finestra:
+    // passa la priorità in automatico. Se anche l'avversario non ha risposte,
+    // il motore risolve subito il combattimento.
+    onPassPriority?.();
+  }, [
+    canPassPriority,
+    gameState?.battle?.attack?.attackerId,
+    gameState?.battle?.attack?.attackerSlot,
+    gameState?.battle?.attack?.target?.playerId,
+    gameState?.battle?.attack?.target?.slotIndex,
+    gameState?.battle?.priorityPlayerId,
+    gameState?.battle?.lastPassedBy,
+    gameState?.battle?.stack?.length,
+    gameState?.phase,
+    gameState?.pendingRuleResolution,
+    gameState?.players,
+    playerId,
+    onPassPriority
+  ]);
+  useEffect(() => {
     if (!gameState) {
       presentationSeenRef.current.clear();
       dismissedBattleNoticeScopesRef.current.clear();
@@ -2171,7 +2193,7 @@ export default function TopoloniGoatMatchUI({
               <article className={"topoloni-goat-live-field " + (isViewer ? "is-player " : "is-opponent ") + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")}>
                 <header>
                   <div><h4>{fieldPlayer.name}</h4><small>{isViewer ? "Il tuo campo" : "Campo avversario"}</small></div>
-                  <div className="topoloni-goat-live-metrics"><span>AURA <b>{fieldPlayer.aura ?? 0} lib. · {fieldPlayer.auraTapped ?? 0} tapp.</b></span></div>
+                  <div className="topoloni-goat-live-metrics" aria-label={"Aura disponibile: " + (fieldPlayer.aura ?? 0) + ", Aura tappata: " + (fieldPlayer.auraTapped ?? 0)}><span className="topoloni-goat-aura-available"><small>AURA DISP.</small><b>{fieldPlayer.aura ?? 0}</b></span><span className="topoloni-goat-aura-tapped"><small>AURA TAPP.</small><b>{fieldPlayer.auraTapped ?? 0}</b></span></div>
                 </header>
                 <div className={"topoloni-goat-live-outer-zones " + (isViewer ? "is-player" : "is-opponent")}>
                   <div className="topoloni-goat-live-pile deck">
