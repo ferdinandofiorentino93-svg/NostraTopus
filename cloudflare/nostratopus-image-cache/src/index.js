@@ -91,6 +91,7 @@ export default {
     });
 
     let upstream;
+    let queueWasBusy = false;
     try {
       upstream = await fetch(makeUpstreamRequest(upstreamUrl));
 
@@ -100,6 +101,7 @@ export default {
         upstream.status === 503 &&
         upstream.headers.get("X-NostraTopus-Queue") === "busy"
       ) {
+        queueWasBusy = true;
         const retryAfter = Number(upstream.headers.get("Retry-After")) || 1;
         try { await upstream.body?.cancel(); } catch { /* response may be drained */ }
         await new Promise((resolve) => setTimeout(resolve, Math.max(250, Math.min(1500, retryAfter * 1000))));
@@ -107,8 +109,14 @@ export default {
       }
     } catch {
       // If the gateway itself is unreachable, keep images available by falling
-      // back to the canonical origin. Queue saturation is an HTTP response and
-      // is deliberately not bypassed.
+      // back to the canonical origin. A previously observed queue rejection is
+      // never bypassed, even if its one retry loses network connectivity.
+      if (queueWasBusy) {
+        return noStore("Image service is busy. Please retry shortly.", 503, {
+          "Retry-After": "1",
+          "X-NostraTopus-Queue": "busy"
+        });
+      }
       if (!gatewayOrigin) return noStore("Image origin temporarily unavailable", 502);
       try {
         const directUrl = new URL(url.pathname + url.search, origin);
