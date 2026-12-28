@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { configureClientTrafficCounter, createTrafficCountingFetch, installTrafficWebSocketCounter } from "./clientTrafficCounter";
 import { createEgressGatewayFetch } from "./egressGatewayFetch";
+import { createRequestCoalescer } from "./requestCoalescer";
 
 // The publishable key is public by design; row access remains protected by RLS.
 // Keep VITE_SUPABASE_URL set to the canonical Supabase origin because private
@@ -24,10 +25,13 @@ const egressGatewayFetch = supabaseEgressGatewayUrl
   ? createEgressGatewayFetch(fetch, supabaseOrigin, supabaseEgressGatewayUrl)
   : fetch;
 export const supabaseTrafficFetch = createTrafficCountingFetch(egressGatewayFetch);
+// Collapse only identical in-flight REST reads, with the auth headers included
+// in the key. Writes and function calls always retain their own request.
+const supabaseRequestFetch = createRequestCoalescer(supabaseTrafficFetch);
 export const supabase = isSupabaseConfigured
   ? createClient(apiUrl, publishableKey, {
       global: {
-        fetch: supabaseTrafficFetch,
+        fetch: supabaseRequestFetch,
         headers: {
           "X-NostraTopus-Client": "web"
         }
