@@ -18,7 +18,8 @@ const EXPOSED_HEADERS = [
   "x-supabase-api-version",
   "x-total-count",
   "retry-after",
-  "x-request-id"
+  "x-request-id",
+  "x-nostratopus-queue"
 ];
 
 function corsHeaders(headers, request) {
@@ -36,10 +37,11 @@ function corsHeaders(headers, request) {
   return headers;
 }
 
-function jsonResponse(body, status, request) {
+function jsonResponse(body, status, request, additionalHeaders = {}) {
   const headers = corsHeaders(new Headers({
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
+    "Cache-Control": "no-store",
+    ...additionalHeaders
   }), request);
   return new Response(JSON.stringify(body), { status, headers });
 }
@@ -79,6 +81,137 @@ function recordUsage(env, ctx, metric) {
     // Metrics are best-effort and must never break the application request.
   }
 }
+
+const LOW_PRIORITY_FUNCTIONS = new Set([
+  "admin-temp-image-export",
+  "build-encrypted-card-pack",
+  "convert-cardbacks-webp",
+  "issue-collectible-pack-unlock-tokens",
+  "issue-encrypted-card-image-tokens",
+  "shared-collectible-image-urls",
+  "test-encrypted-card-pack-flow",
+  "topoloni-goat-thumbnail-urls"
+]);
+
+function getRequestPriority(service, request, pathname) {
+  if (service === "auth") return 0;
+  if (service === "storage" && ["GET", "HEAD"].includes(request.method)) return 2;
+
+  if (service === "functions") {
+    const functionName = pathname.split("/")[3] || "";
+    if (LOW_PRIORITY_FUNCTIONS.has(functionName)) return 2;
+  }
+
+  // Interactive writes and game actions get first access to the shared pool.
+  if (!["GET", "HEAD"].includes(request.method)) return 0;
+  return 1;
+}
+
+function getEgressStore(env) {
+  if (!env.EGRESS_STORE) return null;
+  const id = env.EGRESS_STORE.idFromName("nostratopus-production");
+  return env.EGRESS_STORE.get(id);
+}
+
+async function acquireRequestSlot(request, service, pathname, env) {
+  try {
+    const stub = getEgressStore(env);
+    if (!stub) return { ok: true, leaseId: null, bypassed: true };
+
+    const response = await stub.fetch("https://egress-store.internal/acquire", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        service,
+        priority: getRequestPriority(service, request, pathname),
+        waitMs: 2200
+      })
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || data?.ok !== true) {
+      return {
+        ok: false,
+        code: String(data?.code || "NT_QUEUE_BUSY"),
+        retryAfterSeconds: Number(data?.retryAfterSeconds) || 1
+      };
+    }
+    return {
+      ok: true,
+      leaseId: typeof data.leaseId === "string" ? data.leaseId : null
+    };
+  } catch (error) {
+    // The governor must never become a single point of failure for the app.
+    console.warn("nt_request_governor_unavailable_fail_open", String(error?.message || error));
+    return { ok: true, leaseId: null, bypassed: true };
+  }
+}
+
+function startLeaseHeartbeat(env, ctx, leaseId) {
+  if (!leaseId || !env.EGRESS_STORE) return () => {};
+
+  const stub = getEgressStore(env);
+  let stopped = false;
+  let timer = null;
+  let finish;
+  const task = new Promise((resolve) => { finish = resolve; });
+
+  const schedule = () => {
+    timer = setTimeout(async () => {
+      timer = null;
+      if (stopped) {
+        finish();
+        return;
+      }
+      try {
+        await stub.fetch("https://egress-store.internal/renew", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ leaseId })
+        });
+      } catch {
+        // The DO lease expires automatically if renewal cannot be delivered.
+      }
+      if (stopped) finish();
+      else schedule();
+    }, 30_000);
+  };
+
+  schedule();
+  ctx.waitUntil(task);
+  return () => {
+    stopped = true;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    finish();
+  };
+}
+
+async function releaseRequestSlot(env, leaseId) {
+  if (!leaseId || !env.EGRESS_STORE) return;
+  try {
+    const stub = getEgressStore(env);
+    await stub.fetch("https://egress-store.internal/release", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ leaseId })
+    });
+  } catch {
+    // Expiring leases recover automatically if a release cannot be delivered.
+  }
+}
+
+function queueBusyResponse(request, code, retryAfterSeconds = 1) {
+  const retryAfter = String(Math.max(1, Math.min(5, Math.floor(retryAfterSeconds))));
+  return jsonResponse({
+    ok: false,
+    error: "NostraTopus sta gestendo un picco di richieste. Riprova tra poco.",
+    code
+  }, 503, request, {
+    "Retry-After": retryAfter,
+    "X-NostraTopus-Queue": "busy"
+  });
+}
+
 
 function byteLengthOfMessage(data) {
   if (typeof data === "string") return new TextEncoder().encode(data).byteLength;
@@ -184,13 +317,14 @@ async function proxyRealtime(request, upstreamUrl, env, ctx) {
   return new Response(null, { status: 101, webSocket: client, headers: handshakeHeaders });
 }
 
-function countedResponse(upstream, request, env, ctx, service) {
+async function countedResponse(upstream, request, env, ctx, service, onFinish = null) {
   const headers = corsHeaders(new Headers(upstream.headers), request);
   const cacheClass = getCacheClass(service, upstream.headers);
   const status = upstream.status;
 
   if (!upstream.body || request.method === "HEAD") {
     recordUsage(env, ctx, { service, cacheClass, status, bytes: 0 });
+    if (onFinish) await onFinish();
     return new Response(null, {
       status,
       statusText: upstream.statusText,
@@ -201,10 +335,11 @@ function countedResponse(upstream, request, env, ctx, service) {
   const reader = upstream.body.getReader();
   let bytes = 0;
   let finalized = false;
-  const finalize = () => {
+  const finalize = async () => {
     if (finalized) return;
     finalized = true;
     recordUsage(env, ctx, { service, cacheClass, status, bytes });
+    if (onFinish) await onFinish();
   };
 
   const body = new ReadableStream({
@@ -213,21 +348,21 @@ function countedResponse(upstream, request, env, ctx, service) {
         const { done, value } = await reader.read();
         if (done) {
           controller.close();
-          finalize();
+          await finalize();
           return;
         }
         bytes += value.byteLength;
         controller.enqueue(value);
       } catch (error) {
         controller.error(error);
-        finalize();
+        await finalize();
       }
     },
     async cancel(reason) {
       try {
         await reader.cancel(reason);
       } finally {
-        finalize();
+        await finalize();
       }
     }
   });
@@ -268,7 +403,7 @@ async function verifyAdmin(request, env, ctx) {
   }
 }
 
-function buildMetricsResponse(storeData, range, request) {
+function buildMetricsResponse(storeData, range, request, requestGovernor = null) {
   const totals = {
     requests: 0,
     responseBytes: 0,
@@ -312,6 +447,7 @@ function buildMetricsResponse(storeData, range, request) {
     totals,
     byService: [...services.values()].sort((a, b) => b.responseBytes - a.responseBytes),
     byHour: storeData.byHour || [],
+    requestGovernor,
     measurement: {
       unit: "response_body_bytes",
       scope: "Supabase-origin HTTP response bodies and Realtime server-to-client message payloads routed through the NostraTopus gateway and image Worker",
@@ -353,7 +489,14 @@ async function getMetrics(request, env, ctx) {
     return jsonResponse({ ok: false, error: "Unable to read metrics store" }, 503, request);
   }
   const storeData = await response.json();
-  return buildMetricsResponse(storeData, range, request);
+  let requestGovernor = null;
+  try {
+    const governorResponse = await stub.fetch("https://egress-store.internal/status");
+    if (governorResponse.ok) requestGovernor = await governorResponse.json();
+  } catch {
+    // Metrics remain available even if queue status cannot be read.
+  }
+  return buildMetricsResponse(storeData, range, request, requestGovernor);
 }
 
 export default {
@@ -397,11 +540,30 @@ export default {
     const upstreamUrl = new URL(url.pathname + url.search, SUPABASE_ORIGIN);
     const service = getService(url.pathname);
 
-    try {
-      if (service === "realtime" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
+    if (service === "realtime" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
+      try {
         return await proxyRealtime(request, upstreamUrl, env, ctx);
+      } catch {
+        return jsonResponse({ ok: false, error: "Supabase Realtime temporarily unavailable" }, 502, request);
       }
+    }
 
+    const admission = await acquireRequestSlot(request, service, url.pathname, env);
+    if (!admission.ok) {
+      return queueBusyResponse(request, admission.code, admission.retryAfterSeconds);
+    }
+
+    const leaseId = admission.leaseId;
+    const stopHeartbeat = startLeaseHeartbeat(env, ctx, leaseId);
+    let released = false;
+    const release = async () => {
+      if (released) return;
+      released = true;
+      stopHeartbeat();
+      await releaseRequestSlot(env, leaseId);
+    };
+
+    try {
       const upstreamRequest = new Request(upstreamUrl, request);
       // OAuth authorization is a browser navigation: preserve Supabase's
       // 302 Location so the provider can set cookies on its own origin.
@@ -409,8 +571,9 @@ export default {
         ? "manual"
         : "follow";
       const upstream = await fetch(new Request(upstreamRequest, { redirect: redirectMode }));
-      return countedResponse(upstream, request, env, ctx, service);
+      return await countedResponse(upstream, request, env, ctx, service, release);
     } catch {
+      await release();
       return jsonResponse({ ok: false, error: "Supabase upstream temporarily unavailable" }, 502, request);
     }
   }
