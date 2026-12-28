@@ -6805,3 +6805,29 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   line-height: 1.25 !important;
   overflow-wrap: anywhere !important;
 }
+
+
+/* Aura counters: keep the table geometry unchanged, but give each value its own
+   compact, high-contrast chip in the already reserved player-header area. */
+.topoloni-goat-live-field>header .topoloni-goat-live-metrics{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
+.topoloni-goat-live-field>header .topoloni-goat-live-metrics>span{
+ display:grid;grid-template-columns:auto auto;align-items:center;gap:4px;
+ padding:3px 6px;border:1px solid rgba(208,177,116,.72);border-radius:6px;
+ color:#f5e1b8;background:linear-gradient(145deg,rgba(49,60,75,.98),rgba(22,31,49,.98));
+ font-size:.55rem;font-weight:900;line-height:1.05;white-space:nowrap
+}
+.topoloni-goat-live-field>header .topoloni-goat-live-metrics>span small{
+ color:#bcd8d7;font-size:.44rem;font-weight:950;letter-spacing:.045em
+}
+.topoloni-goat-live-field>header .topoloni-goat-live-metrics>span b{
+ margin:0;color:#fff4c9;font-size:clamp(.72rem,1.8vw,.94rem);font-variant-numeric:tabular-nums
+}
+.topoloni-goat-live-field>header .topoloni-goat-aura-available{border-color:rgba(95,203,177,.8);background:linear-gradient(145deg,#164b4b,#102c3c)}
+.topoloni-goat-live-field>header .topoloni-goat-aura-tapped{border-color:rgba(213,169,94,.8);background:linear-gradient(145deg,#493522,#282437)}
+.topoloni-goat-live-field>header .topoloni-goat-aura-available b{color:#8ff0cf}
+.topoloni-goat-live-field>header .topoloni-goat-aura-tapped b{color:#ffd78d}
+@media(max-width:420px){
+ .topoloni-goat-live-field>header .topoloni-goat-live-metrics{gap:2px}
+ .topoloni-goat-live-field>header .topoloni-goat-live-metrics>span{gap:2px;padding:2px 3px}
+ .topoloni-goat-live-field>header .topoloni-goat-live-metrics>span small{font-size:.38rem}
+}
