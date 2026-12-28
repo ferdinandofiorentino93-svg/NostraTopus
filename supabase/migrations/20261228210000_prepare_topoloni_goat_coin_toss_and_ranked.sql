@@ -20,6 +20,12 @@ create table if not exists public.topoloni_goat_ranked_players (
 create index if not exists topoloni_goat_ranked_players_order_idx
   on public.topoloni_goat_ranked_players(ranked_points desc, wins desc, matches_played asc, user_id);
 
+-- Existing deck owners enter the ranked ladder at the initial 1000-point rating.
+insert into public.topoloni_goat_ranked_players(user_id)
+select distinct d.owner_user_id
+from public.topoloni_goat_decks d
+on conflict (user_id) do nothing;
+
 create table if not exists private.topoloni_goat_ranked_results (
   match_id uuid primary key references public.topoloni_goat_multiplayer_matches(id) on delete restrict,
   winner_user_id uuid references auth.users(id) on delete restrict,
@@ -59,6 +65,8 @@ declare
   v_username text;
 begin
   if v_user_id is null then raise exception 'Devi accedere per creare una stanza.' using errcode = '42501'; end if;
+  insert into public.topoloni_goat_ranked_players(user_id)
+  values (v_user_id) on conflict (user_id) do nothing;
   select * into v_deck from public.topoloni_goat_decks where id = p_deck_id and owner_user_id = v_user_id;
   if not found then raise exception 'Scegli un mazzo salvato nel tuo account.'; end if;
   if exists (select 1 from public.topoloni_goat_multiplayer_matches m where m.status in ('lobby','active') and (m.host_user_id = v_user_id or m.guest_user_id = v_user_id)) then
@@ -82,6 +90,8 @@ declare
   v_guest_username text;
 begin
   if v_user_id is null then raise exception 'Devi accedere per entrare in una stanza.' using errcode = '42501'; end if;
+  insert into public.topoloni_goat_ranked_players(user_id)
+  values (v_user_id) on conflict (user_id) do nothing;
   select * into v_deck from public.topoloni_goat_decks where id = p_deck_id and owner_user_id = v_user_id;
   if not found then raise exception 'Scegli un mazzo salvato nel tuo account.'; end if;
   if exists (select 1 from public.topoloni_goat_multiplayer_matches m where m.status in ('lobby','active') and (m.host_user_id = v_user_id or m.guest_user_id = v_user_id)) then
@@ -354,6 +364,10 @@ begin
      or v_match.host_user_id is null or v_match.guest_user_id is null then
     raise exception 'La partita non ha un risultato ranked valido.';
   end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('nostratopus:topoloni-goat-ranked-ladder', 0)
+  );
 
   if exists (select 1 from private.topoloni_goat_ranked_results r where r.match_id = p_match_id) then
     return jsonb_build_object('status', 'already_processed');
