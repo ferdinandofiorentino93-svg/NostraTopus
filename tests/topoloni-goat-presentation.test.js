@@ -51,9 +51,9 @@ test("un evento non legato alla battaglia mantiene il normale riepilogo", () => 
 });
 
 test("il regolamento è una guida rapida e riflette le regole attuali", () => {
-  assert.match(goatRulebookSource, /12 Truppe/);
-  assert.match(goatRulebookSource, /5 Spell/);
-  assert.match(goatRulebookSource, /3 Eventi/);
+  assert.match(goatRulebookSource, /GAME_RULES\.requiredDeckTroops/);
+  assert.match(goatRulebookSource, /GAME_RULES\.requiredDeckSpells/);
+  assert.match(goatRulebookSource, /GAME_RULES\.requiredDeckEvents/);
   assert.match(goatRulebookSource, /ogni Spell e ogni Evento può comparire una sola volta/i);
   assert.match(goatRulebookSource, /Dignitosa/);
   assert.match(goatRulebookSource, /CMP/);
