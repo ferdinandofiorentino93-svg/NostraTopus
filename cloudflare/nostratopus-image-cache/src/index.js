@@ -31,6 +31,38 @@ function getEgressGatewayOrigin(env) {
     return "";
   }
 }
+
+let egressReadinessCache = { checkedAt: 0, ready: false, pending: null };
+
+async function isRequestGovernorReady(gatewayOrigin) {
+  if (!gatewayOrigin) return false;
+  const ttlMs = 30_000;
+  if (Date.now() - egressReadinessCache.checkedAt < ttlMs) return egressReadinessCache.ready;
+  if (egressReadinessCache.pending) return egressReadinessCache.pending;
+
+  egressReadinessCache.pending = (async () => {
+    try {
+      const response = await fetch(new URL("/healthz", gatewayOrigin), {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout ? AbortSignal.timeout(1500) : undefined
+      });
+      if (!response.ok) return false;
+      const health = await response.json();
+      return health?.ok === true && health?.requestGovernor === true;
+    } catch {
+      return false;
+    }
+  })();
+
+  try {
+    egressReadinessCache.ready = await egressReadinessCache.pending;
+    egressReadinessCache.checkedAt = Date.now();
+    return egressReadinessCache.ready;
+  } finally {
+    egressReadinessCache.pending = null;
+  }
+}
 function wrapOrigin(response, ttl, headOnly) {
   const headers = new Headers(response.headers);
   headers.delete("Set-Cookie");
@@ -76,7 +108,9 @@ export default {
     const origin = getSupabaseOrigin(env);
     if (!origin) return noStore("Image origin is not configured", 500);
 
-    const gatewayOrigin = getEgressGatewayOrigin(env);
+    const configuredGatewayOrigin = getEgressGatewayOrigin(env);
+    const gatewayReady = await isRequestGovernorReady(configuredGatewayOrigin);
+    const gatewayOrigin = gatewayReady ? configuredGatewayOrigin : "";
     const upstreamOrigin = gatewayOrigin || origin;
     const upstreamUrl = new URL(url.pathname + url.search, upstreamOrigin);
     const headers = new Headers();
