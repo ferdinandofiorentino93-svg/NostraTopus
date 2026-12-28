@@ -143,7 +143,7 @@ Deno.serve(async (req: Request) => {
       : {};
     const { data: updated, error: updateError } = await admin.from("topoloni_goat_multiplayer_matches").update({ game_state: next, status: nextStatus, version: Number(match.version) + 1, updated_at: now, turn_started_at: startsNewClock ? now : match.turn_started_at, completed_at: nextStatus === "finished" ? now : null, ...resultPatch }).eq("id", matchId).eq("version", match.version).eq("status", "active").select("version").maybeSingle();
     if (updateError || !updated) return reply({ error: "Conflitto di sincronizzazione: l'altra sessione ha già aggiornato la partita." }, 409);
-    if (nextStatus === "finished" && resultPatch.winner_user_id) {
+    if (nextStatus === "finished" && resultPatch.winner_user_id && match.ranked_enabled === true) {
       const { error: rankedError } = await admin.rpc("record_topoloni_goat_ranked_result", { p_match_id: matchId });
       if (rankedError) console.error("Ranked result will need reconciliation:", rankedError.message || rankedError);
     }
