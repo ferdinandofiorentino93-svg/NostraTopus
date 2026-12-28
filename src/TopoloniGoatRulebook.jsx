@@ -3,65 +3,54 @@ import { GAME_RULES } from "./topoloni-goat-engine.js";
 const sections = [
   {
     number: "01",
-    title: "Preparare la partita",
+    title: "Mazzo e partenza",
     body: [
-      `Il mazzo contiene esattamente ${GAME_RULES.maxDeckSize} carte: ${GAME_RULES.requiredDeckTroops} Truppe, ${GAME_RULES.requiredDeckSpells} Spell e ${GAME_RULES.requiredDeckEvents} Eventi. Ogni Spell e ogni Evento può comparire una sola volta.`,
-      "Scegli anche 1 Commander Profetica Outnumbered: è aggiuntivo e non occupa uno dei 20 posti.",
-      `Ogni giocatore parte con ${GAME_RULES.startingShields} scudi e ${GAME_RULES.startingHand} carte. La moneta decide chi inizia. Prima della partita puoi fare fino a 2 Mulligan, sostituendo al massimo 2 carte per volta.`
+      `Prepara un mazzo di ${GAME_RULES.maxDeckSize} carte: ${GAME_RULES.requiredDeckTroops} Truppe, ${GAME_RULES.requiredDeckSpells} Spell e ${GAME_RULES.requiredDeckEvents} Eventi. Puoi inserire una sola copia di ogni Spell e di ogni Evento.`,
+      "Scegli 1 Commander Profetica Outnumbered: è aggiuntivo e non conta nelle 20 carte.",
+      `Ogni giocatore inizia con ${GAME_RULES.startingHand} carte e ${GAME_RULES.startingShields} scudi. Il lancio della moneta decide chi inizia. Prima di cominciare puoi fare fino a ${GAME_RULES.mulliganAttempts} Mulligan, cambiando al massimo ${GAME_RULES.mulliganMaxCards} carte per volta.`
     ]
   },
   {
     number: "02",
     title: "Turno e Aura",
     body: [
-      "Il turno segue quest'ordine: prima fase principale → battaglia (facoltativa) → seconda fase principale → fine turno.",
-      `All'inizio del tuo turno stappi l'Aura spesa, guadagni ${GAME_RULES.auraPerTurn} Aura e peschi 1 carta. Nel primo turno del secondo giocatore il guadagno è di ${GAME_RULES.secondPlayerFirstTurnAura} Aura. Il limite è ${GAME_RULES.maxAura} Aura totali.`,
-      "L'Aura spesa si tappa e torna disponibile all'inizio del tuo turno successivo. Il costo di ogni carta è indicato sulla carta stessa."
+      "Il turno è: prima fase principale → battaglia facoltativa → seconda fase principale → fine turno.",
+      `All'inizio del turno peschi 1 carta e guadagni Aura: ${GAME_RULES.auraPerTurn} normalmente, ${GAME_RULES.secondPlayerFirstTurnAura} per il secondo giocatore al suo primo turno. Puoi avere al massimo ${GAME_RULES.maxAura} Aura.`,
+      "L'Aura spesa torna disponibile all'inizio del tuo turno successivo. Il costo è indicato su ogni carta."
     ]
   },
   {
     number: "03",
     title: "Carte e campo",
     body: [
-      `Puoi avere fino a ${GAME_RULES.maxTroops} Truppe sul campo. Le Truppe e le Spell si pagano in Aura; gli Eventi costano 0 Aura.`,
-      "Gli Eventi entrano nella Zona Evento condivisa: quando ne giochi uno, sostituisce quello precedente.",
-      "Il Commander ha un'abilità passiva e un effetto quando entra in campo. Per schierarlo paghi il suo costo Aura e occupa uno slot Truppa. La passiva resta attiva finché non viene distrutto."
+      `Puoi avere fino a ${GAME_RULES.maxTroops} personaggi sul campo, Commander compreso. Truppe, Spell e Commander si pagano in Aura; gli Eventi costano 0 e sostituiscono l'Evento precedente nella Zona Evento condivisa.`,
+      "Il Commander parte nella propria zona: puoi schierarlo pagando il costo indicato. Quando è sul campo occupa uno slot e può essere attaccato.",
+      "Per evocare: Dignitosa rivela una Truppa della stessa famiglia; CMP rivela una Dignitosa o Non Dignitosa della stessa famiglia; Profetica rimischia nel mazzo 2 Truppe della stessa famiglia prese da mano, campo o cimitero."
     ]
   },
   {
     number: "04",
-    title: "Evocare le Truppe",
+    title: "Attacchi e combattimenti",
     body: [
-      "Dignitosa: rivela un'altra Truppa della stessa famiglia dalla tua mano, dal campo o dal cimitero. La carta rivelata resta dov'è.",
-      "CMP: rivela una Truppa Dignitosa o Non Dignitosa della stessa famiglia.",
-      "Profetica: rimischia nel tuo mazzo 2 Truppe della stessa famiglia, scelte tra mano, campo e cimitero."
+      "Non si attacca nel primo turno della partita. Dal secondo, ogni Truppa e Commander sul campo può attaccare una volta per turno, salvo abilità che concedono attacchi extra.",
+      "Quando due personaggi combattono, si confronta la loro Omega effettiva: chi ha il valore più alto distrugge l'altro; in caso di parità vengono distrutti entrambi. Alcune abilità possono modificare l'Omega o distruggere direttamente il bersaglio: conta sempre il testo della carta.",
+      "Puoi attaccare gli scudi solo se l'avversario non ha personaggi sul campo, salvo abilità che permettono di ignorare questa protezione. Un attacco diretto toglie 1 scudo."
     ]
   },
   {
     number: "05",
-    title: "Attacchi e combattimenti",
+    title: "Spell e risposte",
     body: [
-      "Nel primo turno non si attacca. In seguito ogni Truppa (anche il Commander schierato) può attaccare una volta per turno, salvo effetti che concedono attacchi extra.",
-      "Tra due Truppe si confronta l'Omega effettiva: quella più alta distrugge quella più bassa; in caso di parità vengono distrutte entrambe. Non esistono danni parziali.",
-      "Puoi attaccare direttamente gli scudi solo se l'avversario non ha Truppe o Commander sul campo, salvo abilità che permettono di ignorare questa protezione."
+      "Le Spell si giocano nella tua fase principale oppure, se previsto, durante un attacco. Gli Eventi si giocano nella tua fase principale.",
+      "Quando dichiari un attacco, il difensore può rispondere per primo con una Spell; poi la priorità passa all'attaccante. Se entrambi passano, le Spell si risolvono dall'ultima giocata alla prima."
     ]
   },
   {
     number: "06",
-    title: "Spell, Eventi e risposte",
-    body: [
-      "Le Spell si giocano nella propria fase principale oppure, se previsto dal loro effetto, durante la risposta a un attacco. Gli Eventi si giocano nella propria fase principale.",
-      "Quando dichiari un attacco, il difensore ha per primo la possibilità di rispondere con una Spell; poi la priorità passa all'attaccante. I giocatori si alternano.",
-      "Quando entrambi passano di seguito, le Spell si risolvono dall'ultima giocata alla prima. Leggi sempre il testo della carta: alcuni effetti modificano o annullano il combattimento."
-    ]
-  },
-  {
-    number: "07",
     title: "Come si vince",
     body: [
-      "Vinci quando gli scudi avversari arrivano a zero. Un attacco diretto toglie 1 scudo.",
-      "Se entrambi i mazzi finiscono, vince chi ha più scudi; se sono pari, la partita termina in pareggio.",
-      "In Single Player scegli il tuo mazzo: il computer prepara un avversario cercando sinergie tra carte e Commander. La Ranked, quando attiva, parte da 0 punti; a parità di punti Goat decide la classifica generale NostraTopus."
+      "Vinci quando gli scudi avversari arrivano a zero.",
+      "Se entrambi i mazzi finiscono, vince chi ha più scudi; se sono pari, la partita finisce in pareggio."
     ]
   }
 ];
@@ -72,7 +61,7 @@ export default function TopoloniGoatRulebook() {
       <header className="topoloni-goat-rulebook-hero">
         <p className="topoloni-goat-eyebrow">TOPOLONI GOAT · REGOLAMENTO</p>
         <h2>Le regole in breve</h2>
-        <p>Le informazioni essenziali per iniziare a giocare. Per le abilità particolari, segui sempre il testo della carta.</p>
+        <p>Le regole essenziali per giocare. Per i casi particolari e gli effetti speciali, fa sempre fede il testo della carta.</p>
       </header>
 
       <div className="topoloni-goat-rules-grid">
@@ -90,7 +79,7 @@ export default function TopoloniGoatRulebook() {
       </div>
 
       <p className="topoloni-goat-rulebook-note">
-        <strong>Ricorda:</strong> l'Omega può cambiare per effetto di Truppe, Spell, Eventi o Commander. Per il combattimento conta sempre il valore mostrato sul campo al momento dell'attacco.
+        <strong>Modalità:</strong> puoi giocare in Single Player contro il computer, che costruisce un mazzo cercando sinergie, oppure in Multiplayer. In Ranked, quando attiva, si parte da 0 punti; a pari punti Goat decide il punteggio globale NostraTopus.
       </p>
     </section>
   );
