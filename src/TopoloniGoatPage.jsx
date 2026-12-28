@@ -274,8 +274,8 @@ export default function TopoloniGoatPage(){
   finally{setRankedLoading(false);}
  },[]);
  useEffect(()=>{
-  if(view==="ranked")void loadRankedLeaderboard();
- },[view,loadRankedLeaderboard]);
+  if(view==="ranked"&&testingAllowed)void loadRankedLeaderboard();
+ },[view,testingAllowed,loadRankedLeaderboard]);
  const handleMultiplayerMatchChange=useCallback(nextMatch=>{
   if(!nextMatch){
    remoteVersionRef.current=0;
@@ -353,14 +353,15 @@ export default function TopoloniGoatPage(){
   return ()=>{loadGeneration.current+=1;};
  },[load]);
  useEffect(()=>{
+  if(!testingAllowed)return undefined;
   let active=true;
   supabase.rpc("get_my_topoloni_goat_multiplayer_match").then(({data,error})=>{
    if(!active)return;
-   if(error){console.warn("Ripristino partita multiplayer non riuscito:",error.message||error);return;}
+   if(error){console.warn("Ripristino stanza multiplayer non riuscito:",error.message||error);return;}
    if(data)handleMultiplayerMatchChange(data);
-  }).catch(error=>console.warn("Ripristino partita multiplayer non riuscito:",error?.message||error));
+  }).catch(error=>console.warn("Ripristino stanza multiplayer non riuscito:",error?.message||error));
   return ()=>{active=false;};
- },[handleMultiplayerMatchChange]);
+ },[testingAllowed,handleMultiplayerMatchChange]);
  function resolveDetailCard(card){
   if(!card)return null;
   const full=cards.find(item=>item.id===card.id)||commanderGallery.find(item=>item.id===card.id)||characterGallery.find(item=>item.id===card.id);
@@ -858,7 +859,7 @@ export default function TopoloniGoatPage(){
  }
  return <section className={"topoloni-goat-page" + (view === "board" ? " is-board-view" : "") + (view === "board" && matchState?.status === "active" ? " is-match-immersive" : "")}>
   <header className="topoloni-goat-hero"><div className="topoloni-goat-emblem"><span>♛</span><small>TCG</small></div><div className="topoloni-goat-hero-copy"><p className="section-kicker">NOSTRATOPUS · AREA RISERVATA</p><h1>Topoloni <span>Goat</span></h1><p>Il TCG dei Topoloni. Costruiamo il gioco un tassello alla volta.</p><div className="topoloni-goat-status"><span/> IN SVILUPPO · SOLO AMMINISTRATORE E VULEX</div></div></header>
-  <nav className="topoloni-goat-tabs"><button className={view==="decks"?"active":""} onClick={()=>setView("decks")}>I miei mazzi</button><button className={view==="board"?"active":""} onClick={()=>setView("board")}>Plancia di gioco</button><button className={view==="multiplayer"?"active":""} onClick={()=>setView("multiplayer")}>Multiplayer</button><button className={view==="ranked"?"active":""} onClick={()=>setView("ranked")}>Classifica Ranked</button><button className={view==="rules"?"active":""} onClick={()=>setView("rules")}>Regolamento</button></nav>
+  <nav className="topoloni-goat-tabs"><button className={view==="decks"?"active":""} onClick={()=>setView("decks")}>I miei mazzi</button><button className={view==="board"?"active":""} onClick={()=>setView("board")}>Plancia di gioco</button>{testingAllowed&&<button className={view==="multiplayer"?"active":""} onClick={()=>setView("multiplayer")}>Multiplayer</button>}{testingAllowed&&<button className={view==="ranked"?"active":""} onClick={()=>setView("ranked")}>Classifica Ranked</button>}<button className={view==="rules"?"active":""} onClick={()=>setView("rules")}>Regolamento</button></nav>
   {testingAllowed&&<div className="topoloni-goat-testing-control"><div><strong>Modalità Testing</strong><small>Accesso temporaneo a tutte le carte giocabili, senza modificare la collezione reale.</small></div><button type="button" className={testingMode?"topoloni-goat-primary":"topoloni-goat-secondary"} aria-pressed={testingMode} onClick={()=>{setTestingMode(value=>!value);setDraft({});setCommanderId("");setEditId(null);setNotice(testingMode?"Modalità Testing disattivata: torni alle copie realmente possedute.":"Modalità Testing attivata: carte disponibili in quantità virtuale per i test.");}}>{testingMode?"TESTING ON · Disattiva":"Attiva Testing"}</button></div>}
   {notice&&<div className="topoloni-goat-notice">{notice}</div>}{error&&<div className="topoloni-goat-error">{error}</div>}
   {loading?<div className="topoloni-goat-loading">Caricamento carte e mazzi…</div>:view==="decks"?<div className="topoloni-goat-builder-layout">
