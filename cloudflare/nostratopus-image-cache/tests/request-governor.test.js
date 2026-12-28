@@ -34,7 +34,7 @@ test("image cache misses use the shared gateway and preserve the signed path", a
       return Response.json({ ok: true, requestGovernor: true });
     }
     calls.push(request);
-    return new Response(new Uint8Array([1, 2, 3]),
+    return new Response(new Uint8Array([1, 2, 3]), {
       status: 200,
       headers: { "Content-Type": "image/webp" }
     });
