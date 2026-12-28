@@ -1622,7 +1622,7 @@ registerTroopAttackEffect("marchett_tekken_king_d4_attack_omega", ({ state, play
   addLog(state, "Marchett Tekken King tira un d4 e guadagna +" + roll + " Omega fino a fine turno.", "effect", { phase: "effect", playerId, card });
 });
 
-registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ state, playerId, card, target, helpers }) => {
+registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ state, playerId, card, target, attackContext, helpers }) => {
   if (target.type !== "troop") return;
   const result = flipCoin();
   addLog(state, "Criminal Bombshell lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId, card });
