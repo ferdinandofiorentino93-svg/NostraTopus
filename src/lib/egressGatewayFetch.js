@@ -122,10 +122,13 @@ export function createEgressGatewayFetch(
     // Supabase, so retrying this specific response cannot repeat a mutation.
     // If the gateway itself cannot be reached, fail open to the canonical
     // Supabase origin so the proxy never becomes a single point of failure.
-    const send = async () => {
+    const send = async (allowDirectFallback = true) => {
       try {
         return await nativeFetch(new Request(targetUrl.href, sourceRequest.clone()));
       } catch (gatewayError) {
+        // Once the gateway has explicitly rejected a request for saturation,
+        // never bypass that decision with a direct-origin retry.
+        if (!allowDirectFallback) throw gatewayError;
         try {
           return await nativeFetch(sourceRequest.clone());
         } catch {
@@ -133,7 +136,7 @@ export function createEgressGatewayFetch(
         }
       }
     };
-    let response = await send();
+    let response = await send(true);
 
     for (let attempt = 0; attempt < maxQueueRetries; attempt += 1) {
       if (
@@ -150,7 +153,7 @@ export function createEgressGatewayFetch(
         // The small queue response may already have been consumed by a runtime.
       }
       await retryDelay(retryAfterSeconds);
-      response = await send();
+      response = await send(false);
     }
 
     return response;
