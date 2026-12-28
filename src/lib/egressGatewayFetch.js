@@ -1,5 +1,6 @@
 const SUPABASE_API_PREFIXES = [
-  "/auth/v1",
+  // Keep Auth on the user's direct connection so Supabase IP-based limits
+  // continue to see the real client IP rather than the shared gateway.
   "/rest/v1",
   "/storage/v1",
   "/functions/v1",
