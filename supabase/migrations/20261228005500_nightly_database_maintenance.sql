@@ -99,11 +99,11 @@ begin
       where s.schemaname in ('public', 'private')
         and s.n_mod_since_analyze >= greatest(
           1000::bigint,
-          pg_catalog.ceil(pg_catalog.coalesce(s.n_live_tup, 0)::numeric * 0.10)::bigint
+          pg_catalog.ceil(coalesce(s.n_live_tup, 0)::numeric * 0.10)::bigint
         )
         and (
-          pg_catalog.coalesce(s.last_analyze, s.last_autoanalyze) is null
-          or pg_catalog.coalesce(s.last_analyze, s.last_autoanalyze)
+          coalesce(s.last_analyze, s.last_autoanalyze) is null
+          or coalesce(s.last_analyze, s.last_autoanalyze)
                < v_started_at - interval '24 hours'
         )
       order by s.n_mod_since_analyze desc, s.n_live_tup desc
@@ -137,11 +137,11 @@ begin
     end loop;
 
     -- Capture scheduler failures from the previous 24 hours before pruning history.
-    select pg_catalog.coalesce(
+    select coalesce(
       pg_catalog.jsonb_agg(
         pg_catalog.jsonb_build_object(
           'job_id', f.jobid,
-          'job_name', pg_catalog.coalesce(j.jobname, 'removed_job_' || f.jobid::text),
+          'job_name', coalesce(j.jobname, 'removed_job_' || f.jobid::text),
           'failures', f.failures,
           'last_failure', f.last_failure,
           'sample_error', f.sample_error
@@ -157,7 +157,7 @@ begin
         pg_catalog.count(*) as failures,
         pg_catalog.max(r.start_time) as last_failure,
         (pg_catalog.array_agg(
-          pg_catalog.left(pg_catalog.coalesce(r.return_message, ''), 400)
+          pg_catalog.left(coalesce(r.return_message, ''), 400)
           order by r.start_time desc
         ))[1] as sample_error
       from cron.job_run_details as r
@@ -197,7 +197,7 @@ begin
     end;
 
     -- Store query identifiers and timings, never SQL text or user data.
-    select pg_catalog.coalesce(
+    select coalesce(
       pg_catalog.jsonb_agg(pg_catalog.to_jsonb(q) order by q.total_exec_ms desc),
       '[]'::jsonb
     )
@@ -216,7 +216,7 @@ begin
     ) as q;
 
     -- Summarize the tables with the largest estimated dead-row counts.
-    select pg_catalog.coalesce(
+    select coalesce(
       pg_catalog.jsonb_agg(pg_catalog.to_jsonb(t) order by t.dead_rows desc),
       '[]'::jsonb
     )
@@ -244,8 +244,8 @@ begin
         pg_catalog.pg_database_size(pg_catalog.current_database())
       ),
       'user_table_count', pg_catalog.count(*),
-      'estimated_live_rows', pg_catalog.coalesce(pg_catalog.sum(s.n_live_tup), 0),
-      'estimated_dead_rows', pg_catalog.coalesce(pg_catalog.sum(s.n_dead_tup), 0)
+      'estimated_live_rows', coalesce(pg_catalog.sum(s.n_live_tup), 0),
+      'estimated_dead_rows', coalesce(pg_catalog.sum(s.n_dead_tup), 0)
     )
     into v_db_summary
     from pg_catalog.pg_stat_user_tables as s
