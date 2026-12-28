@@ -52,8 +52,9 @@ SQLite-backed Durable Object used for egress measurements. The governor:
 - Caps admitted HTTP requests at 24 concurrently across all browser sessions.
 - Reserves a maximum of 8 concurrent slots for lower-priority image, Storage
   download, thumbnail-token, and pack-build work.
-- Gives authentication and interactive write requests priority over ordinary
-  reads, and ordinary reads priority over bulk/image work.
+- Gives interactive write requests priority over ordinary reads, and
+  ordinary reads priority over bulk/image work. Supabase Auth remains on the
+  user's direct connection so IP-based Auth limits do not see a shared proxy IP.
 - Keeps a bounded in-memory waiting queue of up to 120 requests. Requests wait
   for at most 2.2 seconds at the gateway; if capacity remains unavailable the
   gateway returns HTTP 503 with `Retry-After` and
