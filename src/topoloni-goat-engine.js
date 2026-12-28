@@ -2760,6 +2760,36 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
   }
 }
 
+
+/**
+ * Restituisce true soltanto se il giocatore ha almeno una Spell realmente
+ * attivabile nella finestra di risposta corrente. La verifica usa lo stesso
+ * validatore del comando di gioco e quindi include contesto, costo Aura,
+ * effetto implementato e bersagli obbligatori.
+ */
+export function hasPlayableBattleSpell(state, playerId) {
+  if (!state || state.status !== "active" || state.phase !== "battle_response"
+    || !state.battle || state.pendingRuleResolution
+    || state.battle.priorityPlayerId !== playerId) return false;
+
+  const player = state.players?.find(item => item.id === playerId);
+  if (!player) return false;
+
+  return (player.hand || []).some(card => {
+    if (cardType(card) !== "spell" || getSpellActivationTiming(card) !== "battle_response") return false;
+    const key = effectId(card);
+    if (!key || !SPELL_EFFECTS.has(key) || !Number.isFinite(Number(card.aura_cost ?? card.auraCost))) return false;
+    const cost = Number(card.aura_cost ?? card.auraCost);
+    if (cost < 0 || cost > Number(player.aura || 0)) return false;
+    try {
+      validateBattleSpellActivation(state, playerId, card, {});
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
 function executeSpellEffect(state, card, controllerId, targets, battle) {
   const key = effectId(card);
   const handler = key ? SPELL_EFFECTS.get(key) : null;
