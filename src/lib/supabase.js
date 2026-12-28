@@ -16,6 +16,8 @@ export const supabaseEgressGatewayUrl = configuredGatewayUrl ||
   (import.meta.env.PROD ? "https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev" : "");
 // Keep the SDK base URL pointed at Supabase. Only its API fetch transport is
 // routed through Cloudflare, so Storage signed URLs still resolve to Supabase.
+// This remains fail-open for gateway network errors and never retries a write
+// after Supabase has accepted it.
 const apiUrl = supabaseOrigin;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_f6C3gJADK09aDHR5kauSsQ_AYGTKHLY";
 
