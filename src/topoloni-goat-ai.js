@@ -558,12 +558,29 @@ function bestAttack(state, cpuId, humanId) {
     if (effectOf(troop) === "marchett_nazgull_direct_shields") targets.push({ type: "player", playerId: humanId });
     for (const target of targets) {
       try {
-        let next = declareAttack(state, cpuId, slotIndex, target, {});
-        if (next.phase === "battle_response" && next.battle) {
-          next = passBattlePriority(next, humanId);
-          if (next.phase === "battle_response" && next.battle?.priorityPlayerId === cpuId) next = passBattlePriority(next, cpuId);
+        // Declare the attack, but deliberately leave the response window open:
+        // the human defender must be allowed to play a battle Spell or pass.
+        const next = declareAttack(state, cpuId, slotIndex, target, {});
+        let tacticalValue = 0;
+        if (target.type === "player") {
+          tacticalValue = Math.min(1, Number(opponent.shields) || 0) * 155;
+        } else {
+          const defender = (opponent.troops || [])[target.slotIndex]
+            || (opponent.commander?.zone === "field" && opponent.commander.slotIndex === target.slotIndex ? opponent.commander.card : null);
+          if (!defender) continue;
+          let attackerOmega = omegaOf(troop);
+          let defenderOmega = omegaOf(defender);
+          try { attackerOmega = getEffectiveOmegaValue(state, cpuId, troop); } catch {}
+          try { defenderOmega = getEffectiveOmegaValue(state, humanId, defender); } catch {}
+          const attackerValue = 6 + attackerOmega * 1.8 + effectStrength(troop) * 0.4;
+          const defenderValue = 6 + defenderOmega * 1.8 + effectStrength(defender) * 0.4;
+          if (attackerOmega > defenderOmega) tacticalValue = defenderValue;
+          else if (attackerOmega < defenderOmega) tacticalValue = -attackerValue;
+          else tacticalValue = defenderValue - attackerValue;
         }
-        const delta = stateScore(next, cpuId, humanId) - before;
+        // Account for on-attack triggers (including buffs/cancellations) in addition
+        // to the expected combat result. The actual result remains engine-resolved.
+        const delta = stateScore(next, cpuId, humanId) - before + tacticalValue;
         if (Number.isFinite(delta) && (!best || delta > best.delta)) best = { next, delta };
       } catch {
         // This target is protected or the troop has a special cost the AI cannot currently pay.
@@ -572,7 +589,6 @@ function bestAttack(state, cpuId, humanId) {
   });
   return best && best.delta > 0.05 ? best.next : null;
 }
-
 function mulliganStep(state, cpuId) {
   const player = getPlayer(state, cpuId);
   const hand = player?.hand || [];
