@@ -293,13 +293,24 @@ function optionsForTroopEntry(card, state, playerId, opponentId) {
   const lowEvent = bestGraveyardCard(player, item => typeOf(item) === "event");
   const options = [{}];
   const add = value => { if (value && Object.keys(value).length) options.push(value); };
+  if (rarityOf(card) === "profetica") {
+    const family = familyOf(card);
+    const recycleCandidates = unique([...hand, ...ownField, ...grave])
+      .filter(item => item.instanceId !== card.instanceId && typeOf(item) === "troop" && familyOf(item) === family)
+      .sort((a, b) => handCardValue(a) - handCardValue(b))
+      .slice(0, 2);
+    if (recycleCandidates.length === 2) add({ returnInstanceIds: recycleCandidates.map(instanceKey) });
+  }
 
   if (effect === "lady_furiosa_shuffle_draw" && lowHand) add({ handRecycleInstanceId: instanceKey(lowHand) });
   if (effect === "future_bera_recover_spell" && lowSpell) add({ graveyardSpellInstanceId: instanceKey(lowSpell) });
   if (effect === "iaio_ai_master_replace_event" && lowEvent) add({ graveyardEventInstanceId: instanceKey(lowEvent) });
   if (effect === "ferdi_parigino_fetch_marta_opponent_topdeck" && opponent?.deck?.length) add({ opponentTopDeckInstanceId: instanceKey(opponent.deck[0]) });
   if (effect === "gabray_punk_rocker_recover_event_bottom_hand" && lowEvent && lowHand) add({ graveyardEventInstanceId: instanceKey(lowEvent), bottomHandInstanceId: instanceKey(lowHand) });
-  if (effect === "lara_croft_furiosa_recover_spell_event" && lowSpell) add({ graveyardSpellInstanceId: instanceKey(lowSpell) });
+  if (effect === "lara_croft_furiosa_recover_spell_event") {
+    const recoverable = bestGraveyardCard(player, item => ["spell", "event"].includes(typeOf(item)));
+    if (recoverable && lowHand) add({ graveyardCardInstanceId: instanceKey(recoverable), bottomHandInstanceId: instanceKey(lowHand) });
+  }
   if (effect === "vullo_myers_discard_destroy_cmp_or_lower" && lowHand && enemyField.length) add({ discardInstanceId: instanceKey(lowHand), targetTroopInstanceId: instanceKey(strongestFieldCard(opponent)) });
   if (effect === "mary_holmes_shuffle_hand_draw_plus_one") add({ shuffleHandInstanceIds: handIds(player, 2) });
   if (effect === "indiana_iaio_topdeck_both_draw" && lowHand) add({ topDeckHandInstanceId: instanceKey(lowHand) });
