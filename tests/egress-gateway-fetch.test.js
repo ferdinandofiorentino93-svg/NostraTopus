@@ -127,3 +127,19 @@ test("fails open to the canonical Supabase origin if the gateway network is unav
     SUPABASE_ORIGIN + "/rest/v1/profiles"
   ]);
 });
+
+
+test("keeps Supabase Auth requests on the direct client connection", async () => {
+  const calls = [];
+  const nativeFetch = async (request) => {
+    calls.push(request.url);
+    return new Response("direct", { status: 200 });
+  };
+  const fetchWithGateway = createEgressGatewayFetch(nativeFetch, SUPABASE_ORIGIN, GATEWAY_ORIGIN);
+
+  const response = await fetchWithGateway(SUPABASE_ORIGIN + "/auth/v1/token?grant_type=password");
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [
+    SUPABASE_ORIGIN + "/auth/v1/token?grant_type=password"
+  ]);
+});
