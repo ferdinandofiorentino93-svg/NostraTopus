@@ -2173,7 +2173,7 @@ export default function TopoloniGoatMatchUI({
           </> : null}
         </section> : null}
 
-        {gameState.pendingRuleResolution?.type === "lady_furiosa_discard_choice" && gameState.pendingRuleResolution.playerId === playerId ? <aside className="topoloni-goat-lady-furiosa-overlay" role="dialog" aria-modal="true" aria-labelledby="topoloni-goat-lady-furiosa-title">
+        {gameState.pendingRuleResolution?.type === "lady_furiosa_discard_choice" && gameState.pendingRuleResolution.playerId === playerId && fieldPlayer.id === playerId ? <aside className="topoloni-goat-lady-furiosa-overlay" role="dialog" aria-modal="true" aria-labelledby="topoloni-goat-lady-furiosa-title">
           <section className="topoloni-goat-lady-furiosa-dialog">
             <header className="topoloni-goat-lady-furiosa-heading">
               <div>
