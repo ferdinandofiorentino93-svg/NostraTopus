@@ -107,3 +107,23 @@ test("does not retry unrelated upstream 503 responses", async () => {
   assert.equal(response.status, 503);
   assert.equal(calls, 1);
 });
+
+
+test("fails open to the canonical Supabase origin if the gateway network is unavailable", async () => {
+  const calls = [];
+  const nativeFetch = async (request) => {
+    calls.push(request.url);
+    if (new URL(request.url).origin === GATEWAY_ORIGIN) {
+      throw new TypeError("Gateway network unavailable");
+    }
+    return new Response("direct fallback", { status: 200 });
+  };
+  const fetchWithGateway = createEgressGatewayFetch(nativeFetch, SUPABASE_ORIGIN, GATEWAY_ORIGIN);
+
+  const response = await fetchWithGateway(SUPABASE_ORIGIN + "/rest/v1/profiles");
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [
+    GATEWAY_ORIGIN + "/rest/v1/profiles",
+    SUPABASE_ORIGIN + "/rest/v1/profiles"
+  ]);
+});
