@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { configureClientTrafficCounter, createTrafficCountingFetch, installTrafficWebSocketCounter } from "./clientTrafficCounter";
+import { createEgressGatewayFetch } from "./egressGatewayFetch";
 
 // The publishable key is public by design; row access remains protected by RLS.
 // Keep VITE_SUPABASE_URL set to the canonical Supabase origin because private
@@ -9,13 +10,20 @@ import { configureClientTrafficCounter, createTrafficCountingFetch, installTraff
 installTrafficWebSocketCounter();
 
 const supabaseOrigin = import.meta.env.VITE_SUPABASE_URL || "https://fwnayovvcdqrxtlkpevf.supabase.co";
-export const supabaseEgressGatewayUrl = "";
+const configuredGatewayUrl = String(import.meta.env.VITE_SUPABASE_EGRESS_GATEWAY_URL || "").trim();
+export const supabaseEgressGatewayUrl = configuredGatewayUrl ||
+  (import.meta.env.PROD ? "https://nostratopus-egress-monitor.ferdinandofiorentino93.workers.dev" : "");
+// Keep the SDK base URL pointed at Supabase. Only its API fetch transport is
+// routed through Cloudflare, so Storage signed URLs still resolve to Supabase.
 const apiUrl = supabaseOrigin;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_f6C3gJADK09aDHR5kauSsQ_AYGTKHLY";
 
 export const supabasePublishableKey = publishableKey;
 export const isSupabaseConfigured = Boolean(apiUrl && publishableKey);
-export const supabaseTrafficFetch = createTrafficCountingFetch(fetch);
+const egressGatewayFetch = supabaseEgressGatewayUrl
+  ? createEgressGatewayFetch(fetch, supabaseOrigin, supabaseEgressGatewayUrl)
+  : fetch;
+export const supabaseTrafficFetch = createTrafficCountingFetch(egressGatewayFetch);
 export const supabase = isSupabaseConfigured
   ? createClient(apiUrl, publishableKey, {
       global: {
