@@ -731,8 +731,8 @@ function App() {
       // only values used immediately on Home; all other sections are deferred.
       if (!quiet) setLoading(false);
 
-      const loadParticipationData = userProfile?.role === "admin" || (includeExtended && tab === "predictions");
-      const loadBettingData = userProfile?.role === "admin" || (includeExtended && tab === "bets");
+      const loadParticipationData = includeExtended && tab === "predictions";
+      const loadBettingData = includeExtended && tab === "bets";
 
       const coreRequests = [
         withDashboardRequestTimeout(
