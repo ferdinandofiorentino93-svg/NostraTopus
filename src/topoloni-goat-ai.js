@@ -38,7 +38,7 @@ const FAMILY_EVENT_BONUSES = {
 
 const clean = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const typeOf = card => {
-  const type = clean(card?.game_type ?? card?.gameType ?? card?.topoloni_goat_type ?? card?.type);
+  const type = clean(card?.game_type || card?.gameType || card?.topoloni_goat_type || card?.type);
   if (["troop", "truppa"].includes(type)) return "troop";
   if (type === "spell") return "spell";
   if (["event", "evento"].includes(type)) return "event";
@@ -46,7 +46,7 @@ const typeOf = card => {
   return "";
 };
 const familyOf = card => clean(card?.character_family ?? card?.characterFamily);
-const effectOf = card => String(card?.effect_id ?? card?.commander_activated_effect_id ?? card?.commander_field_activated_effect_id ?? card?.commander_enter_effect_id ?? card?.commander_passive_effect_id ?? "");
+const effectOf = card => String(card?.effect_id || card?.commander_activated_effect_id || card?.commander_field_activated_effect_id || card?.commander_enter_effect_id || card?.commander_passive_effect_id || "");
 const textOf = card => clean([
   card?.name, card?.goat_effect_description, card?.description,
   card?.effect_description, card?.ability_description, card?.effect_id,
@@ -368,7 +368,7 @@ function optionsForSpell(card, state, playerId, opponentId, battle = false) {
 
 function commanderEnterOptions(state, playerId) {
   const player = getPlayer(state, playerId);
-  if (effectOf(player?.commander?.card) === "re_stregone_discard_destroy_event" && state.eventZone?.card) {
+  if (String(player?.commander?.card?.commander_enter_effect_id || effectOf(player?.commander?.card)) === "re_stregone_discard_destroy_event" && state.eventZone?.card) {
     const low = weakestHandCard(player);
     return low ? [{ discardInstanceId: instanceKey(low) }] : [{}];
   }
@@ -378,7 +378,7 @@ function commanderEnterOptions(state, playerId) {
 function optionsForCommander(card, state, playerId, opponentId, kind = "commander") {
   const player = getPlayer(state, playerId);
   const opponent = getPlayer(state, opponentId);
-  const effect = String(kind === "field" ? card?.commander_field_activated_effect_id : card?.commander_activated_effect_id ?? card?.effect_id ?? "");
+  const effect = String(kind === "field" ? (card?.commander_field_activated_effect_id || "") : (card?.commander_activated_effect_id || card?.effect_id || ""));
   const lowHand = weakestHandCard(player);
   const lowGrave = bestGraveyardCard(player);
   const lowSpell = bestGraveyardCard(player, item => typeOf(item) === "spell");
@@ -527,10 +527,19 @@ function bestAttack(state, cpuId, humanId) {
   if (!cpu || !opponent) return null;
   const before = stateScore(state, cpuId, humanId);
   let best = null;
-  (cpu.troops || []).forEach((troop, slotIndex) => {
-    if (!troop || !canTroopAttack(state, cpuId, troop)) return;
+  const attackers = (cpu.troops || []).flatMap((troop, slotIndex) => troop ? [{ troop, slotIndex }] : []);
+  if (cpu.commander?.zone === "field" && cpu.commander.card
+    && !attackers.some(entry => instanceKey(entry.troop) === instanceKey(cpu.commander.card))) {
+    attackers.push({ troop: cpu.commander.card, slotIndex: cpu.commander.slotIndex });
+  }
+  attackers.forEach(({ troop, slotIndex }) => {
+    if (!troop || !Number.isInteger(slotIndex) || !canTroopAttack(state, cpuId, troop)) return;
     const targets = (opponent.troops || []).flatMap((card, index) => card ? [{ type: "troop", playerId: humanId, slotIndex: index }] : []);
-    if (!(opponent.troops || []).some(Boolean) && opponent.commander?.zone !== "field") targets.push({ type: "player", playerId: humanId });
+    if (opponent.commander?.zone === "field" && opponent.commander.card) {
+      targets.push({ type: "troop", playerId: humanId, slotIndex: opponent.commander.slotIndex });
+    }
+    const opponentHasCharacters = (opponent.troops || []).some(Boolean) || opponent.commander?.zone === "field";
+    if (!opponentHasCharacters) targets.push({ type: "player", playerId: humanId });
     if (effectOf(troop) === "marchett_nazgull_direct_shields") targets.push({ type: "player", playerId: humanId });
     for (const target of targets) {
       try {
