@@ -5,7 +5,8 @@ alter table public.topoloni_goat_multiplayer_matches
     check (coin_toss_result is null or coin_toss_result in ('heads','tails')),
   add column if not exists first_player_user_id uuid references auth.users(id) on delete set null,
   add column if not exists winner_user_id uuid references auth.users(id) on delete set null,
-  add column if not exists ranked_processed_at timestamptz;
+  add column if not exists ranked_processed_at timestamptz,
+  add column if not exists ranked_enabled boolean not null default false;
 
 create table if not exists public.topoloni_goat_ranked_players (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -53,13 +54,15 @@ declare
   v_points integer;
   v_winner_rank integer;
   v_loser_rank integer;
+  v_global_tie_winner integer;
+  v_global_tie_loser integer;
 begin
   select * into v_match
   from public.topoloni_goat_multiplayer_matches
   where id = p_match_id
   for update;
 
-  if not found or v_match.status <> 'finished' or v_match.winner_user_id is null
+  if not found or not v_match.ranked_enabled or v_match.status <> 'finished' or v_match.winner_user_id is null
      or v_match.host_user_id is null or v_match.guest_user_id is null
      or v_match.winner_user_id not in (v_match.host_user_id, v_match.guest_user_id) then
     raise exception 'La partita non ha un risultato ranked valido.';
@@ -108,12 +111,19 @@ begin
      set ranked_processed_at = pg_catalog.now()
    where id = p_match_id;
 
+  -- Exact ranking uses global NostraTopus points only as the final tie-breaker.
   select count(*)::integer + 1 into v_winner_rank
     from public.topoloni_goat_ranked_players p
-   where p.ranked_points > (select ranked_points from public.topoloni_goat_ranked_players where user_id = v_winner);
+    left join public.leaderboard l on l.user_id = p.user_id
+   where p.ranked_points > (select ranked_points from public.topoloni_goat_ranked_players where user_id = v_winner)
+      or (p.ranked_points = (select ranked_points from public.topoloni_goat_ranked_players where user_id = v_winner)
+          and coalesce(l.total_points,0) > coalesce((select total_points from public.leaderboard where user_id = v_winner),0));
   select count(*)::integer + 1 into v_loser_rank
     from public.topoloni_goat_ranked_players p
-   where p.ranked_points > (select ranked_points from public.topoloni_goat_ranked_players where user_id = v_loser);
+    left join public.leaderboard l on l.user_id = p.user_id
+   where p.ranked_points > (select ranked_points from public.topoloni_goat_ranked_players where user_id = v_loser)
+      or (p.ranked_points = (select ranked_points from public.topoloni_goat_ranked_players where user_id = v_loser)
+          and coalesce(l.total_points,0) > coalesce((select total_points from public.leaderboard where user_id = v_loser),0));
 
   return jsonb_build_object(
     'status', 'recorded',
