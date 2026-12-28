@@ -44,6 +44,33 @@ The `/_nt/metrics` endpoint verifies the caller through the existing
 `public.is_admin()` RPC before returning measurements. The Durable Object is
 not exposed as a public route.
 
+## Shared request governor
+
+Supabase API traffic routed through this Worker is admitted by the same
+SQLite-backed Durable Object used for egress measurements. The governor:
+
+- Caps admitted HTTP requests at 24 concurrently across all browser sessions.
+- Reserves a maximum of 8 concurrent slots for lower-priority image, Storage
+  download, thumbnail-token, and pack-build work.
+- Gives authentication and interactive write requests priority over ordinary
+  reads, and ordinary reads priority over bulk/image work.
+- Keeps a bounded in-memory waiting queue of up to 120 requests. Requests wait
+  for at most 2.2 seconds at the gateway; if capacity remains unavailable the
+  gateway returns HTTP 503 with `Retry-After` and
+  `X-NostraTopus-Queue: busy`. The client retries that specific response at
+  most once because the request has not yet been forwarded to Supabase.
+- Uses short renewable leases so abandoned Worker executions cannot occupy a
+  slot indefinitely. Realtime WebSockets are deliberately excluded because
+  they are long-lived connections rather than short HTTP operations.
+- Routes image-cache misses through this same gateway. Cache hits remain at
+  Cloudflare and do not consume an origin request slot.
+
+This is an admission-control queue, not a durable job queue: an HTTP action is
+still completed synchronously. When the governor itself is unavailable the
+gateway fails open; when the gateway network is unavailable, the client can
+fall back to the canonical Supabase origin. A deliberate queue-busy response
+is never bypassed.
+
 ## Measurement limits
 
 The counter records response-body bytes and Realtime message payload bytes. It
