@@ -4047,3 +4047,68 @@ test("Vullo Trumpo può distruggere anche il Commander avversario sul campo", ()
   assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === targetCommander.instanceId));
   assert.equal(state.pendingRuleResolution, null);
 });
+
+
+test("priorità di battaglia: l'auto-pass considera solo Spell legali, supportate e pagabili", () => {
+  let state = keepAllMulligans(createFixture());
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("auto-priority-attacker", { omega: 4 });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "player", playerId: defenderId });
+
+  assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+    "nessuna Spell in mano significa nessuna risposta legale");
+
+  const tooExpensive = addCard(defender, "hand", {
+    id: "auto-priority-expensive", game_type: "spell", aura_cost: 3,
+    effect_id: "furiosa_e_nei_guai_negate_attack_reduce_omega"
+  });
+  assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+    "una Spell con costo superiore all'Aura disponibile non deve bloccare il passaggio");
+
+  defender.aura = 3;
+  assert.equal(hasPlayableBattleSpell(state, defenderId), true,
+    "una Spell di risposta con contesto valido e Aura sufficiente mantiene la priorità");
+
+  defender.hand = defender.hand.filter(card => card.instanceId !== tooExpensive.instanceId);
+  const mainOnly = addCard(defender, "hand", {
+    id: "auto-priority-main-only", game_type: "spell", aura_cost: 0,
+    effect_id: "salva_anche_me_chef_recover_character"
+  });
+  assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+    "una Spell riservata alla fase principale non costituisce una risposta");
+
+  defender.hand = defender.hand.filter(card => card.instanceId !== mainOnly.instanceId);
+  const wrongContext = addCard(defender, "hand", {
+    id: "auto-priority-wrong-context", game_type: "spell", aura_cost: 0,
+    effect_id: "you_are_next_goat_roll_extra_attack"
+  });
+  assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+    "una Spell riservata al giocatore attaccante non blocca il passaggio del difensore");
+
+  state.battle.priorityPlayerId = attackerId;
+  assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+    "solo il giocatore che detiene la priorità può avere una risposta disponibile");
+  assert.ok(wrongContext);
+});
+
+test("priorità di battaglia: una Spell di difesa contro una Truppa resta attivabile", () => {
+  let state = keepAllMulligans(createFixture());
+  const attackerId = state.activePlayerId;
+  const defenderId = state.players.find(player => player.id !== attackerId).id;
+  const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, defenderId);
+  attacker.troops[0] = makeTroop("auto-priority-troop-attacker", { omega: 4 });
+  defender.troops[0] = makeTroop("auto-priority-troop-defender", { omega: 2 });
+  defender.aura = 3;
+  addCard(defender, "hand", {
+    id: "auto-priority-defense-spell", game_type: "spell", aura_cost: 3,
+    effect_id: "furiosa_e_nei_guai_negate_attack_reduce_omega"
+  });
+  state = beginBattlePhase(state, attackerId);
+  state = declareAttack(state, attackerId, 0, { type: "troop", playerId: defenderId, slotIndex: 0 });
+  assert.equal(hasPlayableBattleSpell(state, defenderId), true);
+});
