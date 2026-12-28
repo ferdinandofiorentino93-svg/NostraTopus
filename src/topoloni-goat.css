@@ -6936,3 +6936,81 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   .topoloni-goat-aura-pocket-row strong { font-size: clamp(.84rem, 2.65vw, 1.02rem); }
   .topoloni-goat-live-aura-row > .topoloni-goat-live-event-zone { padding: 1px 4px !important; }
 }
+
+
+/* Compact opposing response dialog for Lady Furiosa Regina Cattiva. */
+.topoloni-goat-lady-furiosa-overlay{
+  position:fixed;z-index:10000;inset:0;display:grid;place-items:center;
+  padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));
+  background:rgba(3,7,18,.78);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+.topoloni-goat-lady-furiosa-dialog{
+  display:grid;gap:9px;width:min(560px,96vw);max-height:min(84dvh,680px);min-width:0;
+  padding:clamp(10px,2.4vw,16px);overflow:hidden;
+  border:1px solid rgba(222,186,118,.86);border-radius:14px;
+  color:#f6eddb;background:linear-gradient(145deg,#282238 0%,#11192b 78%);
+  box-shadow:0 20px 70px rgba(0,0,0,.62),inset 0 0 0 1px rgba(255,255,255,.035);
+}
+.topoloni-goat-lady-furiosa-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.topoloni-goat-lady-furiosa-heading>div{display:grid;gap:3px;min-width:0}
+.topoloni-goat-lady-furiosa-heading small{color:#d8b979;font-size:.57rem;font-weight:950;letter-spacing:.1em}
+.topoloni-goat-lady-furiosa-heading strong{overflow:hidden;color:#fff0d2;font-size:clamp(.84rem,2.8vw,1.05rem);text-overflow:ellipsis;white-space:nowrap}
+.topoloni-goat-lady-furiosa-heading>span{flex:0 0 auto;padding:5px 7px;border:1px solid #97784f;border-radius:20px;color:#ffdfa3;font-size:.52rem;font-weight:950;letter-spacing:.07em}
+.topoloni-goat-lady-furiosa-dialog>p{margin:0;color:#d7d2cb;font-size:.68rem;line-height:1.4}
+.topoloni-goat-lady-furiosa-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.topoloni-goat-lady-furiosa-modes button{
+  display:grid;gap:3px;min-width:0;padding:8px 9px;border:1px solid #59536f;border-radius:8px;
+  color:#e7e1d7;background:#1a2033;text-align:left;cursor:pointer
+}
+.topoloni-goat-lady-furiosa-modes button strong{font-size:.64rem;letter-spacing:.035em}
+.topoloni-goat-lady-furiosa-modes button small{color:#adb8cb;font-size:.57rem}
+.topoloni-goat-lady-furiosa-modes button.is-selected{border-color:#e2bb70;color:#fff0cf;background:linear-gradient(120deg,#55402e,#322a3b);box-shadow:0 0 0 1px rgba(226,187,112,.25)}
+.topoloni-goat-lady-furiosa-cards{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:7px;
+  min-width:0;max-height:min(34dvh,250px);padding:2px 2px 6px;overflow:auto;overscroll-behavior:contain
+}
+.topoloni-goat-lady-furiosa-cards button{
+  display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:center;justify-items:center;gap:4px;
+  min-width:0;min-height:0;padding:5px 4px;border:1px solid #4d5367;border-radius:8px;
+  color:#eae7df;background:rgba(8,15,29,.72);cursor:pointer
+}
+.topoloni-goat-lady-furiosa-cards button img{
+  display:block;width:auto;height:clamp(54px,11dvh,84px);max-width:100%;aspect-ratio:.72;object-fit:contain;pointer-events:none
+}
+.topoloni-goat-lady-furiosa-cards button>strong{
+  display:-webkit-box;width:100%;overflow:hidden;color:#e9dfce;font-size:.53rem;line-height:1.2;
+  text-align:center;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere
+}
+.topoloni-goat-lady-furiosa-cards button.is-selected{
+  border-color:#f1ce7b;background:linear-gradient(145deg,rgba(115,82,39,.7),rgba(40,38,51,.95));
+  box-shadow:0 0 0 2px rgba(241,206,123,.4),0 0 16px rgba(241,206,123,.2)
+}
+.topoloni-goat-lady-furiosa-card-fallback{display:grid;place-items:center;width:100%;height:68px;font-size:1.7rem}
+.topoloni-goat-lady-furiosa-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px solid rgba(192,174,143,.2)}
+.topoloni-goat-lady-furiosa-footer>span{min-width:0;color:#c9c4bb;font-size:.58rem;line-height:1.3}
+.topoloni-goat-lady-furiosa-footer>button{
+  flex:0 0 auto;padding:8px 12px;border:1px solid #d5b16b;border-radius:8px;
+  color:#201b20;background:linear-gradient(120deg,#f1d08b,#be9251);font-size:.66rem;font-weight:950
+}
+.topoloni-goat-lady-furiosa-footer>button:disabled{opacity:.42;cursor:not-allowed}
+@media(max-width:420px){
+  .topoloni-goat-lady-furiosa-dialog{width:96vw;gap:7px;padding:9px}
+  .topoloni-goat-lady-furiosa-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .topoloni-goat-lady-furiosa-modes button{padding:7px 6px}
+  .topoloni-goat-lady-furiosa-footer>span{font-size:.53rem}
+  .topoloni-goat-lady-furiosa-footer>button{padding:7px 9px;font-size:.59rem}
+}
+
+/* Readable Omega chip: counter-rotate only the chip on the opponent's field. */
+.topoloni-goat-live-field .topoloni-goat-live-troop-card{position:relative}
+.topoloni-goat-live-field .topoloni-goat-live-troop-card>.topoloni-goat-omega-badge{
+  position:absolute;z-index:6;top:3px;left:3px;display:grid;place-items:center;
+  min-width:35px;height:24px;padding:0 7px;border:1px solid rgba(255,230,174,.95);
+  border-radius:999px;color:#fff0c8;background:linear-gradient(145deg,#76552a,#29253a);
+  box-shadow:0 2px 8px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.35);
+  font-size:clamp(.67rem,1.05vw,.88rem);font-weight:1000;line-height:1;letter-spacing:.01em;
+  white-space:nowrap;pointer-events:none
+}
+.topoloni-goat-live-field.is-opponent .topoloni-goat-live-troop-card>.topoloni-goat-omega-badge{
+  top:auto;left:auto;right:3px;bottom:3px;transform:rotate(180deg);transform-origin:center
+}

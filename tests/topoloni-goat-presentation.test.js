@@ -12,6 +12,15 @@ const goatRulebookSource = readFileSync(
   "utf8"
 );
 
+const goatMatchUiSource = readFileSync(
+  new URL("../src/TopoloniGoatMatchUI.jsx", import.meta.url),
+  "utf8"
+);
+const goatStyleSource = readFileSync(
+  new URL("../src/topoloni-goat.css", import.meta.url),
+  "utf8"
+);
+
 test("la battaglia e la finestra di risposta non mostrano pop-up", () => {
   for (const phase of ["battle_phase", "battle", "battle_response", "combat"]) {
     assert.equal(isBattlePopupPhase(phase), true, phase);
@@ -51,4 +60,23 @@ test("il regolamento riflette le classificazioni correnti di Spell ed Eventi", (
   assert.match(goatRulebookSource, /Giavengers \(#80\)/);
   assert.doesNotMatch(goatRulebookSource, /Le 10 carte Evento|Le 14 Spell/);
   assert.doesNotMatch(goatRulebookSource, /Becoming Holmes costa 2 Aura e prepara un effetto una tantum/);
+});
+
+test("Lady Furiosa mostra una scelta compatta e permette di toccare direttamente la carta da scartare", () => {
+  assert.match(goatMatchUiSource, /topoloni-goat-lady-furiosa-overlay/);
+  assert.match(goatMatchUiSource, /role="dialog" aria-modal="true"/);
+  assert.match(goatMatchUiSource, /Scegli la carta da scartare/);
+  assert.match(goatMatchUiSource, /getTopoloniGoatCardThumbnailUrl\(card, imageUrls\)/);
+  assert.match(goatMatchUiSource, /setLadyFuriosaDiscardChoiceId\(card\.instanceId\)/);
+  assert.match(goatMatchUiSource, /type: ladyFuriosaChoiceType/);
+  assert.match(goatStyleSource, /\.topoloni-goat-lady-furiosa-dialog/);
+  assert.match(goatStyleSource, /\.topoloni-goat-lady-furiosa-cards/);
+});
+
+test("l'Omega delle Truppe è mostrato in un indicatore leggibile e contro-ruotato sul campo avversario", () => {
+  assert.match(goatMatchUiSource, /className="topoloni-goat-omega-badge"/);
+  assert.match(goatMatchUiSource, /Omega " \+ getEffectiveOmegaValue/);
+  assert.match(goatStyleSource, /\.topoloni-goat-live-field\.is-opponent .*\.topoloni-goat-omega-badge/);
+  assert.match(goatStyleSource, /transform:rotate\(180deg\)/);
+  assert.match(goatStyleSource, /min-width:35px;height:24px/);
 });

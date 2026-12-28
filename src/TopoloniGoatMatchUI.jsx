@@ -2173,39 +2173,55 @@ export default function TopoloniGoatMatchUI({
           </> : null}
         </section> : null}
 
-        {gameState.pendingRuleResolution?.type === "lady_furiosa_discard_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule topoloni-goat-lady-furiosa-pending">
-          <strong>Lady Furiosa Regina Cattiva · scegli come reagire</strong>
-          <p>Puoi scartare una carta dalla tua mano scegliendo quale, oppure mandare al cimitero le prime due carte del tuo mazzo.</p>
-          {player?.hand?.length ? <label className="topoloni-goat-lady-furiosa-option">
-            <input type="radio" name="lady-furiosa-response" value="discard" checked={ladyFuriosaChoiceType === "discard"} onChange={() => setLadyFuriosaChoiceType("discard")} />
-            <span>Scarta una carta dalla tua mano</span>
-          </label> : null}
-          {player?.deck?.length ? <label className="topoloni-goat-lady-furiosa-option">
-            <input type="radio" name="lady-furiosa-response" value="mill" checked={ladyFuriosaChoiceType === "mill"} onChange={() => setLadyFuriosaChoiceType("mill")} />
-            <span>Manda al cimitero le prime {Math.min(2, player.deck.length)} carte del tuo mazzo</span>
-          </label> : null}
-          {ladyFuriosaChoiceType === "discard" && player?.hand?.length ? <label>
-            <span>Carta da scartare</span>
-            <select value={ladyFuriosaDiscardChoiceId} onChange={event => setLadyFuriosaDiscardChoiceId(event.target.value)}>
-              <option value="">Scegli dalla tua mano…</option>
-              {player.hand.map(card => <option key={card.instanceId} value={card.instanceId}>{card.name || "Carta senza nome"}</option>)}
-            </select>
-          </label> : null}
-          <button type="button" disabled={
-            (ladyFuriosaChoiceType !== "discard" && ladyFuriosaChoiceType !== "mill")
-            || (ladyFuriosaChoiceType === "discard" && !player?.hand?.some(card => card.instanceId === ladyFuriosaDiscardChoiceId))
-            || (ladyFuriosaChoiceType === "mill" && !(player?.deck?.length))
-          } onClick={() => {
-            const result = onResolveLadyFuriosaChoice?.({
-              type: ladyFuriosaChoiceType,
-              ...(ladyFuriosaChoiceType === "discard" ? { instanceId: ladyFuriosaDiscardChoiceId } : {})
-            });
-            if (result?.ok !== false) {
-              setLadyFuriosaChoiceType("");
-              setLadyFuriosaDiscardChoiceId("");
-            }
-          }}>{ladyFuriosaChoiceType === "discard" ? "Conferma scarto" : "Conferma scelta"}</button>
-        </section> : null}
+        {gameState.pendingRuleResolution?.type === "lady_furiosa_discard_choice" && gameState.pendingRuleResolution.playerId === playerId ? <aside className="topoloni-goat-lady-furiosa-overlay" role="dialog" aria-modal="true" aria-labelledby="topoloni-goat-lady-furiosa-title">
+          <section className="topoloni-goat-lady-furiosa-dialog">
+            <header className="topoloni-goat-lady-furiosa-heading">
+              <div>
+                <small>SCELTA OBBLIGATORIA · RISPOSTA AVVERSARIA</small>
+                <strong id="topoloni-goat-lady-furiosa-title">Lady Furiosa Regina Cattiva</strong>
+              </div>
+              <span>DECIDI TU</span>
+            </header>
+            <p>Il Commander avversario ha attivato la sua abilità. Scegli una carta dalla tua mano da scartare oppure manda al cimitero le prime {Math.min(2, player?.deck?.length || 0)} carte del tuo mazzo.</p>
+            <div className="topoloni-goat-lady-furiosa-modes" role="group" aria-label="Scegli la penalità">
+              {player?.hand?.length ? <button type="button" className={ladyFuriosaChoiceType === "discard" ? "is-selected" : ""} aria-pressed={ladyFuriosaChoiceType === "discard"} onClick={() => { setLadyFuriosaChoiceType("discard"); setLadyFuriosaDiscardChoiceId(""); }}>
+                <strong>SCARTA UNA CARTA</strong><small>Scegli quale dalla tua mano</small>
+              </button> : null}
+              {player?.deck?.length ? <button type="button" className={ladyFuriosaChoiceType === "mill" ? "is-selected" : ""} aria-pressed={ladyFuriosaChoiceType === "mill"} onClick={() => { setLadyFuriosaChoiceType("mill"); setLadyFuriosaDiscardChoiceId(""); }}>
+                <strong>MACINA IL MAZZO</strong><small>Prime {Math.min(2, player.deck.length)} carte</small>
+              </button> : null}
+            </div>
+            {ladyFuriosaChoiceType === "discard" && player?.hand?.length ? <div className="topoloni-goat-lady-furiosa-cards" role="group" aria-label="Scegli la carta da scartare">
+              {player.hand.map(card => {
+                const thumbnail = getTopoloniGoatCardThumbnailUrl(card, imageUrls);
+                const isSelected = ladyFuriosaDiscardChoiceId === card.instanceId;
+                return <button type="button" key={card.instanceId} className={isSelected ? "is-selected" : ""} aria-pressed={isSelected} aria-label={"Scarta " + (card.name || "carta senza nome")} title={card.name || "Carta senza nome"} onClick={() => setLadyFuriosaDiscardChoiceId(card.instanceId)}>
+                  {thumbnail ? <img src={thumbnail} alt="" loading="eager" decoding="async" draggable={false} /> : <span className="topoloni-goat-lady-furiosa-card-fallback">🃏</span>}
+                  <strong>{card.name || "Carta senza nome"}</strong>
+                </button>;
+              })}
+            </div> : null}
+            <footer className="topoloni-goat-lady-furiosa-footer">
+              <span>{ladyFuriosaChoiceType === "discard"
+                ? (ladyFuriosaDiscardChoiceId ? "Carta selezionata: " + (player?.hand?.find(card => card.instanceId === ladyFuriosaDiscardChoiceId)?.name || "—") : "Tocca una carta per selezionarla")
+                : ladyFuriosaChoiceType === "mill" ? "Verranno mandate al cimitero le prime due carte del mazzo" : "Scegli una delle due possibilità"}</span>
+              <button type="button" disabled={
+                (ladyFuriosaChoiceType !== "discard" && ladyFuriosaChoiceType !== "mill")
+                || (ladyFuriosaChoiceType === "discard" && !player?.hand?.some(card => card.instanceId === ladyFuriosaDiscardChoiceId))
+                || (ladyFuriosaChoiceType === "mill" && !(player?.deck?.length))
+              } onClick={() => {
+                const result = onResolveLadyFuriosaChoice?.({
+                  type: ladyFuriosaChoiceType,
+                  ...(ladyFuriosaChoiceType === "discard" ? { instanceId: ladyFuriosaDiscardChoiceId } : {})
+                });
+                if (result?.ok !== false) {
+                  setLadyFuriosaChoiceType("");
+                  setLadyFuriosaDiscardChoiceId("");
+                }
+              }}>{ladyFuriosaChoiceType === "discard" ? "Conferma scarto" : ladyFuriosaChoiceType === "mill" ? "Conferma scelta" : "Conferma"}</button>
+            </footer>
+          </section>
+        </aside> : null}
         {gameState.pendingRuleResolution?.type === "giorgia_darco_draw_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
           <strong>Giorgia D'Arco · pescata obbligatoria</strong>
           <p>Hai rivelato le prime due carte del mazzo. Scegli quale aggiungere alla mano; l'altra verrà messa in fondo.</p>
@@ -2301,8 +2317,8 @@ export default function TopoloniGoatMatchUI({
                             return;
                           }
                           openCard(troop);
-                        }} aria-label={canChooseTargets ? "Attacca " + troop.name : "Seleziona o apri " + troop.name} aria-pressed={isViewer && selectedAttackerSlot === index}>
-                          <CardThumbnail card={troop} imageUrls={imageUrls} preferOriginal={isDeployedCommander} /><span>{troop.name}</span><small>Ω {getEffectiveOmegaValue(gameState, fieldPlayer.id, troop)} · {isDeployedCommander ? "COMMANDER · " : ""}{(Number(troop.attacksThisTurn)||0) + "/" + getTroopAttackAllowance(gameState, fieldPlayer.id, troop) + " ATT."}</small>
+                        }} aria-label={(canChooseTargets ? "Attacca " : "Seleziona o apri ") + troop.name + " · Omega " + getEffectiveOmegaValue(gameState, fieldPlayer.id, troop)} aria-pressed={isViewer && selectedAttackerSlot === index}>
+                          <CardThumbnail card={troop} imageUrls={imageUrls} preferOriginal={isDeployedCommander} /><span className="topoloni-goat-omega-badge" aria-hidden="true">Ω {getEffectiveOmegaValue(gameState, fieldPlayer.id, troop)}</span><span>{troop.name}</span><small>{isDeployedCommander ? "COMMANDER · " : ""}{(Number(troop.attacksThisTurn)||0) + "/" + getTroopAttackAllowance(gameState, fieldPlayer.id, troop) + " ATT."}</small>
                         </button>
                         {isViewer && gameState.phase === "battle_response" && gameState.battle?.attack?.target?.type === "troop" && gameState.battle.attack.target.playerId === fieldPlayer.id && troop.instanceId === getFieldCharacterAtSlot(fieldPlayer, gameState.battle.attack.target.slotIndex)?.instanceId && troop.effect_id === "giorgia_gothic_doll_discard_negate_attack" && gameState.battle.priorityPlayerId === playerId ? <div className="topoloni-goat-event-turn-action">
                           <p>Giorgia Gothic Doll può scartare una carta per negare questo attacco. Il personaggio attaccante perde anche 1 Omega.</p>
