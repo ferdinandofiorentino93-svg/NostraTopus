@@ -1723,7 +1723,9 @@ registerSpellEffect("final_battle_coin_combat_buff_or_discard", ({ state, contro
   const opponent = getPlayer(state, battle.target.playerId);
   const attacker = getFieldCharacterAtSlot(player, battle.attackerSlot);
   const defender = getFieldCharacterAtSlot(opponent, battle.target.slotIndex);
-  if (!attacker || !defender) fail("FINAL_BATTLE_COMBATANTS_MISSING", "Le due Truppe devono essere ancora sul terreno.");
+  if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
+    fail("FINAL_BATTLE_COMBATANTS_MISSING", "Final Battle richiede due Truppe ancora presenti sul terreno.");
+  }
   const result = flipCoin();
   addLog(state, "Final Battle lancia una moneta: " + result + ".", "effect", {
     phase: "effect", playerId: controllerId, card, cards: [attacker, defender]
@@ -1951,8 +1953,8 @@ registerSpellEffect("non_si_molla_battle_revenge_coin", ({ state, controllerId, 
 
   const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
   const defender = getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex);
-  if (!attacker || !defender) {
-    fail("NON_SI_MOLLA_COMBATANTS_MISSING", "Le due Truppe devono essere ancora presenti sul campo quando Non si molla si risolve.");
+  if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
+    fail("NON_SI_MOLLA_COMBATANTS_MISSING", "Non si molla richiede due Truppe ancora presenti sul campo quando l'effetto si risolve.");
   }
 
   const controllerIsAttacker = battle.attackerId === controllerId;
@@ -2719,7 +2721,10 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       break;
     }
     case "final_battle_coin_combat_buff_or_discard":
-      if (battle.attackerId !== playerId || !defender) fail("FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT", "Final Battle si attiva soltanto dal lato dell'attaccante durante un combattimento tra Truppe.");
+      if (battle.attackerId !== playerId || !attacker || cardType(attacker) !== "troop"
+        || !defender || cardType(defender) !== "troop") {
+        fail("FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT", "Final Battle è attivabile soltanto quando una tua Truppa combatte una Truppa avversaria.");
+      }
       break;
     case "i_am_the_blade_destroy_defender_draw":
       if (battle.attackerId !== playerId) fail("SPELL_WRONG_CONTROLLER", "I Am The Blade si attiva dal lato del giocatore che sta attaccando.");
@@ -2748,7 +2753,7 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       break;
     }
     case "non_si_molla_battle_revenge_coin": {
-      if (!attacker || !defender) {
+      if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
         fail("NON_SI_MOLLA_REQUIRES_CHARACTER_COMBAT", "Non si molla si attiva soltanto durante un combattimento tra due Truppe.");
       }
       const controllerInCombat = battle.attackerId === playerId || battle.target?.playerId === playerId;

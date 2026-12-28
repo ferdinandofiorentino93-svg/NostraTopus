@@ -1248,10 +1248,20 @@ export default function TopoloniGoatMatchUI({
     gameState?.players?.find(owner => owner.id === battleAttack?.attackerId),
     battleAttack?.attackerSlot
   );
+  const battleDefendingCharacter = battleAttack?.target?.type === "troop"
+    ? getFieldCharacterAtSlot(
+      gameState?.players?.find(owner => owner.id === battleAttack.target.playerId),
+      battleAttack.target.slotIndex
+    )
+    : null;
+  const isTroopVsTroopBattle = Boolean(
+    cardType(battleAttackingTroop) === "troop"
+    && cardType(battleDefendingCharacter) === "troop"
+  );
   const nonSiMollaOwnCombatant = battleAttack?.attackerId === playerId
-    ? player?.troops?.[battleAttack.attackerSlot]
+    ? battleAttackingTroop
     : battleAttack?.target?.type === "troop" && battleAttack.target.playerId === playerId
-      ? player?.troops?.[battleAttack.target.slotIndex]
+      ? battleDefendingCharacter
       : null;
   const canPlayBattleSpell = Boolean(
     selectedCard && player && gameState?.phase === "battle_response"
@@ -1260,17 +1270,17 @@ export default function TopoloniGoatMatchUI({
     && cardType(selectedCard) === "spell"
     && getSpellActivationTiming(selectedCard) === "battle_response"
     && (String(selectedCard.effect_id || "") !== "non_si_molla_battle_revenge_coin"
-      || (battleAttack?.target?.type === "troop" && Boolean(nonSiMollaOwnCombatant)))
+      || (isTroopVsTroopBattle && Boolean(nonSiMollaOwnCombatant)))
     && (String(selectedCard.effect_id || "") !== "final_battle_coin_combat_buff_or_discard"
-      || (battleAttack?.attackerId === playerId && battleAttack?.target?.type === "troop"))
+      || (battleAttack?.attackerId === playerId && isTroopVsTroopBattle))
     && (String(selectedCard.effect_id || "") !== "mai_fare_arrabbiare_la_sposa_revenge_draw_reveal_destroy"
-      || (battleAttack?.attackerId !== playerId && battleAttack?.target?.type === "troop" && battleAttack?.target?.playerId === playerId && cardType(nonSiMollaOwnCombatant) === "troop"))
+      || (battleAttack?.attackerId !== playerId && battleAttack?.target?.type === "troop" && battleAttack?.target?.playerId === playerId && isTroopVsTroopBattle && cardType(nonSiMollaOwnCombatant) === "troop"))
     && (String(selectedCard.effect_id || "") !== "my_secret_part_2_recycle_cancel_attack_mill"
       || (battleAttack?.attackerId !== playerId && cardType(battleAttackingTroop) === "troop" && (player?.graveyard || []).length > 0))
     && (String(selectedCard.effect_id || "") !== "my_secret_reveal_character_reduce_attacker_omega"
-      || (battleAttack?.attackerId !== playerId && cardType(battleAttackingTroop) === "troop"))
+      || (battleAttack?.attackerId !== playerId && Boolean(battleAttackingTroop)))
     && (String(selectedCard.effect_id || "") !== "ti_presto_5_euro_reveal_omega_and_extra_attack"
-      || (battleAttack?.target?.type === "troop" && (battleAttack?.attackerId === playerId || battleAttack?.target?.playerId === playerId) && cardType(nonSiMollaOwnCombatant) === "troop"))
+      || (isTroopVsTroopBattle && (battleAttack?.attackerId === playerId || battleAttack?.target?.playerId === playerId) && cardType(nonSiMollaOwnCombatant) === "troop"))
     && player.hand?.some(card => card.instanceId === selectedCard.instanceId)
     && selectedCard.aura_cost != null && Number(selectedCard.aura_cost) <= Number(player.aura)
   );

@@ -4185,3 +4185,105 @@ test("priorità di battaglia: Ti presto 5 euro resta disponibile con un Personag
   assert.equal(hasPlayableBattleSpell(state, defenderId), false,
     "Ti presto 5 euro non è attivabile se manca un Personaggio da rivelare");
 });
+
+test("Final Battle e Non si molla rifiutano i combattimenti con un Commander", () => {
+  for (const commanderSide of ["attacker", "defender"]) {
+    let state = startSecondTurn(keepAllMulligans(createFixture()));
+    const attackerId = state.activePlayerId;
+    const defenderId = state.players.find(player => player.id !== attackerId).id;
+    const attacker = playerOf(state, attackerId);
+    const defender = playerOf(state, defenderId);
+    let attackSlot;
+    let targetSlot;
+
+    if (commanderSide === "attacker") {
+      attacker.commander.zone = "field";
+      attacker.commander.slotIndex = 2;
+      attackSlot = 2;
+      targetSlot = 0;
+      defender.troops[0] = makeTroop("commander-attacks-troop-defender");
+    } else {
+      attacker.troops[0] = makeTroop("troop-attacks-commander-attacker");
+      defender.commander.zone = "field";
+      defender.commander.slotIndex = 2;
+      attackSlot = 0;
+      targetSlot = 2;
+    }
+
+    attacker.aura = 5;
+    const finalBattle = addCard(attacker, "hand", {
+      id: "final-battle-vs-commander-" + commanderSide,
+      name: "Final Battle",
+      game_type: "spell",
+      aura_cost: 5,
+      effect_id: "final_battle_coin_combat_buff_or_discard"
+    });
+
+    state = beginBattlePhase(state, attackerId);
+    state = declareAttack(state, attackerId, attackSlot, {
+      type: "troop", playerId: defenderId, slotIndex: targetSlot
+    });
+    state = passBattlePriority(state, defenderId);
+
+    assert.equal(hasPlayableBattleSpell(state, attackerId), false,
+      "Final Battle non deve bloccare la priorità se uno dei combattenti è un Commander");
+    assert.throws(
+      () => playBattleSpell(state, attackerId, finalBattle.instanceId),
+      error => error?.code === "FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT"
+    );
+    assert.equal(playerOf(state, attackerId).aura, 5,
+      "Final Battle non deve consumare Aura in un combattimento con un Commander");
+    assert.ok(playerOf(state, attackerId).hand.some(card => card.instanceId === finalBattle.instanceId),
+      "Final Battle deve restare in mano se il combattimento non è tra due Truppe");
+  }
+
+  for (const commanderSide of ["attacker", "defender"]) {
+    let state = startSecondTurn(keepAllMulligans(createFixture()));
+    const attackerId = state.activePlayerId;
+    const defenderId = state.players.find(player => player.id !== attackerId).id;
+    const attacker = playerOf(state, attackerId);
+    const defender = playerOf(state, defenderId);
+    let attackSlot;
+    let targetSlot;
+
+    if (commanderSide === "attacker") {
+      attacker.commander.zone = "field";
+      attacker.commander.slotIndex = 2;
+      attackSlot = 2;
+      targetSlot = 0;
+      defender.troops[0] = makeTroop("commander-attacks-troop-non-si-molla");
+    } else {
+      attacker.troops[0] = makeTroop("troop-attacks-commander-non-si-molla");
+      defender.commander.zone = "field";
+      defender.commander.slotIndex = 2;
+      attackSlot = 0;
+      targetSlot = 2;
+    }
+
+    defender.aura = 2;
+    const nonSiMolla = addCard(defender, "hand", {
+      id: "non-si-molla-vs-commander-" + commanderSide,
+      name: "Non si molla",
+      game_type: "spell",
+      aura_cost: 2,
+      effect_id: "non_si_molla_battle_revenge_coin"
+    });
+
+    state = beginBattlePhase(state, attackerId);
+    state = declareAttack(state, attackerId, attackSlot, {
+      type: "troop", playerId: defenderId, slotIndex: targetSlot
+    });
+
+    assert.equal(hasPlayableBattleSpell(state, defenderId), false,
+      "Non si molla non deve essere considerata una risposta legale contro un Commander");
+    assert.throws(
+      () => playBattleSpell(state, defenderId, nonSiMolla.instanceId),
+      error => error?.code === "NON_SI_MOLLA_REQUIRES_CHARACTER_COMBAT"
+    );
+    assert.equal(playerOf(state, defenderId).aura, 2,
+      "Non si molla non deve consumare Aura in un combattimento con un Commander");
+    assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === nonSiMolla.instanceId),
+      "Non si molla deve restare in mano se il combattimento non è tra due Truppe");
+  }
+});
+
