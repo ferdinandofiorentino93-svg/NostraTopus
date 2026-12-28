@@ -721,6 +721,10 @@ export default function TopoloniGoatPage(){
    const cpuCardIds=[...(cpuDeck.cards||[]).map(entry=>String(entry.card_id)),cpuCommanderId];
    const cpuImages=cpuCardIds.map(id=>catalogById.get(id)).filter(Boolean);
    if(cpuImages.length)void preloadGoatImages(cpuImages,loadGeneration.current);
+   setMultiplayerMatch(null);
+   remoteSessionIdRef.current="";
+   remoteVersionRef.current=0;
+   remoteWritePendingRef.current=false;
    setMatchMode("singleplayer");
    setMatchDeckId(humanDeck.id);
    setOpponentDeckId("cpu-synergy-deck");
@@ -795,7 +799,7 @@ export default function TopoloniGoatPage(){
  }
  function handleGameAction(action,resolveViewer,multiplayerCommand){
   if(!matchState)return {ok:false,error:"La partita non è attiva."};
-  if(multiplayerMatch?.status==="active"){
+  if(multiplayerMatch?.status==="active"&&matchMode!=="singleplayer"){
    if(remoteWritePendingRef.current){
     const message="Sincronizzazione in corso: attendi la conferma dell'ultima azione.";
     setError(message);return {ok:false,error:message};
@@ -979,6 +983,7 @@ export default function TopoloniGoatPage(){
   setMatchState(null);
   setViewerPlayerId(null);
   setMatchMode("local");
+  setOpponentDeckId("");
   setView("singleplayer");
   setError("");
   setNotice("Sessione Single Player chiusa. Scegli un mazzo per iniziare una nuova partita.");
@@ -1087,18 +1092,16 @@ export default function TopoloniGoatPage(){
    <div><strong>PARTITA ONLINE · {multiplayerMatch.invite_code}</strong><p>Sincronizzazione attiva tra {multiplayerMatch.host_username||"Host"} e {multiplayerMatch.guest_username||"Ospite"}.</p></div>
    <button type="button" className="topoloni-goat-secondary" onClick={exitMultiplayerBoard}>Torna alla stanza</button>
    <button type="button" className="topoloni-goat-secondary" onClick={()=>void leaveMultiplayerRoom()}>Esci dalla sessione</button>
+  </div>:matchMode==="singleplayer"?<div className="topoloni-goat-match-start is-online-match">
+   <div><strong>PARTITA SINGLE PLAYER · AVVERSARIO CPU</strong><p>Il computer usa il mazzo sinergico «{matchState?.players?.find(player=>player.id==="local-single-cpu")?.name||"CPU"}». La tua mano e le tue scelte restano separate da quelle del computer.</p></div>
+   <button type="button" className="topoloni-goat-secondary" onClick={()=>setView("singleplayer")}>Nuova partita</button>
+   <button type="button" className="topoloni-goat-secondary" onClick={closeSinglePlayerMatch}>Esci dal Single Player</button>
   </div>:<div className="topoloni-goat-match-start">
-   {matchMode==="singleplayer"?<div className="topoloni-goat-match-start is-online-match">
-    <div><strong>PARTITA SINGLE PLAYER · AVVERSARIO CPU</strong><p>Il computer usa il mazzo sinergico «{matchState?.players?.find(player=>player.id==="local-single-cpu")?.name||"CPU"}». La tua mano e le tue scelte restano separate da quelle del computer.</p></div>
-    <button type="button" className="topoloni-goat-secondary" onClick={()=>setView("singleplayer")}>Nuova partita</button>
-    <button type="button" className="topoloni-goat-secondary" onClick={closeSinglePlayerMatch}>Esci dal Single Player</button>
-   </div>:<>
-    <label>MAZZO · GIOCATORE 1<select value={matchDeckId} onChange={e=>setMatchDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-    <label>MAZZO · GIOCATORE 2<select value={opponentDeckId} onChange={e=>setOpponentDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-    <button type="button" className="topoloni-goat-primary" disabled={!decks.length} onClick={startLocalMatch}>{matchState?"Riavvia partita locale":"Avvia partita locale"}</button>
-    {matchState?<button type="button" className="topoloni-goat-secondary" onClick={()=>{clearSavedLocalMatch();setMatchState(null);setViewerPlayerId(null);setNotice("Sessione locale chiusa.");}}>Chiudi sessione</button>:null}
-    <p>Modalità di test a due giocatori sullo stesso dispositivo. Ogni volta che cambia la priorità, la schermata passa alla mano del giocatore che deve agire. Non è ancora una partita online tra account diversi.</p>
-   </>}
+   <label>MAZZO · GIOCATORE 1<select value={matchDeckId} onChange={e=>setMatchDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+   <label>MAZZO · GIOCATORE 2<select value={opponentDeckId} onChange={e=>setOpponentDeckId(e.target.value)}><option value="">Seleziona un mazzo…</option>{decks.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+   <button type="button" className="topoloni-goat-primary" disabled={!decks.length} onClick={startLocalMatch}>{matchState?"Riavvia partita locale":"Avvia partita locale"}</button>
+   {matchState?<button type="button" className="topoloni-goat-secondary" onClick={()=>{clearSavedLocalMatch();setMatchState(null);setViewerPlayerId(null);setNotice("Sessione locale chiusa.");}}>Chiudi sessione</button>:null}
+   <p>Modalità di test a due giocatori sullo stesso dispositivo. Ogni volta che cambia la priorità, la schermata passa alla mano del giocatore che deve agire. Non è ancora una partita online tra account diversi.</p>
   </div>}
   {!matchState && <div className="topoloni-goat-board">
    <section className="topoloni-goat-field opponent">
