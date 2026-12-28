@@ -31,6 +31,46 @@ function getEgressGatewayOrigin(env) {
     return "";
   }
 }
+
+const egressReadinessCaches = new Map();
+
+async function isRequestGovernorReady(gatewayOrigin) {
+  if (!gatewayOrigin) return false;
+  const ttlMs = 30_000;
+  let cache = egressReadinessCaches.get(gatewayOrigin);
+  if (!cache) {
+    cache = { checkedAt: 0, ready: false, pending: null };
+    egressReadinessCaches.set(gatewayOrigin, cache);
+  }
+  if (Date.now() - cache.checkedAt < ttlMs) return cache.ready;
+  if (cache.pending) return cache.pending;
+
+  cache.pending = (async () => {
+    try {
+      const healthRequest = new Request(new URL("/healthz", gatewayOrigin), {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        ...(typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? { signal: AbortSignal.timeout(1500) }
+          : {})
+      });
+      const response = await fetch(healthRequest);
+      if (!response.ok) return false;
+      const health = await response.json();
+      return health?.ok === true && health?.requestGovernor === true;
+    } catch {
+      return false;
+    }
+  })();
+
+  try {
+    cache.ready = await cache.pending;
+    cache.checkedAt = Date.now();
+    return cache.ready;
+  } finally {
+    cache.pending = null;
+  }
+}
 function wrapOrigin(response, ttl, headOnly) {
   const headers = new Headers(response.headers);
   headers.delete("Set-Cookie");
@@ -76,7 +116,9 @@ export default {
     const origin = getSupabaseOrigin(env);
     if (!origin) return noStore("Image origin is not configured", 500);
 
-    const gatewayOrigin = getEgressGatewayOrigin(env);
+    const configuredGatewayOrigin = getEgressGatewayOrigin(env);
+    const gatewayReady = await isRequestGovernorReady(configuredGatewayOrigin);
+    const gatewayOrigin = gatewayReady ? configuredGatewayOrigin : "";
     const upstreamOrigin = gatewayOrigin || origin;
     const upstreamUrl = new URL(url.pathname + url.search, upstreamOrigin);
     const headers = new Headers();

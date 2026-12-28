@@ -8,6 +8,9 @@ const GATEWAY_ORIGIN = "https://nostratopus-egress-monitor.ferdinandofiorentino9
 test("routes Supabase SDK API calls through the gateway and preserves their request data", async () => {
   const calls = [];
   const nativeFetch = async (request) => {
+    if (new URL(request.url).pathname === "/healthz") {
+      return Response.json({ ok: true, requestGovernor: true });
+    }
     calls.push({
       url: request.url,
       method: request.method,
@@ -58,6 +61,9 @@ test("retries one gateway queue response without losing a mutation request body"
   const calls = [];
   const waits = [];
   const nativeFetch = async (request) => {
+    if (new URL(request.url).pathname === "/healthz") {
+      return Response.json({ ok: true, requestGovernor: true });
+    }
     const body = await request.text();
     calls.push({ url: request.url, method: request.method, body });
     if (calls.length === 1) {
@@ -96,7 +102,10 @@ test("retries one gateway queue response without losing a mutation request body"
 
 test("does not retry unrelated upstream 503 responses", async () => {
   let calls = 0;
-  const fetchWithGateway = createEgressGatewayFetch(async () => {
+  const fetchWithGateway = createEgressGatewayFetch(async (request) => {
+    if (new URL(request.url).pathname === "/healthz") {
+      return Response.json({ ok: true, requestGovernor: true });
+    }
     calls += 1;
     return new Response("upstream unavailable", { status: 503 });
   }, SUPABASE_ORIGIN, GATEWAY_ORIGIN, {
@@ -112,8 +121,12 @@ test("does not retry unrelated upstream 503 responses", async () => {
 test("fails open to the canonical Supabase origin if the gateway network is unavailable", async () => {
   const calls = [];
   const nativeFetch = async (request) => {
+    const url = new URL(request.url);
+    if (url.pathname === "/healthz") {
+      return Response.json({ ok: true, requestGovernor: true });
+    }
     calls.push(request.url);
-    if (new URL(request.url).origin === GATEWAY_ORIGIN) {
+    if (url.origin === GATEWAY_ORIGIN) {
       throw new TypeError("Gateway network unavailable");
     }
     return new Response("direct fallback", { status: 200 });
@@ -141,5 +154,46 @@ test("keeps Supabase Auth requests on the direct client connection", async () =>
   assert.equal(response.status, 200);
   assert.deepEqual(calls, [
     SUPABASE_ORIGIN + "/auth/v1/token?grant_type=password"
+  ]);
+});
+
+
+test("bypasses an old gateway until it advertises the shared request governor", async () => {
+  const calls = [];
+  const nativeFetch = async (request) => {
+    const url = new URL(request.url);
+    calls.push(url.origin + url.pathname);
+    if (url.pathname === "/healthz") {
+      return Response.json({ ok: true, service: "nostratopus-egress-monitor" });
+    }
+    return new Response("direct", { status: 200 });
+  };
+  const fetchWithGateway = createEgressGatewayFetch(nativeFetch, SUPABASE_ORIGIN, GATEWAY_ORIGIN);
+
+  const response = await fetchWithGateway(SUPABASE_ORIGIN + "/rest/v1/profiles");
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [
+    GATEWAY_ORIGIN + "/healthz",
+    SUPABASE_ORIGIN + "/rest/v1/profiles"
+  ]);
+});
+
+test("uses the gateway only when health confirms the governor is active", async () => {
+  const calls = [];
+  const nativeFetch = async (request) => {
+    const url = new URL(request.url);
+    calls.push(url.origin + url.pathname);
+    if (url.pathname === "/healthz") {
+      return Response.json({ ok: true, requestGovernor: true });
+    }
+    return new Response("proxied", { status: 200 });
+  };
+  const fetchWithGateway = createEgressGatewayFetch(nativeFetch, SUPABASE_ORIGIN, GATEWAY_ORIGIN);
+
+  const response = await fetchWithGateway(SUPABASE_ORIGIN + "/rest/v1/profiles");
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [
+    GATEWAY_ORIGIN + "/healthz",
+    GATEWAY_ORIGIN + "/rest/v1/profiles"
   ]);
 });
