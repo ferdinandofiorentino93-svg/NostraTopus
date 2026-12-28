@@ -32,15 +32,20 @@ function getEgressGatewayOrigin(env) {
   }
 }
 
-let egressReadinessCache = { checkedAt: 0, ready: false, pending: null };
+const egressReadinessCaches = new Map();
 
 async function isRequestGovernorReady(gatewayOrigin) {
   if (!gatewayOrigin) return false;
   const ttlMs = 30_000;
-  if (Date.now() - egressReadinessCache.checkedAt < ttlMs) return egressReadinessCache.ready;
-  if (egressReadinessCache.pending) return egressReadinessCache.pending;
+  let cache = egressReadinessCaches.get(gatewayOrigin);
+  if (!cache) {
+    cache = { checkedAt: 0, ready: false, pending: null };
+    egressReadinessCaches.set(gatewayOrigin, cache);
+  }
+  if (Date.now() - cache.checkedAt < ttlMs) return cache.ready;
+  if (cache.pending) return cache.pending;
 
-  egressReadinessCache.pending = (async () => {
+  cache.pending = (async () => {
     try {
       const response = await fetch(new URL("/healthz", gatewayOrigin), {
         method: "GET",
@@ -56,11 +61,11 @@ async function isRequestGovernorReady(gatewayOrigin) {
   })();
 
   try {
-    egressReadinessCache.ready = await egressReadinessCache.pending;
-    egressReadinessCache.checkedAt = Date.now();
-    return egressReadinessCache.ready;
+    cache.ready = await cache.pending;
+    cache.checkedAt = Date.now();
+    return cache.ready;
   } finally {
-    egressReadinessCache.pending = null;
+    cache.pending = null;
   }
 }
 function wrapOrigin(response, ttl, headOnly) {
