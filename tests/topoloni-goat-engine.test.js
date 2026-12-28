@@ -4051,7 +4051,7 @@ test("Vullo Trumpo può distruggere anche il Commander avversario sul campo", ()
 
 
 test("priorità di battaglia: l'auto-pass considera solo Spell legali, supportate e pagabili", () => {
-  let state = keepAllMulligans(createFixture());
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
   const attackerId = state.activePlayerId;
   const defenderId = state.players.find(player => player.id !== attackerId).id;
   const attacker = playerOf(state, attackerId);
@@ -4097,7 +4097,7 @@ test("priorità di battaglia: l'auto-pass considera solo Spell legali, supportat
 });
 
 test("priorità di battaglia: una Spell di difesa contro una Truppa resta attivabile", () => {
-  let state = keepAllMulligans(createFixture());
+  let state = startSecondTurn(keepAllMulligans(createFixture()));
   const attackerId = state.activePlayerId;
   const defenderId = state.players.find(player => player.id !== attackerId).id;
   const attacker = playerOf(state, attackerId);
