@@ -625,18 +625,33 @@ export function runComputerStep(state, cpuPlayerId, humanPlayerId) {
   if (state.phase === "mulligan") return mulliganStep(state, cpuPlayerId);
 
   if (state.phase === "battle_response") {
-    const best = tryCandidates(state, cpuPlayerId, humanPlayerId, add => {
-      const cpu = getPlayer(state, cpuPlayerId);
-      const opponent = getPlayer(state, humanPlayerId);
-      (cpu?.hand || []).filter(card => typeOf(card) === "spell" && getSpellActivationTiming(card) === "battle").forEach(card => {
-        for (const targets of spellCandidateOptions(card, state, cpuPlayerId, humanPlayerId)) {
-          add("Risposta Spell: " + (card.name || card.id), () => playBattleSpell(state, cpuPlayerId, instanceKey(card), targets));
+    const before = stateScore(state, cpuPlayerId, humanPlayerId);
+    let bestSpell = null;
+    const cpu = getPlayer(state, cpuPlayerId);
+    (cpu?.hand || []).filter(card => typeOf(card) === "spell" && getSpellActivationTiming(card) === "battle_response").forEach(card => {
+      for (const targets of spellCandidateOptions(card, state, cpuPlayerId, humanPlayerId)) {
+        try {
+          const pending = playBattleSpell(state, cpuPlayerId, instanceKey(card), targets);
+          let evaluation = pending;
+          if (evaluation.phase === "battle_response" && evaluation.battle?.priorityPlayerId === humanPlayerId) {
+            evaluation = passBattlePriority(evaluation, humanPlayerId);
+          }
+          if (evaluation.phase === "battle_response" && evaluation.battle?.priorityPlayerId === cpuPlayerId) {
+            evaluation = passBattlePriority(evaluation, cpuPlayerId);
+          }
+          const delta = stateScore(evaluation, cpuPlayerId, humanPlayerId) - before;
+          if (Number.isFinite(delta) && (!bestSpell || delta > bestSpell.delta)) {
+            bestSpell = { next: pending, delta };
+          }
+        } catch {
+          // A target or spell condition is not valid in the current response window.
         }
-      });
-      const pass = () => passBattlePriority(state, cpuPlayerId);
-      add("Passa priorità", pass);
+      }
     });
-    return best?.next || passBattlePriority(state, cpuPlayerId);
+    // Play a response only when its simulated resolution improves the position;
+    // the returned state still leaves the human free to answer the spell chain.
+    if (bestSpell && bestSpell.delta > 0.15) return bestSpell.next;
+    return passBattlePriority(state, cpuPlayerId);
   }
 
   if (state.phase === "main") {
