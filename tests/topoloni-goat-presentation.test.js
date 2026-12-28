@@ -84,6 +84,7 @@ test("l'Omega delle Truppe è mostrato in un indicatore leggibile e contro-ruota
   assert.match(goatMatchUiSource, /Omega " \+ getEffectiveOmegaValue/);
   assert.match(goatStyleSource, /\.topoloni-goat-live-field\.is-opponent .*\.topoloni-goat-omega-badge/);
   assert.match(goatStyleSource, /\.topoloni-goat-live-commander-card>\.topoloni-goat-omega-badge/);
+  assert.match(goatStyleSource, /\.topoloni-goat-live-commander-card>\.topoloni-goat-omega-badge\{display:grid!important\}/);
   assert.match(goatStyleSource, /transform:rotate\(180deg\)/);
   assert.match(goatStyleSource, /min-width:44px;height:30px/);
   assert.match(goatStyleSource, /font-size:clamp\(\.82rem,1\.35vw,1\.04rem\)/);

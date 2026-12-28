@@ -3354,6 +3354,7 @@
  display:block;width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:.72;object-fit:contain
 }
 .topoloni-goat-live-field .topoloni-goat-live-commander-card>span:not(.topoloni-goat-card-thumbnail){display:none!important}
+.topoloni-goat-live-field .topoloni-goat-live-commander-card>.topoloni-goat-omega-badge{display:grid!important}
 
 /* Three fixed troop slots, always rendered regardless of the game-state array length. */
 .topoloni-goat-live-field .topoloni-goat-live-troops{
