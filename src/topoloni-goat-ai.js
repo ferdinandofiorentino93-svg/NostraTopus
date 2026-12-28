@@ -270,8 +270,9 @@ function strongestFieldCard(player) {
 function weakestFieldCard(player) {
   return fieldCards(player).sort((a, b) => omegaOf(a) - omegaOf(b))[0] || null;
 }
-function handIds(player, count = 2) {
+function handIds(player, count = 2, excludedInstanceId = "") {
   return [...(player?.hand || [])]
+    .filter(card => instanceKey(card) !== excludedInstanceId)
     .sort((a, b) => handCardValue(a) - handCardValue(b))
     .slice(0, count)
     .map(instanceKey);
@@ -287,7 +288,7 @@ function optionsForTroopEntry(card, state, playerId, opponentId) {
   const ownField = fieldCards(player);
   const enemyField = fieldCards(opponent);
   const effect = effectOf(card);
-  const lowHand = weakestHandCard(player);
+  const lowHand = [...hand].filter(item => instanceKey(item) !== instanceKey(card)).sort((a, b) => handCardValue(a) - handCardValue(b))[0] || null;
   const lowChar = bestGraveyardCard(player, charCard);
   const lowSpell = bestGraveyardCard(player, item => typeOf(item) === "spell");
   const lowEvent = bestGraveyardCard(player, item => typeOf(item) === "event");
@@ -311,8 +312,11 @@ function optionsForTroopEntry(card, state, playerId, opponentId) {
     const recoverable = bestGraveyardCard(player, item => ["spell", "event"].includes(typeOf(item)));
     if (recoverable && lowHand) add({ graveyardCardInstanceId: instanceKey(recoverable), bottomHandInstanceId: instanceKey(lowHand) });
   }
-  if (effect === "vullo_myers_discard_destroy_cmp_or_lower" && lowHand && enemyField.length) add({ discardInstanceId: instanceKey(lowHand), targetTroopInstanceId: instanceKey(strongestFieldCard(opponent)) });
-  if (effect === "mary_holmes_shuffle_hand_draw_plus_one") add({ shuffleHandInstanceIds: handIds(player, 2) });
+  if (effect === "vullo_myers_discard_destroy_cmp_or_lower" && lowHand && enemyField.length) {
+    const eligibleTarget = (opponent?.troops || []).filter(item => item && ["cmp", "dignitosa", "non-dignitosa"].includes(rarityOf(item))).sort((a, b) => omegaOf(b) - omegaOf(a))[0];
+    if (eligibleTarget) add({ discardInstanceId: instanceKey(lowHand), targetTroopInstanceId: instanceKey(eligibleTarget) });
+  }
+  if (effect === "mary_holmes_shuffle_hand_draw_plus_one") add({ shuffleHandInstanceIds: handIds(player, 2, instanceKey(card)) });
   if (effect === "indiana_iaio_topdeck_both_draw" && lowHand) add({ topDeckHandInstanceId: instanceKey(lowHand) });
   if (effect === "bera_alien_surgeon_recover_character_bottom_hand" && lowChar && lowHand) add({ graveyardCharacterInstanceId: instanceKey(lowChar), bottomHandInstanceId: instanceKey(lowHand) });
   if (effect === "chef_a_funghi_d4_draw_two_bottom_one" && lowHand) add({ bottomHandInstanceId: instanceKey(lowHand) });
