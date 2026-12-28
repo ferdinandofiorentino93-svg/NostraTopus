@@ -57,7 +57,7 @@ const omegaOf = card => Math.max(0, Number(card?.omega ?? card?.constitution) ||
 const rarityOf = card => clean(card?.rarity_key ?? card?.rarity);
 const cardKey = card => String(card?.id ?? card?.card_id ?? card?.cardId ?? "");
 const instanceKey = card => String(card?.instanceId ?? "");
-const unique = items => [...new Map((items || []).filter(Boolean).map(item => [cardKey(item) || instanceKey(item), item])).values()];
+const unique = items => [...new Map((items || []).filter(Boolean).map(item => [instanceKey(item) || cardKey(item), item])).values()];
 
 function effectStrength(card) {
   const text = textOf(card);
