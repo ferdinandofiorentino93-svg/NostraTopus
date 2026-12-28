@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 
 import {
   isBattlePopupPhase,
@@ -33,4 +34,16 @@ test("un evento non legato alla battaglia mantiene il normale riepilogo", () => 
     phase: "main_1",
     message: "Il giocatore gioca una carta."
   }), false);
+});
+
+test("il regolamento riflette le classificazioni correnti di Spell ed Eventi", () => {
+  assert.match(goatRulebookSource, /Le 12 carte Evento sono:/);
+  assert.match(goatRulebookSource, /Le 12 Spell sono:/);
+  assert.match(goatRulebookSource, /My Secret \(#42\)/);
+  assert.match(goatRulebookSource, /Final Battle \(#54\)/);
+  assert.match(goatRulebookSource, /Lesbian Love \(#56\)/);
+  assert.match(goatRulebookSource, /Ti presto 5 euro \(#79\)/);
+  assert.match(goatRulebookSource, /Giavengers \(#80\)/);
+  assert.doesNotMatch(goatRulebookSource, /Le 10 carte Evento|Le 14 Spell/);
+  assert.doesNotMatch(goatRulebookSource, /Becoming Holmes costa 2 Aura e prepara un effetto una tantum/);
 });
