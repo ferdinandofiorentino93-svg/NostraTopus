@@ -6831,3 +6831,100 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
  .topoloni-goat-live-field>header .topoloni-goat-live-metrics>span{gap:2px;padding:2px 3px}
  .topoloni-goat-live-field>header .topoloni-goat-live-metrics>span small{font-size:.38rem}
 }
+
+
+/* TOPOLONI GOAT · Aura counters occupy the two side pockets around the Event zone.
+   The centre Event block keeps its own content; the table/card layout is unchanged. */
+.topoloni-goat-live-fields > .topoloni-goat-live-aura-row {
+  grid-area: event !important;
+  display: grid !important;
+  grid-template-columns: minmax(64px, 1fr) minmax(0, 2.7fr) minmax(64px, 1fr);
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 2px;
+  gap: 5px;
+  box-sizing: border-box;
+}
+.topoloni-goat-live-aura-row > .topoloni-goat-live-event-zone {
+  grid-area: auto !important;
+  justify-self: stretch !important;
+  align-self: stretch !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 2px 6px !important;
+  gap: 4px !important;
+  box-sizing: border-box;
+}
+.topoloni-goat-live-aura-pocket {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  align-self: stretch;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  border: 1px solid rgba(211, 181, 119, .78);
+  border-radius: 7px;
+  background: linear-gradient(155deg, rgba(26, 43, 58, .98), rgba(11, 20, 35, .98));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.035), 0 2px 5px rgba(0,0,0,.24);
+  box-sizing: border-box;
+}
+.topoloni-goat-live-aura-pocket.is-opponent {
+  transform: rotate(180deg);
+}
+.topoloni-goat-aura-pocket-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  gap: 2px;
+  padding: 0 2px;
+  line-height: 1;
+}
+.topoloni-goat-aura-pocket-row + .topoloni-goat-aura-pocket-row {
+  border-top: 1px solid rgba(211, 181, 119, .3);
+}
+.topoloni-goat-aura-pocket-row span {
+  overflow: hidden;
+  color: #b7d9d4;
+  font-size: clamp(.34rem, 1.45vw, .48rem);
+  font-weight: 950;
+  letter-spacing: .025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topoloni-goat-aura-pocket-row strong {
+  color: #f7f0d7;
+  font-size: clamp(.88rem, 2.55vw, 1.12rem);
+  font-weight: 1000;
+  line-height: .95;
+  font-variant-numeric: tabular-nums;
+}
+.topoloni-goat-aura-pocket-row.is-available strong { color: #8ff0cf; }
+.topoloni-goat-aura-pocket-row.is-tapped strong { color: #ffd78d; }
+@media (max-width: 760px) {
+  .topoloni-goat-live-fields > .topoloni-goat-live-aura-row {
+    grid-template-columns: minmax(60px, 1fr) minmax(0, 2.65fr) minmax(60px, 1fr);
+    gap: 3px;
+    padding: 0 1px;
+  }
+  .topoloni-goat-live-aura-pocket {
+    padding: 2px 3px;
+    border-radius: 6px;
+  }
+  .topoloni-goat-aura-pocket-row { gap: 1px; padding: 0 1px; }
+  .topoloni-goat-aura-pocket-row span { font-size: clamp(.32rem, 1.45vw, .43rem); }
+  .topoloni-goat-aura-pocket-row strong { font-size: clamp(.84rem, 2.65vw, 1.02rem); }
+  .topoloni-goat-live-aura-row > .topoloni-goat-live-event-zone { padding: 1px 4px !important; }
+}
