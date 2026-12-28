@@ -47,11 +47,14 @@ async function isRequestGovernorReady(gatewayOrigin) {
 
   cache.pending = (async () => {
     try {
-      const response = await fetch(new URL("/healthz", gatewayOrigin), {
+      const healthRequest = new Request(new URL("/healthz", gatewayOrigin), {
         method: "GET",
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout ? AbortSignal.timeout(1500) : undefined
+        ...(typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? { signal: AbortSignal.timeout(1500) }
+          : {})
       });
+      const response = await fetch(healthRequest);
       if (!response.ok) return false;
       const health = await response.json();
       return health?.ok === true && health?.requestGovernor === true;
