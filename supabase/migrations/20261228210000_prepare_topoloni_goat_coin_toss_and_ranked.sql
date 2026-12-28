@@ -483,3 +483,15 @@ $function$;
 revoke all on function public.get_topoloni_goat_ranked_leaderboard() from public, anon;
 grant execute on function public.get_topoloni_goat_ranked_leaderboard() to authenticated;
 
+
+
+revoke all on function public.create_topoloni_goat_multiplayer_match(uuid) from public, anon;
+revoke all on function public.join_topoloni_goat_multiplayer_match(text,uuid) from public, anon;
+revoke all on function public.get_topoloni_goat_multiplayer_setup(uuid) from public, anon;
+revoke all on function public.get_topoloni_goat_multiplayer_match(uuid) from public, anon;
+revoke all on function public.get_my_topoloni_goat_multiplayer_match() from public, anon;
+grant execute on function public.create_topoloni_goat_multiplayer_match(uuid) to authenticated;
+grant execute on function public.join_topoloni_goat_multiplayer_match(text,uuid) to authenticated;
+grant execute on function public.get_topoloni_goat_multiplayer_setup(uuid) to authenticated;
+grant execute on function public.get_topoloni_goat_multiplayer_match(uuid) to authenticated;
+grant execute on function public.get_my_topoloni_goat_multiplayer_match() to authenticated;
