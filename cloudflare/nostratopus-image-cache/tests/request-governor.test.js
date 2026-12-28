@@ -19,10 +19,10 @@ function makeRequest(method = "GET") {
   );
 }
 
-function makeEnv() {
+function makeEnv(gatewayUrl = EGRESS_GATEWAY_URL) {
   return {
     SUPABASE_URL: SUPABASE_ORIGIN,
-    EGRESS_GATEWAY_URL: EGRESS_GATEWAY_URL
+    EGRESS_GATEWAY_URL: gatewayUrl
   };
 }
 
@@ -132,7 +132,8 @@ test("image cache uses direct Storage while the shared governor is not advertise
   };
 
   try {
-    const response = await worker.fetch(makeRequest("GET"), makeEnv());
+    const oldGateway = "https://old-egress.example";
+    const response = await worker.fetch(makeRequest("GET"), makeEnv(oldGateway));
     assert.equal(response.status, 200);
     assert.equal(calls.length, 1);
     assert.equal(new URL(calls[0].url).origin, SUPABASE_ORIGIN);
