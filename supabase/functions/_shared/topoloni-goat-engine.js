@@ -4114,6 +4114,12 @@ export function expireTurn(state, playerId) {
       next = resolveGiorgiaDarcoDrawChoice(next, pending.playerId, firstId);
       addLog(next, "Tempo scaduto: Giorgia D'Arco viene risolta scegliendo la prima carta rivelata.", "warning", { phase: "draw", playerId: pending.playerId });
     } else next.pendingRuleResolution = null;
+  } else if (next.pendingRuleResolution?.type === "re_stregone_optional_reveal") {
+    const pending = next.pendingRuleResolution;
+    next = resolveReStregoneRevealChoice(next, pending.playerId, false);
+    addLog(next, "Tempo scaduto: Re Stregone non rivela la carta appena pescata.", "warning", {
+      phase: "draw", playerId: pending.playerId
+    });
   } else if (next.pendingRuleResolution?.type === "re_stregone_draw_bottom_choice") {
     const pending = next.pendingRuleResolution;
     const owner = getPlayer(next, pending.playerId);
