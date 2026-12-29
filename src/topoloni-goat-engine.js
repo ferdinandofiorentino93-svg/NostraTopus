@@ -183,25 +183,18 @@ function resolveAutomaticCommanderDrawMutable(state, playerId) {
     return false;
   }
 
-  if (commanderEffectId === "re_stregone_reveal_event_extra_draw") {
+  if (commanderEffectId === "re_stregone_optional_reveal_non_troop_draw") {
     const revealed = drawn[0];
-    addLog(state, "Re Stregone Sburrazio rivela automaticamente la carta pescata: " + (revealed.name || "carta senza nome") + ".", "card_revealed", {
-      phase: "draw", playerId, card: revealed, sourceCard: commander
+    state.pendingRuleResolution = {
+      type: "re_stregone_optional_reveal",
+      playerId,
+      commanderInstanceId: commander.instanceId,
+      drawnInstanceId: revealed.instanceId
+    };
+    addLog(state, "Il Commander ti permette di rivelare facoltativamente la carta appena pescata.", "effect", {
+      phase: "draw", playerId, card: commander
     });
-    if (cardType(revealed) === "event") {
-      const extraDrawn = drawCardsMutable(state, playerId, 1, commander, "draw");
-      addLog(state, "La carta rivelata è un Evento: l'effetto obbligatorio di Re Stregone Sburrazio pesca 1 carta e richiede di mettere una carta dalla mano in fondo al mazzo.", "effect", {
-        phase: "draw", playerId, card: revealed, sourceCard: commander, cards: extraDrawn
-      });
-      state.pendingRuleResolution = {
-        type: "re_stregone_draw_bottom_choice",
-        playerId,
-        commanderInstanceId: commander.instanceId,
-        revealedInstanceId: revealed.instanceId,
-        extraDrawnInstanceIds: extraDrawn.map(card => card.instanceId)
-      };
-      return true;
-    }
+    return true;
   }
 
   return false;
@@ -312,11 +305,11 @@ function effectiveOmegaValue(state, playerId, card) {
   const owner = state.players.find(player => player.id === playerId);
   const opponent = state.players.find(player => player.id !== playerId);
   const id = effectId(card);
-  if (id === "josh_osi_graveyard_omega_and_attack_cost") {
+  if (id === "josh_osi_graveyard_omega") {
     value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(item => isCharacterCard(item)).length, 0);
   }
   if (id === "stefano_bbq_king_graveyard_character_count") {
-    value += state.players.reduce((sum, player) => sum + (player.graveyard || []).filter(isCharacterCard).length, 0);
+    value += (opponent?.graveyard || []).filter(isCharacterCard).length;
   }
   if (id === "older_bisio_family_field_grave_omega") {
     value += state.players.reduce((sum, player) =>
@@ -1657,19 +1650,6 @@ registerTroopAttackEffect("bisio_bankai_spells_graveyards_attack_omega", ({ stat
   addLog(state, "Bisio Bankai guadagna +" + count + " Omega fino a fine turno per le Spell nei cimiteri.", "effect", { phase: "effect", playerId, card });
 });
 
-registerTroopAttackEffect("josh_osi_graveyard_omega_and_attack_cost", ({ state, playerId, card, attackPayment }) => {
-  const player = getPlayer(state, playerId);
-  if (attackPayment?.millTopCard === true && player.deck.length) {
-    const milled = player.deck.shift();
-    player.graveyard.push(milled);
-    addLog(state, "La prima carta del mazzo viene mandata al cimitero per consentire l'attacco di Josh Osi.", "effect", { phase: "effect", playerId, card: milled, sourceCard: card });
-    return;
-  }
-  const index = player.hand.findIndex(item => item.instanceId === String(attackPayment?.discardInstanceId || ""));
-  if (index < 0) fail("JOSH_OSI_ATTACK_COST", "Per attaccare con Josh Osi devi scartare una carta oppure mandare la prima carta del mazzo al cimitero.");
-  player.graveyard.push(player.hand.splice(index, 1)[0]);
-});
-
 registerTroopAttackEffect("josh_capoeira_d6_combat_omega", ({ state, playerId, card }) => {
   const roll = rollDie(6);
   addOmegaMutable(card, roll, "battle");
@@ -2531,15 +2511,17 @@ registerCommanderFieldActivatedEffect("lady_furiosa_commander_recover_spell_mill
   addLog(state, "Lady Furiosa recupera una Spell e manda la prima carta del mazzo al cimitero.", "effect", { phase: "effect", playerId, card: spell, sourceCard: card });
 }, { oncePerTurn: true });
 
-registerCommanderEnterEffect("re_stregone_discard_destroy_event", ({ state, controllerId, card, options }) => {
+registerCommanderEnterEffect("re_stregone_recover_event_from_graveyard", ({ state, controllerId, card, options }) => {
   const player = getPlayer(state, controllerId);
-  if (!state.eventZone?.card || !player.hand.length) return;
-  const index = player.hand.findIndex(item => item.instanceId === String(options?.discardInstanceId || ""));
-  if (index < 0) fail("RE_STREGONE_DISCARD_REQUIRED", "Scegli una carta dalla mano da scartare per distruggere l'Evento.");
-  const discarded = player.hand.splice(index, 1)[0];
-  player.graveyard.push(discarded);
-  destroyEventMutable(state, { playerId: controllerId, sourceCard: card, reason: "destroyed" });
-  addLog(state, "Re Stregone scarta " + discarded.name + " e distrugge l'Evento in gioco.", "effect", { phase: "effect", playerId: controllerId, card, sourceCard: discarded });
+  const index = player.graveyard.findIndex(item =>
+    item.instanceId === String(options?.graveyardEventInstanceId || "") && cardType(item) === "event"
+  );
+  if (index < 0) fail("RE_STREGONE_EVENT_REQUIRED", "Scegli una carta Evento ancora presente nel tuo cimitero.");
+  const recovered = player.graveyard.splice(index, 1)[0];
+  player.hand.push(recovered);
+  addLog(state, "Re Stregone recupera " + (recovered.name || "un Evento") + " dal cimitero alla mano.", "effect", {
+    phase: "effect", playerId: controllerId, card: recovered, sourceCard: card
+  });
 });
 
 export function registerCommanderPassiveEffect(id, handler) {
@@ -3459,6 +3441,42 @@ export function resolveReStregoneDrawChoice(state, playerId, handInstanceId) {
   addLog(next, player.name + " mette " + returned.name + " in fondo al mazzo per completare l'effetto obbligatorio di Re Stregone Sburrazio.", "effect", {
     phase: "draw", playerId, card: returned, sourceCard: player.commander?.card
   });
+  finishWhenBothDecksEmptyMutable(next);
+  return next;
+}
+
+export function resolveReStregoneRevealChoice(state, playerId, reveal) {
+  const next = cloneState(state);
+  const pending = next.pendingRuleResolution;
+  if (!pending || pending.type !== "re_stregone_optional_reveal" || pending.playerId !== playerId) {
+    fail("NO_RE_STREGONE_REVEAL_CHOICE", "Non c'è una scelta di rivelazione di Re Stregone aperta per questo giocatore.");
+  }
+  const player = getPlayer(next, playerId);
+  const revealed = player.hand.find(item => item.instanceId === String(pending.drawnInstanceId || ""));
+  if (!revealed) fail("RE_STREGONE_REVEAL_CARD_MISSING", "La carta pescata non è più presente nella tua mano.");
+  const commander = player.commander?.card;
+  next.pendingRuleResolution = null;
+
+  if (reveal === true) {
+    addLog(next, player.name + " rivela " + (revealed.name || "la carta pescata") + " grazie a Re Stregone.", "card_revealed", {
+      phase: "draw", playerId, card: revealed, sourceCard: commander
+    });
+    if (cardType(revealed) !== "troop") {
+      const extraDrawn = drawCardsMutable(next, playerId, 1, commander, "draw");
+      addLog(next, "La carta rivelata non è una Truppa: Re Stregone fa pescare 1 carta aggiuntiva.", "effect", {
+        phase: "draw", playerId, card: revealed, sourceCard: commander, cards: extraDrawn
+      });
+    } else {
+      addLog(next, "La carta rivelata è una Truppa: non viene pescata una carta aggiuntiva.", "effect", {
+        phase: "draw", playerId, card: revealed, sourceCard: commander
+      });
+    }
+  } else {
+    addLog(next, player.name + " sceglie di non rivelare la carta pescata grazie a Re Stregone.", "effect", {
+      phase: "draw", playerId, sourceCard: commander
+    });
+  }
+
   finishWhenBothDecksEmptyMutable(next);
   return next;
 }
