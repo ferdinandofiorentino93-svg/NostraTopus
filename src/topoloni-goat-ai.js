@@ -26,6 +26,7 @@ import {
   resolveMaiFareArrabbiareLaSposaChoice,
   resolveOmegaTie,
   resolveReStregoneDrawChoice,
+  resolveReStregoneRevealChoice,
   resolveScartaLaPrigioneChoice,
   resolveVulloTrumpoChoice
 } from "./topoloni-goat-engine.js";
@@ -498,6 +499,10 @@ function choosePendingResolution(state, cpuId, humanId) {
       const revealed = new Set(pending.revealedInstanceIds || []);
       const target = (player?.deck || []).filter(item => revealed.has(item.instanceId)).sort((a, b) => handCardValue(b) - handCardValue(a))[0];
       return target ? resolveGiorgiaDarcoDrawChoice(state, cpuId, instanceKey(target)) : null;
+    }
+    case "re_stregone_optional_reveal": {
+      const drawn = (player?.hand || []).find(item => instanceKey(item) === String(pending.drawnInstanceId || ""));
+      return resolveReStregoneRevealChoice(state, cpuId, Boolean(drawn && typeOf(drawn) !== "troop"));
     }
     case "re_stregone_draw_bottom_choice":
       return weak ? resolveReStregoneDrawChoice(state, cpuId, instanceKey(weak)) : null;
