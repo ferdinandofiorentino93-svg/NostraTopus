@@ -1,4 +1,9 @@
 const PRIVATE_IMAGE_CACHE = "nostratopus:private-image-bytes:v1";
+const STATIC_ASSET_CACHE = "nostratopus:static-assets:v1";
+const STATIC_ASSET_CACHE_MAX_ENTRIES = 100;
+const PRIVATE_IMAGE_CACHE_TRIM_INTERVAL_MS = 60 * 1000;
+const privateImageCacheAccessedAt = new Map();
+const privateImageCacheLastTrimAt = new Map();
 const PRIVATE_IMAGE_STORAGE_ORIGIN = "https://fwnayovvcdqrxtlkpevf.supabase.co";
 const PRIVATE_IMAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const PRIVATE_IMAGE_CACHE_MAX_BYTES = 220 * 1024 * 1024;
@@ -112,7 +117,7 @@ self.addEventListener("activate", (event) => {
     // app caches, never caches belonging to unrelated sites or applications.
     const cacheNames = await caches.keys();
     await Promise.all(cacheNames
-      .filter((name) => name.toLowerCase().includes("nostratopus") && name !== PRIVATE_IMAGE_CACHE)
+      .filter((name) => name.toLowerCase().includes("nostratopus") && name !== PRIVATE_IMAGE_CACHE && name !== STATIC_ASSET_CACHE)
       .map((name) => caches.delete(name)));
     await self.clients.claim();
   })());
@@ -225,7 +230,6 @@ async function handleLocalPrivateImageRequest(request, userId) {
     const legacyKey = getLegacyPrivateImageCacheKeyForPath(path, userId);
     cached = legacyKey ? await cache.match(legacyKey) : null;
     if (cached) {
-      // Migrate entries created by the previous cache-key format on first use.
       await cache.put(key, cached.clone());
       if (legacyKey) await cache.delete(legacyKey);
     }
@@ -235,17 +239,8 @@ async function handleLocalPrivateImageRequest(request, userId) {
     headers: { "Cache-Control": "no-store", "X-NostraTopus-Image-Cache": "MISS" }
   });
 
-  const body = await cached.clone().arrayBuffer();
-  const headers = new Headers(cached.headers);
-  headers.set("x-nt-cache-accessed-at", String(Date.now()));
-  headers.set("X-NostraTopus-Image-Cache", "HIT");
-  const refreshed = new Response(body, {
-    status: cached.status,
-    statusText: cached.statusText,
-    headers
-  });
-  await cache.put(key, refreshed.clone());
-  return refreshed;
+  privateImageCacheAccessedAt.set(key.url, Date.now());
+  return cached;
 }
 
 async function clearPrivateImageCacheForUser(userId) {
@@ -311,7 +306,7 @@ async function trimPrivateImageCache(cache, userId) {
     if (!response) continue;
     const size = Number(response.headers.get("x-nt-cache-size")) || 0;
     const storedAt = Number(response.headers.get("x-nt-cache-stored-at")) || 0;
-    const accessedAt = Number(response.headers.get("x-nt-cache-accessed-at")) || storedAt;
+    const accessedAt = privateImageCacheAccessedAt.get(key.url) || Number(response.headers.get("x-nt-cache-accessed-at")) || storedAt;
     entries.push({ key, size, storedAt, accessedAt });
   }
 
@@ -355,6 +350,44 @@ async function reportClientTraffic(clientId, bytes) {
   }
 }
 
+async function trimStaticAssetCache(cache) {
+  try {
+    const keys = await cache.keys();
+    while (keys.length > STATIC_ASSET_CACHE_MAX_ENTRIES) {
+      const oldest = keys.shift();
+      if (oldest) await cache.delete(oldest);
+    }
+  } catch {
+    // Static caching is an optimization; quota errors must never affect navigation.
+  }
+}
+
+function isCacheableAppAsset(request, url) {
+  if (request.method !== "GET" || url.origin !== self.location.origin) return false;
+  const assetsPrefix = new URL("assets/", self.registration.scope).pathname;
+  return ["script", "style", "font"].includes(request.destination)
+    || url.pathname.startsWith(assetsPrefix);
+}
+
+async function handleAppAssetRequest(event, request) {
+  const cache = await caches.open(STATIC_ASSET_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  const response = await fetch(request);
+  if (response.ok && response.type !== "opaque") {
+    event.waitUntil((async () => {
+      try {
+        await cache.put(request, response.clone());
+        await trimStaticAssetCache(cache);
+      } catch {
+        // The network response is already available; caching is best-effort.
+      }
+    })());
+  }
+  return response;
+}
+
 async function handlePublicImageRequest(request, onMeasured) {
   let response;
   try {
@@ -386,7 +419,7 @@ async function handlePublicImageRequest(request, onMeasured) {
   return response;
 }
 
-async function handlePrivateImageRequest(request, userId, onMeasured) {
+async function handlePrivateImageRequest(event, request, userId, onMeasured) {
   const key = getPrivateImageCacheKey(request.url, userId);
   if (!key) return handlePublicImageRequest(request, onMeasured);
 
@@ -405,27 +438,16 @@ async function handlePrivateImageRequest(request, userId, onMeasured) {
       if (legacyKey) await cache.delete(legacyKey);
     }
   }
+
   if (cached) {
     const storedAt = Number(cached.headers.get("x-nt-cache-stored-at")) || 0;
     if (storedAt && Date.now() - storedAt <= PRIVATE_IMAGE_CACHE_TTL_MS) {
-      // Refresh LRU metadata without making another Supabase request.
-      const body = await cached.clone().arrayBuffer();
-      const headers = new Headers(cached.headers);
-      headers.set("x-nt-cache-accessed-at", String(Date.now()));
-      const refreshed = new Response(body, {
-        status: cached.status,
-        statusText: cached.statusText,
-        headers
-      });
-      await cache.put(key, refreshed.clone());
-      return refreshed;
+      privateImageCacheAccessedAt.set(key.url, Date.now());
+      return cached;
     }
     await cache.delete(key);
   }
 
-  // Supabase signed Storage URLs support CORS. Fetch as CORS so the worker can
-  // inspect and bound the local cache size. If CORS is unavailable, fall back
-  // to the browser's original image request without caching it.
   let response;
   try {
     response = await fetch(new Request(request.url, {
@@ -444,38 +466,46 @@ async function handlePrivateImageRequest(request, userId, onMeasured) {
 
   const contentLength = Number(response.headers.get("content-length")) || 0;
   if (contentLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) {
-    if (response.ok && contentLength > 0) onMeasured(contentLength);
+    if (contentLength > 0) onMeasured(contentLength);
     return response;
   }
 
-  const copy = response.clone();
-  const body = await copy.arrayBuffer();
-  if (response.ok && body.byteLength > 0) onMeasured(body.byteLength);
-  if (body.byteLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) return response;
+  // Return the network image as soon as it arrives. Copying its bytes into
+  // CacheStorage and enforcing quotas happen off the rendering critical path.
+  event.waitUntil((async () => {
+    try {
+      const body = await response.clone().arrayBuffer();
+      if (body.byteLength <= 0 || body.byteLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) return;
+      if (!contentLength) onMeasured(body.byteLength);
 
-  const headers = new Headers(response.headers);
-  const now = Date.now();
-  headers.set("x-nt-cache-size", String(body.byteLength));
-  headers.set("x-nt-cache-stored-at", String(now));
-  headers.set("x-nt-cache-accessed-at", String(now));
+      const headers = new Headers(response.headers);
+      const now = Date.now();
+      headers.set("x-nt-cache-size", String(body.byteLength));
+      headers.set("x-nt-cache-stored-at", String(now));
+      headers.set("x-nt-cache-accessed-at", String(now));
+      await cache.put(key, new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      }));
+      privateImageCacheAccessedAt.set(key.url, now);
 
-  try {
-    await cache.put(key, new Response(body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers
-    }));
-    await trimPrivateImageCache(cache, userId);
-  } catch {
-    // Quota exhaustion or a browser storage restriction must not break images.
-  }
+      const lastTrim = privateImageCacheLastTrimAt.get(userId) || 0;
+      if (now - lastTrim >= PRIVATE_IMAGE_CACHE_TRIM_INTERVAL_MS) {
+        privateImageCacheLastTrimAt.set(userId, now);
+        await trimPrivateImageCache(cache, userId);
+      }
+    } catch {
+      // Storage quota or low-memory conditions must never prevent an image from displaying.
+    }
+  })());
 
+  if (contentLength > 0) onMeasured(contentLength);
   return response;
 }
-
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET" || request.destination !== "image") return;
+  if (request.method !== "GET") return;
 
   let url;
   try {
@@ -483,6 +513,16 @@ self.addEventListener("fetch", (event) => {
   } catch {
     return;
   }
+
+  // Vite emits fingerprinted /assets/* files. Keep those responses locally so
+  // installed NostraTopus opens quickly on repeat visits, while index.html and
+  // Supabase/API requests always use the network for current data and updates.
+  if (isCacheableAppAsset(request, url)) {
+    event.respondWith(handleAppAssetRequest(event, request));
+    return;
+  }
+
+  if (request.destination !== "image") return;
 
   const virtualPrefix = new URL(PRIVATE_IMAGE_VIRTUAL_PATH, self.registration.scope).pathname;
   if (url.origin === self.location.origin && url.pathname.startsWith(virtualPrefix)) {
@@ -510,7 +550,7 @@ self.addEventListener("fetch", (event) => {
 
     const userId = await getPrivateImageCacheUser(event.clientId);
     if (!userId) return handlePublicImageRequest(request, onMeasured);
-    return handlePrivateImageRequest(request, userId, onMeasured);
+    return handlePrivateImageRequest(event, request, userId, onMeasured);
   })());
 });
 
