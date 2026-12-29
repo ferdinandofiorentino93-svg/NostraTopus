@@ -236,15 +236,18 @@ function simulateAiMatch(seed, catalogue, commanders) {
   });
 }
 
-test("3 partite complete CPU contro CPU mantengono regole, carte e turni coerenti", () => {
+test("6 partite complete CPU contro CPU con seed e accoppiamenti differenti mantengono regole, carte e turni coerenti", () => {
   const { catalogue, commanders } = makeCatalogue();
   const reports = [];
 
-  for (let index = 0; index < 3; index += 1) {
-    reports.push(simulateAiMatch(2101 + index * 97, catalogue, commanders));
+  const seeds = [2101, 2198, 2295, 3100, 3102, 3103];
+  for (const seed of seeds) {
+    reports.push(simulateAiMatch(seed, catalogue, commanders));
   }
 
-  assert.equal(reports.length, 3);
+  assert.equal(reports.length, 6);
+  assert.equal(new Set(reports.map(report => report.seed)).size, 6);
+  assert.ok(new Set(reports.map(report => report.finishReason)).size >= 1);
   assert.ok(reports.every(report =>
     report.actions > 0
       && report.turns >= 1
