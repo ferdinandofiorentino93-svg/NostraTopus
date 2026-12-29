@@ -9,3 +9,7 @@ android/
 *.jks
 *.keystore
 android-signing/
+
+# Local Topoloni Goat ML datasets and exported catalogue must remain local.
+training/*.json
+training/*.jsonl
