@@ -70,6 +70,8 @@ jobs:
         run: node --check cloudflare/nostratopus-image-cache/src/index.js
       - name: Validate service worker syntax
         run: node --check public/sw.js
+      - name: Test PWA image delivery and push activation
+        run: node --test tests/pwa-performance.test.js
       - name: Validate Android Release signing script syntax
         run: |
           node --check scripts/configure-android-release-signing.mjs
