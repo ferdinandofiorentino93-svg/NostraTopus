@@ -2563,7 +2563,7 @@ export function activateCommanderAbility(state, playerId, options = {}) {
   const commander = player.commander;
   if (!commander || commander.zone !== "commander") fail("COMMANDER_NOT_IN_COMMAND_ZONE", "Questa abilità è disponibile soltanto quando il Commander è fuori dal campo.");
   const key = String(commander.card.commander_activated_effect_id || "");
-  if (["giorgia_darco_replace_draw_two", "re_stregone_reveal_event_extra_draw"].includes(key)) {
+  if (["giorgia_darco_replace_draw_two", "re_stregone_reveal_event_extra_draw", "re_stregone_optional_reveal_non_troop_draw"].includes(key)) {
     fail("COMMANDER_ABILITY_AUTOMATIC", "L'effetto di questo Commander si attiva automaticamente durante la fase di pesca e non può essere attivato manualmente.");
   }
   const registered = COMMANDER_ACTIVATED_EFFECTS.get(key);
