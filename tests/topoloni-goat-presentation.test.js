@@ -54,7 +54,7 @@ test("il regolamento è una guida rapida e riflette le regole attuali", () => {
   assert.match(goatRulebookSource, /GAME_RULES\.requiredDeckTroops/);
   assert.match(goatRulebookSource, /GAME_RULES\.requiredDeckSpells/);
   assert.match(goatRulebookSource, /GAME_RULES\.requiredDeckEvents/);
-  assert.match(goatRulebookSource, /ogni Spell e ogni Evento può comparire una sola volta/i);
+  assert.match(goatRulebookSource, /una sola copia di ogni Spell e di ogni Evento/i);
   assert.match(goatRulebookSource, /Dignitosa/);
   assert.match(goatRulebookSource, /CMP/);
   assert.match(goatRulebookSource, /Profetica/);
