@@ -8,6 +8,7 @@ import TopoloniGoatRulebook from "./TopoloniGoatRulebook.jsx";
 import TopoloniGoatMatchUI, { TopoloniGoatCardDetailDialog } from "./TopoloniGoatMatchUI.jsx";
 import TopoloniGoatMultiplayerLobby from "./TopoloniGoatMultiplayerLobby.jsx";
 import { buildSynergyDeck, computerMustAct, runComputerStep } from "./topoloni-goat-ai.js";
+import { loadGoatMlModel } from "./topoloni-goat-ml.js";
 import {
  createGameState,
  performMulligan as enginePerformMulligan,
@@ -189,6 +190,10 @@ export default function TopoloniGoatPage(){
  const remoteSessionIdRef=useRef("");
  const aiTimerRef=useRef(null);
  const aiBusyRef=useRef(false);
+ useEffect(()=>{
+  const basePath=import.meta.env.BASE_URL||"/";
+  void loadGoatMlModel(basePath+"models/topoloni-goat/model.json");
+ },[]);
 
  const isMatchImmersive=view==="board" && matchState?.status==="active";
  useEffect(()=>{
