@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "trained": false,
+  "modelName": "Topoloni Goat Hybrid ML",
+  "algorithm": "two-head-mlp",
+  "featureSchema": {
+    "stateValue": 64,
+    "deckValue": 48,
+    "hiddenSize": 24
+  },
+  "trainingStatus": "awaiting_self_play",
+  "message": "No trained model is installed yet. The CPU automatically uses its existing heuristic until a compatible model is trained and deployed."
+}
