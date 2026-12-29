@@ -470,22 +470,24 @@ async function handlePrivateImageRequest(event, request, userId, onMeasured) {
     return response;
   }
 
-  // Return the network image as soon as it arrives. Copying its bytes into
-  // CacheStorage and enforcing quotas happen off the rendering critical path.
+  // Storage normally provides Content-Length. If it does not, display the image
+  // but skip persistent caching so an unknown-size response cannot exceed quota.
+  if (contentLength <= 0) return response;
+  onMeasured(contentLength);
+
+  // Stream a clone directly to CacheStorage in the background. Do not materialize
+  // the entire image as an ArrayBuffer on low-memory phones.
   event.waitUntil((async () => {
     try {
-      const body = await response.clone().arrayBuffer();
-      if (body.byteLength <= 0 || body.byteLength > PRIVATE_IMAGE_CACHE_MAX_BYTES) return;
-      if (!contentLength) onMeasured(body.byteLength);
-
-      const headers = new Headers(response.headers);
+      const copy = response.clone();
+      const headers = new Headers(copy.headers);
       const now = Date.now();
-      headers.set("x-nt-cache-size", String(body.byteLength));
+      headers.set("x-nt-cache-size", String(contentLength));
       headers.set("x-nt-cache-stored-at", String(now));
       headers.set("x-nt-cache-accessed-at", String(now));
-      await cache.put(key, new Response(body, {
-        status: response.status,
-        statusText: response.statusText,
+      await cache.put(key, new Response(copy.body, {
+        status: copy.status,
+        statusText: copy.statusText,
         headers
       }));
       privateImageCacheAccessedAt.set(key.url, now);
@@ -500,7 +502,6 @@ async function handlePrivateImageRequest(event, request, userId, onMeasured) {
     }
   })());
 
-  if (contentLength > 0) onMeasured(contentLength);
   return response;
 }
 self.addEventListener("fetch", (event) => {
@@ -541,7 +542,7 @@ self.addEventListener("fetch", (event) => {
     if (url.origin !== PRIVATE_IMAGE_STORAGE_ORIGIN && url.origin !== proxyOrigin) return fetch(request);
 
     const onMeasured = (bytes) => {
-      event.waitUntil(reportClientTraffic(event.clientId, bytes));
+      void reportClientTraffic(event.clientId, bytes);
     };
     const isPrivateCollectibleImage = url.pathname.startsWith("/storage/v1/object/sign/collectible-cards/");
     if (!isPrivateCollectibleImage) {
