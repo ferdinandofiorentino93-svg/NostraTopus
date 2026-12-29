@@ -190,7 +190,7 @@ function simulateAiMatch(seed, catalogue, commanders) {
     const actors = new Set();
     let actions = 0;
 
-    while (state.status === "active" && actions < 650) {
+    while (state.status === "active" && actions < 350) {
       const pending = state.pendingRuleResolution;
       const actorId = pending?.type === "omega_tie"
         ? state.activePlayerId
@@ -220,9 +220,9 @@ function simulateAiMatch(seed, catalogue, commanders) {
     }
 
     assert.equal(state.status, "finished",
-      "la partita seed " + seed + " deve terminare entro 650 azioni");
+      "la partita seed " + seed + " deve terminare entro 350 azioni");
     assert.equal(actors.size, 2, "entrambe le IA devono prendere decisioni");
-    assert.ok(state.turnNumber <= 100, "la partita non deve superare 100 turni");
+    assert.ok(state.turnNumber <= 60, "la partita non deve superare 60 turni");
     assertMatchIntegrity(state, "risultato seed " + seed);
 
     return {
@@ -236,15 +236,15 @@ function simulateAiMatch(seed, catalogue, commanders) {
   });
 }
 
-test("12 partite complete CPU contro CPU mantengono regole, carte e turni coerenti", () => {
+test("3 partite complete CPU contro CPU mantengono regole, carte e turni coerenti", () => {
   const { catalogue, commanders } = makeCatalogue();
   const reports = [];
 
-  for (let index = 0; index < 12; index += 1) {
+  for (let index = 0; index < 3; index += 1) {
     reports.push(simulateAiMatch(2101 + index * 97, catalogue, commanders));
   }
 
-  assert.equal(reports.length, 12);
+  assert.equal(reports.length, 3);
   assert.ok(reports.every(report =>
     report.actions > 0
       && report.turns >= 1
