@@ -2531,7 +2531,7 @@ function App() {
                     </button>
                   ) : (
                     <button type="button" className="primary full" disabled={pushBusy} onClick={enablePushNotifications}>
-                      {pushBusy ? "Attivazione..." : "Attiva notifiche push"}
+                      {pushBusy ? "Attivazione..." : pushPermissionState === "denied" ? "Come abilitare le notifiche" : "Attiva notifiche push"}
                     </button>
                   )}
                   <small>{pushPermissionState === "denied"
