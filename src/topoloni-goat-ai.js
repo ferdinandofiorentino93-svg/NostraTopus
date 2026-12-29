@@ -1,3 +1,4 @@
+import { predictGoatDeckWinRate, predictGoatStateValue } from "./topoloni-goat-ml.js";
 import {
   activateCommanderAbility,
   activateCommanderFieldAbility,
@@ -177,32 +178,42 @@ function comboScore(groups, spells, events, commanders) {
   return { total, families, troops, spells: selectedSpells, events: selectedEvents, commander: selectedCommander, troopTags };
 }
 
-export function buildSynergyDeck(catalog = [], commanderGallery = []) {
+export function buildSynergyDeck(catalog = [], commanderGallery = [], options = {}) {
   const playable = unique(catalog).filter(card => typeOf(card));
   const troops = playable.filter(card => typeOf(card) === "troop");
   const spells = playable.filter(card => typeOf(card) === "spell" && effectOf(card));
   const events = playable.filter(card => typeOf(card) === "event" && effectOf(card));
-  const commanders = unique([
-    ...commanderGallery.filter(card => typeOf(card) === "commander"),
-    ...playable.filter(card => typeOf(card) === "commander")
-  ]);
+  let commanders = unique([...commanderGallery.filter(card => typeOf(card) === "commander"), ...playable.filter(card => typeOf(card) === "commander")]);
+  if (options.commanderId) commanders = commanders.filter(card => cardKey(card) === String(options.commanderId));
   if (troops.length < 12 || spells.length < 5 || events.length < 3 || !commanders.length) {
     throw new Error("Il catalogo giocabile non contiene abbastanza carte per creare un mazzo CPU completo (12 Truppe, 5 Spell, 3 Eventi e 1 Commander).");
   }
-
   const quartets = getFamilyQuartets(troops);
-  let best = null;
+  const candidates = [];
   if (quartets.length >= 3) {
     for (let a = 0; a < quartets.length - 2; a += 1) {
       for (let b = a + 1; b < quartets.length - 1; b += 1) {
-        for (let c = b + 1; c < quartets.length; c += 1) {
-          const candidate = comboScore([quartets[a], quartets[b], quartets[c]], spells, events, commanders);
-          if (!best || candidate.total > best.total) best = candidate;
-        }
+        for (let c = b + 1; c < quartets.length; c += 1) candidates.push(comboScore([quartets[a], quartets[b], quartets[c]], spells, events, commanders));
       }
     }
   }
-
+  let best = null;
+  let selectedMlWinRate = null;
+  if (candidates.length) {
+    if (Number.isInteger(options.candidateIndex)) {
+      candidates.sort((a, b) => b.total - a.total);
+      const candidateIndex = ((options.candidateIndex % candidates.length) + candidates.length) % candidates.length;
+      best = candidates[candidateIndex];
+    } else {
+      const ranked = candidates.map(candidate => {
+        const deck = { cards: [...candidate.troops, ...candidate.spells, ...candidate.events].map(card => ({ card_id: cardKey(card), quantity: 1 })), commander_card_id: cardKey(candidate.commander) };
+        const mlWinRate = options.disableMachineLearning ? null : predictGoatDeckWinRate(deck, playable);
+        return { candidate, mlWinRate, combinedScore: candidate.total + (mlWinRate == null ? 0 : (mlWinRate - 0.5) * 22) };
+      }).sort((a, b) => b.combinedScore - a.combinedScore);
+      best = ranked[0].candidate;
+      selectedMlWinRate = ranked[0].mlWinRate;
+    }
+  }
   if (!best) {
     const pickedTroops = [...troops].sort((a, b) => troopStrength(b) - troopStrength(a)).slice(0, 12);
     const families = new Set(pickedTroops.map(familyOf).filter(Boolean));
@@ -219,14 +230,14 @@ export function buildSynergyDeck(catalog = [], commanderGallery = []) {
     const commander = [...commanders].sort((a, b) => commanderStrength(b, families, tags) - commanderStrength(a, families, tags))[0];
     best = { troops: pickedTroops, spells: pickedSpells, events: pickedEvents, commander, families, total: 0 };
   }
-
   if (best.troops.length !== 12 || best.spells.length !== 5 || best.events.length !== 3 || !best.commander) {
-    throw new Error("L'algoritmo non ha trovato una combinazione di carte valida per il mazzo CPU.");
+    throw new Error("The deck builder did not produce a valid composition.");
   }
-
-  const deckCards = [...best.troops, ...best.spells, ...best.events]
-    .map(card => ({ card_id: cardKey(card), quantity: 1 }));
+  const deckCards = [...best.troops, ...best.spells, ...best.events].map(card => ({ card_id: cardKey(card), quantity: 1 }));
   const familiesLabel = [...best.families].map(family => family[0]?.toUpperCase() + family.slice(1)).join(" · ");
+  if (selectedMlWinRate == null && !options.disableMachineLearning) {
+    selectedMlWinRate = predictGoatDeckWinRate({ cards: deckCards, commander_card_id: cardKey(best.commander) }, playable);
+  }
   return {
     id: "cpu-synergy-deck",
     name: "CPU · " + (familiesLabel || "Strategia sinergica"),
@@ -235,11 +246,12 @@ export function buildSynergyDeck(catalog = [], commanderGallery = []) {
     summary: {
       families: [...best.families],
       commanderName: best.commander.name || "Commander CPU",
-      synergyScore: Math.round(best.total * 10) / 10
+      synergyScore: Math.round(best.total * 10) / 10,
+      machineLearning: selectedMlWinRate == null ? "heuristic" : "hybrid",
+      estimatedWinRate: selectedMlWinRate == null ? null : Math.round(selectedMlWinRate * 1000) / 10
     }
   };
 }
-
 function getPlayer(state, playerId) {
   return state?.players?.find(player => player.id === playerId) || null;
 }
@@ -471,6 +483,8 @@ function stateScore(state, cpuId, humanId) {
   }
   if (cpu.commander?.zone === "commander") score += 1;
   if (human.commander?.zone === "commander") score -= 1;
+  const learnedValue = predictGoatStateValue(state, cpuId, humanId);
+  if (learnedValue != null) score += learnedValue * 60;
   return score;
 }
 
