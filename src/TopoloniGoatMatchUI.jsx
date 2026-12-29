@@ -459,16 +459,12 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
       options = { targetTroopInstanceId: selected.targetTroopInstanceId || "" };
       canConfirm = Boolean(selected.targetTroopInstanceId);
       break;
-    case "re_stregone_optional_reveal_non_troop_draw": {
-      instruction = "La prima carta del mazzo deve essere un Evento. Dopo la pescata, scegli una carta dalla tua mano da mettere in fondo al mazzo.";
-      choiceContent = <>
-        <div className="topoloni-goat-ability-effect-preview"><strong>EVENTO RIVELATO</strong>{revealedEvent ? <><CardThumbnail card={revealedEvent} imageUrls={imageUrls} /><span>{revealedEvent.name || "Evento"}</span></> : <span>Nessun Evento in cima al mazzo</span>}</div>
-        {renderCardChoices("CARTA DA METTERE IN FONDO", hand.length ? hand : (revealedEvent ? [revealedEvent] : []), "bottomHandInstanceId", { hint: hand.length ? "" : "L'Evento rivelato verrà pescato e potrà essere rimesso in fondo." })}
-      </>;
-      options = { revealedInstanceId: revealedEvent?.instanceId || "", bottomHandInstanceId: selected.bottomHandInstanceId || "" };
-      canConfirm = Boolean(revealedEvent && selected.bottomHandInstanceId);
+    case "re_stregone_optional_reveal_non_troop_draw":
+      instruction = "A inizio turno, quando peschi una carta, puoi rivelarla: se non è una Truppa, pesca un'altra carta.";
+      choiceContent = <div className="topoloni-goat-ability-effect-preview"><strong>EFFETTO AUTOMATICO CON SCELTA</strong><span>La richiesta di rivelazione compare dopo la pescata, all'inizio del tuo turno.</span></div>;
+      options = {};
+      canConfirm = false;
       break;
-    }
     case "giorgia_darco_destroy_event_gain_omega":
       instruction = "Distruggi la carta Evento attualmente in gioco. Giorgia D'Arco guadagnerà +1 Omega.";
       choiceContent = <div className="topoloni-goat-ability-effect-preview"><strong>EVENTO DA DISTRUGGERE</strong>{player && gameState?.eventZone?.card ? <><CardThumbnail card={gameState.eventZone.card} imageUrls={imageUrls} /><span>{gameState.eventZone.card.name || "Evento attivo"}</span></> : <span>Nessun Evento in gioco</span>}</div>;
@@ -491,12 +487,12 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
       break;
     case "re_stregone_recover_event_from_graveyard": {
       const graveyardEvents = graveyard.filter(card => cardType(card) === "event");
-      instruction = "Puoi aggiungere una carta Evento dal tuo cimitero alla mano.";
+      instruction = "Seleziona un Evento da aggiungere alla mano, oppure conferma senza selezione per saltare il recupero.";
       choiceContent = graveyardEvents.length
         ? renderCardChoices("EVENTO DA RECUPERARE", graveyardEvents, "graveyardEventInstanceId")
         : <div className="topoloni-goat-ability-effect-preview"><strong>NESSUN EVENTO DISPONIBILE</strong><span>Non hai carte Evento nel cimitero da recuperare.</span></div>;
       options = { graveyardEventInstanceId: selected.graveyardEventInstanceId || "" };
-      canConfirm = graveyardEvents.length === 0 || Boolean(selected.graveyardEventInstanceId);
+      canConfirm = true;
       break;
     }
     case "vullo_trumpo_coin_discard_or_destroy":
