@@ -6,14 +6,17 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:goat": "node --test tests/topoloni-goat-engine.test.js tests/topoloni-goat-simulation.test.js tests/topoloni-goat-presentation.test.js tests/topoloni-goat-multiplayer-cors.test.js tests/topoloni-goat-thumbnail-images.test.js tests/topoloni-goat-ai.test.js tests/topoloni-goat-match-simulation.test.js",
+    "test:goat": "node --test tests/topoloni-goat-engine.test.js tests/topoloni-goat-simulation.test.js tests/topoloni-goat-presentation.test.js tests/topoloni-goat-multiplayer-cors.test.js tests/topoloni-goat-thumbnail-images.test.js tests/topoloni-goat-ai.test.js tests/topoloni-goat-match-simulation.test.js tests/topoloni-goat-ml.test.js",
     "preview": "vite preview",
     "build:android": "node scripts/build-android.mjs",
     "android:init": "npm run build:android && cap add android",
     "android:sync": "npm run build:android && cap sync android",
     "android:open": "cap open android",
     "test:pack": "node --test tests/pack-tear-geometry.test.js tests/pack-energy-trail.test.js tests/pack-opening-mode.test.js tests/collectible-rarities.test.js",
-    "test:egress-client": "node --test tests/egress-gateway-fetch.test.js tests/request-coalescer.test.js"
+    "test:egress-client": "node --test tests/egress-gateway-fetch.test.js tests/request-coalescer.test.js",
+    "goat:ml:export": "node scripts/export-topoloni-goat-ml-catalogue.mjs",
+    "goat:ml:data": "node scripts/generate-topoloni-goat-ml-data.mjs",
+    "goat:ml:train": "node scripts/train-topoloni-goat-ml.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
