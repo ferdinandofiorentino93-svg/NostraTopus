@@ -383,9 +383,10 @@ function optionsForSpell(card, state, playerId, opponentId, battle = false) {
 
 function commanderEnterOptions(state, playerId) {
   const player = getPlayer(state, playerId);
-  if (String(player?.commander?.card?.commander_enter_effect_id || effectOf(player?.commander?.card)) === "re_stregone_discard_destroy_event" && state.eventZone?.card) {
-    const low = weakestHandCard(player);
-    return low ? [{ discardInstanceId: instanceKey(low) }] : [{}];
+  const effect = String(player?.commander?.card?.commander_enter_effect_id || effectOf(player?.commander?.card));
+  if (effect === "re_stregone_recover_event_from_graveyard") {
+    const event = bestGraveyardCard(player, item => typeOf(item) === "event");
+    return event ? [{ graveyardEventInstanceId: instanceKey(event) }] : [{}];
   }
   return [{}];
 }
