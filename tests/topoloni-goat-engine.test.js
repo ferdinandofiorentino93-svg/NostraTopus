@@ -31,6 +31,7 @@ import {
   resolveLadyFuriosaDiscardChoice,
   resolveFinalBattleDiscardChoice,
   resolveReStregoneDrawChoice,
+  resolveReStregoneRevealChoice,
   resolveScartaLaPrigioneChoice,
   resolveTroopDefenseAbility,
   resolveVulloTrumpoChoice,
@@ -414,6 +415,42 @@ test("Bera e Kuma richiede una scelta separata ai due giocatori", () => {
   assert.equal(playerOf(state, opponentId).deck.at(-1).instanceId, enemyGrave.instanceId);
 });
 
+test("Re Stregone può rivelare la carta pescata e pesca una carta extra se non è una Truppa", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  const revealed = addCard(player, "hand", { id: "re-stregone-reveal-spell", name: "Spell rivelata", game_type: "spell" });
+  const extra = addCard(player, "deck", makeTroop("re-stregone-extra-draw"));
+  state.pendingRuleResolution = {
+    type: "re_stregone_optional_reveal",
+    playerId,
+    commanderInstanceId: player.commander.card.instanceId,
+    drawnInstanceId: revealed.instanceId
+  };
+  state = resolveReStregoneRevealChoice(state, playerId, true);
+  assert.equal(playerOf(state, playerId).hand.some(card => card.instanceId === extra.instanceId), true);
+  assert.equal(playerOf(state, playerId).deck.some(card => card.instanceId === extra.instanceId), false);
+  assert.equal(state.pendingRuleResolution, null);
+});
+
+test("Re Stregone non pesca una carta extra se rivela una Truppa o sceglie di non rivelare", () => {
+  let state = keepAllMulligans(createFixture());
+  const playerId = state.activePlayerId;
+  const player = playerOf(state, playerId);
+  const revealedTroop = addCard(player, "hand", makeTroop("re-stregone-revealed-troop"));
+  const extra = addCard(player, "deck", makeTroop("re-stregone-unused-draw"));
+  state.pendingRuleResolution = { type: "re_stregone_optional_reveal", playerId, drawnInstanceId: revealedTroop.instanceId };
+  state = resolveReStregoneRevealChoice(state, playerId, true);
+  assert.equal(playerOf(state, playerId).hand.some(card => card.instanceId === extra.instanceId), false);
+  assert.equal(playerOf(state, playerId).deck.some(card => card.instanceId === extra.instanceId), true);
+
+  const unshown = addCard(playerOf(state, playerId), "hand", makeTroop("re-stregone-unshown-troop"));
+  state.pendingRuleResolution = { type: "re_stregone_optional_reveal", playerId, drawnInstanceId: unshown.instanceId };
+  state = resolveReStregoneRevealChoice(state, playerId, false);
+  assert.equal(playerOf(state, playerId).hand.some(card => card.instanceId === extra.instanceId), false);
+  assert.equal(playerOf(state, playerId).deck.some(card => card.instanceId === extra.instanceId), true);
+});
+
 test("Vullo Trumpo lascia scegliere all'avversario scarto o distruzione", () => {
   let state = keepAllMulligans(createFixture());
   const ownerId = state.activePlayerId;
@@ -433,19 +470,15 @@ test("Vullo Trumpo lascia scegliere all'avversario scarto o distruzione", () => 
   assert.equal(playerOf(state, opponentId).graveyard.some(card => card.instanceId === discard.instanceId), true);
 });
 
-test("Re Stregone scarta la carta selezionata e distrugge l'Evento attivo", () => {
+test("Re Stregone recupera un Evento dal proprio cimitero quando entra in campo", () => {
   let state = keepAllMulligans(createFixture());
   const ownerId = state.activePlayerId;
   const owner = playerOf(state, ownerId);
-  owner.aura = 10;
-  owner.commander.card.commander_enter_effect_id = "re_stregone_discard_destroy_event";
-  const event = addCard(owner, "hand", makeEvent("event-active", "pit_niente_criminal_cup_no_shield_attacks"));
-  const discard = addCard(owner, "hand", { id: "re-stregone-cost", name: "Carta da scartare", game_type: "spell" });
-  state = playEvent(state, ownerId, event.instanceId);
-  state = commanderEntersField(state, ownerId, { discardInstanceId: discard.instanceId });
-  assert.equal(state.eventZone, null);
-  assert.equal(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId), true);
-  assert.equal(playerOf(state, ownerId).graveyard.some(card => card.instanceId === discard.instanceId), true);
+  owner.commander.card.commander_enter_effect_id = "re_stregone_recover_event_from_graveyard";
+  const event = addCard(owner, "graveyard", makeEvent("re-stregone-grave-event", "pit_niente_criminal_cup_no_shield_attacks"));
+  state = commanderEntersField(state, ownerId, { graveyardEventInstanceId: event.instanceId });
+  assert.equal(playerOf(state, ownerId).hand.some(card => card.instanceId === event.instanceId), true);
+  assert.equal(playerOf(state, ownerId).graveyard.some(card => card.instanceId === event.instanceId), false);
 });
 
 test("Spell difensiva di risposta nega l'attacco e consuma l'Aura", () => {
@@ -641,7 +674,7 @@ test("Non si molla non può essere attivata durante un attacco diretto agli scud
   assert.ok(playerOf(state, attackerId).hand.some(card => card.instanceId === spell.instanceId));
 });
 
-test("Stefano BBQ King conta tutti i personaggi nei cimiteri, inclusi i Commander", () => {
+test("Stefano BBQ King conta soltanto i personaggi nel cimitero avversario, inclusi i Commander", () => {
   const bbq = makeTroop("bbq-king", { omega: 1, effect_id: "stefano_bbq_king_graveyard_character_count" });
   const ownGraveTroop = makeTroop("bbq-own-grave");
   const enemyGraveCommander = { id: "bbq-enemy-commander", instanceId: "bbq-enemy-commander", game_type: "commander" };
@@ -650,7 +683,7 @@ test("Stefano BBQ King conta tutti i personaggi nei cimiteri, inclusi i Commande
     { id: "p1", troops: [bbq], commander: { zone: "commander", card: {} }, graveyard: [ownGraveTroop, spell], hand: [], deck: [] },
     { id: "p2", troops: [], commander: { zone: "commander", card: {} }, graveyard: [enemyGraveCommander], hand: [], deck: [] }
   ], eventZone: null };
-  assert.equal(getEffectiveOmegaValue(state, "p1", bbq), 3);
+  assert.equal(getEffectiveOmegaValue(state, "p1", bbq), 2);
 });
 
 test("la passiva di Ivan Kira si attiva soltanto quando il Commander è sul campo", () => {
@@ -1378,20 +1411,20 @@ test("Bisio Bankai guadagna Omega in base alle Spell nei due cimiteri", () => {
   assert.equal(playerOf(state, id).troops[0].turnOmegaBonus, 3);
 });
 
-test("Josh Osi deve pagare l'attacco scartando una carta o mandando la cima del mazzo al cimitero", () => {
+test("Josh Osi guadagna 1 Omega per ogni personaggio nei due cimiteri e attacca senza costi aggiuntivi", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const id = state.activePlayerId;
   const opponentId = state.players.find(p => p.id !== id).id;
   const player = playerOf(state, id);
-  const discard = addCard(player, "hand", { id: "josh-osi-cost", game_type: "spell" });
-  player.troops[0] = makeTroop("josh-osi", { effect_id: "josh_osi_graveyard_omega_and_attack_cost" });
+  const opponent = playerOf(state, opponentId);
+  addCard(player, "graveyard", makeTroop("josh-own-grave"));
+  addCard(opponent, "graveyard", { id: "josh-opponent-commander", instanceId: "josh-opponent-commander", game_type: "commander" });
+  const josh = makeTroop("josh-osi", { omega: 2, effect_id: "josh_osi_graveyard_omega" });
+  player.troops[0] = josh;
+  assert.equal(getEffectiveOmegaValue(state, id, josh), 4);
   state = beginBattlePhase(state, id);
-  assert.throws(
-    () => declareAttack(state, id, 0, { type: "player", playerId: opponentId }),
-    error => error?.code === "JOSH_OSI_ATTACK_COST"
-  );
-  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId }, { discardInstanceId: discard.instanceId });
-  assert.ok(playerOf(state, id).graveyard.some(card => card.instanceId === discard.instanceId));
+  state = declareAttack(state, id, 0, { type: "player", playerId: opponentId });
+  assert.equal(playerOf(state, id).graveyard.length, 1, "l'attacco non deve richiedere di scartare o macinare carte");
 });
 
 test("Josh Capoeira ottiene Omega fino alla fine della battaglia e poi torna al valore base", () => {
