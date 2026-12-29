@@ -242,11 +242,12 @@ export function encodeGoatDeckFeatures(deck, catalogue = []) {
   features[27] = ratio(average(troops.map(card => safeNumber(card.omega ?? card.constitution))), 12);
   features[28] = ratio(commander?.omega ?? commander?.constitution, 10);
   features[29] = ratio(commander?.aura_cost, 10);
-  features[30] = commander && troops.length
-    ? ratio(troops.filter(card => cardText(card).includes(normalise(commander.character_family))).length, troops.length)
+  const commanderFamily = normalise(commander?.character_family);
+  features[30] = commanderFamily && troops.length
+    ? ratio(troops.filter(card => cardText(card).includes(commanderFamily)).length, troops.length)
     : 0;
-  features[31] = commander && spells.length
-    ? ratio(spells.filter(card => cardText(card).includes(normalise(commander.character_family))).length, spells.length)
+  features[31] = commanderFamily && spells.length
+    ? ratio(spells.filter(card => cardText(card).includes(commanderFamily)).length, spells.length)
     : 0;
   for (const [family, count] of families.entries()) {
     features[32 + hashBucket(family, 8)] += ratio(count, 12);
