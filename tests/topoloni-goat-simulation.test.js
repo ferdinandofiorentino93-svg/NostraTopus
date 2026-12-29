@@ -639,7 +639,7 @@ test("le Spell non ancora risolte restano nel cimitero se la partita termina dur
   assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === guardare.instanceId));
 });
 
-test("un attacco con costo obbligatorio non pagato lascia intatto lo stato della partita", () => {
+test("Josh Osi attacca senza costi aggiuntivi", () => {
   let state = keepAllMulligans(createSimulationFixture(120046));
   const firstPlayerId = state.activePlayerId;
   state = skipBattlePhase(state, firstPlayerId);
@@ -648,24 +648,33 @@ test("un attacco con costo obbligatorio non pagato lascia intatto lo stato della
   const attackerId = state.activePlayerId;
   const opponentId = state.players.find(player => player.id !== attackerId).id;
   const attacker = playerOf(state, attackerId);
+  const defender = playerOf(state, opponentId);
   attacker.aura = 10;
   attacker.auraTapped = 0;
   const troopIndex = attacker.hand.findIndex(card => card.game_type === "troop");
   assert.ok(troopIndex >= 0);
   const [joshOsi] = attacker.hand.splice(troopIndex, 1);
   joshOsi.name = "Josh Osi";
-  joshOsi.effect_id = "josh_osi_graveyard_omega_and_attack_cost";
+  joshOsi.effect_id = "josh_osi_graveyard_omega";
   attacker.troops[0] = joshOsi;
+  defender.troops[0] = {
+    id: "josh-osi-simulation-target",
+    instanceId: "josh-osi-simulation-target",
+    name: "Bersaglio",
+    game_type: "troop",
+    rarity_key: "non-dignitosa",
+    aura_cost: 1,
+    omega: 1
+  };
 
   state = beginBattlePhase(state, attackerId);
-  const before = JSON.stringify(state);
-  assert.throws(
-    () => declareAttack(state, attackerId, 0, { type: "player", playerId: opponentId }),
-    error => error?.code === "JOSH_OSI_ATTACK_COST"
-  );
-  assert.equal(JSON.stringify(state), before,
-    "un tentativo non valido non deve consumare attacchi, carte o risorse nello stato originale");
-  assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn || 0, 0);
+  const beforeHand = attacker.hand.length;
+  state = declareAttack(state, attackerId, 0, {
+    type: "troop", playerId: opponentId, slotIndex: 0
+  });
+  assert.equal(playerOf(state, attackerId).troops[0].attacksThisTurn, 1);
+  assert.equal(playerOf(state, attackerId).hand.length, beforeHand,
+    "Josh Osi non deve scartare carte per attaccare");
 });
 
 test("Giorgia Gothic Doll non può annullare un attacco diretto a un'altra Truppa", () => {
