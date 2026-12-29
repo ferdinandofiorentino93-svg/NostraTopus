@@ -292,21 +292,45 @@ export async function getSharedImageUrls(paths, options = {}) {
     }
   });
 
+  const batches = [];
   for (let offset = 0; offset < pathsToRequest.length; offset += SHARED_URL_BATCH_SIZE) {
-    const batch = pathsToRequest.slice(offset, offset + SHARED_URL_BATCH_SIZE);
-    const batchRequest = requestSharedImageUrlBatch(batch, accessScope, userId);
+    batches.push(pathsToRequest.slice(offset, offset + SHARED_URL_BATCH_SIZE));
+  }
+  const batchResolvers = batches.map(() => {
+    let resolveBatch;
+    const promise = new Promise((resolve) => { resolveBatch = resolve; });
+    return { promise, resolve: resolveBatch };
+  });
+
+  batches.forEach((batch, batchIndex) => {
     batch.forEach((path) => {
       const key = sharedImageCacheKey(path, accessScope, userId);
       let pathPromise;
-      pathPromise = batchRequest.then((urls) => urls[path] || "").finally(() => {
-        if (sharedImageUrlPending.get(key) === pathPromise) sharedImageUrlPending.delete(key);
-      });
+      pathPromise = batchResolvers[batchIndex].promise
+        .then((urls) => urls[path] || "")
+        .finally(() => {
+          if (sharedImageUrlPending.get(key) === pathPromise) sharedImageUrlPending.delete(key);
+        });
       sharedImageUrlPending.set(key, pathPromise);
       pendingResults.push(pathPromise.then((url) => {
         if (url) result[path] = url;
       }));
     });
-  }
+  });
+
+  let nextBatchIndex = 0;
+  const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
+    while (nextBatchIndex < batches.length) {
+      const batchIndex = nextBatchIndex++;
+      try {
+        const urls = await requestSharedImageUrlBatch(batches[batchIndex], accessScope, userId);
+        batchResolvers[batchIndex].resolve(urls);
+      } catch {
+        batchResolvers[batchIndex].resolve({});
+      }
+    }
+  });
+  void Promise.all(workers);
 
   await Promise.all(pendingResults);
   const legacyUrls = await applyImageDeliveryProxy(
