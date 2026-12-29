@@ -3505,10 +3505,7 @@ function App() {
                           onChange={(event) => setAbilityTargets({ ...abilityTargets, [activationAbility.id]: event.target.value })}
                         >
                           <option value="">Seleziona un giocatore</option>
-                          {leaderboard.filter((player) =>
-                            player.user_id !== session.user.id &&
-                            (group.ability_code !== "sbugbata_tecnofolle" || Number(player.total_points) > 0)
-                          ).map((player) => (
+                          {leaderboard.filter((player) => player.user_id !== session.user.id).map((player) => (
                             <option key={player.user_id} value={player.user_id}>{player.username}</option>
                           ))}
                         </select>
