@@ -544,11 +544,12 @@ export default function TopoloniGoatPage(){
  async function remove(id){
   if(!window.confirm("Eliminare questo mazzo?"))return;
   try{
-   const{error:deleteError}=await supabase.rpc("delete_topoloni_goat_deck",{p_deck_id:id});
+   const{data:deleted,error:deleteError}=await supabase.rpc("delete_topoloni_goat_deck",{p_deck_id:id});
    if(deleteError)throw deleteError;
+   if(deleted!==true)throw new Error("Il mazzo non è stato eliminato: potrebbe non appartenere al tuo account o essere già stato rimosso.");
    if(editId===id)cancelEdit();
    await refreshDecks();
-   setNotice("Mazzo eliminato.");
+   setNotice("Mazzo eliminato. La cronologia delle partite concluse è stata conservata.");
   }catch(error){setError(error?.message||"Eliminazione del mazzo non riuscita.");}
  }
  function openBoard(deck){
