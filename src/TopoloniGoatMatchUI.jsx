@@ -267,7 +267,7 @@ function AuraCounter({ player, side }) {
 
 const AUTOMATIC_DRAW_COMMANDER_EFFECTS = new Set([
   "giorgia_darco_replace_draw_two",
-  "re_stregone_reveal_event_extra_draw"
+  "re_stregone_optional_reveal_non_troop_draw"
 ]);
 
 const ONCE_PER_TURN_COMMANDER_EFFECTS = new Set([
@@ -304,8 +304,8 @@ function commanderAbilityCanActivate(effectId, kind, player, opponent, gameState
     case "ivan_kira_pay_two_delayed_destroy":
       return Number(player.aura || 0) >= 2
         && [...(player.troops || []), ...(opponent.troops || [])].some(Boolean);
-    case "re_stregone_reveal_event_extra_draw":
-      return cardType((player.deck || [])[0]) === "event" && (player.hand || []).length > 0;
+    case "re_stregone_recover_event_from_graveyard":
+      return kind === "enter" && (player.graveyard || []).some(card => cardType(card) === "event");
     case "giorgia_darco_destroy_event_gain_omega":
       return kind === "field" && Boolean(gameState.eventZone?.card);
     case "lady_furiosa_commander_recover_spell_mill":
@@ -459,7 +459,7 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
       options = { targetTroopInstanceId: selected.targetTroopInstanceId || "" };
       canConfirm = Boolean(selected.targetTroopInstanceId);
       break;
-    case "re_stregone_reveal_event_extra_draw": {
+    case "re_stregone_optional_reveal_non_troop_draw": {
       instruction = "La prima carta del mazzo deve essere un Evento. Dopo la pescata, scegli una carta dalla tua mano da mettere in fondo al mazzo.";
       choiceContent = <>
         <div className="topoloni-goat-ability-effect-preview"><strong>EVENTO RIVELATO</strong>{revealedEvent ? <><CardThumbnail card={revealedEvent} imageUrls={imageUrls} /><span>{revealedEvent.name || "Evento"}</span></> : <span>Nessun Evento in cima al mazzo</span>}</div>
@@ -489,18 +489,16 @@ function CommanderAbilityDialog({ kind, effectId, commander, player, opponent, g
       options = { graveyardInstanceId: selected.graveyardInstanceId || "" };
       canConfirm = graveyard.length === 0 || Boolean(selected.graveyardInstanceId);
       break;
-    case "re_stregone_discard_destroy_event":
-      instruction = "Se c'è un Evento nella Zona Evento, puoi scartare una carta dalla mano per distruggerlo.";
-      if (gameState?.eventZone?.card && hand.length) {
-        choiceContent = renderCardChoices("CARTA DA SCARTARE", hand, "discardInstanceId");
-        options = { discardInstanceId: selected.discardInstanceId || "" };
-        canConfirm = Boolean(selected.discardInstanceId);
-      } else {
-        choiceContent = <div className="topoloni-goat-ability-effect-preview"><strong>NESSUN COSTO DISPONIBILE</strong><span>{gameState?.eventZone?.card ? "Non hai carte da scartare: l'Evento resta in gioco." : "Non c'è un Evento nella Zona Evento da distruggere."}</span></div>;
-        options = {};
-        canConfirm = true;
-      }
+    case "re_stregone_recover_event_from_graveyard": {
+      const graveyardEvents = graveyard.filter(card => cardType(card) === "event");
+      instruction = "Puoi aggiungere una carta Evento dal tuo cimitero alla mano.";
+      choiceContent = graveyardEvents.length
+        ? renderCardChoices("EVENTO DA RECUPERARE", graveyardEvents, "graveyardEventInstanceId")
+        : <div className="topoloni-goat-ability-effect-preview"><strong>NESSUN EVENTO DISPONIBILE</strong><span>Non hai carte Evento nel cimitero da recuperare.</span></div>;
+      options = { graveyardEventInstanceId: selected.graveyardEventInstanceId || "" };
+      canConfirm = graveyardEvents.length === 0 || Boolean(selected.graveyardEventInstanceId);
       break;
+    }
     case "vullo_trumpo_coin_discard_or_destroy":
       instruction = "Lancia una moneta all'ingresso. Se esce testa, l'avversario sceglierà se scartare una carta o distruggere una propria Truppa.";
       choiceContent = <div className="topoloni-goat-ability-effect-preview"><strong>EFFETTO AUTOMATICO</strong><span>La scelta, se richiesta, verrà mostrata all'avversario dopo il lancio della moneta.</span></div>;
@@ -1106,6 +1104,7 @@ export default function TopoloniGoatMatchUI({
   onResolveBeraKumaGraveyardChoice,
   onResolveGiorgiaDarcoDrawChoice,
   onResolveReStregoneDrawChoice,
+  onResolveReStregoneRevealChoice,
   onResolveVulloTrumpoChoice,
   onResolveMaiFareArrabbiareLaSposaChoice,
   onResolveLadyFuriosaChoice,
@@ -2240,6 +2239,14 @@ export default function TopoloniGoatMatchUI({
           </select></label>
           <button type="button" disabled={!sburrazioBottomChoiceId} onClick={()=>{onResolveReStregoneDrawChoice?.(sburrazioBottomChoiceId);setSburrazioBottomChoiceId("");}}>Metti in fondo al mazzo</button>
         </section> : null}
+        {gameState.pendingRuleResolution?.type === "re_stregone_optional_reveal" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
+          <strong>Re Stregone · rivelazione facoltativa</strong>
+          <p>Hai pescato <b>{(player?.hand || []).find(card => card.instanceId === gameState.pendingRuleResolution.drawnInstanceId)?.name || "una carta"}</b>. Puoi rivelarla: se non è una Truppa, pescherai un'altra carta.</p>
+          <div className="topoloni-goat-ability-actions">
+            <button type="button" onClick={()=>onResolveReStregoneRevealChoice?.(true)}>Rivela la carta</button>
+            <button type="button" onClick={()=>onResolveReStregoneRevealChoice?.(false)}>Non rivelare</button>
+          </div>
+        </section> : null}
                 </> : null}
               <article className={"topoloni-goat-live-field " + (isViewer ? "is-player " : "is-opponent ") + (fieldPlayer.id === gameState.activePlayerId ? "is-active" : "") + (activePresentation?.playerId === fieldPlayer.id && activePresentation.type === "resource" ? " is-resolving" : "")}>
                 <header>
@@ -2347,12 +2354,7 @@ export default function TopoloniGoatMatchUI({
                     );
                   })}
                 </div>
-                {isViewer && isActivePlayer && isBattlePhase && selectedAttackerCard && ["josh_osi_graveyard_omega_and_attack_cost","bera_demon_slayer_attack_fetch_spell_bottom_hand","kuma_prince_charming_recover_spell_attack"].includes(String(selectedAttackerCard.effect_id||"")) ? <div className="topoloni-goat-event-turn-action">
-                  {selectedAttackerCard.effect_id === "josh_osi_graveyard_omega_and_attack_cost" ? <>
-                    <p>Per attaccare con Josh Osi devi scartare una carta oppure mandare la prima carta del tuo mazzo al cimitero.</p>
-                    <label><span>Costo dell'attacco</span><select value={attackPayment.costType||""} onChange={event=>setAttackPayment(old=>({...old,costType:event.target.value}))}><option value="">Scegli…</option><option value="discard">Scarta una carta</option><option value="mill">Manda la prima carta del mazzo al cimitero</option></select></label>
-                    {attackPayment.costType === "discard" ? <label><span>Carta da scartare</span><select value={attackPayment.discardInstanceId||""} onChange={event=>setAttackPayment(old=>({...old,discardInstanceId:event.target.value}))}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label> : null}
-                  </> : null}
+                {isViewer && isActivePlayer && isBattlePhase && selectedAttackerCard && ["bera_demon_slayer_attack_fetch_spell_bottom_hand","kuma_prince_charming_recover_spell_attack"].includes(String(selectedAttackerCard.effect_id||"")) ? <div className="topoloni-goat-event-turn-action">
                   {selectedAttackerCard.effect_id === "bera_demon_slayer_attack_fetch_spell_bottom_hand" ? <>
                     <p>Durante l'attacco aggiungi una Spell dal mazzo alla mano, poi metti una carta dalla mano in fondo al mazzo.</p>
                     <label><span>Spell da aggiungere</span><select value={attackPayment.deckSpellInstanceId||""} onChange={event=>setAttackPayment(old=>({...old,deckSpellInstanceId:event.target.value}))}><option value="">Scegli Spell…</option>{(player?.deck||[]).filter(card=>cardType(card)==="spell").map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
@@ -2379,7 +2381,7 @@ export default function TopoloniGoatMatchUI({
                   {commanderAbilityId && !AUTOMATIC_DRAW_COMMANDER_EFFECTS.has(commanderAbilityId) ? <button type="button" className="topoloni-goat-commander-activate" disabled={!commanderEffectReady} title={commanderEffectReady ? "Attiva l'abilità del Commander fuori dal campo" : "L'abilità sarà disponibile quando saranno soddisfatte le sue condizioni"} onClick={() => setCommanderAbilityDialog({ kind: "commander", effectId: commanderAbilityId, card: fieldPlayer.commander.card })}>Abilità Commander</button> : null}
                   <button type="button" className="topoloni-goat-commander-deploy" disabled={Boolean(gameState.pendingRuleResolution) || getFirstFreeTroopSlot(fieldPlayer) < 0 || Number(fieldPlayer.aura ?? 0) < Number(fieldPlayer.commander.card.aura_cost ?? 6)} title={getFirstFreeTroopSlot(fieldPlayer) < 0 ? "Campo pieno: libera uno slot Truppa per schierare il Commander." : "Schiera il Commander nel primo slot libero."} onClick={() => {
                     const enterId = String(fieldPlayer.commander.card.commander_enter_effect_id || "");
-                    if (["bera_e_kuma_each_player_bottom_grave","re_stregone_discard_destroy_event","vullo_trumpo_coin_discard_or_destroy"].includes(enterId)) {
+                    if (["bera_e_kuma_each_player_bottom_grave","re_stregone_recover_event_from_graveyard","vullo_trumpo_coin_discard_or_destroy"].includes(enterId)) {
                       setCommanderAbilityDialog({ kind: "enter", effectId: enterId, card: fieldPlayer.commander.card });
                     } else onCommanderEntersField?.({});
                   }}>
