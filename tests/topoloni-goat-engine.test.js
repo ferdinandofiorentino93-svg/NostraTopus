@@ -421,6 +421,8 @@ test("Re Stregone può rivelare la carta pescata e pesca una carta extra se non 
   const player = playerOf(state, playerId);
   const revealed = addCard(player, "hand", { id: "re-stregone-reveal-spell", name: "Spell rivelata", game_type: "spell" });
   const extra = addCard(player, "deck", makeTroop("re-stregone-extra-draw"));
+  player.deck.splice(player.deck.findIndex(card => card.instanceId === extra.instanceId), 1);
+  player.deck.unshift(extra);
   state.pendingRuleResolution = {
     type: "re_stregone_optional_reveal",
     playerId,
@@ -486,6 +488,7 @@ test("Re Stregone recupera un Evento dal proprio cimitero quando entra in campo"
   const ownerId = state.activePlayerId;
   const owner = playerOf(state, ownerId);
   owner.commander.card.commander_enter_effect_id = "re_stregone_recover_event_from_graveyard";
+  owner.aura = 6;
   const event = addCard(owner, "graveyard", makeEvent("re-stregone-grave-event", "pit_niente_criminal_cup_no_shield_attacks"));
   state = commanderEntersField(state, ownerId, { graveyardEventInstanceId: event.instanceId });
   assert.equal(playerOf(state, ownerId).hand.some(card => card.instanceId === event.instanceId), true);
@@ -2404,40 +2407,32 @@ test("Ivan Kira programma la distruzione alla fine del suo prossimo turno", () =
   assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === target.instanceId));
 });
 
-test("Re Stregone Sburrazio rivela automaticamente la pescata e risolve l'Evento con una seconda pescata", () => {
+test("Re Stregone permette di rivelare la carta appena pescata e pesca un'altra carta se non è una Truppa", () => {
   let state = createFixture();
   const id = state.startingPlayerId;
   const player = playerOf(state, id);
-  player.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
+  player.commander.card.commander_activated_effect_id = "re_stregone_optional_reveal_non_troop_draw";
   const event = makeEvent("re-stregone-revealed-event", "pit_niente_criminal_cup_no_shield_attacks");
   player.deck[0] = event;
-  const extraDrawn = player.deck[1];
-  const bottom = player.hand[0];
-  const extraDrawnId = extraDrawn.instanceId;
-  const bottomId = bottom.instanceId;
+  const extraDrawnId = player.deck[1].instanceId;
   const handBefore = player.hand.length;
 
   state = keepAllMulligans(state);
-  const resolvedPending = state.pendingRuleResolution;
-  const activePlayer = playerOf(state, id);
-  assert.equal(resolvedPending?.type, "re_stregone_draw_bottom_choice");
-  assert.equal(resolvedPending.revealedInstanceId, event.instanceId);
-  assert.ok(activePlayer.hand.some(card => card.instanceId === event.instanceId),
-    "la carta Evento rivelata resta in mano");
-  assert.ok(activePlayer.hand.some(card => card.instanceId === extraDrawnId),
-    "la carta aggiuntiva viene pescata automaticamente");
-  assert.equal(activePlayer.hand.length, handBefore + 2);
+  assert.equal(state.pendingRuleResolution?.type, "re_stregone_optional_reveal");
+  assert.equal(state.pendingRuleResolution.drawnInstanceId, event.instanceId);
+  assert.ok(playerOf(state, id).hand.some(card => card.instanceId === event.instanceId),
+    "la carta appena pescata resta in mano durante la scelta");
   assert.throws(
     () => activateCommanderAbility(state, id, {}),
     error => error?.code === "RULE_PENDING"
   );
 
-  state = resolveReStregoneDrawChoice(state, id, bottomId);
+  state = resolveReStregoneRevealChoice(state, id, true);
   const resolved = playerOf(state, id);
-  assert.equal(resolved.deck.at(-1).instanceId, bottomId);
   assert.ok(resolved.hand.some(card => card.instanceId === event.instanceId));
-  assert.ok(resolved.hand.some(card => card.instanceId === extraDrawnId));
-  assert.ok(!resolved.hand.some(card => card.instanceId === bottomId));
+  assert.ok(resolved.hand.some(card => card.instanceId === extraDrawnId),
+    "la carta extra viene pescata perché la rivelata non è una Truppa");
+  assert.equal(resolved.hand.length, handBefore + 2);
   assert.equal(state.pendingRuleResolution, null);
   assert.throws(
     () => activateCommanderAbility(state, id, {}),
@@ -3415,24 +3410,29 @@ test("Giorgia Gothic Doll annulla Josh Capoeira mantenendo la riduzione permanen
 });
 
 
-test("Re Stregone Sburrazio rivela soltanto la carta appena pescata e non un Evento sepolto", () => {
+test("Re Stregone considera soltanto la carta appena pescata e non un Evento sepolto nel mazzo", () => {
   let state = createFixture();
   const id = state.startingPlayerId;
   const player = playerOf(state, id);
-  player.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
+  player.commander.card.commander_activated_effect_id = "re_stregone_optional_reveal_non_troop_draw";
   const drawn = player.deck[0];
+  drawn.game_type = "troop";
+  drawn.effect_id = "";
   const buriedEvent = makeEvent("re-stregone-buried-event", "pit_niente_criminal_cup_no_shield_attacks");
   player.deck[5] = buriedEvent;
-  const drawnId = drawn.instanceId;
 
   state = keepAllMulligans(state);
-  const resolved = playerOf(state, id);
-  assert.equal(state.pendingRuleResolution, null,
-    "un Evento più in profondità nel mazzo non deve attivare il trigger");
-  assert.ok(resolved.hand.some(card => card.instanceId === drawnId),
-    "la normale carta di turno viene pescata");
-  assert.ok(!resolved.hand.some(card => card.instanceId === buriedEvent.instanceId));
-  assert.ok(state.log.some(entry => entry.message.includes("rivela automaticamente la carta pescata")));
+  assert.equal(state.pendingRuleResolution?.type, "re_stregone_optional_reveal");
+  assert.equal(state.pendingRuleResolution.drawnInstanceId, drawn.instanceId);
+  const revealedState = resolveReStregoneRevealChoice(state, id, true);
+  const resolved = playerOf(revealedState, id);
+  assert.ok(resolved.hand.some(card => card.instanceId === drawn.instanceId),
+    "la carta appena pescata è quella che viene rivelata");
+  assert.ok(!resolved.hand.some(card => card.instanceId === buriedEvent.instanceId),
+    "l'Evento più in profondità non deve essere scelto al posto della carta pescata");
+  assert.ok(resolved.deck.some(card => card.instanceId === buriedEvent.instanceId),
+    "l'Evento sepolto resta nel mazzo");
+  assert.ok(revealedState.log.some(entry => entry.message.includes("rivela " + drawn.name + " grazie a Re Stregone")));
 });
 
 test("le scelte automatiche di Giorgia e Sburrazio vengono completate dal timer con una scelta predefinita", () => {
@@ -3450,14 +3450,19 @@ test("le scelte automatiche di Giorgia e Sburrazio vengono completate dal timer 
   let reState = createFixture();
   const reId = reState.startingPlayerId;
   const rePlayer = playerOf(reState, reId);
-  rePlayer.commander.card.commander_activated_effect_id = "re_stregone_reveal_event_extra_draw";
-  rePlayer.deck[0] = makeEvent("re-stregone-timeout-event", "pit_niente_criminal_cup_no_shield_attacks");
-  const defaultBottom = rePlayer.hand[0];
+  rePlayer.commander.card.commander_activated_effect_id = "re_stregone_optional_reveal_non_troop_draw";
+  const timeoutEvent = makeEvent("re-stregone-timeout-event", "pit_niente_criminal_cup_no_shield_attacks");
+  rePlayer.deck[0] = timeoutEvent;
+  const cardAfterDraw = rePlayer.deck[1];
+  const handBefore = rePlayer.hand.length;
   reState = keepAllMulligans(reState);
-  assert.equal(reState.pendingRuleResolution?.type, "re_stregone_draw_bottom_choice");
+  assert.equal(reState.pendingRuleResolution?.type, "re_stregone_optional_reveal");
   reState = expireTurn(reState, reId);
   assert.equal(reState.pendingRuleResolution, null);
-  assert.equal(playerOf(reState, reId).deck.at(-1).instanceId, defaultBottom.instanceId);
+  assert.ok(playerOf(reState, reId).hand.some(card => card.instanceId === timeoutEvent.instanceId));
+  assert.ok(playerOf(reState, reId).deck.some(card => card.instanceId === cardAfterDraw.instanceId),
+    "allo scadere del timer la scelta predefinita è non rivelare e non pescare una seconda carta");
+  assert.equal(playerOf(reState, reId).hand.length, handBefore + 1);
 });
 
 test("una catena di Spell risolve in ordine inverso e combina i trigger di morte con la pescata della Spell", () => {
