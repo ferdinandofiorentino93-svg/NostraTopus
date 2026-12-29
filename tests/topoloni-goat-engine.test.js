@@ -470,6 +470,17 @@ test("Vullo Trumpo lascia scegliere all'avversario scarto o distruzione", () => 
   assert.equal(playerOf(state, opponentId).graveyard.some(card => card.instanceId === discard.instanceId), true);
 });
 
+test("Re Stregone può entrare in campo senza recuperare un Evento", () => {
+  let state = keepAllMulligans(createFixture());
+  const ownerId = state.activePlayerId;
+  const owner = playerOf(state, ownerId);
+  owner.aura = 10;
+  owner.commander.card.commander_enter_effect_id = "re_stregone_recover_event_from_graveyard";
+  const handBefore = owner.hand.length;
+  state = commanderEntersField(state, ownerId, {});
+  assert.equal(playerOf(state, ownerId).commander.zone, "field");
+  assert.equal(playerOf(state, ownerId).hand.length, handBefore);
+});
 test("Re Stregone recupera un Evento dal proprio cimitero quando entra in campo", () => {
   let state = keepAllMulligans(createFixture());
   const ownerId = state.activePlayerId;
