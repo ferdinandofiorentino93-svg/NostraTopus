@@ -658,24 +658,53 @@ export async function getSignedImageUrls(paths, options = {}) {
 
   if (pathsToSign.length) {
     const requestGeneration = cacheGeneration;
-    const batchPromise = signPaths(
-      pathsToSign,
-      requestGeneration,
-      userId,
-      pathsToSign.filter((path) => forceRefreshPaths.has(path)),
-      accessScope
-    );
+    const batches = [];
+    for (let offset = 0; offset < pathsToSign.length; offset += SHARED_URL_BATCH_SIZE) {
+      batches.push(pathsToSign.slice(offset, offset + SHARED_URL_BATCH_SIZE));
+    }
 
-    pathsToSign.forEach((path) => {
-      const key = pendingCacheKey(path, userId, accessScope);
-      let pathPromise;
-      pathPromise = batchPromise
-        .then((signedByPath) => signedByPath.get(path) || "")
-        .finally(() => {
-          if (pendingUrlRequests.get(key) === pathPromise) pendingUrlRequests.delete(key);
-        });
-      pendingUrlRequests.set(key, pathPromise);
+    // Create every per-path promise before starting network work so concurrent
+    // screens requesting the same image can join the same in-flight batch.
+    const batchResolvers = batches.map(() => {
+      let resolveBatch;
+      const promise = new Promise((resolve) => { resolveBatch = resolve; });
+      return { promise, resolve: resolveBatch };
     });
+
+    batches.forEach((batch, batchIndex) => {
+      batch.forEach((path) => {
+        const key = pendingCacheKey(path, userId, accessScope);
+        let pathPromise;
+        pathPromise = batchResolvers[batchIndex].promise
+          .then((signedByPath) => signedByPath.get(path) || "")
+          .finally(() => {
+            if (pendingUrlRequests.get(key) === pathPromise) pendingUrlRequests.delete(key);
+          });
+        pendingUrlRequests.set(key, pathPromise);
+      });
+    });
+
+    let nextBatchIndex = 0;
+    const workerCount = Math.min(3, batches.length);
+    const workers = Array.from({ length: workerCount }, async () => {
+      while (nextBatchIndex < batches.length) {
+        const batchIndex = nextBatchIndex++;
+        const batch = batches[batchIndex];
+        try {
+          const signedByPath = await signPaths(
+            batch,
+            requestGeneration,
+            userId,
+            batch.filter((path) => forceRefreshPaths.has(path)),
+            accessScope
+          );
+          batchResolvers[batchIndex].resolve(signedByPath);
+        } catch {
+          batchResolvers[batchIndex].resolve(new Map());
+        }
+      }
+    });
+    void Promise.all(workers);
   }
 
   await Promise.all(otherPaths.map(async (path) => {
