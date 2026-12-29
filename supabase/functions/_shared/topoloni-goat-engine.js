@@ -2449,8 +2449,10 @@ registerCommanderFieldActivatedEffect("lady_furiosa_commander_recover_spell_mill
 
 registerCommanderEnterEffect("re_stregone_recover_event_from_graveyard", ({ state, controllerId, card, options }) => {
   const player = getPlayer(state, controllerId);
+  const wantedInstanceId = String(options?.graveyardEventInstanceId || "");
+  if (!wantedInstanceId) return;
   const index = player.graveyard.findIndex(item =>
-    item.instanceId === String(options?.graveyardEventInstanceId || "") && cardType(item) === "event"
+    item.instanceId === wantedInstanceId && cardType(item) === "event"
   );
   if (index < 0) fail("RE_STREGONE_EVENT_REQUIRED", "Scegli una carta Evento ancora presente nel tuo cimitero.");
   const recovered = player.graveyard.splice(index, 1)[0];
