@@ -240,6 +240,19 @@ function base64UrlToUint8Array(value) {
   return output;
 }
 
+async function getSupabaseFunctionErrorMessage(error, fallback) {
+  const context = error?.context;
+  if (context && typeof context.json === "function") {
+    try {
+      const response = typeof context.clone === "function" ? context.clone() : context;
+      const payload = await response.json();
+      if (typeof payload?.error === "string" && payload.error.trim()) return payload.error;
+      if (typeof payload?.message === "string" && payload.message.trim()) return payload.message;
+    } catch { /* use the SDK error below */ }
+  }
+  return error?.message || fallback;
+}
+
 function App() {
   const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -330,6 +343,9 @@ function App() {
   const [vapidPublicKey, setVapidPublicKey] = useState("");
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const pushPermissionState = typeof window !== "undefined" && "Notification" in window
+    ? window.Notification.permission
+    : "unsupported";
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [generalTeaserOpen, setGeneralTeaserOpen] = useState(false);
@@ -368,7 +384,7 @@ function App() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261222-deferred-update-v1", {
+      navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js?v=20261229-pwa-fast-v2", {
         scope: import.meta.env.BASE_URL,
         updateViaCache: "none"
       }).catch((error) => console.error("Service worker NostraTopus non registrato:", error));
@@ -680,7 +696,7 @@ function App() {
     (async () => {
       try {
         const registration = await navigator.serviceWorker.register(
-          import.meta.env.BASE_URL + "sw.js?v=20261222-deferred-update-v1",
+          import.meta.env.BASE_URL + "sw.js?v=20261229-pwa-fast-v2",
           { scope: import.meta.env.BASE_URL, updateViaCache: "none" }
         );
         const subscription = await registration.pushManager.getSubscription();
@@ -1430,45 +1446,111 @@ function App() {
 
   async function enablePushNotifications() {
     if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
-      setNotice("Questo browser non supporta le notifiche push web.");
+      setNotice("Questo browser non supporta le notifiche push web. Apri NostraTopus con una versione aggiornata di Chrome.");
       return;
     }
+    if (!session?.user?.id || !supabase) {
+      setNotice("Accedi a NostraTopus prima di attivare le notifiche.");
+      return;
+    }
+    if (!maintenanceEnded && session.user.id !== MAINTENANCE_BYPASS_USER_ID) {
+      setNotice("Le notifiche push sono disponibili quando l'accesso a NostraTopus è attivo.");
+      return;
+    }
+
     setPushBusy(true);
     setNotice("");
     try {
-      const publicKey = vapidPublicKey;
-      if (!publicKey) {
-        throw new Error("L’amministratore ha configurato le push? Ricarica NostraTopus per aggiornare la chiave e riprova.");
+      // Request permission immediately in the user click handler. Chrome may
+      // discard the transient user gesture if unrelated network work happens first.
+      let permission = window.Notification.permission;
+      if (permission === "denied") {
+        throw new Error("Chrome ha già bloccato le notifiche per NostraTopus. Su Android apri Impostazioni → App → NostraTopus → Notifiche e abilita le notifiche. In alternativa, in Chrome apri Impostazioni sito → Notifiche e scegli Consenti, poi riprova.");
       }
-
-      const permission = await window.Notification.requestPermission();
       if (permission !== "granted") {
-        throw new Error("Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni del browser.");
+        permission = await window.Notification.requestPermission();
+      }
+      if (permission !== "granted") {
+        throw new Error("Non hai ancora autorizzato le notifiche. Quando Chrome mostra la richiesta, scegli Consenti.");
       }
 
-      const registration = await navigator.serviceWorker.ready;
-      let subscription = await registration.pushManager.getSubscription();
+      // Read the public VAPID key directly at activation time. The dashboard's
+      // secondary data load can be slow on mobile and must not leave this state stale.
+      let publicKey = vapidPublicKey;
+      const { data: pushConfig, error: pushConfigError } = await supabase
+        .from("notification_settings")
+        .select("vapid_public_key")
+        .eq("id", 1)
+        .maybeSingle();
+      if (pushConfigError) throw pushConfigError;
+      if (pushConfig?.vapid_public_key) {
+        publicKey = pushConfig.vapid_public_key;
+        setVapidPublicKey(publicKey);
+      }
+      if (!publicKey) {
+        throw new Error("La chiave push non è configurata sul server. L'amministratore deve completare la configurazione delle notifiche.");
+      }
+
+      const serviceWorkerUrl = import.meta.env.BASE_URL + "sw.js?v=20261229-pwa-fast-v2";
+      const registration = await navigator.serviceWorker.register(serviceWorkerUrl, {
+        scope: import.meta.env.BASE_URL,
+        updateViaCache: "none"
+      });
+      const activeRegistration = registration.active
+        ? registration
+        : await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((_, reject) => window.setTimeout(
+              () => reject(new Error("Il servizio notifiche non è ancora pronto. Chiudi e riapri NostraTopus, poi riprova.")),
+              12000
+            ))
+          ]);
+      if (!activeRegistration?.active) {
+        throw new Error("Il servizio notifiche non è attivo. Chiudi e riapri NostraTopus per aggiornare Chrome, poi riprova.");
+      }
+
+      const applicationServerKey = base64UrlToUint8Array(publicKey);
+      let subscription = await activeRegistration.pushManager.getSubscription();
+      if (subscription?.options?.applicationServerKey) {
+        const existingKey = new Uint8Array(subscription.options.applicationServerKey);
+        const nextKey = applicationServerKey;
+        const sameKey = existingKey.length === nextKey.length
+          && existingKey.every((value, index) => value === nextKey[index]);
+        if (!sameKey) {
+          await subscription.unsubscribe();
+          subscription = null;
+        }
+      }
       if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
+        subscription = await activeRegistration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: base64UrlToUint8Array(publicKey)
+          applicationServerKey
         });
       }
 
       const { data, error } = await supabase.functions.invoke("nostratopus-push", {
         body: { action: "subscribe", subscription: subscription.toJSON() }
       });
-      if (error) throw error;
+      if (error) {
+        throw new Error(await getSupabaseFunctionErrorMessage(error, "Il server non ha accettato la registrazione del dispositivo."));
+      }
       if (!data?.subscribed) throw new Error(data?.error || "Il dispositivo non è stato registrato.");
+
       setPushSubscribed(true);
-      setNotice("Notifiche push attivate su questo dispositivo.");
+      setNotice("Notifiche push attivate su questo dispositivo. Puoi chiudere l'app: continueranno ad arrivare.");
     } catch (error) {
-      setNotice(error.message || "Non è stato possibile attivare le notifiche push.");
+      let message = error?.message || "Non è stato possibile attivare le notifiche push.";
+      if (error?.name === "NotAllowedError") {
+        message = "Chrome o Android ha negato l'autorizzazione. Apri Impostazioni Android → App → NostraTopus → Notifiche, abilita le notifiche e riprova.";
+      } else if (error?.name === "AbortError" || error?.name === "InvalidStateError") {
+        message = "Chrome non è riuscito ad attivare il servizio notifiche. Chiudi completamente NostraTopus, riaprila e riprova.";
+      }
+      console.warn("Attivazione push NostraTopus non riuscita:", error);
+      setNotice(message);
     } finally {
       setPushBusy(false);
     }
   }
-
   async function disablePushNotifications() {
     setPushBusy(true);
     setNotice("");
@@ -2452,7 +2534,11 @@ function App() {
                       {pushBusy ? "Attivazione..." : "Attiva notifiche push"}
                     </button>
                   )}
-                  <small>Le notifiche interne funzionano sempre. Dopo la configurazione iniziale dell’admin, ricarica la pagina e attiva le push su questo dispositivo.</small>
+                  <small>{pushPermissionState === "denied"
+                    ? "Permesso bloccato da Chrome/Android: apri Impostazioni Android → App → NostraTopus → Notifiche e abilita le notifiche. Poi torna qui e riprova."
+                    : pushPermissionState === "unsupported"
+                      ? "Questo browser non espone le notifiche push. Usa Chrome aggiornato e installa NostraTopus dalla voce Aggiungi a schermata Home."
+                      : "Le notifiche interne funzionano sempre. Le push richiedono il permesso di Chrome e la registrazione di questo dispositivo."}</small>
                 </div>
               </div>
             )}
