@@ -1665,17 +1665,23 @@ function App() {
     let awards = [];
     if (question.question_type === "open") {
       const invalidScore = pendingAnswers.find((answer) => {
-        const value = adminPredictionPoints[answer.id] ?? "0";
-        return !Number.isInteger(Number(value)) || String(value).trim() === "";
+        const rawValue = adminPredictionPoints[answer.id];
+        // An untouched or cleared score means zero points, so admins only need
+        // to enter values for players who actually earned points.
+        if (rawValue == null || String(rawValue).trim() === "") return false;
+        return !Number.isInteger(Number(rawValue));
       });
       if (invalidScore) {
         setNotice("Inserisci un punteggio intero per ogni risposta.");
         return;
       }
-      awards = pendingAnswers.map((answer) => ({
-        answer_id: answer.id,
-        points: Number(adminPredictionPoints[answer.id] ?? 0)
-      }));
+      awards = pendingAnswers.map((answer) => {
+        const rawValue = adminPredictionPoints[answer.id];
+        return {
+          answer_id: answer.id,
+          points: rawValue == null || String(rawValue).trim() === "" ? 0 : Number(rawValue)
+        };
+      });
     }
 
     const confirmation = question.question_type === "choice"
@@ -4011,7 +4017,7 @@ function App() {
                                   placeholder="Es. 2 a 1 per la Roma"
                                 />
                               </label>
-                              <p className="muted">Assegna i punti manualmente a ogni risposta. Puoi usare valori positivi, zero o negativi.</p>
+                              <p className="muted">Assegna i punti manualmente: puoi compilare solo chi ha ottenuto punti. I campi lasciati vuoti valgono automaticamente 0; sono ammessi anche punteggi negativi.</p>
                             </div>
                             {question.pendingAnswers.length > 0 ? (
                               <div className="admin-settlement-answers">
