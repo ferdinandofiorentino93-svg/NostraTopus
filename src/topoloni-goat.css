@@ -7197,3 +7197,271 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
 .topoloni-goat-coin-toss-result strong{
   color:#f7d58d;
 }
+
+/* Tester feedback: make available attacks and shield targets unmistakable. */
+.topoloni-goat-battle-guidance{
+  align-items:flex-start;
+  flex-wrap:wrap;
+  gap:7px 12px;
+  min-height:44px;
+  padding:10px 12px;
+  border-color:rgba(222,177,106,.62);
+  color:#fff1d2;
+  background:linear-gradient(110deg,rgba(49,39,30,.96),rgba(33,30,47,.96));
+  box-shadow:0 6px 18px rgba(0,0,0,.2);
+}
+.topoloni-goat-battle-guidance strong{
+  color:#ffe09a;
+  font-size:.72rem;
+}
+.topoloni-goat-battle-guidance span{
+  flex:1 1 190px;
+  font-size:.68rem;
+  line-height:1.45;
+}
+.topoloni-goat-battle-guidance.has-available-attacks{
+  border-color:rgba(93,220,165,.85);
+  background:linear-gradient(110deg,rgba(16,65,57,.95),rgba(20,40,52,.97));
+  box-shadow:0 0 0 1px rgba(93,220,165,.22),0 0 18px rgba(68,204,147,.18);
+}
+.topoloni-goat-battle-guidance.has-selected-attacker{
+  border-color:rgba(255,215,119,.9);
+  background:linear-gradient(110deg,rgba(75,55,20,.96),rgba(39,34,46,.97));
+  box-shadow:0 0 0 1px rgba(255,215,119,.24),0 0 18px rgba(255,204,91,.18);
+}
+.topoloni-goat-live-troop-card.is-attack-selectable{
+  position:relative;
+  border:2px solid #5ee4ae;
+  padding:7px;
+  background:linear-gradient(150deg,rgba(26,93,76,.48),rgba(13,40,48,.94));
+  box-shadow:0 0 0 2px rgba(94,228,174,.22),0 0 19px rgba(61,221,158,.38);
+  animation:topoloniGoatAttackReadyPulse 1.8s ease-in-out infinite;
+}
+.topoloni-goat-live-troop-card.is-attack-selectable::after{
+  content:"ATTACCA";
+  justify-self:center;
+  padding:3px 7px;
+  border-radius:999px;
+  color:#082b20;
+  background:#74efbd;
+  font-size:.55rem;
+  font-weight:1000;
+  letter-spacing:.09em;
+}
+.topoloni-goat-live-troop-card.is-selected-attacker{
+  border:2px solid #ffd66f;
+  background:linear-gradient(150deg,rgba(115,81,20,.58),rgba(46,37,25,.96));
+  box-shadow:0 0 0 3px rgba(255,214,111,.26),0 0 22px rgba(255,203,87,.43);
+}
+.topoloni-goat-live-troop-card.is-selected-attacker::after{
+  content:"ATTACCANTE";
+  justify-self:center;
+  padding:3px 7px;
+  border-radius:999px;
+  color:#33220a;
+  background:#ffdf89;
+  font-size:.52rem;
+  font-weight:1000;
+  letter-spacing:.06em;
+}
+.topoloni-goat-live-troop-card.is-attack-target{
+  position:relative;
+  border:2px solid #ff8a8a;
+  padding:7px;
+  background:linear-gradient(150deg,rgba(111,35,46,.48),rgba(42,25,39,.94));
+  box-shadow:0 0 0 2px rgba(255,120,120,.2),0 0 17px rgba(255,90,90,.32);
+}
+.topoloni-goat-live-troop-card.is-attack-target::after{
+  content:"BERSAGLIO";
+  justify-self:center;
+  padding:3px 7px;
+  border-radius:999px;
+  color:#3e1018;
+  background:#ffaaaa;
+  font-size:.52rem;
+  font-weight:1000;
+  letter-spacing:.06em;
+}
+.topoloni-goat-live-shields.is-attackable{
+  border:2px solid #ffcf70;
+  background:linear-gradient(135deg,rgba(111,70,19,.78),rgba(49,35,31,.96));
+  box-shadow:0 0 0 2px rgba(255,204,105,.25),0 0 21px rgba(255,180,69,.38);
+  animation:topoloniGoatShieldReadyPulse 1.65s ease-in-out infinite;
+}
+.topoloni-goat-live-shields.is-attackable svg path:first-child{
+  fill:#9c572b;
+  stroke:#ffe09a;
+  stroke-width:1.8;
+}
+.topoloni-goat-live-shields.is-attackable svg path:last-child{
+  stroke:#fff0c1;
+  stroke-width:1.8;
+}
+.topoloni-goat-live-shields.is-attackable small{
+  color:#ffe7b0;
+  font-size:.56rem;
+}
+.topoloni-goat-live-shields.is-attackable strong{
+  flex:0 0 100%;
+  color:#241506;
+  text-align:center;
+  font-size:.53rem;
+  letter-spacing:.07em;
+  padding:3px 5px;
+  border-radius:999px;
+  background:#ffda8b;
+}
+.topoloni-goat-target-actions{
+  align-items:center;
+  padding:10px;
+  border:2px solid rgba(255,183,103,.72);
+  background:linear-gradient(120deg,rgba(64,39,32,.98),rgba(39,29,44,.98));
+  box-shadow:0 6px 18px rgba(0,0,0,.24);
+}
+.topoloni-goat-target-actions p{
+  flex:1 1 100%;
+  color:#ffe3b2;
+  font-size:.72rem;
+}
+.topoloni-goat-target-actions .topoloni-goat-shield-attack-button{
+  flex:1 1 100%;
+  min-height:42px;
+  padding:10px 14px;
+  border:2px solid #ffda8b;
+  color:#2d1d0a;
+  background:linear-gradient(135deg,#ffe4a0,#f4b85e);
+  box-shadow:0 4px 14px rgba(255,184,81,.24);
+  font-size:.72rem;
+  font-weight:1000;
+  letter-spacing:.025em;
+}
+@keyframes topoloniGoatAttackReadyPulse{
+  0%,100%{box-shadow:0 0 0 2px rgba(94,228,174,.2),0 0 12px rgba(61,221,158,.22)}
+  50%{box-shadow:0 0 0 4px rgba(94,228,174,.28),0 0 23px rgba(61,221,158,.48)}
+}
+@keyframes topoloniGoatShieldReadyPulse{
+  0%,100%{box-shadow:0 0 0 2px rgba(255,204,105,.2),0 0 12px rgba(255,180,69,.25)}
+  50%{box-shadow:0 0 0 4px rgba(255,204,105,.3),0 0 25px rgba(255,180,69,.48)}
+}
+
+/* A visible confirmation for random effects, including coin flips during battle. */
+.topoloni-goat-effect-result{
+  position:fixed;
+  z-index:10020;
+  top:max(12px,env(safe-area-inset-top));
+  left:50%;
+  display:grid;
+  grid-template-columns:58px minmax(0,1fr) 28px;
+  align-items:center;
+  gap:12px;
+  width:min(480px,calc(100vw - 24px));
+  padding:15px 16px 19px;
+  border:2px solid rgba(246,207,126,.86);
+  border-radius:15px;
+  color:#fff4dc;
+  background:linear-gradient(135deg,rgba(54,39,25,.98),rgba(22,28,43,.99));
+  box-shadow:0 18px 56px rgba(0,0,0,.62),0 0 0 1px rgba(255,221,157,.12);
+  transform:translateX(-50%);
+  animation:topoloniGoatEffectResultIn .24s ease-out both;
+}
+.topoloni-goat-effect-result.is-die{border-color:rgba(123,218,206,.9)}
+.topoloni-goat-effect-result-icon{
+  display:grid;
+  place-items:center;
+  width:58px;
+  height:58px;
+  border-radius:13px;
+  color:#ffe4a3;
+  background:rgba(169,119,51,.2);
+  font-size:2rem;
+  box-shadow:inset 0 0 0 1px rgba(255,221,157,.18);
+}
+.topoloni-goat-effect-result.is-die .topoloni-goat-effect-result-icon{
+  color:#a5f2e5;
+  background:rgba(67,160,150,.2);
+}
+.topoloni-goat-effect-result-copy{min-width:0}
+.topoloni-goat-effect-result-copy small{
+  color:#f0ca83;
+  font-size:.57rem;
+  font-weight:950;
+  letter-spacing:.11em;
+}
+.topoloni-goat-effect-result-copy h3{
+  margin:3px 0;
+  color:#fff0cf;
+  font-size:.86rem;
+  font-weight:900;
+}
+.topoloni-goat-effect-result-copy>strong{
+  display:block;
+  color:#ffe1a0;
+  font-size:1.45rem;
+  line-height:1.15;
+  letter-spacing:.08em;
+}
+.topoloni-goat-effect-result.is-die .topoloni-goat-effect-result-copy>strong{color:#a7f2e6}
+.topoloni-goat-effect-result-copy p{
+  margin:5px 0 0;
+  color:#eadfce;
+  font-size:.68rem;
+  line-height:1.35;
+}
+.topoloni-goat-effect-result-copy>span{
+  display:block;
+  margin-top:5px;
+  color:#b9c9d8;
+  font-size:.6rem;
+  font-weight:800;
+}
+.topoloni-goat-effect-result>button{
+  align-self:start;
+  width:28px;
+  height:28px;
+  border:1px solid rgba(255,255,255,.2);
+  border-radius:50%;
+  color:#fff4dc;
+  background:rgba(255,255,255,.08);
+  font-size:1.1rem;
+}
+.topoloni-goat-effect-result-timer{
+  position:absolute;
+  right:10px;
+  bottom:7px;
+  left:10px;
+  height:3px;
+  overflow:hidden;
+  border-radius:999px;
+  background:rgba(255,255,255,.13);
+}
+.topoloni-goat-effect-result-timer>span{
+  display:block;
+  width:100%;
+  height:100%;
+  transform-origin:left center;
+  background:linear-gradient(90deg,#f3bd65,#7fdac8);
+  animation:topoloniGoatEffectResultTimer 8s linear both;
+}
+@keyframes topoloniGoatEffectResultIn{
+  from{opacity:0;transform:translate(-50%,-9px)}
+  to{opacity:1;transform:translate(-50%,0)}
+}
+@keyframes topoloniGoatEffectResultTimer{
+  from{transform:scaleX(1)}
+  to{transform:scaleX(0)}
+}
+@media(max-width:480px){
+  .topoloni-goat-battle-guidance{gap:6px;padding:9px}
+  .topoloni-goat-battle-guidance strong{font-size:.66rem}
+  .topoloni-goat-battle-guidance span{font-size:.63rem}
+  .topoloni-goat-effect-result{
+    grid-template-columns:46px minmax(0,1fr) 25px;
+    gap:9px;
+    padding:12px 12px 17px;
+  }
+  .topoloni-goat-effect-result-icon{width:46px;height:46px;font-size:1.65rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .topoloni-goat-live-troop-card.is-attack-selectable,
+  .topoloni-goat-live-shields.is-attackable{animation:none}
+}
