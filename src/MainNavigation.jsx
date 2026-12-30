@@ -155,7 +155,7 @@ export function CardsHub({ onNavigate, isAdmin, canUseGoat }) {
         {isAdmin && <HubCard icon="▧" title="Preview TCG" description="Strumenti di anteprima del catalogo" onClick={() => onNavigate("preview")} />}
       </HubGroup>
       {canUseGoat && <HubGroup icon="♛" title="Gioco di carte" tone="gold">
-        <HubCard icon="🃏" title="Topoloni Goat" description="Il TCG dei Topoloni" locked onClick={() => onNavigate("topoloni-goat")} />
+        <HubCard icon="🃏" title="Topoloni Goat" description="Il TCG dei Topoloni" onClick={() => onNavigate("topoloni-goat")} />
       </HubGroup>}
     </section>
   );
