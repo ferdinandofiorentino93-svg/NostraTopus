@@ -16,6 +16,7 @@ import {
   getSpellActivationTiming,
   passBattlePriority,
   performMulligan,
+  resolveInitialCoinToss,
   playBattleSpell,
   playEvent,
   playSpell,
@@ -555,7 +556,13 @@ function tryCandidates(state, cpuId, humanId, build, mlModel) {
       if (!next || next === state) return;
       const score = stateScore(next, cpuId, humanId, mlModel);
       const delta = score - before;
-      if (Number.isFinite(delta) && (!best || delta > best.delta)) best = { label, next, delta };
+      // Reward tempo: the CPU should establish a board whenever a legal troop
+      // is affordable, instead of passing to battle with a playable hand.
+      const playBias = label.startsWith("Evoca ") ? 12 : label.startsWith("Gioca Evento ") ? 3 : 0;
+      const decisionScore = delta + playBias;
+      if (Number.isFinite(decisionScore) && (!best || decisionScore > best.delta)) {
+        best = { label, next, delta: decisionScore };
+      }
     } catch {
       // A rejected action is simply not a legal option in this exact board state.
     }
@@ -637,6 +644,7 @@ export function computerMustAct(state, cpuPlayerId) {
     return state.pendingRuleResolution.type === "omega_tie"
       || state.pendingRuleResolution.playerId === cpuPlayerId;
   }
+  if (state.phase === "coin_toss") return state.coinToss?.chooserId === cpuPlayerId;
   if (state.phase === "mulligan") return state.mulligan?.playerId === cpuPlayerId;
   if (state.phase === "battle_response") return state.battle?.priorityPlayerId === cpuPlayerId;
   return ["main", "battle"].includes(state.phase) && state.activePlayerId === cpuPlayerId;
@@ -645,6 +653,9 @@ export function computerMustAct(state, cpuPlayerId) {
 export function runComputerStep(state, cpuPlayerId, humanPlayerId, options = {}) {
   const mlModel = Object.prototype.hasOwnProperty.call(options, "mlModel") ? options.mlModel : undefined;
   if (!computerMustAct(state, cpuPlayerId)) return null;
+  if (state.phase === "coin_toss") {
+    return resolveInitialCoinToss(state, cpuPlayerId, Math.random() < 0.5 ? "heads" : "tails");
+  }
   if (state.pendingRuleResolution?.type === "omega_tie") return resolveOmegaTie(state);
   if (state.pendingRuleResolution?.playerId === cpuPlayerId) {
     const resolution = choosePendingResolution(state, cpuPlayerId, humanPlayerId);
