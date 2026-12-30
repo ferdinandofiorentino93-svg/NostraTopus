@@ -601,7 +601,7 @@ export default function CardCatalogAdmin() {
       ? cards.find((card) => card.rarity_key === "forbidden" || Number(card.public_number) === 91)
       : null;
     const cardIdToSave = draft.id || (isForbidden ? existingForbidden?.id || null : null);
-    if (!draft.id && !(isForbidden && existingForbidden?.id)) {
+    if (!draft.id) {
       setError("La prima espansione è chiusa ai nuovi inserimenti. Usa il catalogo Le Pazze Avventure per tutte le nuove carte.");
       return;
     }
