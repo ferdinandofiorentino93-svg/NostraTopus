@@ -28,6 +28,16 @@ test("la plancia preferisce la miniatura compatta e usa Q4 solo come fallback", 
   assert.equal(getTopoloniGoatCardThumbnailUrl({ name: "no image" }, {}), "");
 });
 
+test("un Commander senza miniatura compatta recupera l'illustrazione Q4 originale", async () => {
+  const source = await readFile(
+    new URL("../src/TopoloniGoatPage.jsx", import.meta.url),
+    "utf8"
+  );
+  assert.ok(source.includes("commandersWithoutThumbnail"));
+  assert.ok(source.includes('getGameImagePath(getTopoloniGoatCardStoragePath(card),"q4")'));
+  assert.ok(source.includes('getSharedImageUrls(originalPaths,{accessScope:"private"})'));
+  assert.ok(source.includes("Object.assign(nextImages,originalUrls)"));
+});
 test("l'endpoint firma immagini compatte solo dopo aver verificato sessione e autorizzazioni", async () => {
   const source = await readFile(
     new URL("../supabase/functions/topoloni-goat-thumbnail-urls/index.ts", import.meta.url),
