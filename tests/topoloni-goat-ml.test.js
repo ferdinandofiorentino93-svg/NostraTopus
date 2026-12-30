@@ -158,6 +158,15 @@ test("il trainer crea due reti compatibili e il runtime usa entrambe le previsio
   assert.ok(statePrediction >= -1 && statePrediction <= 1);
   assert.ok(Number.isFinite(deckPrediction));
   assert.ok(deckPrediction >= 0 && deckPrediction <= 1);
+
+  assert.equal(setActiveGoatMlModel(model), true);
+  assert.equal(getActiveGoatMlModel(), model);
+  const catalogue = makeCatalogue();
+  const commander = catalogue.find(card => card.id === "commander-ml");
+  const hybridDeck = buildSynergyDeck(catalogue, [commander]);
+  assert.equal(hybridDeck.summary.machineLearning, "hybrid");
+  assert.ok(Number.isFinite(hybridDeck.summary.estimatedWinRate));
+  setActiveGoatMlModel(null);
 });
 
 test("il modello non addestrato non sostituisce la CPU euristica", () => {
