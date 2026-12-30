@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import ExpansionCardCatalogAdmin from "./ExpansionCardCatalogAdmin";
 import { getSignedImageUrl, getSignedImageUrls, getThumbnailPath, getMediumImagePath, getGoatThumbnailPath, getGameImagePath } from "./lib/storageImages";
 import "./card-catalog-admin.css";
 
@@ -1551,6 +1552,7 @@ export default function CardCatalogAdmin() {
           )}
         </div>
       </div>
+      <ExpansionCardCatalogAdmin />
     </section>
   );
 }
