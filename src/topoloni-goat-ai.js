@@ -207,7 +207,11 @@ export function buildSynergyDeck(catalog = [], commanderGallery = [], options = 
     } else {
       const ranked = candidates.map(candidate => {
         const deck = { cards: [...candidate.troops, ...candidate.spells, ...candidate.events].map(card => ({ card_id: cardKey(card), quantity: 1 })), commander_card_id: cardKey(candidate.commander) };
-        const mlWinRate = options.disableMachineLearning ? null : predictGoatDeckWinRate(deck, playable);
+        const mlWinRate = options.disableMachineLearning
+          ? null
+          : options.mlModel === undefined
+            ? predictGoatDeckWinRate(deck, playable)
+            : predictGoatDeckWinRate(deck, playable, options.mlModel);
         return { candidate, mlWinRate, combinedScore: candidate.total + (mlWinRate == null ? 0 : (mlWinRate - 0.5) * 22) };
       }).sort((a, b) => b.combinedScore - a.combinedScore);
       best = ranked[0].candidate;
@@ -236,7 +240,9 @@ export function buildSynergyDeck(catalog = [], commanderGallery = [], options = 
   const deckCards = [...best.troops, ...best.spells, ...best.events].map(card => ({ card_id: cardKey(card), quantity: 1 }));
   const familiesLabel = [...best.families].map(family => family[0]?.toUpperCase() + family.slice(1)).join(" · ");
   if (selectedMlWinRate == null && !options.disableMachineLearning) {
-    selectedMlWinRate = predictGoatDeckWinRate({ cards: deckCards, commander_card_id: cardKey(best.commander) }, playable);
+    selectedMlWinRate = options.mlModel === undefined
+      ? predictGoatDeckWinRate({ cards: deckCards, commander_card_id: cardKey(best.commander) }, playable)
+      : predictGoatDeckWinRate({ cards: deckCards, commander_card_id: cardKey(best.commander) }, playable, options.mlModel);
   }
   return {
     id: "cpu-synergy-deck",
@@ -456,7 +462,7 @@ function eventOptions(card, state, playerId, opponentId) {
   return [{}];
 }
 
-function stateScore(state, cpuId, humanId) {
+function stateScore(state, cpuId, humanId, mlModel) {
   if (state?.status === "finished") {
     return state.winnerId === cpuId ? 100000 : state.winnerId === humanId ? -100000 : 0;
   }
@@ -483,7 +489,9 @@ function stateScore(state, cpuId, humanId) {
   }
   if (cpu.commander?.zone === "commander") score += 1;
   if (human.commander?.zone === "commander") score -= 1;
-  const learnedValue = predictGoatStateValue(state, cpuId, humanId);
+  const learnedValue = mlModel === undefined
+    ? predictGoatStateValue(state, cpuId, humanId)
+    : predictGoatStateValue(state, cpuId, humanId, mlModel);
   if (learnedValue != null) score += learnedValue * 60;
   return score;
 }
@@ -538,14 +546,14 @@ function spellCandidateOptions(card, state, playerId, opponentId) {
   return options.length ? options : [{}];
 }
 
-function tryCandidates(state, cpuId, humanId, build) {
-  const before = stateScore(state, cpuId, humanId);
+function tryCandidates(state, cpuId, humanId, build, mlModel) {
+  const before = stateScore(state, cpuId, humanId, mlModel);
   let best = null;
   const add = (label, action) => {
     try {
       const next = action();
       if (!next || next === state) return;
-      const score = stateScore(next, cpuId, humanId);
+      const score = stateScore(next, cpuId, humanId, mlModel);
       const delta = score - before;
       if (Number.isFinite(delta) && (!best || delta > best.delta)) best = { label, next, delta };
     } catch {
@@ -556,11 +564,11 @@ function tryCandidates(state, cpuId, humanId, build) {
   return best && best.delta > 0.15 ? best : null;
 }
 
-function bestAttack(state, cpuId, humanId) {
+function bestAttack(state, cpuId, humanId, mlModel) {
   const cpu = getPlayer(state, cpuId);
   const opponent = getPlayer(state, humanId);
   if (!cpu || !opponent) return null;
-  const before = stateScore(state, cpuId, humanId);
+  const before = stateScore(state, cpuId, humanId, mlModel);
   let best = null;
   const attackers = (cpu.troops || []).flatMap((troop, slotIndex) => troop ? [{ troop, slotIndex }] : []);
   if (cpu.commander?.zone === "field" && cpu.commander.card
@@ -600,7 +608,7 @@ function bestAttack(state, cpuId, humanId) {
         }
         // Account for on-attack triggers (including buffs/cancellations) in addition
         // to the expected combat result. The actual result remains engine-resolved.
-        const delta = stateScore(next, cpuId, humanId) - before + tacticalValue;
+        const delta = stateScore(next, cpuId, humanId, mlModel) - before + tacticalValue;
         if (Number.isFinite(delta) && (!best || delta > best.delta)) best = { next, delta };
       } catch {
         // This target is protected or the troop has a special cost the AI cannot currently pay.
@@ -634,7 +642,8 @@ export function computerMustAct(state, cpuPlayerId) {
   return ["main", "battle"].includes(state.phase) && state.activePlayerId === cpuPlayerId;
 }
 
-export function runComputerStep(state, cpuPlayerId, humanPlayerId) {
+export function runComputerStep(state, cpuPlayerId, humanPlayerId, options = {}) {
+  const mlModel = Object.prototype.hasOwnProperty.call(options, "mlModel") ? options.mlModel : undefined;
   if (!computerMustAct(state, cpuPlayerId)) return null;
   if (state.pendingRuleResolution?.type === "omega_tie") return resolveOmegaTie(state);
   if (state.pendingRuleResolution?.playerId === cpuPlayerId) {
@@ -645,7 +654,7 @@ export function runComputerStep(state, cpuPlayerId, humanPlayerId) {
   if (state.phase === "mulligan") return mulliganStep(state, cpuPlayerId);
 
   if (state.phase === "battle_response") {
-    const before = stateScore(state, cpuPlayerId, humanPlayerId);
+    const before = stateScore(state, cpuPlayerId, humanPlayerId, mlModel);
     let bestSpell = null;
     const cpu = getPlayer(state, cpuPlayerId);
     (cpu?.hand || []).filter(card => typeOf(card) === "spell" && getSpellActivationTiming(card) === "battle_response").forEach(card => {
@@ -659,7 +668,7 @@ export function runComputerStep(state, cpuPlayerId, humanPlayerId) {
           if (evaluation.phase === "battle_response" && evaluation.battle?.priorityPlayerId === cpuPlayerId) {
             evaluation = passBattlePriority(evaluation, cpuPlayerId);
           }
-          const delta = stateScore(evaluation, cpuPlayerId, humanPlayerId) - before;
+          const delta = stateScore(evaluation, cpuPlayerId, humanPlayerId, mlModel) - before;
           if (Number.isFinite(delta) && (!bestSpell || delta > bestSpell.delta)) {
             bestSpell = { next: pending, delta };
           }
@@ -735,7 +744,7 @@ export function runComputerStep(state, cpuPlayerId, humanPlayerId) {
           add("Abilità " + (card.name || "Truppa"), () => activateTroopAbility(state, cpuPlayerId, instanceKey(card), option));
         }
       });
-    });
+    }, mlModel);
     if (best) return best.next;
     return Number(state.mainPhaseNumber) === 1
       ? beginBattlePhase(state, cpuPlayerId)
@@ -743,7 +752,7 @@ export function runComputerStep(state, cpuPlayerId, humanPlayerId) {
   }
 
   if (state.phase === "battle") {
-    const attack = bestAttack(state, cpuPlayerId, humanPlayerId);
+    const attack = bestAttack(state, cpuPlayerId, humanPlayerId, mlModel);
     return attack || finishBattlePhase(state, cpuPlayerId);
   }
   return null;
