@@ -950,20 +950,31 @@ function beginTurnMutable(state, playerId) {
     }
   }
 
+  let deferTurnStartDraw = false;
   if (state.eventZone?.card) {
     state.eventZone.turnEffectUsed = false;
     state.eventZone.turnPlayerId = playerId;
     state.eventZone.turnNumber = state.turnNumber;
     const eventHandlers = EVENT_EFFECTS.get(effectId(state.eventZone.card));
-    if (eventHandlers?.onTurnStart) eventHandlers.onTurnStart({
-      state, playerId, eventCard: state.eventZone.card,
-      helpers: {
-        grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
-          grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
-      }
-    });
+    if (eventHandlers?.onTurnStart) {
+      eventHandlers.onTurnStart({
+        state, playerId, eventCard: state.eventZone.card,
+        helpers: {
+          grantAdditionalAttack: (targetPlayerId, troopInstanceId, amount = 1) =>
+            grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, amount)
+        }
+      });
+      // An Event's mandatory start-of-turn choice must be resolved first.
+      // Defer the ordinary/Commander draw rather than overwriting that choice.
+      deferTurnStartDraw = state.pendingRuleResolution?.playerId === playerId;
+    }
   }
-  resolveAutomaticCommanderDrawMutable(state, playerId);
+  if (deferTurnStartDraw) {
+    state.pendingTurnStartDrawPlayerId = playerId;
+  } else {
+    state.pendingTurnStartDrawPlayerId = null;
+    resolveAutomaticCommanderDrawMutable(state, playerId);
+  }
   state.phase = "main";
   state.mainPhaseNumber = 1;
   state.battle = null;
@@ -2963,6 +2974,52 @@ export function canTroopAttack(state, playerId, troop) {
   return (Number(troop.attacksThisTurn) || 0) < getTroopAttackAllowance(state, playerId, troop);
 }
 
+export function resolveInitialCoinToss(state, playerId, choice) {
+  const next = cloneState(state);
+  ensureActiveGame(next);
+  if (next.phase !== "coin_toss" || !next.coinToss) {
+    fail("COIN_TOSS_NOT_AVAILABLE", "Il lancio della moneta iniziale è già stato risolto.");
+  }
+  if (String(next.coinToss.chooserId) !== String(playerId)) {
+    fail("NOT_COIN_TOSS_CHOOSER", "In questo momento può scegliere testa o croce soltanto il giocatore indicato.");
+  }
+  const normalizedChoice = String(choice || "").trim().toLowerCase();
+  if (!["heads", "tails", "testa", "croce"].includes(normalizedChoice)) {
+    fail("INVALID_COIN_TOSS_CHOICE", "Scegli testa oppure croce.");
+  }
+  const chosenSide = normalizedChoice === "heads" || normalizedChoice === "testa" ? "heads" : "tails";
+  const result = next.coinToss.result;
+  const chooser = getPlayer(next, playerId);
+  const opponentId = getOtherPlayerId(next, playerId);
+  const firstPlayerId = chosenSide === result ? playerId : opponentId;
+  const secondPlayerId = getOtherPlayerId(next, firstPlayerId);
+  next.startingPlayerId = firstPlayerId;
+  next.activePlayerId = firstPlayerId;
+  next.phase = "mulligan";
+  next.mulligan = {
+    playerOrder: [firstPlayerId, secondPlayerId],
+    playerIndex: 0,
+    playerId: firstPlayerId,
+    attempt: 1
+  };
+  next.coinToss = {
+    ...next.coinToss,
+    choice: chosenSide,
+    resolved: true,
+    winnerId: firstPlayerId
+  };
+  const resultLabel = result === "heads" ? "testa" : "croce";
+  const choiceLabel = chosenSide === "heads" ? "testa" : "croce";
+  addLog(next, chooser.name + " sceglie " + choiceLabel + ". La moneta mostra " + resultLabel
+    + ": inizia " + getPlayer(next, firstPlayerId).name + ".", "phase", {
+      phase: "coin_toss", playerId, coinChoice: chosenSide, coinResult: result, firstPlayerId
+    });
+  addLog(next, "Mulligan 1/2 · può sostituire al massimo 2 carte.", "phase", {
+    phase: "mulligan", playerId: firstPlayerId
+  });
+  return next;
+}
+
 export function performMulligan(state, playerId, selectedInstanceIds = []) {
   const next = cloneState(state);
   ensureActiveGame(next);
@@ -3035,7 +3092,13 @@ export function performMulligan(state, playerId, selectedInstanceIds = []) {
   return next;
 }
 
-export function createGameState({ players, cardsById = {}, random = Math.random }) {
+export function createGameState({
+  players,
+  cardsById = {},
+  random = Math.random,
+  deferCoinToss = false,
+  coinChooserId = null
+}) {
   if (!Array.isArray(players) || players.length !== 2) {
     fail("TWO_PLAYERS_REQUIRED", "Topoloni Goat si gioca in due: servono esattamente due giocatori.");
   }
@@ -3071,21 +3134,37 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     };
   });
 
-  const coinTossWinner = random() < 0.5 ? prepared[0] : prepared[1];
+  const coinResult = random() < 0.5 ? "heads" : "tails";
+  const coinTossWinner = coinResult === "heads" ? prepared[0] : prepared[1];
+  const coinChooser = prepared.find(player => player.id === String(coinChooserId || prepared[0].id)) || prepared[0];
   const otherPlayer = prepared.find(player => player.id !== coinTossWinner.id);
   const state = {
     status: "active",
-    phase: "mulligan",
+    phase: deferCoinToss ? "coin_toss" : "mulligan",
     mainPhaseNumber: 1,
     turnNumber: 1,
-    activePlayerId: coinTossWinner.id,
-    startingPlayerId: coinTossWinner.id,
-    mulligan: {
+    activePlayerId: deferCoinToss ? coinChooser.id : coinTossWinner.id,
+    startingPlayerId: deferCoinToss ? null : coinTossWinner.id,
+    coinToss: deferCoinToss ? {
+      chooserId: coinChooser.id,
+      result: coinResult,
+      choice: null,
+      resolved: false,
+      winnerId: null
+    } : {
+      chooserId: null,
+      result: coinResult,
+      choice: null,
+      resolved: true,
+      winnerId: coinTossWinner.id
+    },
+    mulligan: deferCoinToss ? null : {
       playerOrder: [coinTossWinner.id, otherPlayer.id],
       playerIndex: 0,
       playerId: coinTossWinner.id,
       attempt: 1
     },
+    pendingTurnStartDrawPlayerId: null,
     players: prepared,
     eventZone: null,
     battle: null,
@@ -3104,10 +3183,16 @@ export function createGameState({ players, cardsById = {}, random = Math.random 
     addLog(state, `${player.name} inizia con 4 carte e 3 scudi.`, "phase", { phase: "setup", playerId: player.id });
   });
 
-  addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}. Entrambi i giocatori possono effettuare due Mulligan prima della prima pescata.`, "phase", { phase: "setup", playerId: coinTossWinner.id });
-  addLog(state, "Mulligan 1/2 · può sostituire al massimo 2 carte.", "phase", {
-    phase: "mulligan", playerId: coinTossWinner.id
-  });
+  if (deferCoinToss) {
+    addLog(state, coinChooser.name + " deve scegliere testa o croce prima del lancio della moneta.", "phase", {
+      phase: "coin_toss", playerId: coinChooser.id
+    });
+  } else {
+    addLog(state, `Lancio della moneta: inizia ${coinTossWinner.name}. Entrambi i giocatori possono effettuare due Mulligan prima della prima pescata.`, "phase", { phase: "setup", playerId: coinTossWinner.id });
+    addLog(state, "Mulligan 1/2 · può sostituire al massimo 2 carte.", "phase", {
+      phase: "mulligan", playerId: coinTossWinner.id
+    });
+  }
   return state;
 }
 
@@ -3395,6 +3480,10 @@ export function resolveScartaLaPrigioneChoice(state, playerId, choice = {}) {
     fail("SCARTA_PRIGIONE_CHOICE_REQUIRED", "Scegli se scartare una carta o distruggere un personaggio.");
   }
   next.pendingRuleResolution = null;
+  if (String(next.pendingTurnStartDrawPlayerId || "") === String(playerId)) {
+    next.pendingTurnStartDrawPlayerId = null;
+    resolveAutomaticCommanderDrawMutable(next, playerId);
+  }
   finishWhenBothDecksEmptyMutable(next);
   return next;
 }
