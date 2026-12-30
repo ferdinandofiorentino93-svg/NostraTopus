@@ -56,6 +56,35 @@ test("il mazzo sinergico CPU rispetta la composizione obbligatoria e usa tre fam
   assert.equal(deck.summary.families.length, 3);
 });
 
+test("la CPU risolve il lancio della moneta quando è lei a dover scegliere", () => {
+  const catalogue = makeCatalogue();
+  const commander = {
+    id: "commander-coin-test", name: "Commander coin test", game_type: "commander",
+    rarity_key: "profetica", aura_cost: 6, omega: 5
+  };
+  catalogue.push(commander);
+  const troops = catalogue.filter(card => card.game_type === "troop").slice(0, 12);
+  const spells = catalogue.filter(card => card.game_type === "spell").slice(0, 5);
+  const events = catalogue.filter(card => card.game_type === "event").slice(0, 3);
+  const deck = [...troops, ...spells, ...events].map(card => ({ card_id: card.id, quantity: 1 }));
+  const ownedCards = [...deck, { card_id: commander.id, quantity: 1 }];
+  const cardsById = Object.fromEntries(catalogue.map(card => [card.id, card]));
+  const state = createGameState({
+    players: ["cpu", "human"].map(id => ({
+      id, deck, ownedCards, commander: commander.id
+    })),
+    cardsById,
+    random: () => 0,
+    deferCoinToss: true,
+    coinChooserId: "cpu"
+  });
+  const next = runComputerStep(state, "cpu", "human");
+  assert.equal(next.phase, "mulligan");
+  assert.equal(next.coinToss.resolved, true);
+  assert.equal(next.coinToss.chooserId, "cpu");
+  assert.ok(["cpu", "human"].includes(next.startingPlayerId));
+});
+
 test("la CPU evoca una Truppa legale e alla portata invece di passare direttamente alla battaglia", () => {
   const catalogue = makeCatalogue();
   const commander = {
@@ -113,6 +142,12 @@ test("la CPU evoca una Truppa legale e alla portata invece di passare direttamen
 });
 
 test("l'IA agisce solo quando il turno, la priorità o una scelta pendente le spettano", () => {
+  assert.equal(computerMustAct({
+    status: "active", phase: "coin_toss", coinToss: { chooserId: "cpu" }
+  }, "cpu"), true);
+  assert.equal(computerMustAct({
+    status: "active", phase: "coin_toss", coinToss: { chooserId: "human" }
+  }, "cpu"), false);
   assert.equal(computerMustAct({
     status: "active", phase: "mulligan", mulligan: { playerId: "cpu" }
   }, "cpu"), true);
