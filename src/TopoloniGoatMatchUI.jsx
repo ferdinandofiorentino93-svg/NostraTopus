@@ -246,10 +246,30 @@ function familyZoneCandidates(player, card, requirement) {
 function CardThumbnail({ card, imageUrls = {}, className = "", preferOriginal = false }) {
   const thumbnailUrl = getTopoloniGoatCardThumbnailUrl(card, imageUrls);
   const originalUrl = getTopoloniGoatCardOriginalUrl(card, imageUrls);
-  const src = preferOriginal ? (originalUrl || thumbnailUrl) : (thumbnailUrl || originalUrl);
+  const preferredUrl = preferOriginal ? (originalUrl || thumbnailUrl) : (thumbnailUrl || originalUrl);
+  const fallbackUrl = preferOriginal ? thumbnailUrl : originalUrl;
+  const [failedPreferredUrl, setFailedPreferredUrl] = useState("");
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => {
+    setFailedPreferredUrl("");
+    setImageFailed(false);
+  }, [card?.id, card?.instanceId, preferredUrl, fallbackUrl]);
+  const src = failedPreferredUrl === preferredUrl ? fallbackUrl : preferredUrl;
   return (
     <span className={"topoloni-goat-card-thumbnail " + className}>
-      {src ? <img src={src} alt="" loading="eager" decoding="async" draggable={false} /> : <span aria-hidden="true">🃏</span>}
+      {src && !imageFailed
+        ? <img
+            src={src}
+            alt=""
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            onError={() => {
+              if (src !== fallbackUrl && fallbackUrl) setFailedPreferredUrl(preferredUrl);
+              else setImageFailed(true);
+            }}
+          />
+        : <span aria-hidden="true">🃏</span>}
     </span>
   );
 }
