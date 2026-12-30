@@ -69,7 +69,7 @@ test("gli attacchi disponibili e gli scudi bersagliabili sono evidenziati", () =
   assert.ok(goatMatchUiSource.includes("BERSAGLIO DISPONIBILE"));
   assert.ok(goatStyleSource.includes(".topoloni-goat-live-troop-card.is-attack-selectable::after"));
   assert.ok(goatStyleSource.includes(".topoloni-goat-live-shields.is-attackable"));
-  assert.ok(goatStyleSource.includes("ATTACCA DIRETTAMENTE GLI SCUDI"));
+  assert.ok(goatMatchUiSource.includes("ATTACCA DIRETTAMENTE GLI SCUDI"));
 });
 test("le normali fasi di gioco continuano a consentire i pop-up", () => {
   for (const phase of ["draw", "main_1", "main_2", "turn_start", "turn_end", "effect", "result"]) {
