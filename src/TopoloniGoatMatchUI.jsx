@@ -1920,7 +1920,7 @@ export default function TopoloniGoatMatchUI({
                  : "Mantieni la mano e continua"}
             </button>
           </div> : null}
-        </section> : <div className="topoloni-goat-turn-progress" aria-label="Fasi del turno">
+        </section> : !showCoinTossResult ? <div className="topoloni-goat-turn-progress" aria-label="Fasi del turno">
           {[
             { index: 0, label: "Pescata + Aura" },
             { index: 1, label: "Principale I" },
@@ -1931,7 +1931,7 @@ export default function TopoloniGoatMatchUI({
               <i>{step.index === 0 ? "✓" : step.index}</i>{step.label}
             </span>
           ))}
-        </div>}
+        </div> : null}
         
         
         
