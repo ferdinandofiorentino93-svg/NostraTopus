@@ -16,7 +16,8 @@
     "test:egress-client": "node --test tests/egress-gateway-fetch.test.js tests/request-coalescer.test.js",
     "goat:ml:export": "node scripts/export-topoloni-goat-ml-catalogue.mjs",
     "goat:ml:data": "node scripts/generate-topoloni-goat-ml-data.mjs",
-    "goat:ml:train": "node scripts/train-topoloni-goat-ml.mjs"
+    "goat:ml:train": "node scripts/train-topoloni-goat-ml.mjs",
+    "goat:ml:eval": "node scripts/evaluate-topoloni-goat-ml.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
