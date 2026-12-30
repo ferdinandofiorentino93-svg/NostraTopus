@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSynergyDeck, computerMustAct } from "../src/topoloni-goat-ai.js";
+import { buildSynergyDeck, computerMustAct, runComputerStep } from "../src/topoloni-goat-ai.js";
+import { createGameState } from "../src/topoloni-goat-engine.js";
 
 const rarities = ["non-dignitosa", "dignitosa", "cmp", "profetica"];
 
@@ -53,6 +54,62 @@ test("il mazzo sinergico CPU rispetta la composizione obbligatoria e usa tre fam
   assert.equal(deck.commander_card_id, "commander-1");
   assert.equal(new Set(deck.cards.map(card => card.card_id)).size, 20);
   assert.equal(deck.summary.families.length, 3);
+});
+
+test("la CPU evoca una Truppa legale e alla portata invece di passare direttamente alla battaglia", () => {
+  const catalogue = makeCatalogue();
+  const commander = {
+    id: "commander-ai-test", name: "Commander AI test", game_type: "commander",
+    rarity_key: "profetica", aura_cost: 6, omega: 5
+  };
+  catalogue.push(commander);
+  const troops = catalogue.filter(card => card.game_type === "troop").slice(0, 12);
+  const spells = catalogue.filter(card => card.game_type === "spell").slice(0, 5);
+  const events = catalogue.filter(card => card.game_type === "event").slice(0, 3);
+  const deck = [...troops, ...spells, ...events].map(card => ({ card_id: card.id, quantity: 1 }));
+  const ownedCards = [...deck, { card_id: commander.id, quantity: 1 }];
+  const cardsById = Object.fromEntries(catalogue.map(card => [card.id, card]));
+  let state = createGameState({
+    players: ["cpu", "human"].map(id => ({
+      id, name: id === "cpu" ? "CPU" : "Giocatore",
+      deck: deck.map(entry => ({ ...entry })),
+      ownedCards: ownedCards.map(entry => ({ ...entry })),
+      commander: commander.id
+    })),
+    cardsById,
+    random: () => 0
+  });
+
+  const cpu = state.players.find(player => player.id === "cpu");
+  cpu.commander.zone = "graveyard";
+  cpu.hand = [{
+    id: "ai-playable-troop",
+    cardId: "ai-playable-troop",
+    instanceId: "ai-playable-troop-instance",
+    name: "Truppa giocabile",
+    game_type: "troop",
+    rarity_key: "non-dignitosa",
+    aura_cost: 2,
+    omega: 3
+  }];
+  cpu.aura = 10;
+  cpu.auraTapped = 0;
+  state.phase = "main";
+  state.mainPhaseNumber = 1;
+  state.activePlayerId = "cpu";
+  state.startingPlayerId = "cpu";
+  state.turnNumber = 2;
+  state.mulligan = null;
+  state.pendingRuleResolution = null;
+
+  const next = runComputerStep(state, "cpu", "human");
+  assert.ok(next, "la CPU deve produrre una mossa");
+  assert.ok(next.players.find(player => player.id === "cpu").troops.some(card =>
+    card?.instanceId === "ai-playable-troop-instance"
+  ), "la Truppa deve essere entrata in uno slot del campo");
+  assert.ok(next.log.some(entry =>
+    entry.type === "card_played" && entry.card?.instanceId === "ai-playable-troop-instance"
+  ), "la cronaca deve registrare l'evocazione");
 });
 
 test("l'IA agisce solo quando il turno, la priorità o una scelta pendente le spettano", () => {
