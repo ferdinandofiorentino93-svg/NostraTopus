@@ -7166,3 +7166,34 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   .topoloni-goat-ranked-heading { flex-direction: column; }
   .topoloni-goat-coin-dialog-actions { display: grid; grid-template-columns: 1fr; }
 }
+
+
+/* Mandatory start-of-turn Event choices stay visible near the match header. */
+.topoloni-goat-prigione-priority{
+  position:sticky;
+  top:6px;
+  z-index:32;
+  margin:8px 0 12px;
+  padding:14px;
+  border:2px solid rgba(239,104,75,.9);
+  border-radius:14px;
+  background:linear-gradient(135deg,rgba(74,29,30,.97),rgba(30,22,29,.98));
+  box-shadow:0 12px 30px rgba(0,0,0,.36);
+}
+.topoloni-goat-prigione-priority>strong{
+  display:block;
+  font-size:1.04rem;
+  color:#ffe1b6;
+}
+.topoloni-goat-prigione-priority>p{
+  margin:6px 0 12px;
+  color:#fff1e0;
+}
+.topoloni-goat-coin-toss-result{
+  border:1px solid rgba(223,184,103,.72);
+  background:linear-gradient(135deg,rgba(55,43,22,.96),rgba(26,24,30,.98));
+  box-shadow:0 12px 28px rgba(0,0,0,.3);
+}
+.topoloni-goat-coin-toss-result strong{
+  color:#f7d58d;
+}
