@@ -33,13 +33,14 @@ import {
   resolveReStregoneDrawChoice,
   resolveReStregoneRevealChoice,
   resolveScartaLaPrigioneChoice,
+  resolveInitialCoinToss,
   resolveTroopDefenseAbility,
   resolveVulloTrumpoChoice,
   resolveMaiFareArrabbiareLaSposaChoice,
   skipBattlePhase
 } from "../src/topoloni-goat-engine.js";
 
-function createFixture() {
+function createFixture(options = {}) {
   const cardsById = {};
   const deck = [];
   const ownedCards = [];
@@ -77,7 +78,7 @@ function createFixture() {
     ownedCards: ownedCards.map((entry) => ({ ...entry })),
     commander: "commander"
   }));
-  return createGameState({ players, cardsById, random: () => 0 });
+  return createGameState({ players, cardsById, random: () => 0, ...options });
 }
 function playerOf(state, id) {
   return state.players.find((player) => player.id === id);
@@ -159,6 +160,46 @@ test("un Evento senza effetto registrato non sostituisce l'Evento già attivo", 
   assert.deepEqual(playerOf(state, playerId).hand.map(card => card.instanceId), handBefore);
   assert.equal(state.eventZone.card.instanceId, activeEvent.instanceId,
     "l'Evento non valido non deve distruggere né sostituire quello già in gioco");
+});
+
+test("il lancio iniziale chiede testa o croce prima di aprire il Mulligan e assegna correttamente il primo turno", () => {
+  let state = createFixture({ deferCoinToss: true, coinChooserId: "p1" });
+  assert.equal(state.phase, "coin_toss");
+  assert.equal(state.mulligan, null);
+  assert.equal(state.coinToss.chooserId, "p1");
+  assert.equal(state.coinToss.result, "heads", "il seed di test produce testa");
+  assert.throws(
+    () => performMulligan(state, "p1", []),
+    error => error?.code === "MULLIGAN_NOT_AVAILABLE"
+  );
+
+  const correctGuess = resolveInitialCoinToss(state, "p1", "heads");
+  assert.equal(correctGuess.phase, "mulligan");
+  assert.equal(correctGuess.startingPlayerId, "p1");
+  assert.equal(correctGuess.mulligan.playerId, "p1");
+  assert.equal(correctGuess.coinToss.choice, "heads");
+  assert.equal(correctGuess.coinToss.resolved, true);
+  assert.ok(correctGuess.log.some(entry => entry.message.includes("sceglie testa")
+    && entry.message.includes("mostra testa")));
+
+  const wrongGuess = resolveInitialCoinToss(state, "p1", "tails");
+  assert.equal(wrongGuess.phase, "mulligan");
+  assert.equal(wrongGuess.startingPlayerId, "p2");
+  assert.equal(wrongGuess.mulligan.playerId, "p2");
+  assert.ok(wrongGuess.log.some(entry => entry.message.includes("sceglie croce")
+    && entry.message.includes("mostra testa")));
+});
+
+test("il lancio iniziale rifiuta scelte non valide o effettuate dal giocatore sbagliato", () => {
+  const state = createFixture({ deferCoinToss: true, coinChooserId: "p1" });
+  assert.throws(
+    () => resolveInitialCoinToss(state, "p2", "heads"),
+    error => error?.code === "NOT_COIN_TOSS_CHOOSER"
+  );
+  assert.throws(
+    () => resolveInitialCoinToss(state, "p1", "lato"),
+    error => error?.code === "INVALID_COIN_TOSS_CHOICE"
+  );
 });
 
 test("il Mulligan consente due tentativi per giocatore, massimo due carte ciascuno, prima della pescata", () => {
@@ -2087,6 +2128,40 @@ test("Scarta la prigione apre una scelta obbligatoria all'inizio del turno avver
   state = resolveScartaLaPrigioneChoice(state, opponentId, { type: "discard", instanceId: discard.instanceId });
   assert.equal(state.pendingRuleResolution, null);
   assert.ok(playerOf(state, opponentId).graveyard.some(card => card.instanceId === discard.instanceId));
+});
+
+test("Scarta la prigione mantiene la propria scelta e poi riprende la pescata del Commander", () => {
+  let state = keepAllMulligans(createFixture());
+  const eventOwnerId = state.activePlayerId;
+  const affectedPlayerId = state.players.find(player => player.id !== eventOwnerId).id;
+  const affectedPlayer = playerOf(state, affectedPlayerId);
+  affectedPlayer.commander.card.commander_activated_effect_id = "re_stregone_optional_reveal_non_troop_draw";
+  const event = addCard(playerOf(state, eventOwnerId), "hand",
+    makeEvent("prigione-with-re-stregone", "scarta_la_prigione_discard_or_destroy"));
+  const discard = addCard(affectedPlayer, "hand", {
+    id: "prigione-deferred-discard", name: "Carta da scartare", game_type: "spell"
+  });
+
+  state = playEvent(state, eventOwnerId, event.instanceId);
+  state = skipBattlePhase(state, eventOwnerId);
+  state = endTurn(state, eventOwnerId);
+
+  assert.equal(state.pendingRuleResolution?.type, "scarta_la_prigione_choice");
+  assert.equal(state.pendingRuleResolution.playerId, affectedPlayerId);
+  assert.equal(state.pendingTurnStartDrawPlayerId, affectedPlayerId,
+    "la pescata di inizio turno deve restare in attesa, non sovrascrivere la scelta dell'Evento");
+
+  state = resolveScartaLaPrigioneChoice(state, affectedPlayerId, {
+    type: "discard", instanceId: discard.instanceId
+  });
+  assert.equal(state.pendingRuleResolution?.type, "re_stregone_optional_reveal",
+    "dopo la scelta dell'Evento deve comparire la scelta di rivelazione del Commander");
+  assert.equal(state.pendingRuleResolution.playerId, affectedPlayerId);
+  const drawn = playerOf(state, affectedPlayerId).hand.find(card =>
+    card.instanceId === state.pendingRuleResolution.drawnInstanceId
+  );
+  assert.ok(drawn, "la normale carta di turno deve essere pescata dopo la scelta dell'Evento");
+  assert.equal(state.pendingTurnStartDrawPlayerId, null);
 });
 
 test("Ci rivedremo recupera un personaggio pagando una carta dalla mano", () => {
