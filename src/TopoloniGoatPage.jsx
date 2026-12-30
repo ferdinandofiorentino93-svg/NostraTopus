@@ -11,6 +11,7 @@ import { buildSynergyDeck, computerMustAct, runComputerStep } from "./topoloni-g
 import { loadGoatMlModel } from "./topoloni-goat-ml.js";
 import {
  createGameState,
+ resolveInitialCoinToss as engineResolveInitialCoinToss,
  performMulligan as enginePerformMulligan,
  playTroop as enginePlayTroop,
  playSpell as enginePlaySpell,
@@ -651,7 +652,9 @@ export default function TopoloniGoatPage(){
    });
    const next=createGameState({
     players:[makePlayer(firstDeck,"local-player-1","Giocatore 1 · "+firstDeck.name),makePlayer(secondDeck,"local-player-2","Giocatore 2 · "+secondDeck.name)],
-    cardsById
+    cardsById,
+   deferCoinToss:true,
+   coinChooserId:"local-player-1"
    });
    setMatchMode("local");
    persistSavedLocalMatch(next,next.activePlayerId,firstDeck.id,secondDeck.id,"local");
@@ -724,7 +727,9 @@ export default function TopoloniGoatPage(){
      makePlayer(humanDeck,"local-single-human","Tu · "+humanDeck.name,humanOwned),
      makePlayer(cpuDeck,"local-single-cpu",cpuDeck.name,cpuOwned)
     ],
-    cardsById
+    cardsById,
+    deferCoinToss:true,
+    coinChooserId:"local-single-human"
    });
    const cpuCardIds=[...(cpuDeck.cards||[]).map(entry=>String(entry.card_id)),cpuCommanderId];
    const cpuImages=cpuCardIds.map(id=>catalogById.get(id)).filter(Boolean);
@@ -865,10 +870,17 @@ export default function TopoloniGoatPage(){
    return {ok:false,error:message};
   }
  }
+ function handleResolveCoinToss(choice){
+  return handleGameAction(
+   state=>engineResolveInitialCoinToss(state,viewerPlayerId,choice),
+   next=>matchMode==="singleplayer"?"local-single-human":next.mulligan?.playerId||next.activePlayerId,
+   {action:"resolve_coin_toss",payload:{choice}}
+  );
+ }
  function handleMulligan(selectedInstanceIds=[]){
   return handleGameAction(
    state=>enginePerformMulligan(state,viewerPlayerId,selectedInstanceIds),
-   next=>next.mulligan?.playerId||next.activePlayerId,
+   next=>matchMode==="singleplayer"?"local-single-human":next.mulligan?.playerId||next.activePlayerId,
    {action:"mulligan",payload:{selectedInstanceIds}}
   );
  }
@@ -1155,7 +1167,7 @@ export default function TopoloniGoatPage(){
     </div>
     <div className="topoloni-goat-board-caption">Magia · 3 slot Truppa · Commander</div>
    </section>
-  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}{matchState&&<TopoloniGoatMatchErrorBoundary onReset={multiplayerMatch?.id?exitMultiplayerBoard:matchMode==="singleplayer"?closeSinglePlayerMatch:handleDeleteSavedMatch}><TopoloniGoatMatchUI key={matchSessionId} gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onResultAnimationComplete={multiplayerMatch?.status==="finished"?leaveMultiplayerRoom:undefined} onMulligan={handleMulligan} onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onResolveBeraKumaGraveyardChoice={handleResolveBeraKumaGraveyardChoice} onResolveGiorgiaDarcoDrawChoice={handleResolveGiorgiaDarcoDrawChoice} onResolveReStregoneDrawChoice={handleResolveReStregoneDrawChoice} onResolveReStregoneRevealChoice={handleResolveReStregoneRevealChoice} onResolveVulloTrumpoChoice={handleResolveVulloTrumpoChoice} onResolveMaiFareArrabbiareLaSposaChoice={handleResolveMaiFareArrabbiareLaSposaChoice} onResolveLadyFuriosaChoice={handleResolveLadyFuriosaChoice} onResolveFinalBattleDiscardChoice={handleResolveFinalBattleDiscardChoice} onCommanderEntersField={handleCommanderEntersField} onResolveTroopDefenseAbility={handleResolveTroopDefenseAbility} onEndTurn={handleEndTurn} onTurnTimeout={handleTurnTimeout} onSurrender={handleSurrender} onAttack={handleAttack} onPassPriority={handlePassPriority} onBeginBattlePhase={handleBeginBattlePhase} onSkipBattlePhase={handleSkipBattlePhase} onFinishBattlePhase={handleFinishBattlePhase} /></TopoloniGoatMatchErrorBoundary>}</section>:<TopoloniGoatRulebook />}
+  </div>}{!matchState&&<p className="topoloni-goat-help">Questa è l’anteprima strutturale della plancia. Avvia una sessione locale per vedere stato, mano, campo e cronaca collegati al motore.</p>}{matchState&&<TopoloniGoatMatchErrorBoundary onReset={multiplayerMatch?.id?exitMultiplayerBoard:matchMode==="singleplayer"?closeSinglePlayerMatch:handleDeleteSavedMatch}><TopoloniGoatMatchUI key={matchSessionId} gameState={matchState} playerId={viewerPlayerId} imageUrls={images} onResolveCoinToss={handleResolveCoinToss} onResultAnimationComplete={multiplayerMatch?.status==="finished"?leaveMultiplayerRoom:undefined} onMulligan={handleMulligan} onPlayTroop={handlePlayTroop} onPlaySpell={handlePlaySpell} onPlayEvent={handlePlayEvent} onActivateEventTurnEffect={handleActivateEventTurnEffect} onActivateEventAbility={handleActivateEventAbility} onActivateCommanderAbility={handleActivateCommanderAbility} onActivateCommanderFieldAbility={handleActivateCommanderFieldAbility} onActivateTroopAbility={handleActivateTroopAbility} onResolveScartaLaPrigioneChoice={handleResolveScartaLaPrigioneChoice} onResolveBeraKumaGraveyardChoice={handleResolveBeraKumaGraveyardChoice} onResolveGiorgiaDarcoDrawChoice={handleResolveGiorgiaDarcoDrawChoice} onResolveReStregoneDrawChoice={handleResolveReStregoneDrawChoice} onResolveReStregoneRevealChoice={handleResolveReStregoneRevealChoice} onResolveVulloTrumpoChoice={handleResolveVulloTrumpoChoice} onResolveMaiFareArrabbiareLaSposaChoice={handleResolveMaiFareArrabbiareLaSposaChoice} onResolveLadyFuriosaChoice={handleResolveLadyFuriosaChoice} onResolveFinalBattleDiscardChoice={handleResolveFinalBattleDiscardChoice} onCommanderEntersField={handleCommanderEntersField} onResolveTroopDefenseAbility={handleResolveTroopDefenseAbility} onEndTurn={handleEndTurn} onTurnTimeout={handleTurnTimeout} onSurrender={handleSurrender} onAttack={handleAttack} onPassPriority={handlePassPriority} onBeginBattlePhase={handleBeginBattlePhase} onSkipBattlePhase={handleSkipBattlePhase} onFinishBattlePhase={handleFinishBattlePhase} /></TopoloniGoatMatchErrorBoundary>}</section>:<TopoloniGoatRulebook />}
   {detailCard&&<TopoloniGoatCardDetailDialog card={detailCard} imageUrls={images} onClose={()=>{setDetailCard(null);setDetailVariants([]);}} cardVariants={detailVariants} onSelectVariant={selectDetailVariant}/>}
  </section>;
 }
