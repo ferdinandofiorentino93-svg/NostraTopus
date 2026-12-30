@@ -243,6 +243,23 @@ export default function TopoloniGoatPage(){
   if(!uniqueCards.length)return;
   try{
    const nextImages=await getGoatThumbnailUrls(uniqueCards);
+   // Le immagini dei Commander sono visibili anche in anteprima ai tester.
+   // Se manca la miniatura compatta di uno di loro, recuperiamo il Q4 originale
+   // condiviso: il renderer lo usa come fallback senza cambiare il catalogo.
+   const commandersWithoutThumbnail=uniqueCards.filter(card=>{
+    const type=String(card.gameType??card.game_type??card.topoloni_goat_type??"").trim().toLowerCase();
+    const storagePath=getTopoloniGoatCardStoragePath(card);
+    return type==="commander"&&storagePath&&!nextImages["goat-thumbs/"+storagePath];
+   });
+   if(commandersWithoutThumbnail.length){
+    try{
+     const originalPaths=commandersWithoutThumbnail.map(card=>getGameImagePath(getTopoloniGoatCardStoragePath(card),"q4"));
+     const originalUrls=await getSharedImageUrls(originalPaths,{accessScope:"private"});
+     Object.assign(nextImages,originalUrls);
+    }catch(fallbackError){
+     console.warn("Immagini originali dei Commander non disponibili:",fallbackError?.message||fallbackError);
+    }
+   }
    if(generation!==loadGeneration.current)return;
    if(Object.keys(nextImages).length)setImages(previous=>({...previous,...nextImages}));
   }catch(error){
