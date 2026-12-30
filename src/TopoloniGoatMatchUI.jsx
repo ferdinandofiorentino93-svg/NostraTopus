@@ -82,11 +82,11 @@ function isChefDiceRollEntry(entry) {
 function getEffectRandomResult(entry) {
   if (entry?.type !== "effect") return null;
   const message = String(entry.message || "");
-  const coin = /lancia una moneta:\\s*(testa|croce)\\b/i.exec(message);
+  const coin = /lancia una moneta:\s*(testa|croce)\b/i.exec(message);
   if (coin) {
     return { kind: "coin", title: "Lancio della moneta", value: coin[1].toUpperCase(), detail: coin[1].toLowerCase() };
   }
-  const die = /\\b(?:tira|lancia)\\s+un\\s+d([46])\\s*:\\s*(\\d+)\\b/i.exec(message);
+  const die = /\b(?:tira|lancia)\s+un\s+d([46])\s*:\s*(\d+)\b/i.exec(message);
   if (die) {
     return { kind: "die", title: "Lancio del D" + die[1], value: die[2] + " / " + die[1], detail: "Risultato " + die[2] + " su " + die[1] };
   }
