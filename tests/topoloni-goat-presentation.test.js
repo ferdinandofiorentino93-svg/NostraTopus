@@ -21,6 +21,28 @@ const goatStyleSource = readFileSync(
   "utf8"
 );
 
+test("il lancio della moneta mostra l'esito prima di rendere disponibile il Mulligan", () => {
+  assert.match(goatMatchUiSource, /isCoinTossPhase/);
+  assert.match(goatMatchUiSource, /Scegli testa o croce/);
+  assert.match(goatMatchUiSource, /LANCIA LA MONETA/);
+  assert.match(goatMatchUiSource, /coinTossResultKey/);
+  assert.match(goatMatchUiSource, /LANCIO COMPLETATO · PRIMA DEL MULLIGAN/);
+  assert.match(goatMatchUiSource, /CONTINUA AL MULLIGAN/);
+  assert.match(goatMatchUiSource, /!showCoinTossResult && isMulliganPhase/);
+});
+
+test("la scelta obbligatoria di Scarta la prigione è visibile subito sotto l'intestazione", () => {
+  const headerIndex = goatMatchUiSource.indexOf("</header>", goatMatchUiSource.indexOf("topoloni-goat-live-header"));
+  const promptIndex = goatMatchUiSource.indexOf("topoloni-goat-prigione-priority");
+  const phaseProgressIndex = goatMatchUiSource.indexOf("topoloni-goat-turn-progress");
+  assert.ok(headerIndex >= 0 && promptIndex > headerIndex);
+  assert.ok(promptIndex < phaseProgressIndex);
+  assert.match(goatMatchUiSource, /role="alert" aria-live="assertive"/);
+  assert.match(goatMatchUiSource, /Scarta carta/);
+  assert.match(goatMatchUiSource, /Distruggi personaggio/);
+  assert.match(goatStyleSource, /\.topoloni-goat-prigione-priority/);
+});
+
 test("la battaglia e la finestra di risposta non mostrano pop-up", () => {
   for (const phase of ["battle_phase", "battle", "battle_response", "combat"]) {
     assert.equal(isBattlePopupPhase(phase), true, phase);
