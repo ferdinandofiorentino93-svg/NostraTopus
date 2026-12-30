@@ -79,6 +79,24 @@ function isChefDiceRollEntry(entry) {
   return entry?.type === "effect" && getChefDiceRoll(entry) !== null;
 }
 
+function getEffectRandomResult(entry) {
+  if (entry?.type !== "effect") return null;
+  const message = String(entry.message || "");
+  const coin = /lancia una moneta:\\s*(testa|croce)\\b/i.exec(message);
+  if (coin) {
+    return { kind: "coin", title: "Lancio della moneta", value: coin[1].toUpperCase(), detail: coin[1].toLowerCase() };
+  }
+  const die = /\\b(?:tira|lancia)\\s+un\\s+d([46])\\s*:\\s*(\\d+)\\b/i.exec(message);
+  if (die) {
+    return { kind: "die", title: "Lancio del D" + die[1], value: die[2] + " / " + die[1], detail: "Risultato " + die[2] + " su " + die[1] };
+  }
+  return null;
+}
+
+function isVisibleEffectEntry(entry) {
+  return entry?.type === "effect" && Boolean(String(entry.message || "").trim());
+}
+
 function getDestroyedCardsFromEntry(entry) {
   const explicit = Array.isArray(entry?.destroyedCards) ? entry.destroyedCards.filter(Boolean) : [];
   if (explicit.length) return explicit;
@@ -1205,6 +1223,7 @@ export default function TopoloniGoatMatchUI({
   const activeSpellResolved = isSpellResolutionEntry(activePresentation);
   const activeChefDicePresentation = isChefDiceRollEntry(activePresentation);
   const activeChefDiceRoll = getChefDiceRoll(activePresentation);
+  const activeRandomEffectResult = activeChefDicePresentation ? null : getEffectRandomResult(activePresentation);
   const canAttackShieldsThroughTroops = selectedAttackerCard?.effect_id === "marchett_nazgull_direct_shields";
   const log = gameState?.log || [];
   const isResolvingSequence = false;
@@ -1231,6 +1250,10 @@ export default function TopoloniGoatMatchUI({
   const mainPhaseNumber = Number(gameState?.mainPhaseNumber) === 2 ? 2 : 1;
   const isMainPhase = gameState?.phase === "main" && !gameState?.battle;
   const isBattlePhase = gameState?.phase === "battle" && !gameState?.battle;
+  const availableAttackers = isActivePlayer && isBattlePhase && Number(gameState?.turnNumber) > 1
+    ? Array.from({ length: 3 }, (_, slotIndex) => getFieldCharacterAtSlot(player, slotIndex))
+      .filter(troop => troop && canTroopAttack(gameState, playerId, troop))
+    : [];
   const canBeginBattlePhase = isActivePlayer && isMainPhase && mainPhaseNumber === 1 && gameState?.status === "active" && !gameState?.pendingRuleResolution && !isResolvingSequence;
   const canSkipBattle = canBeginBattlePhase;
   const canFinishBattle = isActivePlayer && isBattlePhase && gameState?.status === "active" && !gameState?.pendingRuleResolution && !isResolvingSequence;
@@ -1443,26 +1466,27 @@ export default function TopoloniGoatMatchUI({
       return;
     }
 
-    // Durante la battaglia restano disattivati i normali pop-up.
-    // L'unica eccezione è l'attivazione di una Spell nella finestra di risposta.
+    // In battaglia mostriamo le Spell e ogni effetto appena risolto:
+    // i risultati casuali (moneta/dado) non devono sparire dalla cronaca visiva.
     if (isBattlePopupPhase(gameState.phase)) {
-      const freshSpellEntries = [];
+      const freshBattleEntries = [];
       log.forEach((entry, index) => {
         const key = String(entry.id || [entry.turn, index, entry.type, entry.message].join(":"));
-        if (!presentationSeenRef.current.has(key) && isSpellPresentationEntry(entry)) {
-          freshSpellEntries.push({ ...entry, _presentationKey: key });
+        if (!presentationSeenRef.current.has(key)
+          && (isSpellPresentationEntry(entry) || isVisibleEffectEntry(entry))) {
+          freshBattleEntries.push({ ...entry, _presentationKey: key });
         }
         presentationSeenRef.current.add(key);
       });
-      if (freshSpellEntries.length) {
+      if (freshBattleEntries.length) {
         window.clearTimeout(presentationTimerRef.current);
         window.clearTimeout(presentationNextTimerRef.current);
         presentationTimerRef.current = null;
         presentationTimerKeyRef.current = null;
         presentationNextTimerRef.current = null;
         setActivePresentation(null);
-        setPresentationQueue([freshSpellEntries[freshSpellEntries.length - 1]]);
-      } else if (!isSpellPresentationEntry(activePresentation)) {
+        setPresentationQueue(freshBattleEntries.slice(-4));
+      } else if (!isSpellPresentationEntry(activePresentation) && activePresentation?.type !== "effect") {
         window.clearTimeout(presentationTimerRef.current);
         window.clearTimeout(presentationNextTimerRef.current);
         presentationTimerRef.current = null;
@@ -1507,11 +1531,12 @@ export default function TopoloniGoatMatchUI({
       return isSpellPresentationEntry(entry)
         || isChefDiceRollEntry(entry)
         || ["card_played", "card_resolved", "combat", "result", "warning"].includes(String(entry.type || ""))
-        || (entry.type === "effect" && (cardType(entry.card) === "event" || cardType(entry.sourceCard) === "event"));
+        || isVisibleEffectEntry(entry);
     });
     if (recapEntries.length) {
       const preferredEntry = recapEntries.filter(isSpellPresentationEntry).at(-1)
         || recapEntries.filter(isChefDiceRollEntry).at(-1)
+        || recapEntries.filter(entry => getEffectRandomResult(entry)).at(-1)
         || recapEntries[recapEntries.length - 1];
       setPresentationQueue([preferredEntry]);
     }
@@ -1978,7 +2003,22 @@ export default function TopoloniGoatMatchUI({
           <button type="button" onClick={event => { event.preventDefault(); event.stopPropagation(); dismissPresentation(activePresentation._presentationKey); }} aria-label="Chiudi risultato del dado">×</button>
           <div className="topoloni-goat-chef-dice-timer"><span /></div>
         </aside> : null}
-        {activePresentation && !activeSpellPresentation && !activeChefDicePresentation && !isBattlePopupPhase(gameState.phase) ? <aside className="topoloni-goat-comic-notice" key={activePresentation._presentationKey} role="status" aria-live="polite">
+        {activeRandomEffectResult ? <aside className={"topoloni-goat-effect-result is-" + activeRandomEffectResult.kind} key={activePresentation._presentationKey} role="status" aria-live="assertive">
+          <div className="topoloni-goat-effect-result-icon" aria-hidden="true">{activeRandomEffectResult.kind === "coin" ? "🪙" : "🎲"}</div>
+          <div className="topoloni-goat-effect-result-copy">
+            <small>EFFETTO ATTIVATO · RISULTATO CASUALE</small>
+            <h3>{activeRandomEffectResult.title}</h3>
+            <strong>{activeRandomEffectResult.value}</strong>
+            <p>{activePresentation.message}</p>
+            {(activePresentation.card?.name || activePresentation.sourceCard?.name)
+              ? <span>{activePresentation.card?.name || "Effetto di " + activePresentation.sourceCard.name}</span>
+              : null}
+          </div>
+          <button type="button" onClick={event => { event.preventDefault(); event.stopPropagation(); dismissPresentation(activePresentation._presentationKey); }} aria-label="Chiudi risultato dell'effetto">×</button>
+          <div className="topoloni-goat-effect-result-timer"><span /></div>
+        </aside> : null}
+        {activePresentation && !activeSpellPresentation && !activeChefDicePresentation && !activeRandomEffectResult
+          && (!isBattlePopupPhase(gameState.phase) || activePresentation.type === "effect") ? <aside className="topoloni-goat-comic-notice" key={activePresentation._presentationKey} role="status" aria-live="polite">
           <div className="topoloni-goat-comic-burst" aria-hidden="true">!</div>
           <div className="topoloni-goat-comic-copy">
             <small>{activePresentation.phaseLabel || (activePresentation.type === "combat" ? "RESOCONTO BATTAGLIA" : "DIARIO DI PARTITA")}</small>
@@ -2040,9 +2080,17 @@ export default function TopoloniGoatMatchUI({
             </div>;
           })}
         </div> : null}
-        {isBattlePhase ? <div className="topoloni-goat-battle-guidance">
-          <strong>Fase battaglia</strong>
-          <span>{Number(gameState.turnNumber) === 1 ? "Nel primo turno della partita gli attacchi sono bloccati, sia contro le Truppe sia contro gli Scudi." : "Scegli una Truppa per attaccare. Puoi effettuare più attacchi, poi concludere la battaglia e passare alla seconda fase principale."}</span>
+        {isBattlePhase ? <div className={"topoloni-goat-battle-guidance" + (selectedAttackerCard ? " has-selected-attacker" : availableAttackers.length ? " has-available-attacks" : "")}>
+          <strong>{selectedAttackerCard ? "Attaccante selezionato" : "Fase battaglia"}</strong>
+          <span>{Number(gameState.turnNumber) === 1
+            ? "Nel primo turno gli attacchi sono bloccati, sia contro le Truppe sia contro gli Scudi."
+            : !isActivePlayer
+              ? "È il turno dell'avversario: attendi la prossima fase battaglia."
+              : selectedAttackerCard
+                ? "Hai selezionato " + selectedAttackerCard.name + ". Tocca una Truppa avversaria evidenziata per attaccarla" + (canAttackShieldsThroughTroops ? " oppure scegli ATTACCA GLI SCUDI." : " .")
+                : availableAttackers.length
+                  ? "Puoi attaccare! Tocca una tua carta evidenziata con l'etichetta ATTACCA per scegliere l'attaccante. Attacchi disponibili: " + availableAttackers.length + "."
+                  : "Non hai Truppe con attacchi disponibili. Puoi concludere la battaglia e passare alla seconda fase principale."}</span>
         </div> : null}
 
         <div className="topoloni-goat-board-layout">
@@ -2070,6 +2118,8 @@ export default function TopoloniGoatMatchUI({
             const fieldSpells = (gameState.battle?.stack || []).filter(item => item.controllerId === fieldPlayer.id && item.card);
             const fieldCharacterSlots = Array.from({ length: 3 }, (_, slotIndex) => getFieldCharacterAtSlot(fieldPlayer, slotIndex));
             const canChooseTargets = isActivePlayer && isBattlePhase && !isViewer && selectedAttackerSlot !== null;
+            const canAttackThisPlayersShields = Boolean(canChooseTargets
+              && (!fieldCharacterSlots.some(Boolean) || canAttackShieldsThroughTroops));
             const deckCount = Math.max(0, Number(fieldPlayer.deck?.length) || 0);
             const hiddenHandCount = Math.max(0, Number(fieldPlayer.hand?.length) || 0);
             return (
@@ -2306,9 +2356,10 @@ export default function TopoloniGoatMatchUI({
                     </div>
                     <small>carte</small>
                   </div>
-                  <div className="topoloni-goat-live-shields" aria-label={String(fieldPlayer.shields || 0) + " scudi rimanenti"}>
+                  <div className={"topoloni-goat-live-shields" + (canAttackThisPlayersShields ? " is-attackable" : "")} aria-label={String(fieldPlayer.shields || 0) + " scudi rimanenti" + (canAttackThisPlayersShields ? ", bersaglio attaccabile" : "")}>
                     {Array.from({length:Math.max(0,Math.min(3,Number(fieldPlayer.shields)||0))},(_,index)=><svg key={index} viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.8 21 5.4v7.1c0 5.3-3.8 8.8-9 11.6-5.2-2.8-9-6.3-9-11.6V5.4z"/><path d="m8.2 12.8 2.5 2.4 5.2-5.5"/></svg>)}
                     <small>SCUDI · {fieldPlayer.shields}</small>
+                    {canAttackThisPlayersShields ? <strong>BERSAGLIO DISPONIBILE</strong> : null}
                   </div>
                   <button type="button" className="topoloni-goat-live-pile graveyard" onClick={() => setOpenedGraveyardPlayerId(fieldPlayer.id)} aria-haspopup="dialog" aria-label={"Apri il cimitero di " + fieldPlayer.name + " · " + (fieldPlayer.graveyard?.length || 0) + " carte"}>
                     <span>CIMITERO</span><strong>{fieldPlayer.graveyard?.length || 0}</strong><small>Tocca per consultare</small>
@@ -2407,9 +2458,9 @@ export default function TopoloniGoatMatchUI({
                   {fieldCharacterSlots.some(Boolean)
                     ? <>
                         <p>Tocca direttamente una carta avversaria sul campo per attaccarla.</p>
-                        {canAttackShieldsThroughTroops ? <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca direttamente gli scudi</button> : null}
+                        {canAttackShieldsThroughTroops ? <button type="button" className="topoloni-goat-shield-attack-button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>🛡 ATTACCA DIRETTAMENTE GLI SCUDI</button> : null}
                       </>
-                    : <button type="button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>Attacca gli scudi</button>}
+                    : <button type="button" className="topoloni-goat-shield-attack-button" onClick={() => { onAttack?.(selectedAttackerSlot, { type: "player", playerId: fieldPlayer.id }, attackPayment); setSelectedAttackerSlot(null); }}>🛡 ATTACCA GLI SCUDI</button>}
                 </div> : null}
                   <div className="topoloni-goat-live-spell-zone">
                     <span>MAGIA</span>
