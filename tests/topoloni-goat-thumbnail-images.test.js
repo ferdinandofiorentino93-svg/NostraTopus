@@ -62,5 +62,8 @@ test("CardThumbnail usa davvero il percorso originale quando richiesto", async (
     new URL("../src/TopoloniGoatMatchUI.jsx", import.meta.url),
     "utf8"
   );
-  assert.match(source, /const src = preferOriginal \? \(originalUrl \|\| thumbnailUrl\) : \(thumbnailUrl \|\| originalUrl\)/);
+  assert.ok(source.includes("const preferredUrl = preferOriginal ? (originalUrl || thumbnailUrl) : (thumbnailUrl || originalUrl);"));
+  assert.ok(source.includes("const fallbackUrl = preferOriginal ? thumbnailUrl : originalUrl;"));
+  assert.ok(source.includes("onError={() => {"));
+  assert.ok(source.includes("setFailedPreferredUrl(preferredUrl)"));
 });
