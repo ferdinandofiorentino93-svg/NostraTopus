@@ -586,10 +586,26 @@ function App() {
   }, [tab, profile?.role]);
 
   useEffect(() => {
-    if (!loading && tab === "topoloni-goat" && !canAccessTopoloniGoat(profile)) {
+    // Do not interpret the temporary null profile as a denial while auth,
+    // the maintenance gate, or the user's profile lookup is still resolving.
+    const profileReady = authReady
+      && Boolean(session?.user?.id)
+      && maintenanceEnded
+      && !loading
+      && profile?.id === session?.user?.id;
+
+    if (profileReady && tab === "topoloni-goat" && !canAccessTopoloniGoat(profile)) {
       setTab("home");
     }
-  }, [loading, profile?.id, profile?.username, tab]);
+  }, [
+    authReady,
+    session?.user?.id,
+    maintenanceEnded,
+    loading,
+    profile?.id,
+    profile?.username,
+    tab
+  ]);
 
   useEffect(() => {
     const userId = session?.user?.id;
