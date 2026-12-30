@@ -75,6 +75,7 @@ const canAccessTopoloniGoat = profile => Boolean(
     profile.role === "admin"
     || profile.username?.trim().toLowerCase() === "vullex"
     || profile.id === "364ae128-f579-4f35-a247-8f41942b54db"
+    || profile.id === "915dc47e-7137-46ba-9b61-a0fed20802cc"
   )
 );
 
@@ -588,7 +589,7 @@ function App() {
     if (!loading && tab === "topoloni-goat" && !canAccessTopoloniGoat(profile)) {
       setTab("home");
     }
-  }, [loading, profile?.role, tab]);
+  }, [loading, profile?.id, profile?.username, tab]);
 
   useEffect(() => {
     const userId = session?.user?.id;
