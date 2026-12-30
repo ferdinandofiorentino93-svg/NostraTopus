@@ -109,7 +109,7 @@ begin
     raise exception 'I numeri dell''espansione vanno da 1 a 90. Le outnumbered non hanno numero.'
       using errcode = '22023';
   end if;
-  if p_storage_path is null or pg_catalog.left(p_storage_path, 7) <> 'game-q4/' then
+  if p_storage_path is null or pg_catalog.left(p_storage_path, 8) <> 'game-q4/' then
     raise exception 'La carta deve essere caricata direttamente in formato Q4.'
       using errcode = '22023';
   end if;
