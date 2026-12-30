@@ -1124,6 +1124,7 @@ export default function TopoloniGoatMatchUI({
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
   const [mulliganSelectedIds, setMulliganSelectedIds] = useState([]);
   const [coinTossChoice, setCoinTossChoice] = useState("heads");
+  const [coinTossResultAcknowledgedKey, setCoinTossResultAcknowledgedKey] = useState("");
   useEffect(() => {
     setCoinTossChoice("heads");
   }, [gameState?.phase, gameState?.coinToss?.chooserId]);
@@ -1187,6 +1188,12 @@ export default function TopoloniGoatMatchUI({
   const canChooseCoinToss = Boolean(isCoinTossPhase && gameState.coinToss.chooserId === playerId);
   const coinTossChooserName = gameState?.players?.find(item => item.id === gameState?.coinToss?.chooserId)?.name || "Giocatore";
   const isMulliganPhase = gameState?.phase === "mulligan" && Boolean(gameState?.mulligan);
+  const coinTossResultKey = gameState?.coinToss?.resolved && gameState?.coinToss?.chooserId && gameState?.coinToss?.choice
+    ? [gameState.coinToss.chooserId, gameState.coinToss.choice, gameState.coinToss.result, gameState.coinToss.winnerId].join(":")
+    : "";
+  const showCoinTossResult = Boolean(isMulliganPhase && coinTossResultKey
+    && coinTossResultAcknowledgedKey !== coinTossResultKey);
+  const coinTossWinnerName = gameState?.players?.find(item => item.id === gameState?.coinToss?.winnerId)?.name || "Giocatore";
   const canChooseMulligan = Boolean(isMulliganPhase && gameState.mulligan.playerId === playerId);
   const mulliganAttempt = Number(gameState?.mulligan?.attempt) || 1;
   const mulliganMaxCards = Math.min(2, hand.length);
@@ -1858,7 +1865,27 @@ export default function TopoloniGoatMatchUI({
 
         </header>
 
-        {isCoinTossPhase ? <section className="topoloni-goat-mulligan-panel topoloni-goat-coin-toss-panel" aria-live="polite">
+{gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule topoloni-goat-prigione-priority" role="alert" aria-live="assertive">
+          <strong>Scarta la prigione, altrimenti…</strong>
+          <p>Per continuare il turno, scegli se scartare una carta dalla mano oppure distruggere un personaggio che controlli.</p>
+          <label><span>Scarta una carta</span><select value={prigioneDiscardChoiceId} onChange={event=>setPrigioneDiscardChoiceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+          <button type="button" disabled={!prigioneDiscardChoiceId} onClick={()=>{const result=onResolveScartaLaPrigioneChoice?.({type:"discard",instanceId:prigioneDiscardChoiceId});if(result?.ok!==false)setPrigioneDiscardChoiceId("");}}>Scarta carta</button>
+          <label><span>Oppure distruggi un personaggio</span><select value={prigioneDestroyChoiceId} onChange={event=>setPrigioneDestroyChoiceId(event.target.value)}><option value="">Scegli sul terreno…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
+          <button type="button" disabled={!prigioneDestroyChoiceId} onClick={()=>{const result=onResolveScartaLaPrigioneChoice?.({type:"destroy",instanceId:prigioneDestroyChoiceId});if(result?.ok!==false)setPrigioneDestroyChoiceId("");}}>Distruggi personaggio</button>
+        </section> : null}
+
+        {showCoinTossResult ? <section className="topoloni-goat-mulligan-panel topoloni-goat-coin-toss-result" aria-live="assertive">
+          <div className="topoloni-goat-mulligan-copy">
+            <small>LANCIO COMPLETATO · PRIMA DEL MULLIGAN</small>
+            <strong>{gameState.coinToss.choice === gameState.coinToss.result ? "HAI VINTO IL LANCIO!" : "HAI PERSO IL LANCIO"}</strong>
+            <p>Hai scelto <b>{gameState.coinToss.choice === "heads" ? "TESTA" : "CROCE"}</b>. La moneta ha mostrato <b>{gameState.coinToss.result === "heads" ? "TESTA" : "CROCE"}</b>.</p>
+            <span>Il primo giocatore sarà {coinTossWinnerName}. Il risultato è stato deciso: ora puoi passare alla preparazione della mano.</span>
+          </div>
+          <div className="topoloni-goat-mulligan-actions">
+            <button type="button" onClick={()=>setCoinTossResultAcknowledgedKey(coinTossResultKey)}>CONTINUA AL MULLIGAN</button>
+          </div>
+        </section> : null}
+        {!showCoinTossResult && isCoinTossPhase ? <section className="topoloni-goat-mulligan-panel topoloni-goat-coin-toss-panel" aria-live="polite">
           <div className="topoloni-goat-mulligan-copy">
             <small>FASE PRE-PARTITA · PRIMA DEL MULLIGAN</small>
             <strong>Lancio della moneta</strong>
@@ -1874,7 +1901,7 @@ export default function TopoloniGoatMatchUI({
             </div>
             <button type="button" disabled={!onResolveCoinToss} onClick={()=>onResolveCoinToss?.(coinTossChoice)}>LANCIA LA MONETA</button>
           </div> : null}
-        </section> : isMulliganPhase ? <section className="topoloni-goat-mulligan-panel" aria-live="polite">
+        </section> : !showCoinTossResult && isMulliganPhase ? <section className="topoloni-goat-mulligan-panel" aria-live="polite">
           <div className="topoloni-goat-mulligan-copy">
             <small>PREPARAZIONE PARTITA · GIOCATORE {mulliganPlayerNumber}</small>
             <strong>Mulligan {mulliganAttempt} di 2</strong>
@@ -2159,14 +2186,7 @@ export default function TopoloniGoatMatchUI({
             if (result?.ok !== false) setFinalBattleDiscardChoiceId("");
           }}>Conferma scarto</button>
         </section> : null}
-                {gameState.pendingRuleResolution?.type === "scarta_la_prigione_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
-          <strong>Scarta la prigione, altrimenti…</strong>
-          <p>Per continuare il turno, scegli se scartare una carta dalla mano oppure distruggere un personaggio che controlli.</p>
-          <label><span>Scarta una carta</span><select value={prigioneDiscardChoiceId} onChange={event=>setPrigioneDiscardChoiceId(event.target.value)}><option value="">Scegli dalla mano…</option>{(player?.hand||[]).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
-          <button type="button" disabled={!prigioneDiscardChoiceId} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"discard",instanceId:prigioneDiscardChoiceId});setPrigioneDiscardChoiceId("");}}>Scarta carta</button>
-          <label><span>Oppure distruggi un personaggio</span><select value={prigioneDestroyChoiceId} onChange={event=>setPrigioneDestroyChoiceId(event.target.value)}><option value="">Scegli sul terreno…</option>{(player?.troops||[]).filter(Boolean).map(card=><option key={card.instanceId} value={card.instanceId}>{card.name}</option>)}</select></label>
-          <button type="button" disabled={!prigioneDestroyChoiceId} onClick={()=>{onResolveScartaLaPrigioneChoice?.({type:"destroy",instanceId:prigioneDestroyChoiceId});setPrigioneDestroyChoiceId("");}}>Distruggi personaggio</button>
-        </section> : null}
+                
         {gameState.pendingRuleResolution?.type === "bera_e_kuma_graveyard_choice" && gameState.pendingRuleResolution.playerId === playerId ? <section className="topoloni-goat-event-turn-action topoloni-goat-pending-rule">
           <strong>Bera e Kuma · scelta del cimitero</strong>
           <p>Scegli una carta dal tuo cimitero da mettere in fondo al tuo mazzo.</p>
