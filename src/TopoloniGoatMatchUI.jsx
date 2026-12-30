@@ -1088,6 +1088,7 @@ export default function TopoloniGoatMatchUI({
   playerId = null,
   imageUrls = {},
   onMulligan,
+  onResolveCoinToss,
   onPlayTroop,
   onPlaySpell,
   onPlayEvent,
@@ -1122,6 +1123,10 @@ export default function TopoloniGoatMatchUI({
   const [openedGraveyardPlayerId, setOpenedGraveyardPlayerId] = useState(null);
   const [selectedAttackerSlot, setSelectedAttackerSlot] = useState(null);
   const [mulliganSelectedIds, setMulliganSelectedIds] = useState([]);
+  const [coinTossChoice, setCoinTossChoice] = useState("heads");
+  useEffect(() => {
+    setCoinTossChoice("heads");
+  }, [gameState?.phase, gameState?.coinToss?.chooserId]);
   useEffect(() => {
     setSelectedAttackerSlot(null);
   }, [gameState?.activePlayerId, gameState?.turnNumber, gameState?.phase]);
@@ -1178,6 +1183,9 @@ export default function TopoloniGoatMatchUI({
     ...(player?.troops || []).filter(Boolean),
     ...(player?.commander?.zone === "field" && player.commander.card ? [player.commander.card] : [])
   ];
+  const isCoinTossPhase = gameState?.phase === "coin_toss" && Boolean(gameState?.coinToss);
+  const canChooseCoinToss = Boolean(isCoinTossPhase && gameState.coinToss.chooserId === playerId);
+  const coinTossChooserName = gameState?.players?.find(item => item.id === gameState?.coinToss?.chooserId)?.name || "Giocatore";
   const isMulliganPhase = gameState?.phase === "mulligan" && Boolean(gameState?.mulligan);
   const canChooseMulligan = Boolean(isMulliganPhase && gameState.mulligan.playerId === playerId);
   const mulliganAttempt = Number(gameState?.mulligan?.attempt) || 1;
@@ -1351,11 +1359,12 @@ export default function TopoloniGoatMatchUI({
   const canEndTurn = isActivePlayer && isMainPhase && mainPhaseNumber === 2 && gameState?.status === "active" && !gameState?.pendingRuleResolution && !isResolvingSequence;
   const canSurrender = Boolean(gameState?.status === "active" && player && onSurrender && !isResolvingSequence);
   const phaseProgressIndex = !gameState ? 0
-    : isMulliganPhase ? -1
+    : isCoinTossPhase || isMulliganPhase ? -1
     : isMainPhase ? mainPhaseNumber
       : isBattlePhase || gameState?.phase === "battle_response" ? 2
         : gameState?.phase === "finished" ? 4 : 1;
   const phaseTitle = gameState?.status === "finished" ? "Partita terminata"
+    : isCoinTossPhase ? "Lancio della moneta"
     : isMulliganPhase ? "Mulligan iniziale"
     : isMainPhase ? (mainPhaseNumber === 2 ? "Seconda fase principale" : "Prima fase principale")
       : isBattlePhase ? "Fase battaglia"
@@ -1724,8 +1733,8 @@ export default function TopoloniGoatMatchUI({
       if (gameState?.status === "finished") setTurnTimeRemaining(0);
       return undefined;
     }
-    if (gameState.phase === "mulligan") {
-      // Il timer resta fermo durante la preparazione della mano.
+    if (gameState.phase === "mulligan" || gameState.phase === "coin_toss") {
+      // Il timer resta fermo durante lancio della moneta e preparazione della mano.
       turnClockRef.current = { key: null, remainingMs: 220000, expired: false, timeoutInvoked: false, lastTickAt: null };
       setTurnTimeRemaining(220);
       return undefined;
@@ -1838,18 +1847,34 @@ export default function TopoloniGoatMatchUI({
   }
 
   return (
-    <section className={"topoloni-goat-match-tools" + (isResolvingSequence ? " is-replaying" : "") + (isMulliganPhase ? " is-mulligan-phase" : "")}>
+    <section className={"topoloni-goat-match-tools" + (isResolvingSequence ? " is-replaying" : "") + (isMulliganPhase ? " is-mulligan-phase" : "") + (isCoinTossPhase ? " is-coin-toss-phase" : "")}>
       {gameState ? <>
         <header className="topoloni-goat-live-header">
-          <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>{isMulliganPhase ? "Preparazione · " : "Turno " + gameState.turnNumber + " · "}{gameState.players?.find(item => item.id === (isMulliganPhase ? gameState.mulligan.playerId : gameState.activePlayerId))?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
-          {gameState.status === "active" && !isMulliganPhase && gameState.phase !== "battle_response" ? <div className={"topoloni-goat-turn-clock" + (turnTimeRemaining <= 30 ? " is-warning" : "") + (turnTimeRemaining <= 10 ? " is-critical" : "")} role="timer" aria-label={"Tempo rimanente nel turno: " + turnTimeLabel}>
+          <div><p className="topoloni-goat-eyebrow">PARTITA IN CORSO · SESSIONE LOCALE</p><h3>{isCoinTossPhase ? "Lancio della moneta · " : isMulliganPhase ? "Preparazione · " : "Turno " + gameState.turnNumber + " · "}{gameState.players?.find(item => item.id === (isCoinTossPhase ? gameState.coinToss.chooserId : isMulliganPhase ? gameState.mulligan.playerId : gameState.activePlayerId))?.name || "Giocatore"}</h3><span>{phaseTitle}</span></div>
+          {gameState.status === "active" && !isCoinTossPhase && !isMulliganPhase && gameState.phase !== "battle_response" ? <div className={"topoloni-goat-turn-clock" + (turnTimeRemaining <= 30 ? " is-warning" : "") + (turnTimeRemaining <= 10 ? " is-critical" : "")} role="timer" aria-label={"Tempo rimanente nel turno: " + turnTimeLabel}>
             <div><small>TEMPO TURNO</small><strong>{turnTimeLabel}</strong></div>
             <div className="topoloni-goat-turn-clock-track"><span style={{ width: turnTimePercent + "%" }} /></div>
           </div> : null}
 
         </header>
 
-        {isMulliganPhase ? <section className="topoloni-goat-mulligan-panel" aria-live="polite">
+        {isCoinTossPhase ? <section className="topoloni-goat-mulligan-panel topoloni-goat-coin-toss-panel" aria-live="polite">
+          <div className="topoloni-goat-mulligan-copy">
+            <small>FASE PRE-PARTITA · PRIMA DEL MULLIGAN</small>
+            <strong>Lancio della moneta</strong>
+            <p>Prima di preparare la mano, scegli testa oppure croce. La moneta verrà lanciata solo dopo la tua scelta: se indovini, inizi tu.</p>
+            <span>{canChooseCoinToss
+              ? "Seleziona un lato della moneta e conferma il lancio."
+              : coinTossChooserName + " sta scegliendo testa o croce."}</span>
+          </div>
+          {canChooseCoinToss ? <div className="topoloni-goat-mulligan-actions topoloni-goat-coin-toss-actions">
+            <div className="topoloni-goat-coin-choice" role="group" aria-label="Scegli testa o croce">
+              <button type="button" className={coinTossChoice === "heads" ? "is-selected" : ""} aria-pressed={coinTossChoice === "heads"} onClick={()=>setCoinTossChoice("heads")}>TESTA</button>
+              <button type="button" className={coinTossChoice === "tails" ? "is-selected" : ""} aria-pressed={coinTossChoice === "tails"} onClick={()=>setCoinTossChoice("tails")}>CROCE</button>
+            </div>
+            <button type="button" disabled={!onResolveCoinToss} onClick={()=>onResolveCoinToss?.(coinTossChoice)}>LANCIA LA MONETA</button>
+          </div> : null}
+        </section> : isMulliganPhase ? <section className="topoloni-goat-mulligan-panel" aria-live="polite">
           <div className="topoloni-goat-mulligan-copy">
             <small>PREPARAZIONE PARTITA · GIOCATORE {mulliganPlayerNumber}</small>
             <strong>Mulligan {mulliganAttempt} di 2</strong>
