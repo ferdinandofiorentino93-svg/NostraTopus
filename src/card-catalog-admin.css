@@ -250,3 +250,19 @@
 .card-catalog-extra-tools[open] > summary {
   margin-bottom: 10px;
 }
+
+/* The first expansion is preserved as a closed archive: edit existing cards only. */
+.card-catalog-closed-note {
+  padding: 18px;
+  border: 1px solid rgba(183, 178, 255, .22);
+  border-radius: 12px;
+  background: rgba(139, 128, 255, .055);
+  color: rgba(235, 231, 255, .76);
+  line-height: 1.55;
+}
+.card-catalog-closed-note strong {
+  color: #e8e4ff;
+}
+.card-catalog-closed-note p {
+  margin: 8px 0 0;
+}
