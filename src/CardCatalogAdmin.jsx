@@ -601,6 +601,10 @@ export default function CardCatalogAdmin() {
       ? cards.find((card) => card.rarity_key === "forbidden" || Number(card.public_number) === 91)
       : null;
     const cardIdToSave = draft.id || (isForbidden ? existingForbidden?.id || null : null);
+    if (!draft.id && !(isForbidden && existingForbidden?.id)) {
+      setError("La prima espansione è chiusa ai nuovi inserimenti. Usa il catalogo Le Pazze Avventure per tutte le nuove carte.");
+      return;
+    }
     const previousStoragePath = draft.id
       ? draft.storage_path
       : existingForbidden?.storage_path || "";
@@ -1298,7 +1302,7 @@ export default function CardCatalogAdmin() {
         <div>
           <p className="eyebrow">ARCHIVIO RISERVATO AGLI AMMINISTRATORI</p>
           <h2>Laboratorio delle carte</h2>
-          <p>Carica le illustrazioni dal telefono e associa numero, rarità e codice interno.</p>
+          <p>La prima espansione è chiusa ai nuovi inserimenti: qui puoi solo modificare le carte già registrate. Tutte le nuove carte vanno nel catalogo separato Le Pazze Avventure qui sotto.</p>
         </div>
         <div className="card-catalog-count">
           <strong>{cards.filter((card) => Number(card.public_number) >= 1 && Number(card.public_number) <= 91).length}<span>/91</span></strong>
@@ -1386,12 +1390,20 @@ export default function CardCatalogAdmin() {
         <form className="card-catalog-form" onSubmit={handleSubmit}>
           <div className="card-catalog-form-heading">
             <div>
-              <span className="card-catalog-step">{draft.id ? "MODIFICA CARTA" : "NUOVA CARTA"}</span>
-              <h3>{draft.id ? draft.name : "Aggiungi alla collezione"}</h3>
+              <span className="card-catalog-step">{draft.id ? "MODIFICA CARTA" : "PRIMA ESPANSIONE · ARCHIVIO CHIUSO"}</span>
+              <h3>{draft.id ? draft.name : "Nessun nuovo inserimento"}</h3>
             </div>
-            {draft.id && <button className="ghost small-btn" type="button" onClick={startNewCard}>Nuova carta</button>}
+            {draft.id && <button className="ghost small-btn" type="button" onClick={startNewCard}>Torna al catalogo</button>}
           </div>
 
+          {!draft.id ? (
+            <div className="card-catalog-closed-note">
+              <strong>Prima espansione completa</strong>
+              <p>Il catalogo originale conserva le carte già presenti e non accetta altre carte numerate o outnumbered. Per aggiungere nuove carte usa il modulo <strong>Le Pazze Avventure</strong>.</p>
+              <p>Per correggere una carta esistente, selezionala dall'elenco a destra con il pulsante “Apri”.</p>
+            </div>
+          ) : (
+            <>
           <label className="card-catalog-field">
             <span>Nome della carta</span>
             <input
@@ -1483,6 +1495,8 @@ export default function CardCatalogAdmin() {
               <img src={previewUrl} alt="Anteprima della carta selezionata" className="card-catalog-preview" />
               <span>{selectedFile ? selectedFile.name : "Immagine attualmente archiviata"}</span>
             </div>
+          )}
+            </>
           )}
 
           {draft.id && (
