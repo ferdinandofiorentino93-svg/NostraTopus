@@ -118,8 +118,8 @@ test("la CPU evoca una Truppa legale e alla portata invece di passare direttamen
     name: "Truppa giocabile",
     game_type: "troop",
     rarity_key: "non-dignitosa",
-    aura_cost: 2,
-    omega: 3
+    aura_cost: 10,
+    omega: 1
   }];
   cpu.aura = 10;
   cpu.auraTapped = 0;
@@ -131,8 +131,22 @@ test("la CPU evoca una Truppa legale e alla portata invece di passare direttamen
   state.mulligan = null;
   state.pendingRuleResolution = null;
 
-  const next = runComputerStep(state, "cpu", "human");
-  assert.ok(next, "la CPU deve produrre una mossa");
+  const stateWeights = Array(64).fill(0);
+  stateWeights[13] = -20;
+  const deliberatelyAdverseMlModel = {
+    schemaVersion: 1,
+    trained: true,
+    stateValue: {
+      inputSize: 64, hiddenSize: 1,
+      w1: stateWeights, b1: [0], w2: [20], b2: 0
+    },
+    deckValue: {
+      inputSize: 48, hiddenSize: 1,
+      w1: Array(48).fill(0), b1: [0], w2: [0], b2: 0
+    }
+  };
+  const next = runComputerStep(state, "cpu", "human", { mlModel: deliberatelyAdverseMlModel });
+  assert.ok(next, "la CPU deve produrre una mossa anche se il modello ML valuta male lo sviluppo del campo");
   assert.ok(next.players.find(player => player.id === "cpu").troops.some(card =>
     card?.instanceId === "ai-playable-troop-instance"
   ), "la Truppa deve essere entrata in uno slot del campo");
