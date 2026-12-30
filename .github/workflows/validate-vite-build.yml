@@ -86,5 +86,9 @@ jobs:
           node --check scripts/evaluate-topoloni-goat-ml.mjs
       - name: Test Topoloni Goat ML encoders and trainer
         run: node --test tests/topoloni-goat-ml.test.js
+      - name: Test Topoloni Goat turn flow and CPU regressions
+        run: |
+          node --test tests/topoloni-goat-ai.test.js tests/topoloni-goat-presentation.test.js
+          node --test --test-name-pattern="Scarta la prigione mantiene la propria scelta" tests/topoloni-goat-engine.test.js
       - name: Test Topoloni Goat game engine
         run: timeout --signal=TERM --kill-after=30s 600s npm run test:goat
