@@ -550,25 +550,43 @@ function spellCandidateOptions(card, state, playerId, opponentId) {
 function tryCandidates(state, cpuId, humanId, build, mlModel) {
   const before = stateScore(state, cpuId, humanId, mlModel);
   let best = null;
+  let bestLegalCardPlay = null;
   const add = (label, action) => {
     try {
       const next = action();
       if (!next || next === state) return;
       const score = stateScore(next, cpuId, humanId, mlModel);
       const delta = score - before;
-      // Reward tempo: the CPU should establish a board whenever a legal troop
-      // is affordable, instead of passing to battle with a playable hand.
-      const playBias = label.startsWith("Evoca ") ? 12 : label.startsWith("Gioca Evento ") ? 3 : 0;
+      const playBias = label.startsWith("Evoca ") ? 12
+        : label.startsWith("Schiera Commander") ? 8
+          : label.startsWith("Gioca Spell ") ? 5
+            : label.startsWith("Gioca Evento ") ? 3 : 0;
       const decisionScore = delta + playBias;
       if (Number.isFinite(decisionScore) && (!best || decisionScore > best.delta)) {
         best = { label, next, delta: decisionScore };
+      }
+
+      // Never pass an entire main phase when a card can legally be played.
+      // This fallback is deliberately independent of the value threshold:
+      // ML/heuristic scores may undervalue a legal development move, but the
+      // CPU must still establish its board and use its available resources.
+      const cardPlayRank = label.startsWith("Evoca ") ? 4
+        : label.startsWith("Schiera Commander") ? 3
+          : label.startsWith("Gioca Spell ") ? 2
+            : label.startsWith("Gioca Evento ") ? 1 : 0;
+      if (cardPlayRank > 0) {
+        const fallbackScore = cardPlayRank * 1000 + Math.max(-100, Math.min(100, decisionScore));
+        if (!bestLegalCardPlay || fallbackScore > bestLegalCardPlay.fallbackScore) {
+          bestLegalCardPlay = { label, next, delta: decisionScore, fallbackScore };
+        }
       }
     } catch {
       // A rejected action is simply not a legal option in this exact board state.
     }
   };
   build(add);
-  return best && best.delta > 0.15 ? best : null;
+  if (best && best.delta > 0.15) return best;
+  return bestLegalCardPlay;
 }
 
 function bestAttack(state, cpuId, humanId, mlModel) {
