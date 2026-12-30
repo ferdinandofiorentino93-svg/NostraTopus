@@ -1485,7 +1485,11 @@ export default function TopoloniGoatMatchUI({
         presentationTimerKeyRef.current = null;
         presentationNextTimerRef.current = null;
         setActivePresentation(null);
-        setPresentationQueue(freshBattleEntries.slice(-4));
+        const urgentRandomResult = freshBattleEntries.filter(entry => getEffectRandomResult(entry)).at(-1);
+        const orderedBattleEntries = urgentRandomResult
+          ? [urgentRandomResult, ...freshBattleEntries.filter(entry => entry !== urgentRandomResult)].slice(0, 4)
+          : freshBattleEntries.slice(-4);
+        setPresentationQueue(orderedBattleEntries);
       } else if (!isSpellPresentationEntry(activePresentation) && activePresentation?.type !== "effect") {
         window.clearTimeout(presentationTimerRef.current);
         window.clearTimeout(presentationNextTimerRef.current);
@@ -2087,7 +2091,7 @@ export default function TopoloniGoatMatchUI({
             : !isActivePlayer
               ? "È il turno dell'avversario: attendi la prossima fase battaglia."
               : selectedAttackerCard
-                ? "Hai selezionato " + selectedAttackerCard.name + ". Tocca una Truppa avversaria evidenziata per attaccarla" + (canAttackShieldsThroughTroops ? " oppure scegli ATTACCA GLI SCUDI." : " .")
+                ? "Hai selezionato " + selectedAttackerCard.name + ". Tocca una Truppa avversaria evidenziata per attaccarla" + (canAttackShieldsThroughTroops ? " oppure scegli ATTACCA GLI SCUDI." : ".")
                 : availableAttackers.length
                   ? "Puoi attaccare! Tocca una tua carta evidenziata con l'etichetta ATTACCA per scegliere l'attaccante. Attacchi disponibili: " + availableAttackers.length + "."
                   : "Non hai Truppe con attacchi disponibili. Puoi concludere la battaglia e passare alla seconda fase principale."}</span>
