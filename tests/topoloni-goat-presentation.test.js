@@ -43,13 +43,34 @@ test("la scelta obbligatoria di Scarta la prigione è visibile subito sotto l'in
   assert.match(goatStyleSource, /\.topoloni-goat-prigione-priority/);
 });
 
-test("la battaglia e la finestra di risposta non mostrano pop-up", () => {
+test("le fasi di battaglia sono riconosciute dal filtro dei riepiloghi ordinari", () => {
   for (const phase of ["battle_phase", "battle", "battle_response", "combat"]) {
     assert.equal(isBattlePopupPhase(phase), true, phase);
     assert.equal(shouldSuppressBattlePopup({ phase }), true, phase);
   }
 });
 
+test("gli effetti generati durante la battaglia vengono messi in coda e mostrati", () => {
+  assert.ok(goatMatchUiSource.includes("isSpellPresentationEntry(entry) || isVisibleEffectEntry(entry)"));
+  assert.ok(goatMatchUiSource.includes('activePresentation.type === "effect"'));
+  assert.ok(goatMatchUiSource.includes("topoloni-goat-comic-notice"));
+});
+
+test("i risultati delle monete e dei dadi hanno una conferma visiva dedicata", () => {
+  assert.ok(goatMatchUiSource.includes("lancia una moneta:"));
+  assert.ok(goatMatchUiSource.includes("Lancio del D"));
+  assert.ok(goatMatchUiSource.includes("topoloni-goat-effect-result"));
+  assert.ok(goatStyleSource.includes(".topoloni-goat-effect-result"));
+});
+
+test("gli attacchi disponibili e gli scudi bersagliabili sono evidenziati", () => {
+  assert.ok(goatMatchUiSource.includes("availableAttackers"));
+  assert.ok(goatMatchUiSource.includes("is-attackable"));
+  assert.ok(goatMatchUiSource.includes("BERSAGLIO DISPONIBILE"));
+  assert.ok(goatStyleSource.includes(".topoloni-goat-live-troop-card.is-attack-selectable::after"));
+  assert.ok(goatStyleSource.includes(".topoloni-goat-live-shields.is-attackable"));
+  assert.ok(goatStyleSource.includes("ATTACCA DIRETTAMENTE GLI SCUDI"));
+});
 test("le normali fasi di gioco continuano a consentire i pop-up", () => {
   for (const phase of ["draw", "main_1", "main_2", "turn_start", "turn_end", "effect", "result"]) {
     assert.equal(isBattlePopupPhase(phase), false, phase);
@@ -57,7 +78,7 @@ test("le normali fasi di gioco continuano a consentire i pop-up", () => {
   }
 });
 
-test("anche le reazioni e gli effetti collegati a un attacco restano senza pop-up", () => {
+test("le reazioni e gli effetti collegati a un attacco restano associati al relativo ambito", () => {
   assert.equal(shouldSuppressBattlePopup({
     phase: "effect",
     _presentationScope: "battle:2:attack-42"
