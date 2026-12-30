@@ -303,7 +303,7 @@ export default function ExpansionCardCatalogAdmin() {
     if (!supabase || saving || deletingId || !expansion?.id) return;
     const label = card.public_number == null ? "outnumbered" : "n. " + String(card.public_number).padStart(2, "0") + "/90";
     const confirmed = window.confirm(
-      "Vuoi eliminare "" + card.name + "" (" + label + ")?\n\nLa carta verrà rimossa solo dal catalogo di Le Pazze Avventure. L'operazione non può essere annullata."
+        `Vuoi eliminare "${card.name}" (${label})?\n\nLa carta verrà rimossa solo dal catalogo di Le Pazze Avventure. L'operazione non può essere annullata.`
     );
     if (!confirmed) return;
 
