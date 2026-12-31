@@ -7564,3 +7564,25 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   .topoloni-goat-bug-dialog{padding:1.1rem}
   .topoloni-goat-bug-actions{display:grid;grid-template-columns:1fr}
 }
+
+
+.topoloni-goat-bug-floating{
+  position:fixed;
+  z-index:1800;
+  right:max(1rem,env(safe-area-inset-right));
+  bottom:max(1rem,env(safe-area-inset-bottom));
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:.72rem 1rem;
+  border:1px solid rgba(226,184,91,.62);
+  border-radius:999px;
+  background:rgba(16,23,37,.96);
+  color:#f1d78f;
+  box-shadow:0 10px 32px rgba(0,0,0,.4);
+  font:inherit;
+  font-size:.8rem;
+  font-weight:850;
+  cursor:pointer;
+}
+.topoloni-goat-bug-floating:hover{background:#263246;border-color:#e3c36d}
