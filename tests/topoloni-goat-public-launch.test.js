@@ -34,10 +34,11 @@ test("testing-only UI and the local pass-and-play testing mode are removed", () 
 });
 
 test("Single Player starts reserve one daily match on the server", () => {
-  assert.match(pageSource, /p_mode:"singleplayer",\s*p_match_id:null/);
+  assert.match(pageSource, /p_mode:"singleplayer",\s*p_match_id:null,\s*p_request_id:quotaRequestId/);
   assert.match(pageSource, /dailyUsage\?\.singleplayer_used\?\?0\}\/5/);
   assert.match(pageSource, /dailyUsage\?\.singleplayer_remaining\?\?5\)<=0/);
-  assert.match(launchMigration, /v_reservation_key := pg_catalog\.gen_random_uuid\(\)/);
+  assert.match(launchMigration, /v_reservation_key := p_request_id/);
+  assert.match(launchMigration, /p_request_id uuid default null/);
   assert.match(launchMigration, /singleplayer_used = singleplayer_used \+ 1/);
 });
 
