@@ -17,9 +17,11 @@ function makeContext() {
 
 function makeStore(records = [], queryResult = null, options = {}) {
   const leases = new Map();
+  const securityRecords = [];
   let nextLease = 0;
   return {
     leases,
+    securityRecords,
     idFromName(name) {
       assert.equal(name, "nostratopus-production");
       return name;
@@ -31,6 +33,13 @@ function makeStore(records = [], queryResult = null, options = {}) {
           if (parsed.pathname === "/record") {
             records.push(JSON.parse(init.body));
             return Response.json({ ok: true });
+          }
+          if (parsed.pathname === "/security-record") {
+            securityRecords.push(JSON.parse(init.body));
+            return Response.json({ ok: true });
+          }
+          if (parsed.pathname === "/security-query") {
+            return Response.json({ ok: true, totals: {}, byCategory: [], byService: [], bySource: [], alerts: [] });
           }
           if (parsed.pathname === "/acquire") {
             if (options.queueBusy) {
@@ -232,6 +241,47 @@ test("gateway releases its slot when the Supabase upstream fails", async () => {
 
     assert.equal(response.status, 502);
     assert.equal(store.leases.size, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("gateway records failed auth attempts using only a masked source network", async () => {
+  const originalFetch = globalThis.fetch;
+  const store = makeStore([]);
+  const ctx = makeContext();
+
+  globalThis.fetch = async () => Response.json(
+    { message: "Invalid login credentials" },
+    { status: 400 }
+  );
+
+  try {
+    const response = await worker.fetch(new Request("https://gateway.example/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.42",
+        apikey: "test-public-key"
+      },
+      body: JSON.stringify({ email: "private@example.test", password: "not-stored" })
+    }), { EGRESS_STORE: store }, ctx);
+
+    assert.equal(response.status, 400);
+    await response.text();
+    await ctx.drain();
+
+    assert.equal(store.securityRecords.length, 1);
+    assert.deepEqual(store.securityRecords[0], {
+      sourceKey: "203.0.113.0/24",
+      service: "auth",
+      route: "auth_token",
+      category: "auth_failure",
+      status: 400,
+      method: "POST"
+    });
+    assert.equal(JSON.stringify(store.securityRecords[0]).includes("203.0.113.42"), false);
+    assert.equal(JSON.stringify(store.securityRecords[0]).includes("private@example.test"), false);
   } finally {
     globalThis.fetch = originalFetch;
   }
