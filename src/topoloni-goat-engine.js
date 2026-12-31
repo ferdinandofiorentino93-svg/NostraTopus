@@ -545,9 +545,6 @@ function addLog(state, message, type = "info", metadata = {}) {
   if (metadata.target) entry.target = metadata.target;
   if (metadata.destroyed === true) entry.destroyed = true;
   if (Array.isArray(metadata.destroyedCards)) entry.destroyedCards = metadata.destroyedCards.map(cardLogSnapshot);
-  if (metadata.omegaComparison && typeof metadata.omegaComparison === "object") {
-    entry.omegaComparison = { ...metadata.omegaComparison };
-  }
   state.log.push(entry);
 }
 
@@ -716,25 +713,6 @@ function grantAdditionalAttackMutable(state, targetPlayerId, troopInstanceId, am
   const troop = (player.troops || []).find((card) => card?.instanceId === String(troopInstanceId))
     || (player.commander?.zone === "field" && player.commander.card?.instanceId === String(troopInstanceId) ? player.commander.card : null);
   if (!troop) fail("EXTRA_ATTACK_TROOP_NOT_FOUND", "Il personaggio scelto per ricevere un attacco aggiuntivo non è sul campo.");
-  if (String(targetPlayerId) !== String(state.activePlayerId)) {
-    if (!Array.isArray(state.pendingAdditionalAttackGrants)) state.pendingAdditionalAttackGrants = [];
-    const pending = state.pendingAdditionalAttackGrants.find(entry =>
-      String(entry.playerId) === String(targetPlayerId)
-      && String(entry.troopInstanceId) === String(troop.instanceId)
-    );
-    if (pending) pending.amount = (Number(pending.amount) || 0) + value;
-    else state.pendingAdditionalAttackGrants.push({
-      playerId: targetPlayerId,
-      troopInstanceId: troop.instanceId,
-      amount: value
-    });
-    const scheduled = Number(pending?.amount) || value;
-    addLog(state, `${troop.name || "Il personaggio"} ottiene ${value} attacco/i aggiuntivo/i per il suo prossimo turno.`, "effect", {
-      phase: "effect", playerId: targetPlayerId, card: troop
-    });
-    return scheduled;
-  }
-
   troop.additionalAttacksThisTurn = (Number(troop.additionalAttacksThisTurn) || 0) + value;
   addLog(state, `${troop.name || "Il personaggio"} ottiene ${value} attacco/i aggiuntivo/i per questo turno.`, "effect", {
     phase: "effect", playerId: targetPlayerId, card: troop
@@ -893,36 +871,6 @@ function beginTurnMutable(state, playerId) {
     player.commander.card.attacksThisTurn = 0;
     player.commander.card.additionalAttacksThisTurn = 0;
   }
-
-  // Battle effects can grant an extra attack to the defending player. Carry
-  // that bonus into their next turn, but only if the same character is still
-  // on the field when the turn begins.
-  const pendingAttackGrants = Array.isArray(state.pendingAdditionalAttackGrants)
-    ? state.pendingAdditionalAttackGrants
-    : [];
-  const dueAttackGrants = pendingAttackGrants.filter(entry =>
-    String(entry.playerId) === String(playerId)
-  );
-  state.pendingAdditionalAttackGrants = pendingAttackGrants.filter(entry =>
-    String(entry.playerId) !== String(playerId)
-  );
-  dueAttackGrants.forEach(entry => {
-    const troop = (player.troops || []).find(card =>
-      card && String(card.instanceId) === String(entry.troopInstanceId)
-    ) || (
-      player.commander?.zone === "field"
-      && String(player.commander.card?.instanceId) === String(entry.troopInstanceId)
-        ? player.commander.card
-        : null
-    );
-    const amount = Math.max(0, Math.floor(Number(entry.amount) || 0));
-    if (!troop || !amount) return;
-    troop.additionalAttacksThisTurn = (Number(troop.additionalAttacksThisTurn) || 0) + amount;
-    addLog(state, (troop.name || "Il personaggio") + " riceve " + amount
-      + " attacco/i aggiuntivo/i all'inizio del proprio turno.", "effect", {
-        phase: "effect", playerId, card: troop
-      });
-  });
 
   const owner = getPlayer(state, playerId);
   const vulloRe = (owner.troops || []).find(unit => unit && effectId(unit) === "vullo_re_dei_giochi_summon_vullo_blatta");
@@ -1626,7 +1574,7 @@ registerTroopAttackEffect("marchett_tekken_king_d4_attack_omega", ({ state, play
   addLog(state, "Marchett Tekken King tira un d4 e guadagna +" + roll + " Omega fino a fine turno.", "effect", { phase: "effect", playerId, card });
 });
 
-registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ state, playerId, card, target, attackContext, helpers }) => {
+registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ state, playerId, card, target, helpers }) => {
   if (target.type !== "troop") return;
   const result = flipCoin();
   addLog(state, "Criminal Bombshell lancia una moneta: " + result + ".", "effect", { phase: "effect", playerId, card });
@@ -1634,17 +1582,7 @@ registerTroopAttackEffect("criminal_bombshell_coin_destroy_attack_extra", ({ sta
   const opponent = getPlayer(state, target.playerId);
   const destroyed = moveTroopToGraveyard(opponent, target.slotIndex, state, card);
   if (destroyed) {
-    attackContext.targetDestroyedByAbility = {
-      sourceCard: card,
-      destroyedCard: destroyed,
-      abilityId: "criminal_bombshell_coin_destroy_attack_extra"
-    };
-    addLog(state,
-      "Criminal Bombshell: testa. " + (destroyed.name || "Il personaggio bersaglio")
-        + " viene distrutto direttamente dall'abilità, senza confronto Omega; Criminal Bombshell ottiene un attacco aggiuntivo.",
-      "effect",
-      { phase: "effect", playerId, card: destroyed, sourceCard: card, target }
-    );
+    addLog(state, destroyed.name + " viene distrutto da Criminal Bombshell.", "effect", { phase: "effect", playerId, card: destroyed, sourceCard: card });
     helpers.grantAdditionalAttack(playerId, card.instanceId, 1);
   }
 });
@@ -1776,9 +1714,7 @@ registerSpellEffect("final_battle_coin_combat_buff_or_discard", ({ state, contro
   const opponent = getPlayer(state, battle.target.playerId);
   const attacker = getFieldCharacterAtSlot(player, battle.attackerSlot);
   const defender = getFieldCharacterAtSlot(opponent, battle.target.slotIndex);
-  if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
-    fail("FINAL_BATTLE_COMBATANTS_MISSING", "Final Battle richiede due Truppe ancora presenti sul terreno.");
-  }
+  if (!attacker || !defender) fail("FINAL_BATTLE_COMBATANTS_MISSING", "Le due Truppe devono essere ancora sul terreno.");
   const result = flipCoin();
   addLog(state, "Final Battle lancia una moneta: " + result + ".", "effect", {
     phase: "effect", playerId: controllerId, card, cards: [attacker, defender]
@@ -2006,8 +1942,8 @@ registerSpellEffect("non_si_molla_battle_revenge_coin", ({ state, controllerId, 
 
   const attacker = getFieldCharacterAtSlot(getPlayer(state, battle.attackerId), battle.attackerSlot);
   const defender = getFieldCharacterAtSlot(getPlayer(state, battle.target.playerId), battle.target.slotIndex);
-  if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
-    fail("NON_SI_MOLLA_COMBATANTS_MISSING", "Non si molla richiede due Truppe ancora presenti sul campo quando l'effetto si risolve.");
+  if (!attacker || !defender) {
+    fail("NON_SI_MOLLA_COMBATANTS_MISSING", "Le due Truppe devono essere ancora presenti sul campo quando Non si molla si risolve.");
   }
 
   const controllerIsAttacker = battle.attackerId === controllerId;
@@ -2778,10 +2714,7 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       break;
     }
     case "final_battle_coin_combat_buff_or_discard":
-      if (battle.attackerId !== playerId || !attacker || cardType(attacker) !== "troop"
-        || !defender || cardType(defender) !== "troop") {
-        fail("FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT", "Final Battle è attivabile soltanto quando una tua Truppa combatte una Truppa avversaria.");
-      }
+      if (battle.attackerId !== playerId || !defender) fail("FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT", "Final Battle si attiva soltanto dal lato dell'attaccante durante un combattimento tra Truppe.");
       break;
     case "i_am_the_blade_destroy_defender_draw":
       if (battle.attackerId !== playerId) fail("SPELL_WRONG_CONTROLLER", "I Am The Blade si attiva dal lato del giocatore che sta attaccando.");
@@ -2810,7 +2743,7 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
       break;
     }
     case "non_si_molla_battle_revenge_coin": {
-      if (!attacker || cardType(attacker) !== "troop" || !defender || cardType(defender) !== "troop") {
+      if (!attacker || !defender) {
         fail("NON_SI_MOLLA_REQUIRES_CHARACTER_COMBAT", "Non si molla si attiva soltanto durante un combattimento tra due Truppe.");
       }
       const controllerInCombat = battle.attackerId === playerId || battle.target?.playerId === playerId;
@@ -2820,52 +2753,6 @@ function validateBattleSpellActivation(state, playerId, card, targets = {}) {
     default:
       fail("SPELL_WINDOW_NOT_REGISTERED", "Questa Spell non ha una finestra di attivazione valida per il combattimento.");
   }
-}
-
-
-/**
- * Restituisce true soltanto se il giocatore ha almeno una Spell realmente
- * attivabile nella finestra di risposta corrente. La verifica usa lo stesso
- * validatore del comando di gioco e quindi include contesto, costo Aura,
- * effetto implementato e bersagli obbligatori.
- */
-export function hasPlayableBattleSpell(state, playerId) {
-  if (!state || state.status !== "active" || state.phase !== "battle_response"
-    || !state.battle || state.pendingRuleResolution
-    || state.battle.priorityPlayerId !== playerId) return false;
-
-  const player = state.players?.find(item => item.id === playerId);
-  if (!player) return false;
-
-  return (player.hand || []).some(card => {
-    if (cardType(card) !== "spell" || getSpellActivationTiming(card) !== "battle_response") return false;
-    const key = effectId(card);
-    if (!key || !SPELL_EFFECTS.has(key) || !Number.isFinite(Number(card.aura_cost ?? card.auraCost))) return false;
-    const cost = Number(card.aura_cost ?? card.auraCost);
-    if (cost < 0 || cost > Number(player.aura || 0)) return false;
-
-    // Some legal battle Spells require the player to choose a card from hand
-    // or graveyard. Auto-pass must test whether a valid choice exists, not
-    // demand that the player has already selected it in the UI.
-    const targets = {};
-    if (key === "my_secret_reveal_character_reduce_attacker_omega"
-      || key === "ti_presto_5_euro_reveal_omega_and_extra_attack") {
-      const revealCandidate = (player.hand || []).find(item => isCharacterCard(item));
-      if (!revealCandidate) return false;
-      targets.revealCharacterInstanceId = revealCandidate.instanceId;
-    } else if (key === "my_secret_part_2_recycle_cancel_attack_mill") {
-      const recycleCandidate = (player.graveyard || [])[0];
-      if (!recycleCandidate) return false;
-      targets.graveyardInstanceId = recycleCandidate.instanceId;
-    }
-
-    try {
-      validateBattleSpellActivation(state, playerId, card, targets);
-      return true;
-    } catch {
-      return false;
-    }
-  });
 }
 
 function executeSpellEffect(state, card, controllerId, targets, battle) {
@@ -3170,7 +3057,6 @@ export function createGameState({
     battle: null,
     pendingRuleResolution: null,
     pendingTroopDestroyedSpellEffects: [],
-    pendingAdditionalAttackGrants: [],
     winnerId: null,
     finishReason: null,
     log: []
@@ -3782,8 +3668,7 @@ export function declareAttack(state, attackerId, troopSlotIndex, target, attackP
       attackerId,
       attackerSlot: troopSlotIndex,
       target: { ...target },
-      cancelled: false,
-      targetDestroyedByAbility: attackContext.targetDestroyedByAbility || null
+      cancelled: false
     },
     stack: [],
     priorityPlayerId: defenderId,
@@ -3993,38 +3878,15 @@ function resolveDeclaredAttackMutable(state, attack) {
   const defendingCard = getFieldCharacterAtSlot(defender, attack.target.slotIndex);
   const defenderSnapshot = defendingCard ? { ...defendingCard } : null;
   if (!defendingCard) {
-    const directAbility = attack.targetDestroyedByAbility;
-    if (directAbility?.destroyedCard) {
-      addLog(state,
-        (directAbility.sourceCard?.name || "L'abilità della Truppa attaccante")
-          + " aveva già distrutto " + (directAbility.destroyedCard.name || "il bersaglio")
-          + " direttamente: il confronto Omega non viene eseguito.",
-        "combat",
-        {
-          phase: "combat",
-          playerId: attack.attackerId,
-          card: attackerSnapshot,
-          sourceCard: directAbility.sourceCard || null,
-          cards: [attackerSnapshot, directAbility.destroyedCard].filter(Boolean),
-          target: attack.target
-        }
-      );
-    } else {
-      addLog(state, "Il bersaglio non è più nello slot indicato: il confronto Omega non viene eseguito.", "warning");
-    }
+    addLog(state, "Il bersaglio non è più nello slot indicato: l'attacco non produce danno diretto.", "warning");
     return;
   }
 
   const attackerOmega = effectiveOmegaValue(state, attack.attackerId, attackingCard);
   const defenderOmega = effectiveOmegaValue(state, attack.target.playerId, defendingCard);
-  const omegaComparison = {
-    attackerOmega,
-    defenderOmega,
-    result: attackerOmega > defenderOmega ? "attacker_wins" : attackerOmega < defenderOmega ? "defender_wins" : "tie"
-  };
   if (attackerOmega > defenderOmega) {
     moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state, attackerSnapshot);
-    addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega (${attackerOmega} contro ${defenderOmega}): il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [defenderSnapshot], omegaComparison });
+    addLog(state, `${attackingCard.name || "Il personaggio attaccante"} prevale in Omega: il personaggio difensivo viene distrutto.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [defenderSnapshot] });
     if (attack.tiPresto5EuroExtraAttack?.playerId === attack.attackerId
       && attack.tiPresto5EuroExtraAttack?.troopInstanceId === attackingCard.instanceId
       && attack.tiPresto5EuroExtraAttack?.opposingTroopInstanceId === defenderSnapshot.instanceId) {
@@ -4052,7 +3914,7 @@ function resolveDeclaredAttackMutable(state, attack) {
     resolveNonSiMollaReactionsMutable(state, attack, defenderSnapshot.instanceId, attackerSnapshot.instanceId);
   } else if (attackerOmega < defenderOmega) {
     moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state, defendingCard);
-    addLog(state, `${defendingCard.name || "Il personaggio difensivo"} prevale in Omega (${defenderOmega} contro ${attackerOmega}): il personaggio attaccante viene distrutto.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot], omegaComparison });
+    addLog(state, `${defendingCard.name || "Il personaggio difensivo"} prevale in Omega: il personaggio attaccante viene distrutto.`, "combat", { phase: "combat", playerId: attack.target.playerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot] });
     if (attack.tiPresto5EuroExtraAttack?.playerId === defender.id
       && attack.tiPresto5EuroExtraAttack?.troopInstanceId === defendingCard.instanceId
       && attack.tiPresto5EuroExtraAttack?.opposingTroopInstanceId === attackerSnapshot.instanceId) {
@@ -4070,7 +3932,7 @@ function resolveDeclaredAttackMutable(state, attack) {
   } else {
     moveFieldCharacterToGraveyard(attacker, attack.attackerSlot, state, defenderSnapshot);
     moveFieldCharacterToGraveyard(defender, attack.target.slotIndex, state, attackerSnapshot);
-    addLog(state, `Omega pari (${attackerOmega} a ${defenderOmega}): entrambi i personaggi vengono distrutti.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot, defenderSnapshot].filter(Boolean), omegaComparison });
+    addLog(state, `Omega pari a ${attackerOmega}: entrambi i personaggi vengono distrutti.`, "combat", { phase: "combat", playerId: attack.attackerId, card: attackerSnapshot, cards: [attackerSnapshot, defenderSnapshot].filter(Boolean), destroyedCards: [attackerSnapshot, defenderSnapshot].filter(Boolean) });
   }
 }
 
@@ -4436,4 +4298,43 @@ export function endTurn(state, playerId) {
   addLog(next, `Termina il turno di ${getPlayer(next, playerId).name}.`, "phase", { phase: "turn_end", playerId });
   beginTurnMutable(next, nextPlayerId);
   return next;
+}
+
+export function hasPlayableBattleSpell(state, playerId) {
+  if (!state || state.status !== "active" || state.phase !== "battle_response"
+    || !state.battle || state.pendingRuleResolution
+    || state.battle.priorityPlayerId !== playerId) return false;
+
+  const player = state.players?.find(item => item.id === playerId);
+  if (!player) return false;
+
+  return (player.hand || []).some(card => {
+    if (cardType(card) !== "spell" || getSpellActivationTiming(card) !== "battle_response") return false;
+    const key = effectId(card);
+    if (!key || !SPELL_EFFECTS.has(key) || !Number.isFinite(Number(card.aura_cost ?? card.auraCost))) return false;
+    const cost = Number(card.aura_cost ?? card.auraCost);
+    if (cost < 0 || cost > Number(player.aura || 0)) return false;
+
+    // Some legal battle Spells require the player to choose a card from hand
+    // or graveyard. Auto-pass must test whether a valid choice exists, not
+    // demand that the player has already selected it in the UI.
+    const targets = {};
+    if (key === "my_secret_reveal_character_reduce_attacker_omega"
+      || key === "ti_presto_5_euro_reveal_omega_and_extra_attack") {
+      const revealCandidate = (player.hand || []).find(item => isCharacterCard(item));
+      if (!revealCandidate) return false;
+      targets.revealCharacterInstanceId = revealCandidate.instanceId;
+    } else if (key === "my_secret_part_2_recycle_cancel_attack_mill") {
+      const recycleCandidate = (player.graveyard || [])[0];
+      if (!recycleCandidate) return false;
+      targets.graveyardInstanceId = recycleCandidate.instanceId;
+    }
+
+    try {
+      validateBattleSpellActivation(state, playerId, card, targets);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
