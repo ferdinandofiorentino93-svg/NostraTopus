@@ -103,12 +103,12 @@ const admin = createClient(url, service, { auth: { persistSession: false } });
         admin.from("collectible_cards").select("*").neq("rarity_key", "forbidden").in("game_type", ["troop", "spell", "event", "commander"]),
         admin.from("profiles").select("id,username").in("id", [match.host_user_id, match.guest_user_id])
       ]);
-      if (!hostDeck || !guestDeck || !catalog?.length) return reply({ error: "Impossibile caricare i mazzi o il catalogo server." }, 422);
+      if (!hostDeck || !guestDeck || !catalog?.length) return reply({ error: "Impossibile caricare i mazzi o il catalogo di gioco." }, 422);
       const ids = [...new Set([...(hostDeck.cards || []), ...(guestDeck.cards || [])].map((x: any) => String(x.card_id ?? x.cardId ?? x.id)).concat([String(hostDeck.commander_card_id), String(guestDeck.commander_card_id)]))].filter(Boolean);
       const catalogMap = new Map(catalog.map((c: any) => [String(c.id), c]));
-      if (ids.some(id => !catalogMap.has(id))) return reply({ error: "Un mazzo contiene carte non presenti nel catalogo testing." }, 422);
+      if (ids.some(id => !catalogMap.has(id))) return reply({ error: "Un mazzo contiene carte non presenti nel catalogo di gioco." }, 422);
       const cardsById = Object.fromEntries(catalog.map((c: any) => [String(c.id), { ...c, game_type: c.game_type || c.topoloni_goat_type, public_number: c.public_number, rarity_key: c.rarity_key, aura_cost: c.aura_cost, omega: c.omega, effect_id: c.effect_id, goat_effect_description: c.goat_effect_description, character_family: c.character_family, commander_passive_effect_id: c.commander_passive_effect_id, commander_enter_effect_id: c.commander_enter_effect_id, commander_activated_effect_id: c.commander_activated_effect_id, commander_field_activated_effect_id: c.commander_field_activated_effect_id, constitution: c.constitution, omega_variable: c.omega_variable }]));
-      const username = (id: string) => profiles?.find((p: any) => p.id === id)?.username || "Sviluppatore";
+      const username = (id: string) => profiles?.find((p: any) => p.id === id)?.username || "Giocatore";
       const coinChoice = String(body.coinChoice || "").toLowerCase();
       if (coinChoice !== "heads" && coinChoice !== "tails") return reply({ error: "Prima di iniziare devi scegliere testa oppure croce." }, 400);
       // Server-side fair coin toss. The outcome is persisted before either client receives the board.
