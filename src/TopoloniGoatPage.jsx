@@ -661,6 +661,8 @@ export default function TopoloniGoatPage(){
     if(startError)throw startError;
     if(!startResult?.game_state||!startResult?.version)throw new Error("Il server non ha restituito la plancia privata iniziale.");
     remoteVersionRef.current=Number(startResult.version)||1;
+    if(startResult.daily_usage)setDailyUsage(startResult.daily_usage);
+    setMatchMode("multiplayer");
     setMultiplayerMatch(previous=>previous?{...previous,status:"active",game_state:startResult.game_state,version:Number(startResult.version)||1}:previous);
     const toss=startResult.coin_toss;
     const resultLabel=toss?.result==="heads"?"testa":"croce";
@@ -677,6 +679,7 @@ export default function TopoloniGoatPage(){
   }
   function openMultiplayerBoard(){
   if(!multiplayerMatch?.game_state){setError("La partita online non è ancora disponibile.");return;}
+  setMatchMode("multiplayer");
   setMatchState(multiplayerMatch.game_state);
   setViewerPlayerId(multiplayerMatch.viewer_role==="host"?"mp-host":"mp-guest");
   setView("board");
