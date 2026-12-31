@@ -626,9 +626,11 @@ export default function TopoloniGoatPage(){
     coinChooserId:"local-single-human"
    });
 
+   const quotaRequestId=crypto.randomUUID();
    const{data:usage,error:quotaError}=await supabase.rpc("reserve_topoloni_goat_daily_match",{
     p_mode:"singleplayer",
-    p_match_id:null
+    p_match_id:null,
+    p_request_id:quotaRequestId
    });
    if(quotaError)throw quotaError;
    setDailyUsage(usage||null);
