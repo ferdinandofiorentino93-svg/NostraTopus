@@ -77,7 +77,6 @@ class TopoloniGoatMatchErrorBoundary extends Component {
   }
 }
 
-const TEST_CARD_LIMIT = 4;
 
 const LOCAL_MATCH_STORAGE_KEY = "nostratopus:topoloni-goat:local-match:v1";
 const LOCAL_MATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -89,6 +88,7 @@ function readSavedLocalMatch() {
     const state = saved?.matchState;
     const savedAt = Number(saved?.savedAt);
     const valid = saved?.version === 1
+      && saved?.mode === "singleplayer"
       && state
       && Array.isArray(state.players)
       && state.players.length === 2
@@ -182,9 +182,6 @@ export default function TopoloniGoatPage(){
  const [singlePlayerStarting,setSinglePlayerStarting]=useState(false);
  const [multiplayerMatch,setMultiplayerMatch]=useState(null);
  const [multiplayerStarting,setMultiplayerStarting]=useState(false);
- const [rankedRows,setRankedRows]=useState([]);
- const [rankedLoading,setRankedLoading]=useState(false);
- const [rankedError,setRankedError]=useState("");
  const remoteVersionRef=useRef(0);
  const remoteWritePendingRef=useRef(false);
  const remoteSyncInFlightRef=useRef(false);
@@ -212,7 +209,14 @@ export default function TopoloniGoatPage(){
     : "Partita locale salvata e ripristinata: apri la Plancia di gioco per riprendere dal punto in cui si era interrotta.");
   }
  },[restoredMatchSnapshot]);
- const[testingMode,setTestingMode]=useState(false),[testingAllowed,setTestingAllowed]=useState(false),[detailCard,setDetailCard]=useState(null),[detailVariants,setDetailVariants]=useState([]);
+ const[detailCard,setDetailCard]=useState(null),[detailVariants,setDetailVariants]=useState([]);
+ const [dailyUsage,setDailyUsage]=useState(null);
+ const [bugReportOpen,setBugReportOpen]=useState(false);
+ const [bugReportCategory,setBugReportCategory]=useState("gameplay");
+ const [bugReportTitle,setBugReportTitle]=useState("");
+ const [bugReportDescription,setBugReportDescription]=useState("");
+ const [bugReportSending,setBugReportSending]=useState(false);
+ const [bugReportError,setBugReportError]=useState("");
  const loadGeneration=useRef(0);
  const count=useMemo(()=>Object.values(draft).reduce((s,n)=>s+Number(n||0),0),[draft]);
  const composition=useMemo(()=>cards.reduce((tot,c)=>{const q=Number(draft[c.id])||0;const type=cardType(c);if(type==="troop")tot.troops+=q;if(type==="spell")tot.spells+=q;if(type==="event")tot.events+=q;return tot;},{troops:0,spells:0,events:0}),[cards,draft]);
@@ -266,24 +270,30 @@ export default function TopoloniGoatPage(){
    console.warn("Miniature compatte Topoloni Goat temporaneamente non disponibili:",error?.message||error);
   }
  }
- const load=useCallback(async(testMode=testingMode)=>{
+ const refreshDailyUsage=useCallback(async()=>{
+  const{data,error}=await supabase.rpc("get_topoloni_goat_daily_match_usage");
+  if(error)throw error;
+  setDailyUsage(data||null);
+  return data;
+ },[]);
+ const load=useCallback(async()=>{
   const generation=++loadGeneration.current;
   setLoading(true);setError("");
   try{
-   const[a,b,permission,gallery,commanders]=await Promise.all([
-    supabase.rpc(testMode?"get_topoloni_goat_available_cards":"get_topoloni_goat_owned_cards"),
+   const[a,b,gallery,commanders,usage]=await Promise.all([
+    supabase.rpc("get_topoloni_goat_owned_cards"),
     supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false}),
-    supabase.rpc("can_use_topoloni_goat_testing"),
     supabase.rpc("get_topoloni_goat_character_details"),
-    supabase.rpc("get_topoloni_goat_commander_details")
+    supabase.rpc("get_topoloni_goat_commander_details"),
+    supabase.rpc("get_topoloni_goat_daily_match_usage")
    ]);
    if(generation!==loadGeneration.current)return;
-   if(a.error)throw a.error;if(b.error)throw b.error;if(permission.error)throw permission.error;if(gallery.error)throw gallery.error;if(commanders.error)throw commanders.error;
-   setTestingAllowed(Boolean(permission.data));
+   if(a.error)throw a.error;if(b.error)throw b.error;if(gallery.error)throw gallery.error;if(commanders.error)throw commanders.error;if(usage.error)throw usage.error;
    const nextCards=a.data||[];
    const nextCharacters=gallery.data||[];
    const nextCommanders=commanders.data||[];
    const nextDecks=b.data||[];
+   setDailyUsage(usage.data||null);
    setCards(nextCards);
    setCharacterGallery(nextCharacters);
    setCommanderGallery(nextCommanders);
@@ -291,26 +301,13 @@ export default function TopoloniGoatPage(){
    setMatchDeckId(current=>current||nextDecks[0]?.id||"");
    setOpponentDeckId(current=>current||nextDecks[1]?.id||nextDecks[0]?.id||"");
    setSinglePlayerDeckId(current=>current||restoredMatchSnapshot?.matchDeckId||nextDecks[0]?.id||"");
-   // Page content is ready now; image URLs are signed progressively in the background.
    void preloadGoatImages([...nextCommanders,...nextCharacters,...nextCards],generation);
   }catch(e){
    if(generation===loadGeneration.current)setError(e.message||"Errore caricamento carte e mazzi.");
   }finally{
    if(generation===loadGeneration.current)setLoading(false);
   }
- },[testingMode]);
- const loadRankedLeaderboard=useCallback(async()=>{
-  setRankedLoading(true);setRankedError("");
-  try{
-   const{data,error}=await supabase.rpc("get_topoloni_goat_ranked_leaderboard");
-   if(error)throw error;
-   setRankedRows(Array.isArray(data)?data:[]);
-  }catch(error){setRankedError(error?.message||"Classifica ranked momentaneamente non disponibile.");}
-  finally{setRankedLoading(false);}
  },[]);
- useEffect(()=>{
-  if(view==="ranked"&&testingAllowed)void loadRankedLeaderboard();
- },[view,testingAllowed,loadRankedLeaderboard]);
  useEffect(()=>{
   if(matchMode!=="singleplayer"||!matchState||!computerMustAct(matchState,"local-single-cpu"))return undefined;
   if(aiBusyRef.current)return undefined;
