@@ -349,6 +349,7 @@ export default function TopoloniGoatPage(){
    if(previous?.id===nextMatch.id&&incomingVersion<Number(previous.version||0))return previous;
    return nextMatch;
   });
+  if(nextMatch.status==="active"||nextMatch.status==="finished")setMatchMode("multiplayer");
   if(nextMatch.status==="lobby"||nextMatch.status==="cancelled")setView("multiplayer");
  },[]);
  useEffect(()=>{
@@ -410,7 +411,6 @@ export default function TopoloniGoatPage(){
   return ()=>{loadGeneration.current+=1;};
  },[load]);
  useEffect(()=>{
-  if(!testingAllowed)return undefined;
   let active=true;
   supabase.rpc("get_my_topoloni_goat_multiplayer_match").then(({data,error})=>{
    if(!active)return;
@@ -418,8 +418,8 @@ export default function TopoloniGoatPage(){
    if(data)handleMultiplayerMatchChange(data);
   }).catch(error=>console.warn("Ripristino stanza multiplayer non riuscito:",error?.message||error));
   return ()=>{active=false;};
- },[testingAllowed,handleMultiplayerMatchChange]);
- function resolveDetailCard(card){
+ },[handleMultiplayerMatchChange]);
+  function resolveDetailCard(card){
   if(!card)return null;
   const full=cards.find(item=>item.id===card.id)||commanderGallery.find(item=>item.id===card.id)||characterGallery.find(item=>item.id===card.id);
   const merged={...(card||{}),...(full||{})};
@@ -475,22 +475,10 @@ export default function TopoloniGoatPage(){
    setError("");
    try{
     const requiredIds=[...(deck.cards||[]).map(entry=>String(entry.card_id??entry.cardId??entry.id??"")),String(deck.commander_card_id||"")].filter(Boolean);
-    let catalog=cards;
-    const currentIds=new Set(catalog.map(card=>String(card.id)));
+    const currentIds=new Set(cards.map(card=>String(card.id)));
     const missingIds=requiredIds.filter(id=>!currentIds.has(id));
-    if(missingIds.length){
-     if(!testingAllowed)throw new Error("Questo mazzo contiene carte non presenti nella collezione attuale. Per modificarlo serve la Modalità Testing autorizzata.");
-     setNotice("Recupero il catalogo completo per modificare il mazzo di test…");
-     const{data:availableCards,error:catalogError}=await supabase.rpc("get_topoloni_goat_available_cards");
-     if(catalogError)throw catalogError;
-     catalog=availableCards||[];
-     const availableIds=new Set(catalog.map(card=>String(card.id)));
-     const stillMissing=missingIds.filter(id=>!availableIds.has(id));
-     if(stillMissing.length)throw new Error("Non posso modificare questo mazzo: una o più carte non sono più presenti nel catalogo giocabile.");
-     setCards(catalog);
-     if(!testingMode)setTestingMode(true);
-    }
-    setDraft(mainDeckDraft(deck,catalog));
+    if(missingIds.length)throw new Error("Questo mazzo contiene una o più carte che non possiedi più. Puoi modificarlo quando tutte le carte sono nuovamente disponibili nella tua collezione.");
+    setDraft(mainDeckDraft(deck,cards));
     setCommanderId(deck.commander_card_id||"");
     setName(deck.name||"Nuovo mazzo");
     setEditId(deck.id);
@@ -504,7 +492,7 @@ export default function TopoloniGoatPage(){
    setEditId(null);setDraft({});setCommanderId("");setName("Nuovo mazzo");
    setNotice("Modifica annullata. Il mazzo salvato non è stato modificato.");
   }
- function setQty(card,n){setDraft(old=>{const next={...old};const type=cardType(card);if(!["troop","spell","event"].includes(type))return old;const maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(card.quantity))-(commanderId===card.id?1:0));const maxCopies=type==="troop"?maxOwned:Math.min(1,maxOwned);const cap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;const currentCategory=cards.reduce((sum,c)=>sum+(cardType(c)===type?(Number(old[c.id])||0):0),0);const current=Number(old[card.id])||0;const categoryRoom=Math.max(0,cap-(currentCategory-current));const totalRoom=Math.max(0,MAX_CARDS-(count-current));const q=Math.max(0,Math.min(Number(n)||0,maxCopies,categoryRoom,totalRoom));if(q)next[card.id]=q;else delete next[card.id];return next;});}
+ function setQty(card,n){setDraft(old=>{const next={...old};const type=cardType(card);if(!["troop","spell","event"].includes(type))return old;const maxOwned=Math.max(0,Number(card.quantity)-(commanderId===card.id?1:0));const maxCopies=type==="troop"?maxOwned:Math.min(1,maxOwned);const cap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;const currentCategory=cards.reduce((sum,c)=>sum+(cardType(c)===type?(Number(old[c.id])||0):0),0);const current=Number(old[card.id])||0;const categoryRoom=Math.max(0,cap-(currentCategory-current));const totalRoom=Math.max(0,MAX_CARDS-(count-current));const q=Math.max(0,Math.min(Number(n)||0,maxCopies,categoryRoom,totalRoom));if(q)next[card.id]=q;else delete next[card.id];return next;});}
   function setFamilyCopies(group,requested){
   if(!group.complete)return;
   const currentCopies=group.selectedCopies;
@@ -524,19 +512,19 @@ export default function TopoloniGoatPage(){
  function renderCardRows(list){
   return <div className="topoloni-goat-owned-list topoloni-goat-category-list">{list.map(c=>{
    const q=Number(draft[c.id])||0,src=getTopoloniGoatCardThumbnailUrl(c,images);
-   const type=cardType(c),maxOwned=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(c.quantity))-(commanderId===c.id?1:0));
+   const type=cardType(c),maxOwned=Math.max(0,Number(c.quantity)-(commanderId===c.id?1:0));
    const categoryCount=type==="troop"?composition.troops:type==="spell"?composition.spells:composition.events;
    const categoryCap=type==="troop"?REQUIRED_TROOPS:type==="spell"?REQUIRED_SPELLS:REQUIRED_EVENTS;
    const maxCopies=type==="troop"?maxOwned:Math.min(1,maxOwned);
     const canAdd=q<maxCopies&&count<MAX_CARDS&&categoryCount<categoryCap;
    return <article className="topoloni-goat-owned-card" key={c.id}>
     <button type="button" className="topoloni-goat-card-thumb" aria-label={"Apri dettagli di "+c.name} title={"Dettagli carta: "+c.name} onClick={()=>openCardDetails(c)}>{src?<img src={src} alt="" loading="lazy" decoding="async"/>:"🃏"}</button>
-    <div className="topoloni-goat-card-copy"><strong>{c.name}</strong><small>{label(c)} · {testingMode?`copie test: ${TEST_CARD_LIMIT}`:`possedute: ${c.quantity}`}</small></div>
+    <div className="topoloni-goat-card-copy"><strong>{c.name}</strong><small>{label(c)} · possedute: {c.quantity}</small></div>
     <div className="topoloni-goat-quantity"><button disabled={!q} onClick={()=>setQty(c,q-1)}>−</button><strong>{q}</strong><button disabled={!canAdd} onClick={()=>setQty(c,q+1)}>+</button></div>
    </article>;
   })}</div>;
  }
- function selectCommander(id){setCommanderId(id);if(!id)return;const card=cards.find(c=>c.id===id);if(!card)return;setDraft(old=>{const next={...old};const max=Math.max(0,(testingMode?TEST_CARD_LIMIT:Number(card.quantity))-1);if(Number(next[id])>max){if(max>0)next[id]=max;else delete next[id];}return next;});}
+ function selectCommander(id){setCommanderId(id);if(!id)return;const card=cards.find(c=>c.id===id);if(!card)return;setDraft(old=>{const next={...old};const max=Math.max(0,Number(card.quantity)-1);if(Number(next[id])>max){if(max>0)next[id]=max;else delete next[id];}return next;});}
  async function refreshDecks(){
   const{data,error:decksError}=await supabase.from("topoloni_goat_decks").select("*").order("updated_at",{ascending:false});
   if(decksError)throw decksError;
@@ -553,7 +541,7 @@ export default function TopoloniGoatPage(){
   try{
    const{data:savedDeckId,error:saveError}=await supabase.rpc("save_topoloni_goat_deck",{
     p_name:name,p_cards:selected.map(c=>({card_id:c.id,quantity:Number(draft[c.id])})),
-    p_deck_id:editId,p_commander_card_id:commanderId,p_testing_mode:testingMode
+    p_deck_id:editId,p_commander_card_id:commanderId
    });
    if(saveError)throw saveError;
    if(savedDeckId)setEditId(savedDeckId);
@@ -574,9 +562,8 @@ export default function TopoloniGoatPage(){
   }catch(error){setError(error?.message||"Eliminazione del mazzo non riuscita.");}
  }
  function openBoard(deck){
-  setMatchDeckId(deck.id);
-  setOpponentDeckId(current=>current||decks.find(x=>x.id!==deck.id)?.id||deck.id);
-  setView("board");
+  setSinglePlayerDeckId(deck.id);
+  setView("singleplayer");
  }
  async function startLocalMatch(){
   const firstDeck=decks.find(d=>d.id===matchDeckId),secondDeck=decks.find(d=>d.id===opponentDeckId);
