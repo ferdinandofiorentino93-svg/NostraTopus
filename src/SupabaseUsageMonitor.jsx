@@ -72,7 +72,7 @@ function SecurityMonitorPanel({ supabase }) {
       const accessToken = sessionResult.data?.session?.access_token;
       if (!accessToken) throw new Error("Sessione non disponibile. Accedi nuovamente.");
 
-      const gateway = supabaseEgressGatewayUrl.replace(/\\/$/, "");
+      const gateway = supabaseEgressGatewayUrl.replace(/\/$/, "");
       const response = await fetch(`${gateway}/_nt/security?range=${encodeURIComponent(range)}`, {
         method: "GET",
         headers: {
