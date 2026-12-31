@@ -456,7 +456,7 @@ begin
       raise exception 'La stanza non è pronta o non sei autorizzato ad avviare questa partita.' using errcode = '42501';
     end if;
 
-    select pg_catalog.array_agg(users.user_id order by users.user_id)
+    select pg_catalog.array_agg(distinct users.user_id order by users.user_id)
       into v_players
       from pg_catalog.unnest(array[v_host_user_id, v_guest_user_id]) as users(user_id);
     v_reservation_key := p_match_id;
