@@ -640,7 +640,7 @@ test("una parità Omega senza abilità distrugge entrambe le Truppe e registra i
   assert.match(result.message, /Omega pari/);
 });
 
-test("Criminal Bombshell può distruggere direttamente il bersaglio con testa, senza confronto Omega", () => {
+test("Criminal Bombshell segue la risoluzione multiplayer: distrugge il bersaglio prima del confronto", () => {
   let state = startSecondTurn(keepAllMulligans(createFixture()));
   const attackerId = state.activePlayerId;
   const defenderId = state.players.find(player => player.id !== attackerId).id;
@@ -663,12 +663,13 @@ test("Criminal Bombshell può distruggere direttamente il bersaglio con testa, s
 
   assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
   assert.equal(playerOf(state, attackerId).troops[0].instanceId, bombshell.instanceId);
-  assert.equal(state.battle.attack.targetDestroyedByAbility.abilityId, "criminal_bombshell_coin_destroy_attack_extra");
-  assert.ok(state.log.some(entry => /Criminal Bombshell: testa/.test(entry.message) && /senza confronto Omega/.test(entry.message)));
+  assert.ok(state.log.some(entry => /viene distrutto da Criminal Bombshell/.test(entry.message)));
+  assert.equal(state.battle.attack.targetDestroyedByAbility, undefined,
+    "il motore multiplayer non conserva un contesto di distruzione speciale nell'attacco");
 
   state = passBattlePriority(state, defenderId);
   state = passBattlePriority(state, attackerId);
-  assert.ok(state.log.some(entry => /il confronto Omega non viene eseguito/.test(entry.message)));
+  assert.ok(state.log.some(entry => /il bersaglio non è più nello slot indicato: l'attacco non produce danno diretto/.test(entry.message)));
   assert.equal(playerOf(state, attackerId).troops[0].instanceId, bombshell.instanceId);
   assert.ok(!state.log.some(entry => entry.omegaComparison?.result === "tie"));
 });
@@ -4147,7 +4148,7 @@ test("GiAvengers dà +3 Omega soltanto alle Truppe proprie delle famiglie Ste, C
 });
 
 
-test("Ti presto 5 euro funziona anche quando la propria Truppa difende e ottiene il secondo attacco se vince", () => {
+test("Ti presto 5 euro usa l'assegnazione immediata dell'attacco aggiuntivo del motore multiplayer", () => {
   let state = keepAllMulligans(createFixture());
   state = startSecondTurn(state);
   const attackerId = state.activePlayerId;
@@ -4172,10 +4173,11 @@ test("Ti presto 5 euro funziona anche quando la propria Truppa difende e ottiene
   const survivingTroop = playerOf(state, defenderId).troops[0];
   assert.equal(survivingTroop.omega, 6);
   assert.equal(Number(survivingTroop.attacksThisTurn) || 0, 0);
-  assert.equal(getTroopAttackAllowance(state, defenderId, survivingTroop), 1,
-    "prima del proprio turno, l'attacco aggiuntivo differito non è ancora utilizzabile");
-  assert.equal(state.pendingAdditionalAttackGrants.length, 1,
-    "la vittoria in difesa accoda l'attacco aggiuntivo per il prossimo turno");
+  assert.equal(Number(survivingTroop.additionalAttacksThisTurn) || 0, 1);
+  assert.equal(getTroopAttackAllowance(state, defenderId, survivingTroop), 2,
+    "il motore multiplayer assegna subito l'attacco aggiuntivo al difensore che ha vinto");
+  assert.equal(state.pendingAdditionalAttackGrants, undefined,
+    "il motore multiplayer non usa una coda di attacchi differiti");
   assert.ok(!playerOf(state, attackerId).troops[0], "la Truppa attaccante viene distrutta dal difensore potenziato");
   assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === revealed.instanceId));
 
@@ -4184,10 +4186,9 @@ test("Ti presto 5 euro funziona anche quando la propria Truppa difende e ottiene
   assert.equal(state.activePlayerId, defenderId);
   const troopForNextTurn = playerOf(state, defenderId).troops[0];
   assert.equal(troopForNextTurn.attacksThisTurn, 0);
-  assert.equal(getTroopAttackAllowance(state, defenderId, troopForNextTurn), 2,
-    "l'attacco aggiuntivo ottenuto in difesa deve restare disponibile nel prossimo turno del suo controllore");
-  assert.equal(state.pendingAdditionalAttackGrants.length, 0,
-    "il bonus differito viene consumato all'inizio del turno");
+  assert.equal(Number(troopForNextTurn.additionalAttacksThisTurn) || 0, 0);
+  assert.equal(getTroopAttackAllowance(state, defenderId, troopForNextTurn), 1,
+    "all'inizio del turno successivo il motore multiplayer azzera il bonus temporaneo");
 });
 
 
