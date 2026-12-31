@@ -51,7 +51,7 @@ test("Multiplayer daily reservation atomically counts both participants", () => 
   assert.match(multiplayerEdgeSource, /hasOwnedDeck/);
   assert.match(multiplayerEdgeSource, /total === 20 && troops === 12 && spells === 5 && events === 3/);
   assert.match(lobbySource, /dailyUsage\?\.multiplayer_remaining/);
-  assert.match(launchMigration, /array_agg\(users\.user_id order by users\.user_id\)/);
+  assert.match(launchMigration, /array_agg\(distinct users\.user_id order by users\.user_id\)/);
   assert.match(launchMigration, /foreach v_player_id in array v_players loop/);
   assert.match(launchMigration, /v_reservation_key := p_match_id/);
   assert.match(launchMigration, /multiplayer_used = multiplayer_used \+ 1/);
