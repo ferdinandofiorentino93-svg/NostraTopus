@@ -4308,12 +4308,35 @@ export function hasPlayableBattleSpell(state, playerId) {
   const player = state.players?.find(item => item.id === playerId);
   if (!player) return false;
 
+  const attack = state.battle.attack;
+  const attackingPlayer = state.players?.find(item => item.id === attack?.attackerId);
+  const attacker = getFieldCharacterAtSlot(attackingPlayer, attack?.attackerSlot);
+  const defendingPlayer = attack?.target?.type === "troop"
+    ? state.players?.find(item => item.id === attack.target.playerId)
+    : null;
+  const defender = defendingPlayer
+    ? getFieldCharacterAtSlot(defendingPlayer, attack.target.slotIndex)
+    : null;
+  const troopVsTroop = attack?.target?.type === "troop"
+    && cardType(attacker) === "troop"
+    && cardType(defender) === "troop";
+
   return (player.hand || []).some(card => {
     if (cardType(card) !== "spell" || getSpellActivationTiming(card) !== "battle_response") return false;
     const key = effectId(card);
     if (!key || !SPELL_EFFECTS.has(key) || !Number.isFinite(Number(card.aura_cost ?? card.auraCost))) return false;
     const cost = Number(card.aura_cost ?? card.auraCost);
     if (cost < 0 || cost > Number(player.aura || 0)) return false;
+
+    // Keep this UI helper consistent with the multiplayer spell resolvers:
+    // these effects require two actual Troop cards, not merely two occupied slots.
+    if (key === "final_battle_coin_combat_buff_or_discard"
+      && (attack?.attackerId !== playerId || !troopVsTroop)) return false;
+    if (key === "non_si_molla_battle_revenge_coin"
+      && (!troopVsTroop || (attack?.attackerId !== playerId && attack?.target?.playerId !== playerId))) return false;
+    if (key === "mai_fare_arrabbiare_la_sposa_revenge_draw_reveal"
+      && (attack?.attackerId === playerId || attack?.target?.type !== "troop"
+        || attack?.target?.playerId !== playerId || !troopVsTroop)) return false;
 
     // Some legal battle Spells require the player to choose a card from hand
     // or graveyard. Auto-pass must test whether a valid choice exists, not
