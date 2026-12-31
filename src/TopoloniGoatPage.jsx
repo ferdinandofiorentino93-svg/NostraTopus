@@ -582,7 +582,20 @@ export default function TopoloniGoatPage(){
    commanderGallery.forEach(card=>{if(!catalogById.has(String(card.id))){catalogById.set(String(card.id),card);matchCatalog.push(card);}});
    const requiredHumanIds=[...(humanDeck.cards||[]).map(entry=>String(entry.card_id??entry.cardId??entry.id??"")),String(humanDeck.commander_card_id||"")].filter(Boolean);
    const missingHumanIds=requiredHumanIds.filter(id=>!catalogById.has(id));
-   if(missingHumanIds.length)throw new Error("Il tuo mazzo contiene carte che non sono più disponibili nella tua collezione. Modificalo e salva di nuovo prima di iniziare.");
+   if(missingHumanIds.length)throw new Error("Il tuo mazzo contiene carte che non sono più disponibili nel catalogo di gioco.");
+   const humanOwnedById=new Map(cards.map(card=>[String(card.id),Number(card.quantity)||0]));
+   const usedHumanCards=new Set();
+   for(const entry of humanDeck.cards||[]){
+    const id=String(entry.card_id??entry.cardId??entry.id??"");
+    const quantity=Number(entry.quantity??1);
+    if(!id||usedHumanCards.has(id)||!Number.isInteger(quantity)||quantity<1||(humanOwnedById.get(id)||0)<quantity){
+     throw new Error("Il tuo mazzo contiene copie che non possiedi più. Modificalo e salva di nuovo prima di iniziare.");
+    }
+    usedHumanCards.add(id);
+   }
+   if((humanOwnedById.get(String(humanDeck.commander_card_id||""))||0)<1){
+    throw new Error("Non possiedi più il Commander selezionato. Scegline uno dalla tua collezione prima di iniziare.");
+   }
 
    const cpuDeck=buildSynergyDeck(matchCatalog,commanderGallery);
    const allMatchCards=[...catalogById.values()];
