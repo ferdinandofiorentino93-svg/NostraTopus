@@ -7465,3 +7465,102 @@ body.topoloni-goat-session-active .topoloni-goat-live-field .topoloni-goat-live-
   .topoloni-goat-live-troop-card.is-attack-selectable,
   .topoloni-goat-live-shields.is-attackable{animation:none}
 }
+
+
+/* Public Topoloni Goat launch: quota indicators and player bug reports. */
+.topoloni-goat-launch-limits{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  padding:.85rem 1rem;
+  margin:0 0 1rem;
+  border:1px solid rgba(212,175,55,.24);
+  border-radius:14px;
+  background:linear-gradient(120deg,rgba(18,33,49,.92),rgba(17,24,39,.88));
+}
+.topoloni-goat-launch-limits>div{display:grid;gap:.22rem}
+.topoloni-goat-launch-limits strong{color:#f4df9a;font-size:.94rem}
+.topoloni-goat-launch-limits span{color:#aeb9ca;font-size:.78rem;line-height:1.45}
+.topoloni-goat-bug-trigger{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.45rem;
+  margin-top:.8rem;
+  padding:.58rem .9rem;
+  border:1px solid rgba(226,184,91,.42);
+  border-radius:999px;
+  background:rgba(38,48,62,.7);
+  color:#f1d78f;
+  font:inherit;
+  font-size:.8rem;
+  font-weight:800;
+  cursor:pointer;
+}
+.topoloni-goat-bug-trigger:hover{background:rgba(126,91,32,.24);border-color:#d6b766}
+.topoloni-goat-bug-dialog-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:3200;
+  display:grid;
+  place-items:center;
+  padding:1rem;
+  overflow:auto;
+  background:rgba(2,7,15,.84);
+  backdrop-filter:blur(8px);
+}
+.topoloni-goat-bug-dialog{
+  position:relative;
+  width:min(100%,520px);
+  max-height:min(90dvh,780px);
+  overflow:auto;
+  padding:1.35rem;
+  border:1px solid rgba(214,183,102,.34);
+  border-radius:18px;
+  background:#101725;
+  box-shadow:0 24px 80px rgba(0,0,0,.58);
+  color:#e7edf5;
+}
+.topoloni-goat-bug-dialog h2{margin:.2rem 0 .45rem;color:#fff;font-size:1.45rem}
+.topoloni-goat-bug-dialog>p:not(.topoloni-goat-eyebrow){margin:.2rem 0 1rem;color:#aeb9ca;font-size:.88rem;line-height:1.55}
+.topoloni-goat-bug-close{
+  position:absolute;
+  top:.65rem;
+  right:.7rem;
+  width:2.2rem;
+  height:2.2rem;
+  border:1px solid rgba(148,163,184,.2);
+  border-radius:50%;
+  background:rgba(30,41,59,.8);
+  color:#e5e7eb;
+  font-size:1.35rem;
+  cursor:pointer;
+}
+.topoloni-goat-bug-dialog form{display:grid;gap:.85rem}
+.topoloni-goat-bug-dialog form label{display:grid;gap:.38rem;color:#e8dfc7;font-size:.82rem;font-weight:750}
+.topoloni-goat-bug-dialog input,
+.topoloni-goat-bug-dialog select,
+.topoloni-goat-bug-dialog textarea{
+  width:100%;
+  min-width:0;
+  padding:.72rem .78rem;
+  border:1px solid rgba(148,163,184,.27);
+  border-radius:10px;
+  background:#0b1220;
+  color:#f4f6fb;
+  font:inherit;
+  font-size:.9rem;
+}
+.topoloni-goat-bug-dialog textarea{min-height:120px;resize:vertical;line-height:1.5}
+.topoloni-goat-bug-dialog input:focus,
+.topoloni-goat-bug-dialog select:focus,
+.topoloni-goat-bug-dialog textarea:focus{outline:2px solid rgba(214,183,102,.55);outline-offset:1px}
+.topoloni-goat-bug-dialog form>small{color:#9aa8bb;font-size:.72rem}
+.topoloni-goat-bug-actions{display:flex;justify-content:flex-end;gap:.6rem;flex-wrap:wrap;margin-top:.25rem}
+@media(max-width:560px){
+  .topoloni-goat-launch-limits{align-items:flex-start}
+  .topoloni-goat-launch-limits .topoloni-goat-secondary{padding:.55rem .7rem}
+  .topoloni-goat-bug-dialog{padding:1.1rem}
+  .topoloni-goat-bug-actions{display:grid;grid-template-columns:1fr}
+}
