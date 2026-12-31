@@ -11,6 +11,85 @@ const API_PREFIXES = [
   "/graphql/v1"
 ];
 const ALLOWED_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS";
+
+function getSourceNetwork(request) {
+  const raw = String(request.headers.get("CF-Connecting-IP") || "").trim().toLowerCase();
+  if (!raw) return "unknown";
+
+  const ipv4 = raw.match(/^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$/);
+  if (ipv4 && ipv4.slice(1).every((part) => Number(part) >= 0 && Number(part) <= 255)) {
+    return `${Number(ipv4[1])}.${Number(ipv4[2])}.${Number(ipv4[3])}.0/24`;
+  }
+
+  if (raw.includes(":") && /^[0-9a-f:]+$/.test(raw)) {
+    const [leftPart, rightPart = ""] = raw.split("::");
+    const left = leftPart.split(":").filter(Boolean);
+    const right = rightPart.split(":").filter(Boolean);
+    const missing = Math.max(0, 8 - left.length - right.length);
+    const groups = [...left, ...Array(missing).fill("0"), ...right];
+    if (groups.length === 8) return `${groups.slice(0, 4).join(":")}::/64`;
+    return `${raw.slice(0, 24)}::/64`;
+  }
+
+  return "unknown";
+}
+
+function getSecurityCategory(service, pathname, status) {
+  if (status === 429) return "rate_limited";
+  if (status >= 500) return "server_error";
+
+  if (service === "auth" && [400, 401, 403].includes(status)) {
+    if (/\\/(token|verify|signup|otp|recover|resend|user)(?:\\/|$)/i.test(pathname)) {
+      return "auth_failure";
+    }
+  }
+
+  if ([401, 403].includes(status)) return "access_denied";
+  return null;
+}
+
+function getSecurityRoute(service, pathname) {
+  if (service === "auth") {
+    if (pathname.includes("/token")) return "auth_token";
+    if (pathname.includes("/verify")) return "auth_verify";
+    if (pathname.includes("/signup")) return "auth_signup";
+    return "auth_other";
+  }
+  if (service === "database") return pathname.includes("/rpc/") ? "database_rpc" : "database_rest";
+  if (service === "functions") return "functions";
+  if (service === "storage") return "storage";
+  if (service === "realtime") return "realtime";
+  return "other";
+}
+
+function recordSecurity(env, ctx, request, service, status) {
+  if (!env.EGRESS_STORE) return;
+  const pathname = new URL(request.url).pathname;
+  const category = getSecurityCategory(service, pathname, status);
+  if (!category) return;
+
+  try {
+    const stub = getEgressStore(env);
+    const task = stub.fetch("https://egress-store.internal/security-record", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sourceKey: getSourceNetwork(request),
+        service,
+        route: getSecurityRoute(service, pathname),
+        category,
+        status,
+        method: request.method
+      })
+    });
+    ctx.waitUntil(task.catch(() => {
+      console.warn("nt_security_event_write_failed");
+    }));
+  } catch {
+    // Security telemetry is best-effort and must never fail an app request.
+  }
+}
+
 const EXPOSED_HEADERS = [
   "content-range",
   "range",
@@ -318,6 +397,7 @@ async function proxyRealtime(request, upstreamUrl, env, ctx) {
 }
 
 async function countedResponse(upstream, request, env, ctx, service, onFinish = null) {
+  recordSecurity(env, ctx, request, service, upstream.status);
   const headers = corsHeaders(new Headers(upstream.headers), request);
   const cacheClass = getCacheClass(service, upstream.headers);
   const status = upstream.status;
@@ -401,6 +481,59 @@ async function verifyAdmin(request, env, ctx) {
   } catch {
     return { ok: false, status: 503 };
   }
+}
+
+
+async function getSecurityMetrics(request, env, ctx) {
+  const authorization = await verifyAdmin(request, env, ctx);
+  if (!authorization.ok) {
+    return jsonResponse(
+      { ok: false, error: authorization.status === 503 ? "Admin verification temporarily unavailable" : "Forbidden" },
+      authorization.status,
+      request
+    );
+  }
+
+  if (!env.EGRESS_STORE) {
+    return jsonResponse({ ok: false, error: "Security monitor storage unavailable" }, 503, request);
+  }
+
+  const url = new URL(request.url);
+  const range = url.searchParams.get("range") || "24h";
+  const rangeMs = new Map([
+    ["1h", 60 * 60 * 1000],
+    ["24h", 24 * 60 * 60 * 1000],
+    ["7d", 7 * 24 * 60 * 60 * 1000]
+  ]).get(range);
+  if (!rangeMs) return jsonResponse({ ok: false, error: "Unsupported range" }, 400, request);
+
+  const to = Date.now();
+  const from = to - rangeMs;
+  const stub = getEgressStore(env);
+  const response = await stub.fetch(
+    `https://egress-store.internal/security-query?from=${from}&to=${to}`
+  );
+  if (!response.ok) {
+    return jsonResponse({ ok: false, error: "Unable to read security events" }, 503, request);
+  }
+
+  const data = await response.json();
+  return jsonResponse({
+    ...data,
+    measuredAt: new Date().toISOString(),
+    range,
+    window: {
+      start: new Date(from).toISOString(),
+      end: new Date(to).toISOString()
+    },
+    coverage: {
+      source: "Cloudflare Egress Gateway",
+      ipPrecision: "IPv4 /24 and IPv6 /64 network prefixes only",
+      retentionDays: 7,
+      storesCredentialsOrRequestBodies: false,
+      automaticBlocking: false
+    }
+  }, 200, request);
 }
 
 function buildMetricsResponse(storeData, range, request, requestGovernor = null) {
@@ -516,6 +649,13 @@ export default {
           maxWaiting: 120
         }
       }, 200, request);
+    }
+
+    if (url.pathname === "/_nt/security") {
+      if (request.method !== "GET") {
+        return jsonResponse({ ok: false, error: "Method not allowed" }, 405, request);
+      }
+      return getSecurityMetrics(request, env, ctx);
     }
 
     if (url.pathname === "/_nt/metrics") {
