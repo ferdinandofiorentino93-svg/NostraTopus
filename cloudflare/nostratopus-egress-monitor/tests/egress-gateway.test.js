@@ -286,3 +286,19 @@ test("gateway records failed auth attempts using only a masked source network", 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("gateway answers CORS preflight for the admin security endpoint", async () => {
+  const response = await worker.fetch(new Request("https://gateway.example/_nt/security?range=24h", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://ferdinandofiorentino93-svg.github.io",
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": "apikey,authorization"
+    }
+  }), {}, makeContext());
+
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.match(response.headers.get("Access-Control-Allow-Headers") || "", /apikey/i);
+  assert.match(response.headers.get("Access-Control-Allow-Headers") || "", /authorization/i);
+});
