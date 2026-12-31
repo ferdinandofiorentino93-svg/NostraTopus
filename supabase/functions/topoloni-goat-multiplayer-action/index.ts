@@ -151,7 +151,7 @@ const admin = createClient(url, service, { auth: { persistSession: false } });
       // Server-side fair coin toss. The outcome is persisted before either client receives the board.
       const coinResult = crypto.getRandomValues(new Uint8Array(1))[0] < 128 ? "heads" : "tails";
       const firstPlayerId = coinChoice === coinResult ? "mp-host" : "mp-guest";
-      const initial = createGameState({ players: [makePlayer(hostDeck, "mp-host", username(match.host_user_id), catalog), makePlayer(guestDeck, "mp-guest", username(match.guest_user_id), catalog)], cardsById });
+      const initial: any = createGameState({ players: [makePlayer(hostDeck, "mp-host", username(match.host_user_id), catalog), makePlayer(guestDeck, "mp-guest", username(match.guest_user_id), catalog)], cardsById });
       initial.activePlayerId = firstPlayerId;
       if (initial.mulligan) initial.mulligan.playerId = firstPlayerId;
       initial.coinToss = { choice: coinChoice, result: coinResult, chooserPlayerId: "mp-host", firstPlayerId, completedAt: new Date().toISOString() };
