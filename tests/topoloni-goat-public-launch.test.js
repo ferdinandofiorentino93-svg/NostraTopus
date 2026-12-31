@@ -8,7 +8,7 @@ const appSource = source("../src/App.jsx");
 const pageSource = source("../src/TopoloniGoatPage.jsx");
 const lobbySource = source("../src/TopoloniGoatMultiplayerLobby.jsx");
 const multiplayerEdgeSource = source("../supabase/functions/topoloni-goat-multiplayer-action/index.ts");
-const launchMigration = source("../supabase/migrations/20261231202500_public_topoloni_goat_limits_and_bug_reports.sql");
+const launchMigration = source("../supabase/migrations/20261231213443_public_topoloni_goat_limits_and_bug_reports.sql");
 
 test("Topoloni Goat is available to every signed-in NostraTopus profile", () => {
   assert.match(appSource, /const canAccessTopoloniGoat = profile => Boolean\(profile\?\.id\);/);
