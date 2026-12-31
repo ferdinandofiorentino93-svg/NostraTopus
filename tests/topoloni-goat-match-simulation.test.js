@@ -231,6 +231,8 @@ function simulateAiMatch(seed, catalogue, commanders) {
       turns: state.turnNumber,
       winnerId: state.winnerId,
       winnerCommander: state.players.find(player => player.id === state.winnerId)?.commander?.card?.name || null,
+      isDraw: state.winnerId == null,
+      finalShields: state.players.map(player => player.shields),
       commanders: state.players.map(player => player.commander?.card?.name || "Commander sconosciuto"),
       finishReason: state.finishReason,
       logEntries: state.log.length
@@ -255,9 +257,13 @@ test("40 partite complete CPU contro CPU verificano mazzi, regole, stati e condi
     report.actions > 0
       && report.turns >= 1
       && report.logEntries > 0
-      && report.winnerCommander
       && report.commanders.length === 2
       && ["shields", "deck_exhaustion"].includes(report.finishReason)
+      && (report.winnerCommander || (
+        report.isDraw
+        && report.finishReason === "deck_exhaustion"
+        && report.finalShields[0] === report.finalShields[1]
+      ))
   ));
   assert.ok(reports.some(report => report.finishReason === "shields")
     || reports.some(report => report.finishReason === "deck_exhaustion"));
@@ -270,6 +276,8 @@ test("40 partite complete CPU contro CPU verificano mazzi, regole, stati e condi
     reason,
     reports.filter(report => report.finishReason === reason).length
   ]));
+  const draws = reports.filter(report => report.isDraw).length;
+  const wins = reports.length - draws;
   const pairings = {};
   for (const report of reports) {
     const pairing = report.commanders.join(" vs ");
@@ -278,6 +286,8 @@ test("40 partite complete CPU contro CPU verificano mazzi, regole, stati e condi
   const average = values => Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2));
   console.log("TOPOLONI_GOAT_CPU_SIMULATION_REPORT=" + JSON.stringify({
     matches: reports.length,
+    wins,
+    draws,
     winsByCommander,
     finishReasons,
     pairings,
