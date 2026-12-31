@@ -16,7 +16,7 @@ function getSourceNetwork(request) {
   const raw = String(request.headers.get("CF-Connecting-IP") || "").trim().toLowerCase();
   if (!raw) return "unknown";
 
-  const ipv4 = raw.match(/^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$/);
+  const ipv4 = raw.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4 && ipv4.slice(1).every((part) => Number(part) >= 0 && Number(part) <= 255)) {
     return `${Number(ipv4[1])}.${Number(ipv4[2])}.${Number(ipv4[3])}.0/24`;
   }
@@ -39,7 +39,7 @@ function getSecurityCategory(service, pathname, status) {
   if (status >= 500) return "server_error";
 
   if (service === "auth" && [400, 401, 403].includes(status)) {
-    if (/\\/(token|verify|signup|otp|recover|resend|user)(?:\\/|$)/i.test(pathname)) {
+    if (/\/(token|verify|signup|otp|recover|resend|user)(?:\/|$)/i.test(pathname)) {
       return "auth_failure";
     }
   }
