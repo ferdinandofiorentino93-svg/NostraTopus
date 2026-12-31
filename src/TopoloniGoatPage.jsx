@@ -565,123 +565,18 @@ export default function TopoloniGoatPage(){
   setSinglePlayerDeckId(deck.id);
   setView("singleplayer");
  }
- async function startLocalMatch(){
-  const firstDeck=decks.find(d=>d.id===matchDeckId),secondDeck=decks.find(d=>d.id===opponentDeckId);
-  if(!firstDeck||!secondDeck){setError("Salva prima due mazzi validi, oppure seleziona lo stesso mazzo per entrambi i posti di test.");return;}
-  if(!Array.isArray(firstDeck.cards)||!Array.isArray(secondDeck.cards)){setError("La composizione di uno dei mazzi non è leggibile.");return;}
-  try{
-   const selectedDecks=[firstDeck,secondDeck];
-   const requiredCardIds=[...new Set(selectedDecks.flatMap(deck=>[
-    ...(deck.cards||[]).map(entry=>String(entry.card_id??entry.cardId??entry.id??"")),
-    String(deck.commander_card_id||"")
-   ]).filter(Boolean))];
-   const matchCatalog=[...cards];
-   const extraMatchCards=[];
-   const catalogById=new Map(matchCatalog.map(card=>[String(card.id),card]));
-   const missingCatalogIds=requiredCardIds.filter(id=>!catalogById.has(id));
-
-   // Nei mazzi Testing recupera esclusivamente le carte mancanti, non l'intero
-   // catalogo: evitare di firmare/precaricare centinaia di immagini all'avvio.
-   if(missingCatalogIds.length&&testingAllowed){
-    const{data:availableCards,error:catalogError}=await supabase.rpc("get_topoloni_goat_available_cards");
-    if(catalogError)throw catalogError;
-    const availableById=new Map((availableCards||[]).map(card=>[String(card.id),card]));
-    missingCatalogIds.forEach(id=>{
-     const card=availableById.get(id);
-     if(!card)return;
-     catalogById.set(id,card);
-     matchCatalog.push(card);
-     extraMatchCards.push(card);
-    });
-   }
-
-   const unresolvedIds=requiredCardIds.filter(id=>!catalogById.has(id));
-   if(unresolvedIds.length){
-    const deckName=selectedDecks.find(deck=>(deck.cards||[]).some(entry=>unresolvedIds.includes(String(entry.card_id??entry.cardId??entry.id??"")))||unresolvedIds.includes(String(deck.commander_card_id||"")))?.name||"selezionato";
-    throw new Error(testingAllowed
-     ? "Il mazzo \""+deckName+"\" contiene una carta non presente nel catalogo delle carte giocabili."
-     : "Il mazzo \""+deckName+"\" contiene carte non disponibili nella collezione. Attiva Modalità Testing oppure modifica il mazzo.");
-   }
-
-   const virtualCardIds=new Set();
-   const makeOwnedCards=deck=>{
-    const counts=new Map(cards.map(card=>[String(card.id),Number(card.quantity)||0]));
-    if(testingAllowed){
-     (deck.cards||[]).forEach(entry=>{
-      const id=String(entry.card_id??entry.cardId??entry.id??"");
-      const required=Math.max(1,Number(entry.quantity)||1);
-      const owned=Number(counts.get(id))||0;
-      if(owned<required){
-       const virtualQuantity=Number(catalogById.get(id)?.quantity)||4;
-       counts.set(id,Math.max(required,virtualQuantity));
-       virtualCardIds.add(id);
-      }
-     });
-     const commanderId=String(deck.commander_card_id||"");
-     if(commanderId&&(Number(counts.get(commanderId))||0)<1){
-      const virtualQuantity=Number(catalogById.get(commanderId)?.quantity)||1;
-      counts.set(commanderId,Math.max(1,virtualQuantity));
-      virtualCardIds.add(commanderId);
-     }
-    }
-    return [...counts].filter(([,quantity])=>quantity>0).map(([card_id,quantity])=>({card_id,quantity}));
-   };
-
-   // Il catalogo normale è già precaricato quando si apre il Deck Building.
-   // In partita carica soltanto le poche carte mancanti dei mazzi Testing.
-   if(extraMatchCards.length){
-    void preloadGoatImages(extraMatchCards,loadGeneration.current).catch(error=>{
-     console.warn("Precaricamento immagini aggiuntive della partita non riuscito:",error?.message||error);
-    });
-   }
-   const cardsById=Object.fromEntries(matchCatalog.map(c=>[c.id,{
-    ...c,game_type:cardType(c),public_number:c.public_number,rarity_key:c.rarity_key,
-    aura_cost:c.aura_cost,omega:c.omega,effect_id:c.effect_id,
-    goat_effect_description:c.goat_effect_description,
-    character_family:c.character_family,
-    commander_passive_effect_id:c.commander_passive_effect_id,
-    commander_enter_effect_id:c.commander_enter_effect_id,
-    commander_activated_effect_id:c.commander_activated_effect_id,
-    commander_field_activated_effect_id:c.commander_field_activated_effect_id,
-    constitution:c.constitution,
-    omega_variable:c.omega_variable
-   }]));
-   const makePlayer=(deck,id,name)=>({
-    id,name,ownedCards:makeOwnedCards(deck),
-    deck:deck.cards.map(x=>({card_id:x.card_id??x.cardId??x.id,quantity:Number(x.quantity)})),
-    commander:deck.commander_card_id
-   });
-   const next=createGameState({
-    players:[makePlayer(firstDeck,"local-player-1","Giocatore 1 · "+firstDeck.name),makePlayer(secondDeck,"local-player-2","Giocatore 2 · "+secondDeck.name)],
-    cardsById,
-   deferCoinToss:true,
-   coinChooserId:"local-player-1"
-   });
-   setMatchMode("local");
-   persistSavedLocalMatch(next,next.activePlayerId,firstDeck.id,secondDeck.id,"local");
-   setMatchState(next);setMatchSessionId(current=>current+1);setViewerPlayerId(next.activePlayerId);setError("");
-   setNotice(virtualCardIds.size
-    ? "Partita locale avviata in modalità test: "+virtualCardIds.size+" carte non possedute sono disponibili come copie virtuali solo per questa sessione."
-    : "Sessione locale avviata: la mano e la cronaca sono ora collegate al motore Topoloni Goat.");
-  }catch(e){setError(e.message||"Impossibile avviare la partita.");}
- }
  async function startSinglePlayerMatch(){
   const humanDeck=decks.find(deck=>deck.id===singlePlayerDeckId);
   if(!humanDeck){setError("Seleziona prima uno dei tuoi mazzi salvati.");return;}
   if(!Array.isArray(humanDeck.cards)){setError("La composizione del tuo mazzo non è leggibile.");return;}
   setSinglePlayerStarting(true);setError("");setNotice("");
   try{
-   let matchCatalog=[...cards];
-   if(testingAllowed){
-    const{data:availableCards,error:catalogError}=await supabase.rpc("get_topoloni_goat_available_cards");
-    if(catalogError)throw catalogError;
-    matchCatalog=availableCards||[];
-   }
+   const matchCatalog=[...cards];
    const catalogById=new Map(matchCatalog.map(card=>[String(card.id),card]));
    commanderGallery.forEach(card=>{if(!catalogById.has(String(card.id))){catalogById.set(String(card.id),card);matchCatalog.push(card);}});
    const requiredHumanIds=[...(humanDeck.cards||[]).map(entry=>String(entry.card_id??entry.cardId??entry.id??"")),String(humanDeck.commander_card_id||"")].filter(Boolean);
    const missingHumanIds=requiredHumanIds.filter(id=>!catalogById.has(id));
-   if(missingHumanIds.length)throw new Error("Il tuo mazzo contiene carte non presenti nel catalogo disponibile. Attiva Testing oppure modifica il mazzo.");
+   if(missingHumanIds.length)throw new Error("Il tuo mazzo contiene carte che non sono più disponibili nella tua collezione. Modificalo e salva di nuovo prima di iniziare.");
 
    const cpuDeck=buildSynergyDeck(matchCatalog,commanderGallery);
    const allMatchCards=[...catalogById.values()];
@@ -704,14 +599,6 @@ export default function TopoloniGoatPage(){
    }]));
 
    const humanCounts=new Map(cards.map(card=>[String(card.id),Number(card.quantity)||0]));
-   if(testingAllowed){
-    (humanDeck.cards||[]).forEach(entry=>{
-     const id=String(entry.card_id??entry.cardId??entry.id??"");
-     const needed=Math.max(1,Number(entry.quantity)||1);
-     humanCounts.set(id,Math.max(Number(humanCounts.get(id))||0,needed));
-    });
-    if(humanDeck.commander_card_id)humanCounts.set(String(humanDeck.commander_card_id),Math.max(1,Number(humanCounts.get(String(humanDeck.commander_card_id)))||0));
-   }
    const humanOwned=[...humanCounts].filter(([,quantity])=>quantity>0).map(([card_id,quantity])=>({card_id,quantity}));
    const cpuCounts=new Map();
    (cpuDeck.cards||[]).forEach(entry=>cpuCounts.set(String(entry.card_id),Math.max(1,Number(entry.quantity)||1)));
@@ -732,6 +619,14 @@ export default function TopoloniGoatPage(){
     deferCoinToss:true,
     coinChooserId:"local-single-human"
    });
+
+   const{data:usage,error:quotaError}=await supabase.rpc("reserve_topoloni_goat_daily_match",{
+    p_mode:"singleplayer",
+    p_match_id:null
+   });
+   if(quotaError)throw quotaError;
+   setDailyUsage(usage||null);
+
    const cpuCardIds=[...(cpuDeck.cards||[]).map(entry=>String(entry.card_id)),cpuCommanderId];
    const cpuImages=cpuCardIds.map(id=>catalogById.get(id)).filter(Boolean);
    if(cpuImages.length)void preloadGoatImages(cpuImages,loadGeneration.current);
@@ -747,7 +642,7 @@ export default function TopoloniGoatPage(){
    setViewerPlayerId("local-single-human");
    setView("board");
    persistSavedLocalMatch(next,"local-single-human",humanDeck.id,"cpu-synergy-deck","singleplayer");
-   setNotice("Avversario creato: il computer ha scelto "+cpuDeck.name.replace(/^CPU · /,"")+" e il Commander "+cpuDeck.summary.commanderName+". Il mazzo è costruito per sinergia, non casualmente.");
+   setNotice("Partita avviata. Il computer ha scelto "+cpuDeck.name.replace(/^CPU · /,"")+" e il Commander "+cpuDeck.summary.commanderName+".");
   }catch(startError){
    setError(startError?.message||"Impossibile preparare la partita contro il computer.");
   }finally{
