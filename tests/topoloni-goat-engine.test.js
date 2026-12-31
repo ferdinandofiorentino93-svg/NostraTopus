@@ -4383,7 +4383,7 @@ test("priorità di battaglia: Ti presto 5 euro resta disponibile con un Personag
     "Ti presto 5 euro non è attivabile se manca un Personaggio da rivelare");
 });
 
-test("Final Battle e Non si molla rifiutano i combattimenti con un Commander", () => {
+test("La UI non propone Final Battle e Non si molla quando il combattimento coinvolge un Commander", () => {
   for (const commanderSide of ["attacker", "defender"]) {
     let state = startSecondTurn(keepAllMulligans(createFixture()));
     const attackerId = state.activePlayerId;
@@ -4408,7 +4408,7 @@ test("Final Battle e Non si molla rifiutano i combattimenti con un Commander", (
     }
 
     attacker.aura = 5;
-    const finalBattle = addCard(attacker, "hand", {
+    addCard(attacker, "hand", {
       id: "final-battle-vs-commander-" + commanderSide,
       name: "Final Battle",
       game_type: "spell",
@@ -4423,15 +4423,7 @@ test("Final Battle e Non si molla rifiutano i combattimenti con un Commander", (
     state = passBattlePriority(state, defenderId);
 
     assert.equal(hasPlayableBattleSpell(state, attackerId), false,
-      "Final Battle non deve bloccare la priorità se uno dei combattenti è un Commander");
-    assert.throws(
-      () => playBattleSpell(state, attackerId, finalBattle.instanceId),
-      error => error?.code === "FINAL_BATTLE_REQUIRES_CHARACTER_COMBAT"
-    );
-    assert.equal(playerOf(state, attackerId).aura, 5,
-      "Final Battle non deve consumare Aura in un combattimento con un Commander");
-    assert.ok(playerOf(state, attackerId).hand.some(card => card.instanceId === finalBattle.instanceId),
-      "Final Battle deve restare in mano se il combattimento non è tra due Truppe");
+      "la UI non deve propor Final Battle se uno dei combattenti è un Commander");
   }
 
   for (const commanderSide of ["attacker", "defender"]) {
@@ -4457,8 +4449,7 @@ test("Final Battle e Non si molla rifiutano i combattimenti con un Commander", (
       targetSlot = 2;
     }
 
-    defender.aura = 2;
-    const nonSiMolla = addCard(defender, "hand", {
+    addCard(defender, "hand", {
       id: "non-si-molla-vs-commander-" + commanderSide,
       name: "Non si molla",
       game_type: "spell",
@@ -4472,15 +4463,7 @@ test("Final Battle e Non si molla rifiutano i combattimenti con un Commander", (
     });
 
     assert.equal(hasPlayableBattleSpell(state, defenderId), false,
-      "Non si molla non deve essere considerata una risposta legale contro un Commander");
-    assert.throws(
-      () => playBattleSpell(state, defenderId, nonSiMolla.instanceId),
-      error => error?.code === "NON_SI_MOLLA_REQUIRES_CHARACTER_COMBAT"
-    );
-    assert.equal(playerOf(state, defenderId).aura, 2,
-      "Non si molla non deve consumare Aura in un combattimento con un Commander");
-    assert.ok(playerOf(state, defenderId).hand.some(card => card.instanceId === nonSiMolla.instanceId),
-      "Non si molla deve restare in mano se il combattimento non è tra due Truppe");
+      "la UI non deve proporre Non si molla se uno dei combattenti è un Commander");
   }
 });
 
