@@ -651,6 +651,14 @@ export default {
       }, 200, request);
     }
 
+    if (request.method === "OPTIONS") {
+      const headers = corsHeaders(new Headers({
+        "Access-Control-Max-Age": "86400",
+        "Cache-Control": "no-store"
+      }), request);
+      return new Response(null, { status: 204, headers });
+    }
+
     if (url.pathname === "/_nt/security") {
       if (request.method !== "GET") {
         return jsonResponse({ ok: false, error: "Method not allowed" }, 405, request);
@@ -666,14 +674,6 @@ export default {
     }
 
 
-
-    if (request.method === "OPTIONS") {
-      const headers = corsHeaders(new Headers({
-        "Access-Control-Max-Age": "86400",
-        "Cache-Control": "no-store"
-      }), request);
-      return new Response(null, { status: 204, headers });
-    }
 
     if (!["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
       return jsonResponse({ ok: false, error: "Method not allowed" }, 405, request);
