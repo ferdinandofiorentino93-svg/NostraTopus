@@ -36,7 +36,7 @@ test("testing-only UI and the local pass-and-play testing mode are removed", () 
 test("Single Player starts reserve one daily match on the server", () => {
   assert.match(pageSource, /p_mode:"singleplayer",\s*p_match_id:null,\s*p_request_id:quotaRequestId/);
   assert.match(pageSource, /humanOwnedById\.get\(String\(humanDeck\.commander_card_id/);
-  assert.match(pageSource, /humanOwnedById\.get\(id\)\|\|0\) < quantity/);
+  assert.match(pageSource, /humanOwnedById\.get\(id\)\|\|0\)<quantity/);
   assert.match(pageSource, /dailyUsage\?\.singleplayer_used\?\?0\}\/5/);
   assert.match(pageSource, /dailyUsage\?\.singleplayer_remaining\?\?5\)<=0/);
   assert.match(launchMigration, /v_reservation_key := p_request_id/);
