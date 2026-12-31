@@ -405,7 +405,8 @@ grant execute on function public.get_topoloni_goat_daily_match_usage() to authen
 
 create or replace function public.reserve_topoloni_goat_daily_match(
   p_mode text,
-  p_match_id uuid default null
+  p_match_id uuid default null,
+  p_request_id uuid default null
 )
 returns jsonb
 language plpgsql
@@ -428,19 +429,19 @@ begin
     raise exception 'Devi accedere per avviare una partita.' using errcode = '42501';
   end if;
 
-  if p_mode not in ('singleplayer','multiplayer') then
+  if p_mode is null or p_mode not in ('singleplayer','multiplayer') then
     raise exception 'Modalità di gioco non valida.';
   end if;
 
   if p_mode = 'singleplayer' then
-    if p_match_id is not null then
+    if p_match_id is not null or p_request_id is null then
       raise exception 'Identificativo della partita Single Player non valido.';
     end if;
     v_players := array[v_user_id];
-    -- Always mint a server-side reservation key: callers cannot replay one key to avoid the quota.
-    v_reservation_key := pg_catalog.gen_random_uuid();
+    -- A unique request ID makes retries idempotent without allowing a reused key to count as a new match.
+    v_reservation_key := p_request_id;
   else
-    if p_match_id is null then
+    if p_match_id is null or p_request_id is not null then
       raise exception 'Identificativo della partita Multiplayer non valido.';
     end if;
 
@@ -521,8 +522,8 @@ begin
   return public.get_topoloni_goat_daily_match_usage();
 end;
 $function$;
-revoke all on function public.reserve_topoloni_goat_daily_match(text,uuid) from public, anon;
-grant execute on function public.reserve_topoloni_goat_daily_match(text,uuid) to authenticated;
+revoke all on function public.reserve_topoloni_goat_daily_match(text,uuid,uuid) from public, anon;
+grant execute on function public.reserve_topoloni_goat_daily_match(text,uuid,uuid) to authenticated;
 
 -- Bug reports can be submitted by any authenticated player, but only admins can review other players' reports.
 create table if not exists public.topoloni_goat_bug_reports (
