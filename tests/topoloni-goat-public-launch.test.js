@@ -45,6 +45,9 @@ test("Single Player starts reserve one daily match on the server", () => {
 test("Multiplayer daily reservation atomically counts both participants", () => {
   assert.match(multiplayerEdgeSource, /reserve_topoloni_goat_daily_match/);
   assert.match(multiplayerEdgeSource, /p_mode: "multiplayer",\s*p_match_id: matchId/);
+  assert.match(multiplayerEdgeSource, /user_collectible_cards/);
+  assert.match(multiplayerEdgeSource, /hasOwnedDeck/);
+  assert.match(multiplayerEdgeSource, /total === 20 && troops === 12 && spells === 5 && events === 3/);
   assert.match(lobbySource, /dailyUsage\?\.multiplayer_remaining/);
   assert.match(launchMigration, /array_agg\(users\.user_id order by users\.user_id\)/);
   assert.match(launchMigration, /foreach v_player_id in array v_players loop/);
