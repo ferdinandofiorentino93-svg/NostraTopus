@@ -30,7 +30,7 @@ function makePlayer(deck: any, id: string, username: string, catalog: any[]) {
   }
   if (deck.commander_card_id) counts.set(String(deck.commander_card_id), Math.max(1, Number(counts.get(String(deck.commander_card_id))) || 0));
   return {
-    id, name: String(username || "Sviluppatore") + " · " + String(deck.name || "Mazzo"),
+    id, name: String(username || "Giocatore") + " · " + String(deck.name || "Mazzo"),
     ownedCards: [...counts].filter(([, quantity]) => quantity > 0).map(([card_id, quantity]) => ({ card_id, quantity })),
     deck: (deck.cards || []).map((entry: any) => ({ card_id: entry.card_id ?? entry.cardId ?? entry.id, quantity: Number(entry.quantity) })),
     commander: deck.commander_card_id
@@ -82,9 +82,7 @@ Deno.serve(async (req: Request) => {
     const userClient = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false } });
     const { data: authData, error: authError } = await userClient.auth.getUser(token);
     if (authError || !authData.user) return reply({ error: "Sessione non valida." }, 401);
-    const { data: allowed, error: allowError } = await userClient.rpc("can_use_topoloni_goat_testing");
-    if (allowError || !allowed) return reply({ error: "Accesso riservato agli sviluppatori autorizzati." }, 403);
-    const admin = createClient(url, service, { auth: { persistSession: false } });
+const admin = createClient(url, service, { auth: { persistSession: false } });
     const body = await req.json();
     const matchId = String(body.matchId || "");
     const action = String(body.action || "");
@@ -120,9 +118,14 @@ Deno.serve(async (req: Request) => {
       initial.activePlayerId = firstPlayerId;
       if (initial.mulligan) initial.mulligan.playerId = firstPlayerId;
       initial.coinToss = { choice: coinChoice, result: coinResult, chooserPlayerId: "mp-host", firstPlayerId, completedAt: new Date().toISOString() };
+      const { data: dailyUsage, error: quotaError } = await userClient.rpc("reserve_topoloni_goat_daily_match", {
+        p_mode: "multiplayer",
+        p_match_id: matchId
+      });
+      if (quotaError) return reply({ error: quotaError.message || "Limite giornaliero Multiplayer raggiunto." }, 429);
       const { data: updated, error: updateError } = await admin.from("topoloni_goat_multiplayer_matches").update({ status: "active", game_state: initial, coin_toss_choice: coinChoice, coin_toss_result: coinResult, first_player_user_id: firstPlayerId === "mp-host" ? match.host_user_id : match.guest_user_id, version: Number(match.version) + 1, started_at: new Date().toISOString(), turn_started_at: null, updated_at: new Date().toISOString() }).eq("id", matchId).eq("version", match.version).eq("status", "lobby").select("version").maybeSingle();
       if (updateError || !updated) return reply({ error: "La stanza è cambiata durante l'avvio. Aggiorna e riprova." }, 409);
-      return reply({ version: updated.version, coin_toss: initial.coinToss, game_state: privateView(initial, viewerId) });
+      return reply({ version: updated.version, coin_toss: initial.coinToss, game_state: privateView(initial, viewerId), daily_usage: dailyUsage });
     }
 
     if (match.status !== "active" || !match.game_state) return reply({ error: "La partita non è attiva." }, 409);
