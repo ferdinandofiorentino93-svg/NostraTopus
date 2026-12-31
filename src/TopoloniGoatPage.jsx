@@ -547,7 +547,7 @@ export default function TopoloniGoatPage(){
   try{
    const{data:savedDeckId,error:saveError}=await supabase.rpc("save_topoloni_goat_deck",{
     p_name:name,p_cards:selected.map(c=>({card_id:c.id,quantity:Number(draft[c.id])})),
-    p_deck_id:editId,p_commander_card_id:commanderId
+    p_deck_id:editId,p_commander_card_id:commanderId,p_testing_mode:false
    });
    if(saveError)throw saveError;
    if(savedDeckId)setEditId(savedDeckId);
