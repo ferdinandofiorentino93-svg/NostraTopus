@@ -8,7 +8,8 @@ export default function TopoloniGoatMultiplayerLobby({
   onStartMatch,
   onOpenBoard,
   onLeaveMatch,
-  starting = false
+  starting = false,
+  dailyUsage = null
 }) {
   const [selectedDeckId, setSelectedDeckId] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -88,9 +89,9 @@ export default function TopoloniGoatMultiplayerLobby({
   return (
     <section className="topoloni-goat-multiplayer">
       <header className="topoloni-goat-multiplayer-heading">
-        <p className="topoloni-goat-eyebrow">TOPOLONI GOAT · TEST PRIVATO</p>
-        <h2>Multiplayer sviluppatori</h2>
-        <p>Partite online tra gli account autorizzati. Ogni giocatore usa un mazzo salvato nel proprio account.</p>
+        <p className="topoloni-goat-eyebrow">TOPOLONI GOAT · MULTIPLAYER</p>
+        <h2>Multiplayer</h2>
+        <p>Partite online tra tutti i giocatori. Ogni partecipante usa un mazzo salvato nel proprio account.</p>
       </header>
 
       {localError ? <div className="topoloni-goat-error" role="alert">{localError}</div> : null}
@@ -125,20 +126,25 @@ export default function TopoloniGoatMultiplayerLobby({
           <div className="topoloni-goat-multiplayer-code">
             <span>CODICE INVITO</span>
             <strong>{match.invite_code}</strong>
-            <small>Condividilo solo con l'altro sviluppatore.</small>
+            <small>Condividilo con il tuo avversario.</small>
           </div>
           <div className="topoloni-goat-multiplayer-players">
-            <div><small>GIOCATORE 1 · HOST</small><strong>{match.host_username || "Sviluppatore"}</strong><span>{match.host_deck_id === selectedDeckId ? selectedDeck?.name : "Mazzo selezionato"}</span></div>
-            <div><small>GIOCATORE 2</small><strong>{match.guest_username || (match.guest_user_id ? "Sviluppatore collegato" : "In attesa…")}</strong><span>{match.guest_user_id ? "Mazzo personale collegato" : "Condividi il codice per farlo entrare"}</span></div>
+            <div><small>GIOCATORE 1 · HOST</small><strong>{match.host_username || "Giocatore"}</strong><span>{match.host_deck_id === selectedDeckId ? selectedDeck?.name : "Mazzo selezionato"}</span></div>
+            <div><small>GIOCATORE 2</small><strong>{match.guest_username || (match.guest_user_id ? "Giocatore collegato" : "In attesa…")}</strong><span>{match.guest_user_id ? "Mazzo personale collegato" : "Condividi il codice per farlo entrare"}</span></div>
           </div>
           <div className="topoloni-goat-multiplayer-status">
             {match.status === "lobby" ? (match.guest_user_id ? "STANZA COMPLETA · PRONTA PER INIZIARE" : "IN ATTESA DEL SECONDO GIOCATORE") : match.status === "active" ? "PARTITA ONLINE IN CORSO" : "PARTITA CONCLUSA"}
           </div>
           <div className="topoloni-goat-multiplayer-actions">
             {match.status === "lobby" && match.viewer_role === "host" ? (
-              <button type="button" className="topoloni-goat-primary" disabled={busy || starting || !match.guest_user_id} onClick={()=>setCoinDialogOpen(true)}>
-                {starting ? "Preparazione partita…" : "Avvia partita online"}
-              </button>
+              <div>
+                <button type="button" className="topoloni-goat-primary" disabled={busy || starting || !match.guest_user_id || (dailyUsage?.multiplayer_remaining ?? 5) <= 0} onClick={()=>setCoinDialogOpen(true)}>
+                  {starting ? "Preparazione partita…" : (dailyUsage?.multiplayer_remaining ?? 5) <= 0 ? "Limite giornaliero raggiunto" : "Avvia partita online"}
+                </button>
+                {(dailyUsage?.multiplayer_remaining ?? 5) <= 0
+                  ? <p className="topoloni-goat-help">Hai già giocato cinque partite Multiplayer oggi. Il limite si azzera a mezzanotte, ora italiana.</p>
+                  : <p className="topoloni-goat-help">Entrambi i giocatori devono avere almeno una partita giornaliera disponibile. Il server verifica il limite prima dell'avvio.</p>}
+              </div>
             ) : null}
             {match.status === "lobby" && match.viewer_role !== "host" ? <p className="topoloni-goat-help">Attendi che il creatore scelga testa o croce e avvii la partita.</p> : null}
             {coinDialogOpen ? <div className="topoloni-goat-coin-dialog-backdrop">

@@ -30,7 +30,7 @@ function makePlayer(deck: any, id: string, username: string, catalog: any[]) {
   }
   if (deck.commander_card_id) counts.set(String(deck.commander_card_id), Math.max(1, Number(counts.get(String(deck.commander_card_id))) || 0));
   return {
-    id, name: String(username || "Sviluppatore") + " · " + String(deck.name || "Mazzo"),
+    id, name: String(username || "Giocatore") + " · " + String(deck.name || "Mazzo"),
     ownedCards: [...counts].filter(([, quantity]) => quantity > 0).map(([card_id, quantity]) => ({ card_id, quantity })),
     deck: (deck.cards || []).map((entry: any) => ({ card_id: entry.card_id ?? entry.cardId ?? entry.id, quantity: Number(entry.quantity) })),
     commander: deck.commander_card_id
@@ -82,9 +82,7 @@ Deno.serve(async (req: Request) => {
     const userClient = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false } });
     const { data: authData, error: authError } = await userClient.auth.getUser(token);
     if (authError || !authData.user) return reply({ error: "Sessione non valida." }, 401);
-    const { data: allowed, error: allowError } = await userClient.rpc("can_use_topoloni_goat_testing");
-    if (allowError || !allowed) return reply({ error: "Accesso riservato agli sviluppatori autorizzati." }, 403);
-    const admin = createClient(url, service, { auth: { persistSession: false } });
+const admin = createClient(url, service, { auth: { persistSession: false } });
     const body = await req.json();
     const matchId = String(body.matchId || "");
     const action = String(body.action || "");
@@ -105,24 +103,67 @@ Deno.serve(async (req: Request) => {
         admin.from("collectible_cards").select("*").neq("rarity_key", "forbidden").in("game_type", ["troop", "spell", "event", "commander"]),
         admin.from("profiles").select("id,username").in("id", [match.host_user_id, match.guest_user_id])
       ]);
-      if (!hostDeck || !guestDeck || !catalog?.length) return reply({ error: "Impossibile caricare i mazzi o il catalogo server." }, 422);
+      if (!hostDeck || !guestDeck || !catalog?.length) return reply({ error: "Impossibile caricare i mazzi o il catalogo di gioco." }, 422);
       const ids = [...new Set([...(hostDeck.cards || []), ...(guestDeck.cards || [])].map((x: any) => String(x.card_id ?? x.cardId ?? x.id)).concat([String(hostDeck.commander_card_id), String(guestDeck.commander_card_id)]))].filter(Boolean);
+      const idsWithCommanders = [...new Set([...ids, String(hostDeck.commander_card_id || ""), String(guestDeck.commander_card_id || "")].filter(Boolean))];
       const catalogMap = new Map(catalog.map((c: any) => [String(c.id), c]));
-      if (ids.some(id => !catalogMap.has(id))) return reply({ error: "Un mazzo contiene carte non presenti nel catalogo testing." }, 422);
+      if (ids.some(id => !catalogMap.has(id))) return reply({ error: "Un mazzo contiene carte non presenti nel catalogo di gioco." }, 422);
       const cardsById = Object.fromEntries(catalog.map((c: any) => [String(c.id), { ...c, game_type: c.game_type || c.topoloni_goat_type, public_number: c.public_number, rarity_key: c.rarity_key, aura_cost: c.aura_cost, omega: c.omega, effect_id: c.effect_id, goat_effect_description: c.goat_effect_description, character_family: c.character_family, commander_passive_effect_id: c.commander_passive_effect_id, commander_enter_effect_id: c.commander_enter_effect_id, commander_activated_effect_id: c.commander_activated_effect_id, commander_field_activated_effect_id: c.commander_field_activated_effect_id, constitution: c.constitution, omega_variable: c.omega_variable }]));
-      const username = (id: string) => profiles?.find((p: any) => p.id === id)?.username || "Sviluppatore";
+      const [{ data: hostOwned, error: hostOwnedError }, { data: guestOwned, error: guestOwnedError }] = await Promise.all([
+        admin.from("user_collectible_cards").select("card_id,quantity").eq("user_id", match.host_user_id).in("card_id", idsWithCommanders),
+        admin.from("user_collectible_cards").select("card_id,quantity").eq("user_id", match.guest_user_id).in("card_id", idsWithCommanders)
+      ]);
+      if (hostOwnedError || guestOwnedError) return reply({ error: "Non è stato possibile verificare il possesso delle carte dei due giocatori." }, 500);
+      const hasOwnedDeck = (deck: any, ownedRows: any[]) => {
+        if (!Array.isArray(deck.cards) || !deck.commander_card_id) return false;
+        const owned = new Map((ownedRows || []).map((row: any) => [String(row.card_id), Number(row.quantity) || 0]));
+        const used = new Set<string>();
+        let troops = 0, spells = 0, events = 0, total = 0;
+        for (const entry of deck.cards) {
+          const id = String(entry.card_id ?? entry.cardId ?? entry.id ?? "");
+          const quantity = Number(entry.quantity ?? 1);
+          const card: any = catalogMap.get(id);
+          const type = String(card?.game_type || card?.topoloni_goat_type || "");
+          if (!id || used.has(id) || !Number.isInteger(quantity) || quantity < 1
+            || !card || card.rarity_key === "forbidden"
+            || !["troop", "spell", "event"].includes(type)
+            || (type !== "troop" && quantity !== 1)
+            || (owned.get(id) || 0) < quantity) return false;
+          used.add(id);
+          total += quantity;
+          if (type === "troop") troops += quantity;
+          else if (type === "spell") spells += quantity;
+          else if (type === "event") events += quantity;
+        }
+        const commanderId = String(deck.commander_card_id);
+        const commander: any = catalogMap.get(commanderId);
+        return total === 20 && troops === 12 && spells === 5 && events === 3
+          && Boolean(commander)
+          && (commander.game_type || commander.topoloni_goat_type) === "commander"
+          && commander.rarity_key === "profetica"
+          && (owned.get(commanderId) || 0) >= 1;
+      };
+      if (!hasOwnedDeck(hostDeck, hostOwned || []) || !hasOwnedDeck(guestDeck, guestOwned || [])) {
+        return reply({ error: "Uno dei due mazzi contiene carte o Commander non realmente posseduti, oppure una composizione non valida. Aggiorna i mazzi prima di iniziare." }, 403);
+      }
+      const username = (id: string) => profiles?.find((p: any) => p.id === id)?.username || "Giocatore";
       const coinChoice = String(body.coinChoice || "").toLowerCase();
       if (coinChoice !== "heads" && coinChoice !== "tails") return reply({ error: "Prima di iniziare devi scegliere testa oppure croce." }, 400);
       // Server-side fair coin toss. The outcome is persisted before either client receives the board.
       const coinResult = crypto.getRandomValues(new Uint8Array(1))[0] < 128 ? "heads" : "tails";
       const firstPlayerId = coinChoice === coinResult ? "mp-host" : "mp-guest";
-      const initial = createGameState({ players: [makePlayer(hostDeck, "mp-host", username(match.host_user_id), catalog), makePlayer(guestDeck, "mp-guest", username(match.guest_user_id), catalog)], cardsById });
+      const initial: any = createGameState({ players: [makePlayer(hostDeck, "mp-host", username(match.host_user_id), catalog), makePlayer(guestDeck, "mp-guest", username(match.guest_user_id), catalog)], cardsById });
       initial.activePlayerId = firstPlayerId;
       if (initial.mulligan) initial.mulligan.playerId = firstPlayerId;
       initial.coinToss = { choice: coinChoice, result: coinResult, chooserPlayerId: "mp-host", firstPlayerId, completedAt: new Date().toISOString() };
+      const { data: dailyUsage, error: quotaError } = await userClient.rpc("reserve_topoloni_goat_daily_match", {
+        p_mode: "multiplayer",
+        p_match_id: matchId
+      });
+      if (quotaError) return reply({ error: quotaError.message || "Limite giornaliero Multiplayer raggiunto." }, 429);
       const { data: updated, error: updateError } = await admin.from("topoloni_goat_multiplayer_matches").update({ status: "active", game_state: initial, coin_toss_choice: coinChoice, coin_toss_result: coinResult, first_player_user_id: firstPlayerId === "mp-host" ? match.host_user_id : match.guest_user_id, version: Number(match.version) + 1, started_at: new Date().toISOString(), turn_started_at: null, updated_at: new Date().toISOString() }).eq("id", matchId).eq("version", match.version).eq("status", "lobby").select("version").maybeSingle();
       if (updateError || !updated) return reply({ error: "La stanza è cambiata durante l'avvio. Aggiorna e riprova." }, 409);
-      return reply({ version: updated.version, coin_toss: initial.coinToss, game_state: privateView(initial, viewerId) });
+      return reply({ version: updated.version, coin_toss: initial.coinToss, game_state: privateView(initial, viewerId), daily_usage: dailyUsage });
     }
 
     if (match.status !== "active" || !match.game_state) return reply({ error: "La partita non è attiva." }, 409);

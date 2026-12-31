@@ -44,6 +44,8 @@ jobs:
         run: deno test --node-modules-dir=none supabase/functions/issue-encrypted-card-image-tokens/authorization.test.ts
       - name: Validate Topoloni Goat thumbnail URL Edge Function
         run: deno check --node-modules-dir=none supabase/functions/topoloni-goat-thumbnail-urls/index.ts
+      - name: Validate Topoloni Goat multiplayer Edge Function
+        run: deno check --node-modules-dir=none supabase/functions/topoloni-goat-multiplayer-action/index.ts
       - name: Test shared gateway fetch routing and safe queue retry
         run: npm run test:egress-client
       - name: Install dependencies
