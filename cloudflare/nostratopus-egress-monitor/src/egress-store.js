@@ -325,7 +325,7 @@ export class EgressStore {
 
     if (sourceKey.length > 80 ||
         !ALLOWED_SERVICES.has(service) ||
-        !/^(?:unknown|(?:\\d{1,3}\\.){3}0\\/24|[0-9a-f:]{1,48}::\\/64)$/i.test(sourceKey) ||
+        !/^(?:unknown|(?:\d{1,3}\.){3}0\/24|[0-9a-f:]{1,48}::\/64)$/i.test(sourceKey) ||
         !/^(?:auth_token|auth_verify|auth_signup|auth_other|database_rpc|database_rest|functions|storage|realtime|other)$/.test(route) ||
         !ALLOWED_SECURITY_CATEGORIES.has(category) ||
         !Number.isInteger(status) || status < 100 || status > 599 ||
