@@ -105,12 +105,13 @@ const admin = createClient(url, service, { auth: { persistSession: false } });
       ]);
       if (!hostDeck || !guestDeck || !catalog?.length) return reply({ error: "Impossibile caricare i mazzi o il catalogo di gioco." }, 422);
       const ids = [...new Set([...(hostDeck.cards || []), ...(guestDeck.cards || [])].map((x: any) => String(x.card_id ?? x.cardId ?? x.id)).concat([String(hostDeck.commander_card_id), String(guestDeck.commander_card_id)]))].filter(Boolean);
+      const idsWithCommanders = [...new Set([...ids, String(hostDeck.commander_card_id || ""), String(guestDeck.commander_card_id || "")].filter(Boolean))];
       const catalogMap = new Map(catalog.map((c: any) => [String(c.id), c]));
       if (ids.some(id => !catalogMap.has(id))) return reply({ error: "Un mazzo contiene carte non presenti nel catalogo di gioco." }, 422);
       const cardsById = Object.fromEntries(catalog.map((c: any) => [String(c.id), { ...c, game_type: c.game_type || c.topoloni_goat_type, public_number: c.public_number, rarity_key: c.rarity_key, aura_cost: c.aura_cost, omega: c.omega, effect_id: c.effect_id, goat_effect_description: c.goat_effect_description, character_family: c.character_family, commander_passive_effect_id: c.commander_passive_effect_id, commander_enter_effect_id: c.commander_enter_effect_id, commander_activated_effect_id: c.commander_activated_effect_id, commander_field_activated_effect_id: c.commander_field_activated_effect_id, constitution: c.constitution, omega_variable: c.omega_variable }]));
       const [{ data: hostOwned, error: hostOwnedError }, { data: guestOwned, error: guestOwnedError }] = await Promise.all([
-        admin.from("user_collectible_cards").select("card_id,quantity").eq("user_id", match.host_user_id).in("card_id", ids),
-        admin.from("user_collectible_cards").select("card_id,quantity").eq("user_id", match.guest_user_id).in("card_id", ids)
+        admin.from("user_collectible_cards").select("card_id,quantity").eq("user_id", match.host_user_id).in("card_id", idsWithCommanders),
+        admin.from("user_collectible_cards").select("card_id,quantity").eq("user_id", match.guest_user_id).in("card_id", idsWithCommanders)
       ]);
       if (hostOwnedError || guestOwnedError) return reply({ error: "Non è stato possibile verificare il possesso delle carte dei due giocatori." }, 500);
       const hasOwnedDeck = (deck: any, ownedRows: any[]) => {
