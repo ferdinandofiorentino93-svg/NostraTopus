@@ -1,0 +1,33 @@
+name: Topoloni Goat CPU match simulations
+
+on:
+  push:
+    branches:
+      - test/topoloni-goat-cpu-simulations-40
+    paths:
+      - "src/topoloni-goat-*.js"
+      - "tests/topoloni-goat-match-simulation.test.js"
+      - ".github/workflows/test-topoloni-goat-simulations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goat-cpu-simulations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulate:
+    name: Run 40 isolated CPU-versus-CPU matches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run complete match simulations
+        run: node --test tests/topoloni-goat-match-simulation.test.js
