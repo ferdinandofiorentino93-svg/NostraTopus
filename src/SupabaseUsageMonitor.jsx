@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabaseEgressGatewayUrl, supabasePublishableKey } from "./lib/supabase";
 
 
 function formatQuantity(value) {
@@ -37,6 +38,168 @@ const SERVICE_LABELS = {
   realtime: "Realtime · messaggi verso i client",
   other: "Altri endpoint"
 };
+
+
+const SECURITY_CATEGORY_LABELS = {
+  auth_failure: "Autenticazione",
+  access_denied: "Accesso negato",
+  rate_limited: "Rate limit",
+  server_error: "Errore server"
+};
+
+function SecurityMonitorPanel({ supabase }) {
+  const [range, setRange] = useState("24h");
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [refreshedAt, setRefreshedAt] = useState(null);
+
+  const refresh = useCallback(async () => {
+    if (!supabase) {
+      setError("Connessione Supabase non disponibile.");
+      return;
+    }
+    if (!supabaseEgressGatewayUrl) {
+      setError("Gateway di monitoraggio non configurato in questa versione.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      const sessionResult = await supabase.auth.getSession();
+      if (sessionResult.error) throw sessionResult.error;
+      const accessToken = sessionResult.data?.session?.access_token;
+      if (!accessToken) throw new Error("Sessione non disponibile. Accedi nuovamente.");
+
+      const gateway = supabaseEgressGatewayUrl.replace(/\\/$/, "");
+      const response = await fetch(`${gateway}/_nt/security?range=${encodeURIComponent(range)}`, {
+        method: "GET",
+        headers: {
+          apikey: supabasePublishableKey,
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json"
+        },
+        cache: "no-store"
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.ok !== true) {
+        throw new Error(result?.error || `Monitoraggio non disponibile (HTTP ${response.status}).`);
+      }
+      setData(result);
+      setRefreshedAt(new Date());
+    } catch (caught) {
+      setError(caught?.message || "Non è stato possibile leggere gli eventi di sicurezza.");
+    } finally {
+      setLoading(false);
+    }
+  }, [supabase, range]);
+
+  useEffect(() => {
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  const totals = data?.totals || {};
+  const sources = Array.isArray(data?.bySource) ? data.bySource : [];
+  const alerts = Array.isArray(data?.alerts) ? data.alerts : [];
+
+  return (
+    <section className="panel nt-egress-panel nt-security-monitor-panel" aria-label="Monitoraggio sicurezza NostraTopus">
+      <div className="nt-egress-heading">
+        <div>
+          <p className="eyebrow">SICUREZZA · GATEWAY CLOUDFLARE</p>
+          <h2>Monitoraggio accessi sospetti</h2>
+          <p>Rileva raffiche di autenticazioni fallite, accessi negati e richieste bloccate dai limiti di frequenza.</p>
+        </div>
+        <button type="button" className="ghost refresh-button" onClick={refresh} disabled={loading}>
+          {loading ? "Controllo…" : "↻ Aggiorna"}
+        </button>
+      </div>
+
+      <div className="nt-egress-range-controls" role="group" aria-label="Intervallo del monitoraggio sicurezza">
+        {[
+          ["1h", "1 ora"],
+          ["24h", "24 ore"],
+          ["7d", "7 giorni"]
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className={range === value ? "primary" : "ghost"}
+            aria-pressed={range === value}
+            onClick={() => setRange(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {error && <p className="supabase-usage-error" role="alert">{error}</p>}
+      {loading && !data && !error && <div className="loading-panel">Sto leggendo gli eventi di sicurezza…</div>}
+      {data && (
+        <>
+          <div className="nt-egress-breakdown">
+            <article><span>Autenticazioni fallite</span><strong>{formatQuantity(totals.authFailures)}</strong></article>
+            <article><span>Accessi negati</span><strong>{formatQuantity(totals.accessDenials)}</strong></article>
+            <article><span>Richieste limitate</span><strong>{formatQuantity(totals.rateLimited)}</strong></article>
+            <article><span>Errori server</span><strong>{formatQuantity(totals.serverErrors)}</strong></article>
+          </div>
+
+          <div className="nt-egress-subheading">
+            <h3>Segnali da verificare · ultimi 10 minuti</h3>
+            <span>{formatDate(refreshedAt)}</span>
+          </div>
+          {alerts.length ? (
+            <div className="nt-security-alert-list">
+              {alerts.map((alert, index) => (
+                <p className="supabase-usage-error" role="status" key={alert.code + alert.source + index}>
+                  <strong>{alert.message}</strong> {formatQuantity(alert.count)} eventi da {alert.source} in {alert.windowMinutes} minuti.
+                </p>
+              ))}
+            </div>
+          ) : (
+            <p className="supabase-usage-note">Nessuna raffica che superi le soglie di allerta nell'ultima finestra di 10 minuti.</p>
+          )}
+
+          <div className="nt-egress-subheading">
+            <h3>Reti con più eventi</h3>
+            <span>{sources.length} sorgenti aggregate</span>
+          </div>
+          {sources.length ? (
+            <div className="nt-egress-table-wrap">
+              <table className="nt-egress-table">
+                <thead>
+                  <tr><th>Rete sorgente</th><th>Autenticazione</th><th>Accessi negati</th><th>Rate limit</th><th>Ultimo evento</th></tr>
+                </thead>
+                <tbody>
+                  {sources.map((source) => (
+                    <tr key={source.source}>
+                      <td>{source.source === "unknown" ? "Non disponibile" : source.source}</td>
+                      <td>{formatQuantity(source.authFailures)}</td>
+                      <td>{formatQuantity(source.accessDenials)}</td>
+                      <td>{formatQuantity(source.rateLimited)}</td>
+                      <td>{formatDate(source.lastSeen)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="supabase-usage-note">Nessun evento di sicurezza registrato nell'intervallo selezionato.</p>
+          )}
+        </>
+      )}
+
+      <p className="supabase-usage-note">
+        Copertura: richieste che transitano dal gateway Cloudflare. Per privacy viene registrata soltanto la rete parzializzata
+        (IPv4 /24 o IPv6 /64), non l'IP completo, email, password, token o contenuto delle richieste. Conservazione: 7 giorni.
+        Le soglie generano avvisi e non bloccano automaticamente gli utenti. Le chiamate dirette all'origine Supabase non passano da questo monitor.
+      </p>
+    </section>
+  );
+}
 
 function LocalClientTrafficPanel({ supabase }) {
   const [range, setRange] = useState("24h");
@@ -292,5 +455,10 @@ function LocalClientTrafficPanel({ supabase }) {
 }
 
 export default function SupabaseUsageMonitor({ supabase }) {
-  return <LocalClientTrafficPanel supabase={supabase} />;
+  return (
+    <>
+      <SecurityMonitorPanel supabase={supabase} />
+      <LocalClientTrafficPanel supabase={supabase} />
+    </>
+  );
 }
