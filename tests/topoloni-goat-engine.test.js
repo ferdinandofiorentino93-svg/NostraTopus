@@ -631,13 +631,10 @@ test("una parità Omega senza abilità distrugge entrambe le Truppe e registra i
 
   assert.ok(playerOf(state, attackerId).graveyard.some(card => card.instanceId === attacker.instanceId));
   assert.ok(playerOf(state, defenderId).graveyard.some(card => card.instanceId === defender.instanceId));
-  const result = state.log.find(entry => entry.type === "combat" && entry.omegaComparison?.result === "tie");
-  assert.deepEqual(result?.omegaComparison, {
-    attackerOmega: 4,
-    defenderOmega: 4,
-    result: "tie"
-  });
-  assert.match(result.message, /Omega pari/);
+  const result = state.log.find(entry => entry.type === "combat" && /Omega pari a 4/.test(entry.message));
+  assert.ok(result, "il log multiplayer registra il pareggio Omega e la distruzione di entrambi i personaggi");
+  assert.equal(result.omegaComparison, undefined,
+    "il motore multiplayer non aggiunge metadati omegaComparison al log");
 });
 
 test("Criminal Bombshell segue la risoluzione multiplayer: distrugge il bersaglio prima del confronto", () => {
