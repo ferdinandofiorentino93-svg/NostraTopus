@@ -8,7 +8,8 @@ export default function TopoloniGoatMultiplayerLobby({
   onStartMatch,
   onOpenBoard,
   onLeaveMatch,
-  starting = false
+  starting = false,
+  dailyUsage = null
 }) {
   const [selectedDeckId, setSelectedDeckId] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -136,9 +137,12 @@ export default function TopoloniGoatMultiplayerLobby({
           </div>
           <div className="topoloni-goat-multiplayer-actions">
             {match.status === "lobby" && match.viewer_role === "host" ? (
-              <button type="button" className="topoloni-goat-primary" disabled={busy || starting || !match.guest_user_id} onClick={()=>setCoinDialogOpen(true)}>
-                {starting ? "Preparazione partita…" : "Avvia partita online"}
+              <button type="button" className="topoloni-goat-primary" disabled={busy || starting || !match.guest_user_id || (dailyUsage?.multiplayer_remaining ?? 5) <= 0} onClick={()=>setCoinDialogOpen(true)}>
+                {starting ? "Preparazione partita…" : (dailyUsage?.multiplayer_remaining ?? 5) <= 0 ? "Limite giornaliero raggiunto" : "Avvia partita online"}
               </button>
+              {(dailyUsage?.multiplayer_remaining ?? 5) <= 0
+                ? <p className="topoloni-goat-help">Hai già giocato cinque partite Multiplayer oggi. Il limite si azzera a mezzanotte, ora italiana.</p>
+                : <p className="topoloni-goat-help">Entrambi i giocatori devono avere almeno una partita giornaliera disponibile. Il server verifica il limite prima dell'avvio.</p>}
             ) : null}
             {match.status === "lobby" && match.viewer_role !== "host" ? <p className="topoloni-goat-help">Attendi che il creatore scelga testa o croce e avvii la partita.</p> : null}
             {coinDialogOpen ? <div className="topoloni-goat-coin-dialog-backdrop">
