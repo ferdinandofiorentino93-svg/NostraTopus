@@ -6,6 +6,7 @@ class FakeSql {
   constructor() {
     this.rows = [];
     this.leases = new Map();
+    this.securityRows = [];
   }
 
   exec(query, ...values) {
@@ -14,7 +15,7 @@ class FakeSql {
     }
 
     if (query.includes("SELECT value FROM maintenance")) {
-      return { toArray: () => this.rows.filter((row) => row.key === "retention_day") };
+      return { toArray: () => this.rows.filter((row) => row.key === values[0]) };
     }
 
     if (query.includes("SELECT COUNT(*) AS count FROM request_leases WHERE priority >= 2")) {
@@ -44,6 +45,51 @@ class FakeSql {
       return { toArray: () => [] };
     }
 
+    if (query.includes("DELETE FROM security_events")) {
+      this.securityRows = this.securityRows.filter((row) => row.minute_start_ms >= values[0]);
+      return { toArray: () => [] };
+    }
+    if (query.includes("INSERT INTO security_events")) {
+      const [minute_start_ms, source_key, service, route, category, status, method, last_seen_ms] = values;
+      const key = [minute_start_ms, source_key, service, route, category, status, method].join("|");
+      const existing = this.securityRows.find((row) => row.key === key);
+      if (existing) {
+        existing.request_count += 1;
+        existing.last_seen_ms = last_seen_ms;
+      } else {
+        this.securityRows.push({
+          key, minute_start_ms, source_key, service, route, category, status, method,
+          request_count: 1, last_seen_ms
+        });
+      }
+      return { toArray: () => [] };
+    }
+    if (query.includes("GROUP BY source_key, service, route, category, status, method")) {
+      const grouped = new Map();
+      for (const row of this.securityRows.filter((item) => item.minute_start_ms >= values[0] && item.minute_start_ms < values[1])) {
+        const key = [row.source_key, row.service, row.route, row.category, row.status, row.method].join("|");
+        const current = grouped.get(key) || {
+          source_key: row.source_key, service: row.service, route: row.route, category: row.category,
+          status: row.status, method: row.method, requests: 0,
+          first_seen_ms: row.minute_start_ms, last_seen_ms: row.last_seen_ms
+        };
+        current.requests += row.request_count;
+        current.first_seen_ms = Math.min(current.first_seen_ms, row.minute_start_ms);
+        current.last_seen_ms = Math.max(current.last_seen_ms, row.last_seen_ms);
+        grouped.set(key, current);
+      }
+      return { toArray: () => [...grouped.values()] };
+    }
+    if (query.includes("GROUP BY source_key, category")) {
+      const grouped = new Map();
+      for (const row of this.securityRows.filter((item) => item.minute_start_ms >= values[0])) {
+        const key = [row.source_key, row.category].join("|");
+        const current = grouped.get(key) || { source_key: row.source_key, category: row.category, requests: 0 };
+        current.requests += row.request_count;
+        grouped.set(key, current);
+      }
+      return { toArray: () => [...grouped.values()] };
+    }
     if (query.includes("DELETE FROM hourly_usage")) return { toArray: () => [] };
     if (query.includes("INSERT INTO maintenance")) {
       this.rows = this.rows.filter((row) => row.key !== "retention_day");
@@ -228,3 +274,55 @@ test("the governor rejects invalid service names and bounds queue length", async
     item.response.status === 503 && item.data.code === "NT_QUEUE_TIMEOUT"
   ));
 });
+
+test("EgressStore aggregates privacy-aware security events and flags authentication bursts", async () => {
+  const { store } = createStore();
+  for (let index = 0; index < 8; index += 1) {
+    const response = await store.fetch(new Request("https://store/security-record", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sourceKey: "203.0.113.0/24",
+        service: "auth",
+        route: "auth_token",
+        category: "auth_failure",
+        status: 400,
+        method: "POST"
+      })
+    }));
+    assert.equal(response.status, 200);
+  }
+
+  const from = Date.now() - 60 * 60 * 1000;
+  const to = Date.now() + 1000;
+  const response = await store.fetch(new Request(`https://store/security-query?from=${from}&to=${to}`));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+
+  assert.equal(data.totals.authFailures, 8);
+  assert.equal(data.bySource[0].source, "203.0.113.0/24");
+  assert.equal(data.bySource[0].authFailures, 8);
+  assert.equal(data.alerts[0].code, "auth_failure_burst");
+  assert.equal(data.alerts[0].count, 8);
+});
+
+test("EgressStore rejects invalid security event fields and overlong query ranges", async () => {
+  const { store } = createStore();
+  const invalid = await store.fetch(new Request("https://store/security-record", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sourceKey: "203.0.113.42",
+      service: "auth",
+      route: "auth_token",
+      category: "auth_failure",
+      status: 400,
+      method: "POST"
+    })
+  }));
+  assert.equal(invalid.status, 400);
+
+  const tooWide = await store.fetch(new Request("https://store/security-query?from=1&to=999999999"));
+  assert.equal(tooWide.status, 400);
+});
+
