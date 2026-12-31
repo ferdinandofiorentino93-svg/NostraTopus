@@ -666,7 +666,7 @@ test("Criminal Bombshell segue la risoluzione multiplayer: distrugge il bersagli
 
   state = passBattlePriority(state, defenderId);
   state = passBattlePriority(state, attackerId);
-  assert.ok(state.log.some(entry => /il bersaglio non è più nello slot indicato: l'attacco non produce danno diretto/.test(entry.message)));
+  assert.ok(state.log.some(entry => /il bersaglio non è più nello slot indicato: l'attacco non produce danno diretto/i.test(entry.message)));
   assert.equal(playerOf(state, attackerId).troops[0].instanceId, bombshell.instanceId);
   assert.ok(!state.log.some(entry => entry.omegaComparison?.result === "tie"));
 });
