@@ -70,14 +70,8 @@ const SupabaseUsageMonitor = lazy(() => import("./SupabaseUsageMonitor.jsx"));
 
 const GENERAL_IS_COMING_AT = new Date("2027-01-06T00:00:00+01:00").getTime();
 
-const canAccessTopoloniGoat = profile => Boolean(
-  profile && (
-    profile.role === "admin"
-    || profile.username?.trim().toLowerCase() === "vullex"
-    || profile.id === "364ae128-f579-4f35-a247-8f41942b54db"
-    || profile.id === "915dc47e-7137-46ba-9b61-a0fed20802cc"
-  )
-);
+// Topoloni Goat is open to every authenticated NostraTopus profile.
+const canAccessTopoloniGoat = profile => Boolean(profile?.id);
 
 function GeneralsComingPage() {
   const [remainingMs, setRemainingMs] = useState(() => Math.max(0, GENERAL_IS_COMING_AT - Date.now()));
