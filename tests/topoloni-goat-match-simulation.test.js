@@ -230,30 +230,66 @@ function simulateAiMatch(seed, catalogue, commanders) {
       actions,
       turns: state.turnNumber,
       winnerId: state.winnerId,
+      winnerCommander: state.players.find(player => player.id === state.winnerId)?.commander?.card?.name || null,
+      commanders: state.players.map(player => player.commander?.card?.name || "Commander sconosciuto"),
       finishReason: state.finishReason,
       logEntries: state.log.length
     };
   });
 }
 
-test("6 partite complete CPU contro CPU con seed e accoppiamenti differenti mantengono regole, carte e turni coerenti", () => {
+test("40 partite complete CPU contro CPU verificano mazzi, regole, stati e condizioni di vittoria", () => {
   const { catalogue, commanders } = makeCatalogue();
   const reports = [];
 
-  const seeds = [2101, 2198, 2295, 3100, 3102, 3103];
+  // Ten independent seeds for each of the four adjacent Commander pairings.
+  const seeds = Array.from({ length: 40 }, (_, index) => 5000 + index);
   for (const seed of seeds) {
     reports.push(simulateAiMatch(seed, catalogue, commanders));
   }
 
-  assert.equal(reports.length, 6);
-  assert.equal(new Set(reports.map(report => report.seed)).size, 6);
+  assert.equal(reports.length, 40);
+  assert.equal(new Set(reports.map(report => report.seed)).size, 40);
   assert.ok(new Set(reports.map(report => report.finishReason)).size >= 1);
   assert.ok(reports.every(report =>
     report.actions > 0
       && report.turns >= 1
       && report.logEntries > 0
+      && report.winnerCommander
+      && report.commanders.length === 2
       && ["shields", "deck_exhaustion"].includes(report.finishReason)
   ));
   assert.ok(reports.some(report => report.finishReason === "shields")
     || reports.some(report => report.finishReason === "deck_exhaustion"));
+
+  const winsByCommander = Object.fromEntries(commanders.map(commander => [
+    commander.name,
+    reports.filter(report => report.winnerCommander === commander.name).length
+  ]));
+  const finishReasons = Object.fromEntries(["shields", "deck_exhaustion"].map(reason => [
+    reason,
+    reports.filter(report => report.finishReason === reason).length
+  ]));
+  const pairings = {};
+  for (const report of reports) {
+    const pairing = report.commanders.join(" vs ");
+    pairings[pairing] = (pairings[pairing] || 0) + 1;
+  }
+  const average = values => Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2));
+  console.log("TOPOLONI_GOAT_CPU_SIMULATION_REPORT=" + JSON.stringify({
+    matches: reports.length,
+    winsByCommander,
+    finishReasons,
+    pairings,
+    turns: {
+      average: average(reports.map(report => report.turns)),
+      minimum: Math.min(...reports.map(report => report.turns)),
+      maximum: Math.max(...reports.map(report => report.turns))
+    },
+    actions: {
+      average: average(reports.map(report => report.actions)),
+      minimum: Math.min(...reports.map(report => report.actions)),
+      maximum: Math.max(...reports.map(report => report.actions))
+    }
+  }));
 });
