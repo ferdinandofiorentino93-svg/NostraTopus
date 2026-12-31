@@ -108,6 +108,43 @@ const admin = createClient(url, service, { auth: { persistSession: false } });
       const catalogMap = new Map(catalog.map((c: any) => [String(c.id), c]));
       if (ids.some(id => !catalogMap.has(id))) return reply({ error: "Un mazzo contiene carte non presenti nel catalogo di gioco." }, 422);
       const cardsById = Object.fromEntries(catalog.map((c: any) => [String(c.id), { ...c, game_type: c.game_type || c.topoloni_goat_type, public_number: c.public_number, rarity_key: c.rarity_key, aura_cost: c.aura_cost, omega: c.omega, effect_id: c.effect_id, goat_effect_description: c.goat_effect_description, character_family: c.character_family, commander_passive_effect_id: c.commander_passive_effect_id, commander_enter_effect_id: c.commander_enter_effect_id, commander_activated_effect_id: c.commander_activated_effect_id, commander_field_activated_effect_id: c.commander_field_activated_effect_id, constitution: c.constitution, omega_variable: c.omega_variable }]));
+      const [{ data: hostOwned, error: hostOwnedError }, { data: guestOwned, error: guestOwnedError }] = await Promise.all([
+        admin.from("user_collectible_cards").select("card_id,quantity").eq("user_id", match.host_user_id).in("card_id", ids),
+        admin.from("user_collectible_cards").select("card_id,quantity").eq("user_id", match.guest_user_id).in("card_id", ids)
+      ]);
+      if (hostOwnedError || guestOwnedError) return reply({ error: "Non è stato possibile verificare il possesso delle carte dei due giocatori." }, 500);
+      const hasOwnedDeck = (deck: any, ownedRows: any[]) => {
+        if (!Array.isArray(deck.cards) || !deck.commander_card_id) return false;
+        const owned = new Map((ownedRows || []).map((row: any) => [String(row.card_id), Number(row.quantity) || 0]));
+        const used = new Set<string>();
+        let troops = 0, spells = 0, events = 0, total = 0;
+        for (const entry of deck.cards) {
+          const id = String(entry.card_id ?? entry.cardId ?? entry.id ?? "");
+          const quantity = Number(entry.quantity ?? 1);
+          const card: any = catalogMap.get(id);
+          const type = String(card?.game_type || card?.topoloni_goat_type || "");
+          if (!id || used.has(id) || !Number.isInteger(quantity) || quantity < 1
+            || !card || card.rarity_key === "forbidden"
+            || !["troop", "spell", "event"].includes(type)
+            || (type !== "troop" && quantity !== 1)
+            || (owned.get(id) || 0) < quantity) return false;
+          used.add(id);
+          total += quantity;
+          if (type === "troop") troops += quantity;
+          else if (type === "spell") spells += quantity;
+          else if (type === "event") events += quantity;
+        }
+        const commanderId = String(deck.commander_card_id);
+        const commander: any = catalogMap.get(commanderId);
+        return total === 20 && troops === 12 && spells === 5 && events === 3
+          && Boolean(commander)
+          && (commander.game_type || commander.topoloni_goat_type) === "commander"
+          && commander.rarity_key === "profetica"
+          && (owned.get(commanderId) || 0) >= 1;
+      };
+      if (!hasOwnedDeck(hostDeck, hostOwned || []) || !hasOwnedDeck(guestDeck, guestOwned || [])) {
+        return reply({ error: "Uno dei due mazzi contiene carte o Commander non realmente posseduti, oppure una composizione non valida. Aggiorna i mazzi prima di iniziare." }, 403);
+      }
       const username = (id: string) => profiles?.find((p: any) => p.id === id)?.username || "Giocatore";
       const coinChoice = String(body.coinChoice || "").toLowerCase();
       if (coinChoice !== "heads" && coinChoice !== "tails") return reply({ error: "Prima di iniziare devi scegliere testa oppure croce." }, 400);
